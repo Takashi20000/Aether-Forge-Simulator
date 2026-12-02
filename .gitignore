@@ -1,0 +1,74 @@
+# ===== Roblox / Rojo =====
+# Place gerado pelo Rojo (nunca versionar)
+/NOME-DO-JOGO.rbxlx
+*.rbxlx
+*.rbxl
+
+# Lock files do Roblox Studio
+/*.rbxlx.lock
+/*.rbxl.lock
+*.lock
+
+# Mapa de origem gerado pelo Rojo
+sourcemap.json
+
+# Backups temporários do Studio
+*.rbxlx~
+*.rbxl~
+
+# ===== Python =====
+# Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribuição / build
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Ambientes virtuais
+.venv/
+venv/
+ENV/
+env/
+.env
+.venv
+
+# Testes, cobertura e type checkers
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+*.cover
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ===== Sistema / Editores =====
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
