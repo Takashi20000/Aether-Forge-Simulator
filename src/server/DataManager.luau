@@ -8,9 +8,15 @@ export type Dados = {
 	XP: number,
 	GearTier: number,
 	Fragmentos: number,
+	Gemas: number,
+	Rebirths: number,
 	Upgrades: { Mochila: number, Velocidade: number, SlotPet: number },
 	InventarioPets: { [string]: number },
 	PetsEquipados: { string },
+	Runas: { [string]: boolean },
+	CodigosResgatados: { [string]: boolean },
+	Missoes: { { Tipo: number, Progresso: number } },
+	GiftsColetados: { [number]: boolean },
 }
 
 local DataManager = {}
@@ -19,18 +25,14 @@ local cache: { [number]: Dados } = {}
 local modoMemoria = false
 local avisou = false
 
--- Avisa uma vez para não poluir o Output a cada autosave.
 local function avisar(mensagem: string)
-	if avisou then
-		return
-	end
+	if avisou then return end
 	avisou = true
 	warn("[DataManager] " .. mensagem .. " Progresso mantido em memória nesta sessão.")
 end
 
--- Criação do store também pode falhar em place local não publicado.
 local okStore, resultadoStore = pcall(function()
-	return DataStoreService:GetDataStore("AetherForge_v1")
+	return DataStoreService:GetDataStore("AetherForge_v2")
 end)
 if okStore then
 	Store = resultadoStore
@@ -41,29 +43,30 @@ end
 
 -- Estrutura inicial de um jogador novo.
 local function novo(): Dados
+	local missoes = {}
+	for i = 1, 3 do
+		missoes[i] = { Tipo = i, Progresso = 0 }
+	end
 	return {
-		Ouro = 0,
-		Nivel = 1,
-		XP = 0,
-		GearTier = 1,
-		Fragmentos = 0,
+		Ouro = 0, Nivel = 1, XP = 0, GearTier = 1, Fragmentos = 0,
+		Gemas = 0, Rebirths = 0,
 		Upgrades = { Mochila = 0, Velocidade = 0, SlotPet = 0 },
-		InventarioPets = {},
-		PetsEquipados = {},
+		InventarioPets = {}, PetsEquipados = {},
+		Runas = {}, CodigosResgatados = {}, Missoes = missoes, GiftsColetados = {},
 	}
 end
 
 -- Sanitização: nunca confie no formato que vem do DataStore.
 local function normalizar(raw: any): Dados
 	local dados = novo()
-	if type(raw) ~= "table" then
-		return dados
-	end
+	if type(raw) ~= "table" then return dados end
 	if type(raw.Ouro) == "number" then dados.Ouro = math.max(0, math.floor(raw.Ouro)) end
 	if type(raw.Nivel) == "number" then dados.Nivel = math.clamp(math.floor(raw.Nivel), 1, 1000) end
 	if type(raw.XP) == "number" then dados.XP = math.max(0, math.floor(raw.XP)) end
 	if type(raw.GearTier) == "number" then dados.GearTier = math.clamp(math.floor(raw.GearTier), 1, 5) end
 	if type(raw.Fragmentos) == "number" then dados.Fragmentos = math.max(0, math.floor(raw.Fragmentos)) end
+	if type(raw.Gemas) == "number" then dados.Gemas = math.max(0, math.floor(raw.Gemas)) end
+	if type(raw.Rebirths) == "number" then dados.Rebirths = math.clamp(math.floor(raw.Rebirths), 0, 100) end
 	if type(raw.Upgrades) == "table" then
 		for _, chave in ipairs({ "Mochila", "Velocidade", "SlotPet" }) do
 			if type(raw.Upgrades[chave]) == "number" then
@@ -71,29 +74,54 @@ local function normalizar(raw: any): Dados
 			end
 		end
 	end
+	-- Migra chaves antigas (sem estágio) para "Nome|Normal".
 	if type(raw.InventarioPets) == "table" then
 		for nome, quantidade in pairs(raw.InventarioPets) do
 			if type(nome) == "string" and type(quantidade) == "number" then
-				dados.InventarioPets[nome] = math.max(1, math.floor(quantidade))
+				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
+				dados.InventarioPets[chave] = math.max(1, math.floor(quantidade))
 			end
 		end
 	end
 	if type(raw.PetsEquipados) == "table" then
 		for _, nome in ipairs(raw.PetsEquipados) do
 			if type(nome) == "string" and #dados.PetsEquipados < 4 then
-				table.insert(dados.PetsEquipados, nome)
+				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
+				table.insert(dados.PetsEquipados, chave)
 			end
+		end
+	end
+	if type(raw.Runas) == "table" then
+		for chave, valor in pairs(raw.Runas) do
+			if type(chave) == "string" and valor == true then dados.Runas[chave] = true end
+		end
+	end
+	if type(raw.CodigosResgatados) == "table" then
+		for chave, valor in pairs(raw.CodigosResgatados) do
+			if type(chave) == "string" and valor == true then dados.CodigosResgatados[chave] = true end
+		end
+	end
+	if type(raw.Missoes) == "table" then
+		for i = 1, 3 do
+			if type(raw.Missoes[i]) == "table" and type(raw.Missoes[i].Tipo) == "number" then
+				dados.Missoes[i].Tipo = math.clamp(math.floor(raw.Missoes[i].Tipo), 1, #novo().Missoes)
+				if type(raw.Missoes[i].Progresso) == "number" then
+					dados.Missoes[i].Progresso = math.max(0, math.floor(raw.Missoes[i].Progresso))
+				end
+			end
+		end
+	end
+	if type(raw.GiftsColetados) == "table" then
+		for i, valor in pairs(raw.GiftsColetados) do
+			if type(i) == "number" and valor == true then dados.GiftsColetados[i] = true end
 		end
 	end
 	return dados
 end
 
--- Carrega do DataStore ou do cache, sem lançar erro para o jogo.
 function DataManager.carregar(userId: number): Dados
 	local existente = cache[userId]
-	if existente then
-		return existente
-	end
+	if existente then return existente end
 	local dados = novo()
 	if not modoMemoria and Store then
 		local ok, resultado = pcall(function()
@@ -114,32 +142,26 @@ function DataManager.obter(userId: number): Dados?
 	return cache[userId]
 end
 
--- Salva uma cópia simples; em modo memória só atualiza o cache.
 function DataManager.salvar(userId: number, dados: Dados): boolean
 	cache[userId] = dados
-	if modoMemoria or not Store then
-		return false
-	end
-	local copia: Dados = {
-		Ouro = dados.Ouro,
-		Nivel = dados.Nivel,
-		XP = dados.XP,
-		GearTier = dados.GearTier,
-		Fragmentos = dados.Fragmentos,
+	if modoMemoria or not Store then return false end
+	local copia = {
+		Ouro = dados.Ouro, Nivel = dados.Nivel, XP = dados.XP, GearTier = dados.GearTier,
+		Fragmentos = dados.Fragmentos, Gemas = dados.Gemas, Rebirths = dados.Rebirths,
 		Upgrades = {
 			Mochila = dados.Upgrades.Mochila,
 			Velocidade = dados.Upgrades.Velocidade,
 			SlotPet = dados.Upgrades.SlotPet,
 		},
-		InventarioPets = {},
-		PetsEquipados = {},
+		InventarioPets = {}, PetsEquipados = {}, Runas = {},
+		CodigosResgatados = {}, Missoes = {}, GiftsColetados = {},
 	}
-	for nome, quantidade in pairs(dados.InventarioPets) do
-		copia.InventarioPets[nome] = quantidade
-	end
-	for i, nome in ipairs(dados.PetsEquipados) do
-		copia.PetsEquipados[i] = nome
-	end
+	for nome, quantidade in pairs(dados.InventarioPets) do copia.InventarioPets[nome] = quantidade end
+	for i, nome in ipairs(dados.PetsEquipados) do copia.PetsEquipados[i] = nome end
+	for chave, valor in pairs(dados.Runas) do copia.Runas[chave] = valor end
+	for chave, valor in pairs(dados.CodigosResgatados) do copia.CodigosResgatados[chave] = valor end
+	for i, m in ipairs(dados.Missoes) do copia.Missoes[i] = { Tipo = m.Tipo, Progresso = m.Progresso } end
+	for i, valor in pairs(dados.GiftsColetados) do copia.GiftsColetados[i] = valor end
 	local ok, err = pcall(function()
 		Store:SetAsync(tostring(userId), copia)
 	end)

@@ -1,8 +1,9 @@
 --!strict
--- Servidor autoritativo do Aether Forge: toda regra e validação vive aqui.
+-- Servidor autoritativo do Aether Forge: todas as regras e validações vivem aqui.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("GameConfig"))
@@ -10,9 +11,7 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local Builder = require(script.Parent.WorldBuilder)
 local DataManager = require(script.Parent.DataManager)
 
-if not workspace:FindFirstChild("AetherForge") then
-	Builder.build()
-end
+if not workspace:FindFirstChild("AetherForge") then Builder.build() end
 local root = workspace:WaitForChild("AetherForge") :: Folder
 local cristaisFolder = root:WaitForChild("Cristais") :: Folder
 local estacoes = root:WaitForChild("Estacoes") :: Folder
@@ -21,7 +20,6 @@ local petsFolder = Instance.new("Folder")
 petsFolder.Name = "Pets"
 petsFolder.Parent = root
 
--- Canal único de comandos validados do cliente.
 local AetherEvent = Instance.new("RemoteEvent")
 AetherEvent.Name = "AetherEvent"
 AetherEvent.Parent = ReplicatedStorage
@@ -36,8 +34,11 @@ local dadosJogador: { [number]: DataManager.Dados } = {}
 local cooldowns: { [number]: number } = {}
 local ultimoPortal: { [number]: number } = {}
 local petCorpos: { [number]: { [string]: Part } } = {}
+local combos: { [number]: { number, number } } = {}
+local sessaoInicio: { [number]: number } = {}
+local contribuidores: { [number]: boolean } = {}
+local meteorAtual: Part? = nil
 
--- Avisa o cliente com uma ação e um payload pequeno.
 local function notificar(jogador: Player, acao: string, carga: any)
 	AetherNotify:FireClient(jogador, acao, carga)
 end
@@ -50,44 +51,21 @@ local function slots(d: DataManager.Dados): number
 	return Config.SlotsPetBase + d.Upgrades.SlotPet
 end
 
--- Encontra a cor de um pet pelo nome no catálogo.
-local function buscarPet(nome: string)
-	for _, ovo in pairs(Config.Ovos) do
-		for _, pet in ipairs(ovo.Pets) do
-			if pet.Nome == nome then
-				return pet
-			end
-		end
-	end
-	return nil
-end
-
-local function corRaridade(raridade: string): Color3
-	if raridade == "Lendario" then return Color3.fromRGB(255, 200, 60) end
-	if raridade == "Epico" then return Color3.fromRGB(200, 90, 255) end
-	if raridade == "Raro" then return Color3.fromRGB(80, 200, 255) end
-	return Color3.fromRGB(190, 200, 210)
-end
-
--- Cria ou reconstrói a Tool na mão do jogador conforme o tier.
 local function darFerramenta(jogador: Player, tier: number)
-	local nome = "Extrator Etéreo"
 	local alvos: { Instance } = {}
 	for _, item in ipairs(jogador.Backpack:GetChildren()) do
-		if item:IsA("Tool") and item.Name == nome then table.insert(alvos, item) end
+		if item:IsA("Tool") and item.Name == "Extrator Etéreo" then table.insert(alvos, item) end
 	end
 	if jogador.Character then
 		for _, item in ipairs(jogador.Character:GetChildren()) do
-			if item:IsA("Tool") and item.Name == nome then table.insert(alvos, item) end
+			if item:IsA("Tool") and item.Name == "Extrator Etéreo" then table.insert(alvos, item) end
 		end
 	end
-	for _, item in ipairs(alvos) do
-		item:Destroy()
-	end
+	for _, item in ipairs(alvos) do item:Destroy() end
 
 	local gear = Config.Gear[tier]
 	local tool = Instance.new("Tool")
-	tool.Name = nome
+	tool.Name = "Extrator Etéreo"
 	tool.RequiresHandle = true
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
@@ -97,37 +75,21 @@ local function darFerramenta(jogador: Player, tier: number)
 	handle.Material = if tier >= 2 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	handle.CanCollide = false
 	handle.Parent = tool
-
 	if tier >= 3 then
 		local l = Instance.new("PointLight")
-		l.Color = gear.Cor
-		l.Range = 14
-		l.Brightness = 3
-		l.Parent = handle
+		l.Color, l.Range, l.Brightness, l.Parent = gear.Cor, 14, 3, handle
 	end
 	if tier >= 4 then
 		local p = Instance.new("ParticleEmitter")
-		p.Color = ColorSequence.new(gear.Cor)
-		p.Rate = 25
-		p.Lifetime = NumberRange.new(0.6, 1.2)
-		p.Speed = NumberRange.new(2, 4)
-		p.Size = NumberSequence.new(0.5)
-		p.Parent = handle
+		p.Color, p.Rate, p.Lifetime, p.Speed, p.Size, p.Parent = ColorSequence.new(gear.Cor), 25, NumberRange.new(0.6, 1.2), NumberRange.new(2, 4), NumberSequence.new(0.5), handle
 	end
 	if tier >= 5 then
 		local orbe = Instance.new("Part")
-		orbe.Name = "OrbeOrbital"
-		orbe.Shape = Enum.PartType.Ball
-		orbe.Size = Vector3.new(0.8, 0.8, 0.8)
-		orbe.Color = Color3.new(1, 1, 1)
-		orbe.Material = Enum.Material.Neon
-		orbe.Position = Vector3.new(1.4, 0, 0)
-		orbe.Parent = handle
+		orbe.Shape, orbe.Size, orbe.Color, orbe.Material, orbe.Position, orbe.Parent = Enum.PartType.Ball, Vector3.new(0.8, 0.8, 0.8), Color3.new(1, 1, 1), Enum.Material.Neon, Vector3.new(1.4, 0, 0), handle
 	end
 	tool.Parent = jogador.Backpack
 end
 
--- Atualiza o TextLabel da patente sobre a cabeça do personagem.
 local function atualizarPatente(jogador: Player, personagem: Model)
 	local hrp = personagem:FindFirstChild("HumanoidRootPart")
 	local texto = hrp and hrp:FindFirstChild("Patente") and hrp.Patente:FindFirstChild("Texto")
@@ -137,7 +99,6 @@ local function atualizarPatente(jogador: Player, personagem: Model)
 	end
 end
 
--- Ganha XP e sobe de nível quantas vezes for necessário.
 local function adicionarXP(jogador: Player, quantia: number)
 	local d = dadosJogador[jogador.UserId]
 	if not d then return end
@@ -145,365 +106,579 @@ local function adicionarXP(jogador: Player, quantia: number)
 	while d.XP >= Economy.XpNecessario(d.Nivel) do
 		d.XP -= Economy.XpNecessario(d.Nivel)
 		d.Nivel += 1
-		if jogador.Character then
-			atualizarPatente(jogador, jogador.Character)
-		end
+		if jogador.Character then atualizarPatente(jogador, jogador.Character) end
 		notificar(jogador, "Nivel", { Nivel = d.Nivel, Patente = Economy.Patente(d.Nivel) })
 	end
 end
 
--- Envia o estado completo para a interface do cliente.
 local function sincronizar(jogador: Player)
 	local d = dadosJogador[jogador.UserId]
 	if not d then return end
-	-- Espelha o estado no leaderstats para o placar do Roblox.
 	local stats = jogador:FindFirstChild("leaderstats") :: Folder?
 	if stats then
 		local ouro = stats:FindFirstChild("Ouro") :: IntValue?
-		local fragmentos = stats:FindFirstChild("Fragmentos") :: IntValue?
+		local frag = stats:FindFirstChild("Fragmentos") :: IntValue?
 		local nivel = stats:FindFirstChild("Nivel") :: IntValue?
+		local gemas = stats:FindFirstChild("Gemas") :: IntValue?
 		if ouro then ouro.Value = d.Ouro end
-		if fragmentos then fragmentos.Value = d.Fragmentos end
+		if frag then frag.Value = d.Fragmentos end
 		if nivel then nivel.Value = d.Nivel end
+		if gemas then gemas.Value = d.Gemas end
 	end
-	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, d.PetsEquipados)
+	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, d.PetsEquipados, d.Rebirths)
+	local combo = combos[jogador.UserId]
 	notificar(jogador, "Estado", {
-		Ouro = d.Ouro,
-		Fragmentos = d.Fragmentos,
-		Nivel = d.Nivel,
-		XP = d.XP,
-		XpNecessario = Economy.XpNecessario(d.Nivel),
-		Patente = Economy.Patente(d.Nivel),
-		GearTier = d.GearTier,
-		GearNome = Config.Gear[d.GearTier].Nome,
-		Upgrades = d.Upgrades,
-		InventarioPets = d.InventarioPets,
-		PetsEquipados = d.PetsEquipados,
-		Capacidade = capacidade(d),
-		Slots = slots(d),
-		MultOuro = multOuro,
-		MultXp = multXp,
-		EmMemoria = DataManager.estaEmMemoria(),
+		Ouro = d.Ouro, Fragmentos = d.Fragmentos, Nivel = d.Nivel, XP = d.XP,
+		XpNecessario = Economy.XpNecessario(d.Nivel), Patente = Economy.Patente(d.Nivel),
+		GearTier = d.GearTier, GearNome = Config.Gear[d.GearTier].Nome,
+		Gemas = d.Gemas, Rebirths = d.Rebirths, Runas = d.Runas,
+		Upgrades = d.Upgrades, InventarioPets = d.InventarioPets, PetsEquipados = d.PetsEquipados,
+		Missoes = d.Missoes, GiftsColetados = d.GiftsColetados, CodigosResgatados = d.CodigosResgatados,
+		Capacidade = capacidade(d), Slots = slots(d), MultOuro = multOuro, MultXp = multXp,
+		Combo = combo and combo[1] or 0, EmMemoria = DataManager.estaEmMemoria(),
 	})
 end
 
--- Cria o modelo 3D de um pet equipado.
-local function criarPetModelo(jogador: Player, nome: string)
-	local def = buscarPet(nome)
+local function criarPetModelo(jogador: Player, chave: string)
+	local nome, estagio = Economy.SepararChave(chave)
+	local def = Economy.Pet(nome)
 	if not def then return end
-	local cor = corRaridade(def.Raridade)
+	local cor = if estagio == "Dourado" then Color3.fromRGB(255, 215, 80)
+		elseif estagio == "Etereo" then Color3.fromRGB(180, 120, 255)
+		elseif def.Raridade == "Lendario" then Color3.fromRGB(255, 200, 60)
+		elseif def.Raridade == "Epico" then Color3.fromRGB(200, 90, 255)
+		elseif def.Raridade == "Raro" then Color3.fromRGB(80, 200, 255)
+		else Color3.fromRGB(190, 200, 210)
 	local modelo = Instance.new("Model")
-	modelo.Name = "Pet_" .. nome
+	modelo.Name = "Pet_" .. nome .. "_" .. estagio
 	local corpo = Instance.new("Part")
 	corpo.Name = "Corpo"
-	corpo.Shape = Enum.PartType.Ball
-	corpo.Size = Vector3.new(2, 2, 2)
-	corpo.Color = cor
-	corpo.Material = Enum.Material.Neon
+	corpo.Shape, corpo.Size, corpo.Color, corpo.Material = Enum.PartType.Ball, Vector3.new(2, 2, 2), cor, Enum.Material.Neon
 	corpo.Parent = modelo
 	modelo.PrimaryPart = corpo
-
 	for _, x in ipairs({ -0.55, 0.55 }) do
 		local olho = Instance.new("Part")
-		olho.Shape = Enum.PartType.Ball
-		olho.Size = Vector3.new(0.35, 0.35, 0.35)
-		olho.Color = Color3.new(1, 1, 1)
-		olho.Material = Enum.Material.Neon
-		olho.Position = Vector3.new(x, 0.3, -0.95)
-		olho.Parent = corpo
+		olho.Shape, olho.Size, olho.Color, olho.Material, olho.Position, olho.Parent = Enum.PartType.Ball, Vector3.new(0.35, 0.35, 0.35), Color3.new(1, 1, 1), Enum.Material.Neon, Vector3.new(x, 0.3, -0.95), corpo
 	end
-
+	if estagio ~= "Normal" then
+		local p = Instance.new("ParticleEmitter")
+		p.Color, p.Rate, p.Lifetime, p.Speed, p.Size, p.Parent = ColorSequence.new(cor), 30, NumberRange.new(0.5, 1.2), NumberRange.new(2, 5), NumberSequence.new(0.4), corpo
+	end
 	local bg = Instance.new("BillboardGui")
-	bg.Size = UDim2.new(0, 180, 0, 40)
-	bg.StudsOffset = Vector3.new(0, 2, 0)
-	bg.AlwaysOnTop = true
+	bg.Size, bg.StudsOffset, bg.AlwaysOnTop = UDim2.new(0, 180, 0, 40), Vector3.new(0, 2, 0), true
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 1, 0)
-	label.BackgroundTransparency = 1
-	label.Text = nome .. " (" .. def.Raridade .. ")"
-	label.TextColor3 = cor
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.TextStrokeTransparency = 0.4
-	label.Parent = bg
+	label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent = UDim2.new(1, 0, 1, 0), 1, nome .. " [" .. estagio .. "]", cor, true, Enum.Font.GothamBold, 0.4, bg
 	bg.Parent = corpo
-
 	modelo.Parent = petsFolder
 	if not petCorpos[jogador.UserId] then petCorpos[jogador.UserId] = {} end
-	petCorpos[jogador.UserId][nome] = corpo
+	petCorpos[jogador.UserId][chave] = corpo
 end
 
-local function removerPetModelo(jogador: Player, nome: string)
+local function removerPetModelo(jogador: Player, chave: string)
 	local corpos = petCorpos[jogador.UserId]
 	if not corpos then return end
-	local corpo = corpos[nome]
-	if corpo then
-		corpo.Parent:Destroy()
-		corpos[nome] = nil
+	local corpo = corpos[chave]
+	if corpo then corpo.Parent:Destroy(); corpos[chave] = nil end
+end
+
+local function reconstruirPets(jogador: Player)
+	for chave, _ in pairs(petCorpos[jogador.UserId] or {}) do removerPetModelo(jogador, chave) end
+	for _, chave in ipairs(dadosJogador[jogador.UserId].PetsEquipados) do criarPetModelo(jogador, chave) end
+end
+
+-- Missões: acumula progresso conforme o tipo de ação do jogador.
+local function atualizarMissoes(jogador: Player, tipo: string, quantia: number)
+	local d = dadosJogador[jogador.UserId]
+	if not d then return end
+	for _, m in ipairs(d.Missoes) do
+		local info = Config.Missoes[m.Tipo]
+		if info and info.Tipo == tipo then m.Progresso += quantia end
 	end
 end
 
--- Extração validada: distância, cooldown, vida do cristal e capacidade.
-local function extrair(jogador: Player, cristal: Instance)
+-- Estilhaços magnéticos: pedras que saltam e voltam ao tronco do jogador.
+local function estilhacos(jogador: Player, pos: Vector3, combo: number)
+	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp then return end
+	for _ = 1, math.random(2, 4) do
+		local p = Instance.new("Part")
+		p.Shape, p.Size, p.Color, p.Material, p.CanCollide, p.Anchored = Enum.PartType.Ball, Vector3.new(0.45, 0.45, 0.45), Color3.fromRGB(180, 240, 255), Enum.Material.Neon, false, true
+		p.Position = pos + Vector3.new(math.random(-15, 15) / 10, math.random(5, 20) / 10, math.random(-15, 15) / 10)
+		p.Parent = workspace
+		local alvo = hrp.Position + Vector3.new(0, 1, 0)
+		local t = TweenService:Create(p, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = alvo })
+		t:Play()
+		t.Completed:Connect(function() p:Destroy() end)
+	end
+	local som = Instance.new("Sound")
+	som.PlaybackSpeed = 1 + combo * 0.12
+	som.Volume = 0.25
+	som.Parent = hrp
+	som:Play()
+	task.delay(1, function() som:Destroy() end)
+end
+
+-- Extração validada: distância, cooldown, combo, crítico e ponto fraco.
+local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, automatico: boolean?)
 	local d = dadosJogador[jogador.UserId]
 	if not d or not cristal:IsA("BasePart") then return end
 	if string.sub(cristal.Name, 1, 7) ~= "Cristal" then return end
 	local vida = cristal:GetAttribute("Vida") :: number?
 	if not vida or vida <= 0 then return end
-
 	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not hrp then return end
-	if (hrp.Position - cristal.Position).Magnitude > Config.AlcanceExtracao then return end
+	local alcance = d.Runas.Magnetica and Config.Runas.Magnetica.Alcance or Config.AlcanceExtracao
+	if (hrp.Position - cristal.Position).Magnitude > alcance then return end
 
 	local gear = Config.Gear[d.GearTier]
-	local agora = os.clock()
-	if agora - (cooldowns[jogador.UserId] or 0) < gear.Cooldown then return end
-	cooldowns[jogador.UserId] = agora
-
-	local zona = cristal:GetAttribute("Zona") :: number?
-	local mult = zona and Config.Zonas[zona] and Config.Zonas[zona].Multiplicador or 1
-	local quantidade = gear.Poder * mult
-	local livre = capacidade(d) - d.Fragmentos
-	if livre <= 0 then
-		notificar(jogador, "Aviso", "Mochila cheia! Venda na Forja.")
-		return
+	local atual = combos[jogador.UserId] or { 0, 0 }
+	if os.clock() - atual[2] <= Config.Combo.Janela then
+		atual[1] = math.min(atual[1] + 1, Config.Combo.Maximo)
+	else
+		atual[1] = 1
 	end
+	atual[2] = os.clock()
+	combos[jogador.UserId] = atual
+
+	local cooldown = gear.Cooldown * (1 - (atual[1] - 1) * Config.Combo.ReducaoPorCombo)
+	if d.Runas.Velocidade then cooldown *= (1 - Config.Runas.Velocidade.Bonus) end
+	if agoraCooldown(jogador, cooldown) then return end
+
+	local fase = (os.clock() % Config.Critico.PeriodoPontoFraco) / Config.Critico.PeriodoPontoFraco
+	local noAlvo = fase < 0.2 or fase > 0.8
+	local critico = (not automatico and noRitmo == true and noAlvo) or math.random() < Config.Critico.Chance
+
+	local zi = cristal:GetAttribute("Zona") :: number?
+	local mult = zi and Config.Zonas[zi] and Config.Zonas[zi].Multiplicador or 1
+	local quantidade = gear.Poder * mult * (critico and Config.Critico.Multiplicador or 1)
+	local livre = capacidade(d) - d.Fragmentos
+	if livre <= 0 then notificar(jogador, "Aviso", "Mochila cheia! Venda na Forja."); return end
 	quantidade = math.min(quantidade, livre)
 	d.Fragmentos += quantidade
 
 	cristal:SetAttribute("Vida", vida - 1)
 	if vida - 1 <= 0 then
-		cristal.Transparency = 1
-		cristal.CanCollide = false
+		cristal.Transparency, cristal.CanCollide = 1, false
 		task.delay(Config.CristalRegen, function()
 			cristal:SetAttribute("Vida", Config.CristalVida)
-			cristal.Transparency = 0.1
-			cristal.CanCollide = true
+			cristal.Transparency, cristal.CanCollide = 0.1, true
 		end)
 	end
 
 	adicionarXP(jogador, quantidade * Config.XpPorFragmento)
-	AetherFx:FireClient(jogador, "FloatText", "+" .. quantidade .. " Fragmentos")
+	atualizarMissoes(jogador, "Extrair", 1)
+	estilhacos(jogador, cristal.Position, atual[1])
+	AetherFx:FireClient(jogador, critico and "Critico" or "FloatText", {
+		Texto = (critico and "CRITICO +" or "+") .. quantidade .. (critico and "!" or " Fragmentos"),
+		Posicao = cristal.Position,
+		Combo = atual[1],
+	})
 	sincronizar(jogador)
 end
 
--- Vende toda a mochila aplicando multiplicadores de nível e pets.
+-- Debounce por jogador usando o cooldown já reduzido.
+function agoraCooldown(jogador: Player, cooldown: number): boolean
+	local agora = os.clock()
+	if agora - (cooldowns[jogador.UserId] or 0) < cooldown then return true end
+	cooldowns[jogador.UserId] = agora
+	return false
+end
+
 local function vender(jogador: Player)
 	local d = dadosJogador[jogador.UserId]
 	if not d then return end
 	local frag = d.Fragmentos
-	if frag <= 0 then
-		notificar(jogador, "Aviso", "Mochila vazia!")
-		return
-	end
-	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, d.PetsEquipados)
+	if frag <= 0 then notificar(jogador, "Aviso", "Mochila vazia!"); return end
+	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, d.PetsEquipados, d.Rebirths)
 	local ganho = math.floor(frag * multOuro)
 	d.Ouro += ganho
 	d.Fragmentos = 0
 	adicionarXP(jogador, math.floor(frag * multXp * Config.XpBonusForja))
-	AetherFx:FireClient(jogador, "FloatText", "+" .. ganho .. " Ouro!")
+	atualizarMissoes(jogador, "Vender", ganho)
+	AetherFx:FireClient(jogador, "FloatText", { Texto = "+" .. ganho .. " Ouro!", Posicao = workspace.AetherForge.Estacoes.Forja.Position })
 	notificar(jogador, "Aviso", "Vendido: +" .. ganho .. " ouro")
 	sincronizar(jogador)
 end
 
--- Evolui o extrator para o próximo tier.
 local function evoluirGear(jogador: Player)
 	local d = dadosJogador[jogador.UserId]
-	if not d or d.GearTier >= #Config.Gear then
-		notificar(jogador, "Aviso", "Gear no máximo!")
-		return
-	end
+	if not d or d.GearTier >= #Config.Gear then notificar(jogador, "Aviso", "Gear no maximo!"); return end
 	local custo = Config.Gear[d.GearTier + 1].Custo
-	if d.Ouro < custo then
-		notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro")
-		return
-	end
+	if d.Ouro < custo then notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro"); return end
 	d.Ouro -= custo
 	d.GearTier += 1
 	darFerramenta(jogador, d.GearTier)
 	AetherFx:FireClient(jogador, "Evolucao", Config.Gear[d.GearTier].Nome)
-	notificar(jogador, "Aviso", "Gear agora é " .. Config.Gear[d.GearTier].Nome)
+	notificar(jogador, "Aviso", "Gear agora e " .. Config.Gear[d.GearTier].Nome)
 	sincronizar(jogador)
 end
 
--- Compra e abre um ovo, sortando o pet no servidor.
 local function comprarOvo(jogador: Player, chave: string)
 	local d = dadosJogador[jogador.UserId]
 	local ovo = Config.Ovos[chave]
 	if not d or not ovo then return end
-	if d.Ouro < ovo.Preco then
-		notificar(jogador, "Aviso", "Faltam " .. (ovo.Preco - d.Ouro) .. " ouro")
-		return
-	end
+	if d.Ouro < ovo.Preco then notificar(jogador, "Aviso", "Faltam " .. (ovo.Preco - d.Ouro) .. " ouro"); return end
 	d.Ouro -= ovo.Preco
-	local pet = Economy.RolarPet(chave)
+	local pet = Economy.RolarPet(chave, d.Runas.Sorte == true)
 	if not pet then return end
-	d.InventarioPets[pet.Nome] = (d.InventarioPets[pet.Nome] or 0) + 1
+	local chavePet = Economy.ChavePet(pet.Nome)
+	d.InventarioPets[chavePet] = (d.InventarioPets[chavePet] or 0) + 1
+	atualizarMissoes(jogador, "Ovos", 1)
 	AetherFx:FireClient(jogador, "Eclosao", { Nome = pet.Nome, Raridade = pet.Raridade })
-	notificar(jogador, "Aviso", "Você ganhou: " .. pet.Nome .. " (" .. pet.Raridade .. ")")
+	notificar(jogador, "Aviso", "Ganhou: " .. pet.Nome .. " (" .. pet.Raridade .. ")")
 	sincronizar(jogador)
 end
 
--- Equipa, desequipa, seleciona melhores ou remove repetidos.
 local function acaoPet(jogador: Player, carga: any)
 	local d = dadosJogador[jogador.UserId]
 	if not d or type(carga) ~= "table" then return end
-	local acao = carga.Acao
-	if acao == "Equipar" and type(carga.Nome) == "string" then
-		local nome = carga.Nome
-		if (d.InventarioPets[nome] or 0) <= 0 then return end
+	if carga.Acao == "Equipar" and type(carga.Nome) == "string" then
+		local chave = carga.Nome
+		if (d.InventarioPets[chave] or 0) <= 0 then return end
 		for i, atual in ipairs(d.PetsEquipados) do
-			if atual == nome then
+			if atual == chave then
 				table.remove(d.PetsEquipados, i)
-				removerPetModelo(jogador, nome)
+				removerPetModelo(jogador, chave)
 				sincronizar(jogador)
 				return
 			end
 		end
-		if #d.PetsEquipados >= slots(d) then
-			notificar(jogador, "Aviso", "Slots de pet cheios!")
-			return
-		end
-		table.insert(d.PetsEquipados, nome)
-		criarPetModelo(jogador, nome)
-	elseif acao == "Melhores" then
+		if #d.PetsEquipados >= slots(d) then notificar(jogador, "Aviso", "Slots cheios!"); return end
+		table.insert(d.PetsEquipados, chave)
+		criarPetModelo(jogador, chave)
+	elseif carga.Acao == "Melhores" then
 		local lista = {}
-		for nome, quantidade in pairs(d.InventarioPets) do
-			if quantidade > 0 then
-				local pet = buscarPet(nome)
-				table.insert(lista, { Nome = nome, Forca = pet and pet.Ouro or 1 })
+		for chave, qtd in pairs(d.InventarioPets) do
+			if qtd > 0 then
+				local nome, estagio = Economy.SepararChave(chave)
+				local pet = Economy.Pet(nome)
+				table.insert(lista, { Chave = chave, Forca = (pet and pet.Ouro or 1) * Economy.MultiplicadorEstagio(estagio) })
 			end
 		end
 		table.sort(lista, function(a, b) return a.Forca > b.Forca end)
 		d.PetsEquipados = {}
 		for _, item in ipairs(lista) do
 			if #d.PetsEquipados >= slots(d) then break end
-			table.insert(d.PetsEquipados, item.Nome)
+			table.insert(d.PetsEquipados, item.Chave)
 		end
-		for nome, _ in pairs(petCorpos[jogador.UserId] or {}) do removerPetModelo(jogador, nome) end
-		for _, nome in ipairs(d.PetsEquipados) do criarPetModelo(jogador, nome) end
-	elseif acao == "Limpar" then
+		reconstruirPets(jogador)
+	elseif carga.Acao == "Limpar" or carga.Acao == "LimparComuns" then
 		local vistos: { [string]: boolean } = {}
-		for nome, quantidade in pairs(d.InventarioPets) do
-			if vistos[nome] then
-				d.InventarioPets[nome] = nil
+		for chave, qtd in pairs(d.InventarioPets) do
+			local nome = Economy.SepararChave(chave)
+			if carga.Acao == "LimparComuns" then
+				local pet = Economy.Pet(nome)
+				if pet and pet.Raridade == "Comum" and qtd > 1 then d.InventarioPets[chave] = 1 end
+			elseif vistos[chave] then
+				d.InventarioPets[chave] = nil
 			else
-				vistos[nome] = true
+				vistos[chave] = true
 			end
 		end
-		notificar(jogador, "Aviso", "Repetidos removidos")
+		notificar(jogador, "Aviso", "Inventario limpo")
 	end
 	sincronizar(jogador)
 end
 
--- Compra um upgrade com preço escalonado e aplica o efeito.
-local function comprarUpgrade(jogador: Player, chave: string)
+local function fundirPet(jogador: Player, chave: string)
 	local d = dadosJogador[jogador.UserId]
-	if not d or not Config.Upgrades[chave] then return end
-	local niveau = d.Upgrades[chave]
-	if not niveau then return end
-	local custo = Economy.CustoUpgrade(chave, niveau)
-	if d.Ouro < custo then
-		notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro")
+	if not d then return end
+	local qtd = d.InventarioPets[chave] or 0
+	if qtd < Config.Fusao.Necessario then notificar(jogador, "Aviso", "Precisa de 3 pets iguais"); return end
+	local nome, estagio = Economy.SepararChave(chave)
+	local proximo = Economy.ProximoEstagio(estagio)
+	if not proximo then notificar(jogador, "Aviso", "Pet ja e Etereo"); return end
+	d.InventarioPets[chave] -= Config.Fusao.Necessario
+	if d.InventarioPets[chave] <= 0 then d.InventarioPets[chave] = nil end
+	local novaChave = Economy.ChavePet(nome, proximo)
+	d.InventarioPets[novaChave] = (d.InventarioPets[novaChave] or 0) + 1
+	for i, equipado in ipairs(d.PetsEquipados) do
+		if equipado == chave then
+			d.PetsEquipados[i] = novaChave
+			removerPetModelo(jogador, chave)
+			criarPetModelo(jogador, novaChave)
+		end
+	end
+	AetherFx:FireClient(jogador, "Evolucao", nome .. " -> " .. proximo)
+	notificar(jogador, "Aviso", "Fusao concluida: " .. proximo)
+	sincronizar(jogador)
+end
+
+local function rebirth(jogador: Player)
+	local d = dadosJogador[jogador.UserId]
+	if not d then return end
+	local custo = Config.Rebirth.OuroBase * (d.Rebirths + 1)
+	if d.Nivel < Config.Rebirth.Nivel or d.Ouro < custo then
+		notificar(jogador, "Aviso", "Rebirth exige Nv." .. Config.Rebirth.Nivel .. " e " .. custo .. " ouro")
 		return
 	end
-	d.Ouro -= custo
-	d.Upgrades[chave] = niveau + 1
-	if chave == "Velocidade" and jogador.Character then
-		local humanoide = jogador.Character:FindFirstChildOfClass("Humanoid")
-		if humanoide then humanoide.WalkSpeed = 16 + d.Upgrades.Velocidade * 4 end
-	end
-	notificar(jogador, "Aviso", Config.Upgrades[chave].Nome .. " nivel " .. d.Upgrades[chave])
+	d.Ouro, d.Fragmentos, d.GearTier, d.Nivel, d.XP = 0, 0, 1, 1, 0
+	d.Rebirths += 1
+	d.Gemas += Config.Rebirth.Gemas
+	darFerramenta(jogador, 1)
+	if jogador.Character then atualizarPatente(jogador, jogador.Character) end
+	AetherFx:FireClient(jogador, "Evolucao", "REBIRTH " .. d.Rebirths)
+	notificar(jogador, "Aviso", "Rebirth " .. d.Rebirths .. ": +50% permanente!")
 	sincronizar(jogador)
 end
 
--- Comandos do cliente: nunca confie em valores enviados por ele.
-AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga)
-	if type(acao) ~= "string" or not dadosJogador[jogador.UserId] then return end
-	if acao == "Extrair" and typeof(carga) == "Instance" then
-		extrair(jogador, carga)
-	elseif acao == "Vender" then
-		vender(jogador)
-	elseif acao == "EvoluirGear" then
-		evoluirGear(jogador)
-	elseif acao == "ComprarOvo" and type(carga) == "string" then
-		comprarOvo(jogador, carga)
-	elseif acao == "Pet" then
-		acaoPet(jogador, carga)
-	elseif acao == "Upgrade" and type(carga) == "string" then
-		comprarUpgrade(jogador, carga)
+local function comprarRuna(jogador: Player, chave: string)
+	local d = dadosJogador[jogador.UserId]
+	local runa = Config.Runas[chave]
+	if not d or not runa or d.Runas[chave] then return end
+	if d.Gemas < runa.Preco then notificar(jogador, "Aviso", "Faltam gemas"); return end
+	d.Gemas -= runa.Preco
+	d.Runas[chave] = true
+	notificar(jogador, "Aviso", runa.Nome .. " ativada!")
+	sincronizar(jogador)
+end
+
+local function resgatarCodigo(jogador: Player, codigo: string)
+	local d = dadosJogador[jogador.UserId]
+	local info = Config.Codigos[codigo]
+	if not d or not info then notificar(jogador, "Aviso", "Codigo invalido"); return end
+	if d.CodigosResgatados[codigo] then notificar(jogador, "Aviso", "Codigo ja resgatado"); return end
+	d.CodigosResgatados[codigo] = true
+	d.Ouro += info.Ouro
+	d.Gemas += info.Gemas
+	notificar(jogador, "Aviso", "Codigo resgatado!")
+	sincronizar(jogador)
+end
+
+local function resgatarPresente(jogador: Player, indice: number)
+	local d = dadosJogador[jogador.UserId]
+	local info = Config.Presentes[indice]
+	if not d or not info then return end
+	if d.GiftsColetados[indice] then notificar(jogador, "Aviso", "Presente ja coletado"); return end
+	if os.time() - (sessaoInicio[jogador.UserId] or os.time()) < info.Tempo then
+		notificar(jogador, "Aviso", "Ainda nao desbloqueado")
+		return
 	end
+	d.GiftsColetados[indice] = true
+	d.Ouro += info.Ouro
+	d.Gemas += info.Gemas
+	notificar(jogador, "Aviso", "Presente " .. indice .. " coletado!")
+	sincronizar(jogador)
+end
+
+local function resgatarMissao(jogador: Player, indice: number)
+	local d = dadosJogador[jogador.UserId]
+	local m = d and d.Missoes[indice]
+	if not m then return end
+	local info = Config.Missoes[m.Tipo]
+	if not info or m.Progresso < info.Meta then notificar(jogador, "Aviso", "Missao incompleta"); return end
+	d.Ouro += info.Ouro
+	d.Gemas += info.Gemas
+	m.Tipo = math.random(1, #Config.Missoes)
+	m.Progresso = 0
+	notificar(jogador, "Aviso", "Missao concluida!")
+	sincronizar(jogador)
+end
+
+-- Meteoro colossal com HP compartilhado e recompensas.
+local function danificarMeteoro(jogador: Player, dano: number)
+	local m = meteorAtual
+	if not m then return end
+	local hp = m:GetAttribute("HP") :: number?
+	if not hp or hp <= 0 then return end
+	local d = dadosJogador[jogador.UserId]
+	local poder = d and Config.Gear[d.GearTier].Poder or 1
+	hp -= dano * poder * 25
+	m:SetAttribute("HP", math.max(0, hp))
+	contribuidores[jogador.UserId] = true
+	local texto = m:FindFirstChild("Etiqueta") and m.Etiqueta:FindFirstChild("Texto")
+	if texto and texto:IsA("TextLabel") then texto.Text = "METEORO ETÉREO  " .. math.ceil(math.max(0, hp)) .. " / " .. Config.Meteoro.Vida end
+	if hp <= 0 then
+		for userId, _ in pairs(contribuidores) do
+			local alvo = Players:GetPlayerByUserId(userId)
+			local dados = dadosJogador[userId]
+			if alvo and dados then
+				dados.Ouro += Config.Meteoro.Ouro
+				dados.Gemas += Config.Meteoro.Gemas
+				if math.random() < Config.Meteoro.ChancePet then
+					local chave = Economy.ChavePet(Config.PetExclusivo.Nome)
+					dados.InventarioPets[chave] = (dados.InventarioPets[chave] or 0) + 1
+					notificar(alvo, "Aviso", "Pet exclusivo: Fragmento Estelar!")
+				end
+				sincronizar(alvo)
+			end
+		end
+		contribuidores = {}
+		AetherNotify:FireAllClients("Anuncio", "O meteoro se desfez! Recompensas distribuidas.")
+		m:Destroy()
+		meteorAtual = nil
+	end
+end
+
+local function spawnMeteor()
+	if meteorAtual then return end
+	local m = Instance.new("Part")
+	m.Name = "MeteoroColossal"
+	m.Shape = Enum.PartType.Ball
+	m.Size = Vector3.new(14, 14, 14)
+	m.Position = Config.Meteoro.Posicao
+	m.Color = Color3.fromRGB(255, 180, 80)
+	m.Material = Enum.Material.Neon
+	m.Anchored = true
+	m:SetAttribute("HP", Config.Meteoro.Vida)
+	m.Parent = workspace
+	local luz = Instance.new("PointLight")
+	luz.Color, luz.Range, luz.Brightness, luz.Parent = Color3.fromRGB(255, 170, 70), 90, 8, m
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color, pe.Rate, pe.Lifetime, pe.Speed, pe.Size, pe.Parent = ColorSequence.new(Color3.fromRGB(255, 200, 80)), 60, NumberRange.new(1, 3), NumberRange.new(5, 12), NumberSequence.new(2), m
+	local bg = Instance.new("BillboardGui")
+	bg.Name, bg.Size, bg.StudsOffset, bg.AlwaysOnTop, bg.MaxDistance = "Etiqueta", UDim2.new(0, 360, 0, 70), Vector3.new(0, 12, 0), true, 400
+	local label = Instance.new("TextLabel")
+	label.Name, label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent = "Texto", UDim2.new(1, 0, 1, 0), 1, "METEORO ETÉREO  " .. Config.Meteoro.Vida .. " / " .. Config.Meteoro.Vida, Color3.new(1, 1, 1), true, Enum.Font.GothamBold, 0.5, bg
+	bg.Parent = m
+	local cd = Instance.new("ClickDetector")
+	cd.MaxActivationDistance = 40
+	cd.Parent = m
+	cd.MouseClick:Connect(function(jogador) danificarMeteoro(jogador, 1) end)
+	meteorAtual = m
+	AetherNotify:FireAllClients("Anuncio", "☄️ UM METEORO ETÉREO CAIU NA ZONA 1!")
+	task.delay(60, function()
+		if meteorAtual == m then
+			contribuidores = {}
+			m:Destroy()
+			meteorAtual = nil
+		end
+	end)
+end
+
+-- Comandos validados do cliente.
+AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
+	if type(acao) ~= "string" or not dadosJogador[jogador.UserId] then return end
+	if acao == "Extrair" and typeof(carga) == "Instance" then extrair(jogador, carga, extra == true)
+	elseif acao == "Vender" then vender(jogador)
+	elseif acao == "EvoluirGear" then evoluirGear(jogador)
+	elseif acao == "ComprarOvo" and type(carga) == "string" then comprarOvo(jogador, carga)
+	elseif acao == "Pet" then acaoPet(jogador, carga)
+	elseif acao == "Fusao" and type(carga) == "string" then fundirPet(jogador, carga)
+	elseif acao == "Rebirth" then rebirth(jogador)
+	elseif acao == "Runa" and type(carga) == "string" then comprarRuna(jogador, carga)
+	elseif acao == "Codigo" and type(carga) == "string" then resgatarCodigo(jogador, carga)
+	elseif acao == "Presente" and type(carga) == "number" then resgatarPresente(jogador, carga)
+	elseif acao == "Missao" and type(carga) == "number" then resgatarMissao(jogador, carga)
+	elseif acao == "Upgrade" and type(carga) == "string" then
+		local d = dadosJogador[jogador.UserId]
+		local nivel = d.Upgrades[carga]
+		if not nivel or not Config.Upgrades[carga] then return end
+		local custo = Economy.CustoUpgrade(carga, nivel)
+		if d.Ouro < custo then notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro"); return end
+		d.Ouro -= custo
+		d.Upgrades[carga] = nivel + 1
+		if carga == "Velocidade" and jogador.Character then
+			local h = jogador.Character:FindFirstChildOfClass("Humanoid")
+			if h then h.WalkSpeed = 16 + d.Upgrades.Velocidade * 4 end
+		end
+		sincronizar(jogador)
+	elseif acao == "DispararMeteoro" then spawnMeteor() end
 end)
 
--- Liga os prompts e cliques das estações e cristais.
-for _, cristal in ipairs(cristaisFolder:GetChildren()) do
-	if cristal:IsA("BasePart") then
-		local clique = cristal:FindFirstChildOfClass("ClickDetector")
-		local pp = cristal:FindFirstChildOfClass("ProximityPrompt")
-		if clique then clique.MouseClick:Connect(function(jogador) extrair(jogador, cristal) end) end
-		if pp then pp.Triggered:Connect(function(jogador) extrair(jogador, cristal) end) end
+-- Liga prompts e cliques das estações e cristais.
+for _, c in ipairs(cristaisFolder:GetChildren()) do
+	if c:IsA("BasePart") then
+		local cd = c:FindFirstChildOfClass("ClickDetector")
+		local pp = c:FindFirstChildOfClass("ProximityPrompt")
+		if cd then cd.MouseClick:Connect(function(j) extrair(j, c, false) end) end
+		if pp then pp.Triggered:Connect(function(j) extrair(j, c, false) end) end
 	end
 end
-if estacoes:FindFirstChild("Forja") then
-	local pp = estacoes.Forja:FindFirstChildOfClass("ProximityPrompt")
-	if pp then pp.Triggered:Connect(function(jogador) vender(jogador) end) end
-end
-if estacoes:FindFirstChild("BancadaGear") then
-	local pp = estacoes.BancadaGear:FindFirstChildOfClass("ProximityPrompt")
-	if pp then pp.Triggered:Connect(function(jogador) notificar(jogador, "AbrirBancada", true) end) end
-end
+local ppForja = estacoes.Forja and estacoes.Forja:FindFirstChildOfClass("ProximityPrompt")
+if ppForja then ppForja.Triggered:Connect(function(j) vender(j) end) end
+local ppBancada = estacoes.BancadaGear and estacoes.BancadaGear:FindFirstChildOfClass("ProximityPrompt")
+if ppBancada then ppBancada.Triggered:Connect(function(j) notificar(j, "AbrirBancada", true) end) end
+local ppFusao = estacoes.MaquinaFusao and estacoes.MaquinaFusao:FindFirstChildOfClass("ProximityPrompt")
+if ppFusao then ppFusao.Triggered:Connect(function(j) notificar(j, "AbrirFusao", true) end) end
+local ppAltar = estacoes.AltarRebirth and estacoes.AltarRebirth:FindFirstChildOfClass("ProximityPrompt")
+if ppAltar then ppAltar.Triggered:Connect(function(j) notificar(j, "AbrirRebirth", true) end) end
 for _, chave in ipairs({ "Pedra", "Cristalino", "Cosmico" }) do
-	local pedestal = estacoes:FindFirstChild("Ovo_" .. chave)
-	local pp = pedestal and pedestal:FindFirstChildOfClass("ProximityPrompt")
-	if pp then pp.Triggered:Connect(function(jogador) comprarOvo(jogador, chave) end) end
+	local ped = estacoes:FindFirstChild("Ovo_" .. chave)
+	local pp = ped and ped:FindFirstChildOfClass("ProximityPrompt")
+	if pp then pp.Triggered:Connect(function(j) comprarOvo(j, chave) end) end
 end
 
--- Portais: nível insuficiente devolve ao lobby; nível certo teleporta à zona.
+-- Portais com bloqueio por nível.
 for _, portal in ipairs(estacoes:GetChildren()) do
 	if string.sub(portal.Name, 1, 6) == "Portal" then
 		portal.Touched:Connect(function(outro)
 			local humanoide = outro.Parent and outro.Parent:FindFirstChildOfClass("Humanoid")
 			if not humanoide then return end
-			local jogador = Players:GetPlayerFromCharacter(humanoide.Parent)
-			local d = jogador and dadosJogador[jogador.UserId]
-			if not d or not jogador then return end
-			if os.clock() - (ultimoPortal[jogador.UserId] or 0) < 3 then return end
-			ultimoPortal[jogador.UserId] = os.clock()
-			local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local j = Players:GetPlayerFromCharacter(humanoide.Parent)
+			local d = j and dadosJogador[j.UserId]
+			if not d or not j then return end
+			if os.clock() - (ultimoPortal[j.UserId] or 0) < 3 then return end
+			ultimoPortal[j.UserId] = os.clock()
+			local hrp = j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not hrp then return end
 			local req = portal:GetAttribute("NivelRequerido") :: number?
 			if req and d.Nivel < req then
-				hrp.CFrame = CFrame.new(Config.Zonas[1].Centro + Vector3.new(0, 4, -30))
-				notificar(jogador, "Aviso", "Nivel " .. req .. " necessario!")
+				hrp.CFrame = CFrame.new(Config.Zonas[1].Centro + Vector3.new(0, 4, -28))
+				notificar(j, "Aviso", "Nivel " .. req .. " necessario!")
 			else
-				local indice = portal:GetAttribute("Zona") :: number?
-				local zona = indice and Config.Zonas[indice]
-				if zona then
-					hrp.CFrame = CFrame.new(zona.Centro + Vector3.new(0, 4, 0))
-					notificar(jogador, "Aviso", "Bem-vindo a " .. zona.Nome .. "!")
+				local zi = portal:GetAttribute("Zona") :: number?
+				local z = zi and Config.Zonas[zi]
+				if z then
+					hrp.CFrame = CFrame.new(z.Centro + Vector3.new(0, 4, 0))
+					notificar(j, "Aviso", "Bem-vindo a " .. z.Nome .. "!")
 				end
 			end
 		end)
 	end
 end
 
--- Pets seguem o jogador em formação de arco com suavização.
-RunService.Heartbeat:Connect(function()
+-- Animação contínua: pets em arco, núcleo de fusão e meteoro girando.
+local anguloMundo = 0
+RunService.Heartbeat:Connect(function(dt)
+	anguloMundo += dt
+	local nucleo = estacoes:FindFirstChild("NucleoFusao")
+	if nucleo then nucleo.Rotation = Vector3.new(0, anguloMundo * 60, 0) end
+	if meteorAtual then meteorAtual.Rotation = Vector3.new(anguloMundo * 20, anguloMundo * 35, 0) end
 	for userId, corpos in pairs(petCorpos) do
-		local jogador = Players:GetPlayerByUserId(userId)
-		local hrp = jogador and jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local j = Players:GetPlayerByUserId(userId)
+		local hrp = j and j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if hrp then
 			local total = 0
 			for _, _ in pairs(corpos) do total += 1 end
 			local i = 0
-			local tempo = os.clock()
 			for _, corpo in pairs(corpos) do
 				i += 1
 				local x = (i - 1) * 2.6 - (total - 1) * 1.3
-				local alvo = hrp.CFrame * CFrame.new(x, 3 + math.sin(tempo * 2 + i) * 0.4, -4)
-				corpo.CFrame = corpo.CFrame:Lerp(alvo, 0.12)
+				corpo.CFrame = corpo.CFrame:Lerp(hrp.CFrame * CFrame.new(x, 3 + math.sin(anguloMundo * 2 + i) * 0.4, -4), 0.12)
 			end
 		end
+	end
+end)
+
+-- Runa Magnetica: extrai automaticamente o cristal mais próximo.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for userId, d in pairs(dadosJogador) do
+			if d.Runas.Magnetica then
+				local j = Players:GetPlayerByUserId(userId)
+				local hrp = j and j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if hrp then
+					local melhor, menor = nil, Config.Runas.Magnetica.Alcance
+					for _, c in ipairs(cristaisFolder:GetChildren()) do
+						if c:IsA("BasePart") and (c:GetAttribute("Vida") or 0) > 0 then
+							local dist = (hrp.Position - c.Position).Magnitude
+							if dist < menor then melhor, menor = c, dist end
+						end
+					end
+					if melhor then extrair(j, melhor, false, true) end
+				end
+			end
+		end
+	end
+end)
+
+-- Meteoro periódico.
+task.spawn(function()
+	while true do
+		task.wait(Config.Meteoro.Intervalo)
+		spawnMeteor()
 	end
 end)
 
@@ -511,66 +686,50 @@ Players.PlayerAdded:Connect(function(jogador)
 	local d = DataManager.carregar(jogador.UserId)
 	dadosJogador[jogador.UserId] = d
 	petCorpos[jogador.UserId] = {}
+	sessaoInicio[jogador.UserId] = os.time()
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	stats.Parent = jogador
-	for _, nome in ipairs({ "Ouro", "Fragmentos", "Nivel" }) do
+	for _, nome in ipairs({ "Ouro", "Fragmentos", "Nivel", "Gemas" }) do
 		local v = Instance.new("IntValue")
 		v.Name = nome
-		v.Value = if nome == "Ouro" then d.Ouro elseif nome == "Fragmentos" then d.Fragmentos else d.Nivel
+		v.Value = if nome == "Ouro" then d.Ouro elseif nome == "Fragmentos" then d.Fragmentos elseif nome == "Gemas" then d.Gemas else d.Nivel
 		v.Parent = stats
 	end
 
 	jogador.CharacterAdded:Connect(function(personagem)
 		local hrp = personagem:WaitForChild("HumanoidRootPart") :: BasePart
 		local bg = Instance.new("BillboardGui")
-		bg.Name = "Patente"
-		bg.Size = UDim2.new(0, 280, 0, 50)
-		bg.StudsOffset = Vector3.new(0, 2.6, 0)
-		bg.AlwaysOnTop = true
+		bg.Name, bg.Size, bg.StudsOffset, bg.AlwaysOnTop = "Patente", UDim2.new(0, 280, 0, 50), Vector3.new(0, 2.6, 0), true
 		local label = Instance.new("TextLabel")
-		label.Name = "Texto"
-		label.Size = UDim2.new(1, 0, 1, 0)
-		label.BackgroundTransparency = 1
-		label.TextScaled = true
-		label.Font = Enum.Font.GothamBold
-		label.TextColor3 = Color3.fromRGB(255, 220, 120)
-		label.TextStrokeTransparency = 0.4
-		label.Parent = bg
+		label.Name, label.Size, label.BackgroundTransparency, label.TextScaled, label.Font, label.TextColor3, label.TextStrokeTransparency, label.Parent = "Texto", UDim2.new(1, 0, 1, 0), 1, true, Enum.Font.GothamBold, Color3.fromRGB(255, 220, 120), 0.4, bg
 		bg.Parent = hrp
 		atualizarPatente(jogador, personagem)
-
 		local humanoide = personagem:WaitForChild("Humanoid") :: Humanoid
 		humanoide.WalkSpeed = 16 + d.Upgrades.Velocidade * 4
 		darFerramenta(jogador, d.GearTier)
-		for _, nome in ipairs(d.PetsEquipados) do
-			criarPetModelo(jogador, nome)
-		end
+		reconstruirPets(jogador)
 	end)
-
 	sincronizar(jogador)
 end)
 
 Players.PlayerRemoving:Connect(function(jogador)
 	local d = dadosJogador[jogador.UserId]
 	if d then DataManager.salvar(jogador.UserId, d) end
-	for nome, _ in pairs(petCorpos[jogador.UserId] or {}) do removerPetModelo(jogador, nome) end
+	for chave, _ in pairs(petCorpos[jogador.UserId] or {}) do removerPetModelo(jogador, chave) end
 	dadosJogador[jogador.UserId] = nil
 	petCorpos[jogador.UserId] = nil
+	combos[jogador.UserId] = nil
+	contribuidores[jogador.UserId] = nil
 end)
 
--- Autosave e salvamento final.
 task.spawn(function()
 	while true do
 		task.wait(60)
-		for userId, dados in pairs(dadosJogador) do
-			DataManager.salvar(userId, dados)
-		end
+		for userId, dados in pairs(dadosJogador) do DataManager.salvar(userId, dados) end
 	end
 end)
 game:BindToClose(function()
-	for userId, dados in pairs(dadosJogador) do
-		DataManager.salvar(userId, dados)
-	end
+	for userId, dados in pairs(dadosJogador) do DataManager.salvar(userId, dados) end
 end)

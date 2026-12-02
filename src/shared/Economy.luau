@@ -4,75 +4,93 @@ local Config = require(script.Parent.GameConfig)
 
 local Economy = {}
 
--- Curva progressiva de XP para o próximo nível.
 function Economy.XpNecessario(nivel: number): number
 	return math.floor(Config.XpBase * nivel ^ Config.ExpoenteXp)
 end
 
--- Patente correspondente ao nível.
 function Economy.Patente(nivel: number): string
 	local atual = Config.Patentes[1].Nome
 	for _, p in ipairs(Config.Patentes) do
-		if nivel >= p.Nivel then
-			atual = p.Nome
-		end
+		if nivel >= p.Nivel then atual = p.Nome end
 	end
 	return atual
 end
 
--- Encontra a definição de um pet pelo nome em qualquer ovo.
-local function defPet(nome: string)
+-- Encontra um pet pelo nome em qualquer ovo ou na lista exclusiva.
+function Economy.Pet(nome: string)
 	for _, ovo in pairs(Config.Ovos) do
 		for _, pet in ipairs(ovo.Pets) do
-			if pet.Nome == nome then
-				return pet
-			end
+			if pet.Nome == nome then return pet end
 		end
+	end
+	if Config.PetExclusivo.Nome == nome then return Config.PetExclusivo end
+	return nil
+end
+
+-- Chave do inventário: "Nome|Estagio" para suportar fusão.
+function Economy.ChavePet(nome: string, estagio: string?): string
+	return nome .. "|" .. (estagio or "Normal")
+end
+
+function Economy.SepararChave(chave: string): (string, string)
+	local nome, estagio = string.match(chave, "^(.+)|(.+)$")
+	if not nome then return chave, "Normal" end
+	return nome, estagio
+end
+
+function Economy.MultiplicadorEstagio(estagio: string): number
+	return Config.Fusao.Multiplicadores[estagio] or 1
+end
+
+-- Próximo estágio da fusão, ou nil quando já é Etéreo.
+function Economy.ProximoEstagio(estagio: string): string?
+	for i, nome in ipairs(Config.Fusao.Estagios) do
+		if nome == estagio then return Config.Fusao.Estagios[i + 1] end
 	end
 	return nil
 end
 
--- Multiplicadores de Ouro e XP a partir do nível e dos pets equipados.
-function Economy.Multiplicadores(nivel: number, pets: { string }): (number, number)
-	local ouro = 1 + (nivel - 1) * Config.BonusOuroPorNivel
-	local xp = 1
-	for _, nome in ipairs(pets) do
-		local pet = defPet(nome)
+-- Multiplicadores finais: nível, rebirths e pets equipados com estágio.
+function Economy.Multiplicadores(nivel: number, pets: { string }, rebirths: number?): (number, number)
+	rebirths = rebirths or 0
+	local ouro = 1 + (nivel - 1) * Config.BonusOuroPorNivel + rebirths * Config.Rebirth.BonusPorRebirth
+	local xp = 1 + rebirths * Config.Rebirth.BonusPorRebirth
+	for _, chave in ipairs(pets) do
+		local nome, estagio = Economy.SepararChave(chave)
+		local pet = Economy.Pet(nome)
 		if pet then
-			ouro *= pet.Ouro
-			xp *= pet.XP
+			local m = Economy.MultiplicadorEstagio(estagio)
+			ouro *= pet.Ouro * m
+			xp *= pet.XP * m
 		end
 	end
 	return ouro, xp
 end
 
--- Sorteia um pet do ovo pela chance declarada no catálogo.
-function Economy.RolarPet(chaveOvo: string)
+-- Roleta de pets; a Runa da Sorte dobra pesos de raridade alta.
+function Economy.RolarPet(chaveOvo: string, sorteAtiva: boolean?)
 	local ovo = Config.Ovos[chaveOvo]
-	if not ovo then
-		return nil
-	end
+	if not ovo then return nil end
+	local pesos = {}
 	local total = 0
-	for _, pet in ipairs(ovo.Pets) do
-		total += pet.Chance
+	for i, pet in ipairs(ovo.Pets) do
+		local peso = pet.Chance
+		if sorteAtiva and pet.Raridade ~= "Comum" then peso *= 2 end
+		pesos[i] = peso
+		total += peso
 	end
 	local sorteio = Random.new():NextNumber(0, total)
 	local acumulado = 0
-	for _, pet in ipairs(ovo.Pets) do
-		acumulado += pet.Chance
-		if sorteio <= acumulado then
-			return pet
-		end
+	for i, peso in ipairs(pesos) do
+		acumulado += peso
+		if sorteio <= acumulado then return ovo.Pets[i] end
 	end
 	return ovo.Pets[#ovo.Pets]
 end
 
--- Preço escalonado de um upgrade conforme o nível atual dele.
 function Economy.CustoUpgrade(chave: string, nivelAtual: number): number
 	local info = Config.Upgrades[chave]
-	if not info then
-		return math.huge
-	end
+	if not info then return math.huge end
 	return math.floor(info.Preco * (nivelAtual + 1) ^ 1.35)
 end
 

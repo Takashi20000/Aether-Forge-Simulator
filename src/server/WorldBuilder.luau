@@ -39,7 +39,6 @@ local function etiqueta(pai: Instance, texto: string, cor: Color3, altura: numbe
 	return bg
 end
 
--- Luz pontual simples para dar destaque aos pontos de interesse.
 local function luz(pai: Instance, cor: Color3, alcance: number, intensidade: number)
 	local l = Instance.new("PointLight")
 	l.Color = cor
@@ -48,7 +47,6 @@ local function luz(pai: Instance, cor: Color3, alcance: number, intensidade: num
 	l.Parent = pai
 end
 
--- Prompt de interação com a tecla E.
 local function prompt(pai: Instance, texto: string, alcance: number)
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = texto
@@ -59,16 +57,12 @@ local function prompt(pai: Instance, texto: string, alcance: number)
 end
 
 function Builder.build(): Folder
-	-- Recomeça do zero para nunca duplicar o cenário.
 	local antigo = workspace:FindFirstChild("AetherForge")
-	if antigo then
-		antigo:Destroy()
-	end
+	if antigo then antigo:Destroy() end
 
 	local root = Instance.new("Folder")
 	root.Name = "AetherForge"
 	root.Parent = workspace
-
 	local cristais = Instance.new("Folder")
 	cristais.Name = "Cristais"
 	cristais.Parent = root
@@ -76,12 +70,11 @@ function Builder.build(): Folder
 	estacoes.Name = "Estacoes"
 	estacoes.Parent = root
 
-	-- Plataformas das três zonas e seus enfeites.
+	-- Plataformas, colunas e cristais das três zonas.
 	for i, zona in ipairs(Config.Zonas) do
 		local chao = parte(root, "Chao_Z" .. i, zona.Centro, Vector3.new(150, 2, 150), zona.Cor, Enum.Material.SmoothPlastic)
 		etiqueta(chao, "ZONA " .. i .. " - " .. zona.Nome .. " (Nv." .. zona.Nivel .. ")", Color3.new(1, 1, 1), 8)
 
-		-- Colunas decorativas nas bordas da plataforma.
 		for j = 1, 4 do
 			local angulo = (j - 1) * math.pi / 2
 			local offset = Vector3.new(math.cos(angulo) * 60, 8, math.sin(angulo) * 60)
@@ -89,7 +82,6 @@ function Builder.build(): Folder
 			luz(coluna, zona.Cor, 30, 2)
 		end
 
-		-- Cristais espalhados em anel ao redor do centro da zona.
 		for j = 1, zona.Cristais do
 			local angulo = (j - 1) * (math.pi * 2 / zona.Cristais)
 			local raio = 18 + (j % 3) * 10
@@ -107,7 +99,6 @@ function Builder.build(): Folder
 			luz(cristal, cor, 14, 3)
 		end
 
-		-- Partículas flutuantes só no Núcleo Abissal.
 		if i == 3 then
 			local emissor = Instance.new("ParticleEmitter")
 			emissor.Rate = 20
@@ -119,8 +110,9 @@ function Builder.build(): Folder
 		end
 	end
 
-	-- Lobby: forja, bancada de gear e três pedestais de ovos.
 	local lobby = Config.Zonas[1].Centro
+
+	-- Forja, bancada e pedestais de ovos.
 	local forja = parte(estacoes, "Forja", lobby + Vector3.new(-30, 2, 14), Vector3.new(14, 1, 14), Color3.fromRGB(255, 190, 60), Enum.Material.Neon)
 	etiqueta(forja, "FORJA - VENDER FRAGMENTOS", Color3.fromRGB(255, 220, 120), 5)
 	prompt(forja, "Vender Fragmentos", 10)
@@ -131,11 +123,7 @@ function Builder.build(): Folder
 	prompt(bancada, "Abrir Bancada", 10)
 	luz(bancada, Color3.fromRGB(90, 200, 255), 30, 4)
 
-	local posicoesOvos = {
-		lobby + Vector3.new(-34, 2, -12),
-		lobby + Vector3.new(0, 2, -12),
-		lobby + Vector3.new(34, 2, -12),
-	}
+	local posicoesOvos = { lobby + Vector3.new(-34, 2, -12), lobby + Vector3.new(0, 2, -12), lobby + Vector3.new(34, 2, -12) }
 	local chaves = { "Pedra", "Cristalino", "Cosmico" }
 	for i, chave in ipairs(chaves) do
 		local ovo = Config.Ovos[chave]
@@ -149,7 +137,25 @@ function Builder.build(): Folder
 		luz(pedestal, ovo.Cor, 25, 3)
 	end
 
-	-- Portais entre as zonas com o nível necessário no rótulo.
+	-- Máquina de fusão: cristal giratório e abertura da aba de fusão.
+	local fusao = parte(estacoes, "MaquinaFusao", lobby + Vector3.new(0, 2, 34), Vector3.new(12, 2, 12), Color3.fromRGB(255, 215, 90), Enum.Material.Neon)
+	local nucleo = parte(estacoes, "NucleoFusao", lobby + Vector3.new(0, 7, 34), Vector3.new(3, 5, 3), Color3.fromRGB(255, 240, 160), Enum.Material.Neon, 0.2)
+	nucleo:SetAttribute("Girar", true)
+	etiqueta(fusao, "MAQUINA DE FUSAO - 3 IGUAIS", Color3.fromRGB(255, 235, 150), 7)
+	prompt(fusao, "Abrir Fusao", 10)
+	luz(nucleo, Color3.fromRGB(255, 220, 100), 30, 4)
+
+	-- Altar de rebirth com anel luminoso.
+	local altar = parte(estacoes, "AltarRebirth", lobby + Vector3.new(0, 2, -36), Vector3.new(16, 1, 16), Color3.fromRGB(180, 100, 255), Enum.Material.Neon)
+	for j = 1, 8 do
+		local angulo = (j - 1) * math.pi / 4
+		parte(estacoes, "AnelRebirth_" .. j, altar.Position + Vector3.new(math.cos(angulo) * 7, 2, math.sin(angulo) * 7), Vector3.new(1.5, 3, 1.5), Color3.fromRGB(200, 150, 255), Enum.Material.Neon)
+	end
+	etiqueta(altar, "ALTAR DE REBIRTH - Nv.8 + 25.000 Ouro", Color3.new(1, 1, 1), 7)
+	prompt(altar, "Rebirth", 10)
+	luz(altar, Color3.fromRGB(180, 100, 255), 35, 4)
+
+	-- Portais entre zonas.
 	for i, info in ipairs(Config.Portais) do
 		local portal = parte(estacoes, "Portal_" .. i, info.Posicao, Vector3.new(22, 14, 2), Color3.fromRGB(180, 90, 255), Enum.Material.Neon, 0.55)
 		portal:SetAttribute("NivelRequerido", info.Nivel)
@@ -158,10 +164,9 @@ function Builder.build(): Folder
 		luz(portal, Color3.fromRGB(180, 90, 255), 35, 4)
 	end
 
-	-- Spawn no lobby.
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "SpawnAether"
-	spawn.Position = lobby + Vector3.new(0, 2, -30)
+	spawn.Position = lobby + Vector3.new(0, 2, -28)
 	spawn.Size = Vector3.new(8, 1, 8)
 	spawn.Anchored = true
 	spawn.Neutral = true

@@ -69,3 +69,87 @@ pelo `UserId`. O jogo continua jogável; `salvar()` retorna `false` sem interrom
 - Sistema de Troca/Auction House e Missões diárias.
 - Rebalanceamento da curva de XP e dos preços após playtest com mais jogadores.
 - Testes automatizados de `Economy` com `rbx-unit-test`.
+
+## Bateria funcional em Play via MCP — 02/12/2026
+
+Execução em modo **Play**, com hooks temporários (`DebugOuro` e `DebugNivel`) injetados apenas no Studio para
+conceder recursos de teste. Os hooks foram removidos ao final. **Nenhuma falha encontrada nesta rodada**,
+portanto não houve correções de código.
+
+### Relatório exato impresso no Output
+
+```
+[TESTE OK] 1_EXTRACAO Fragmentos 0->1 XP 0->2
+[TESTE OK] 2_FORJA Ouro 0->1 Fragmentos 1->0
+[TESTE OK] 3_GEAR Atual: Extrator Enferrujado (Tier 1) -> Atual: Broca de Quartzo (Tier 2) cor 0.54902, 0.470588, 0.392157 -> 0.313726, 0.901961, 1 tamanho 1, 1.7999999523162842, 1 -> 1, 2.0999999046325684, 1
+[TESTE OK] 4_OVO_PET pet=Cristalito modelo3d=true dist=4.1 mult 1->1.5
+[TESTE OK] 5_PORTAL bloqueio Nv1 Z=-31 liberado Nv3 Z=179
+[TESTE OK] 6_UI BtPets=true/true/1 BtGear=true/true/1 BtLoja=true/true/1
+```
+
+### Detalhes por teste
+
+1. **Extração:** personagem teleportado até `Cristal_Z1_1`; `AetherEvent("Extrair")`; Fragmentos 0→1 e XP 0→2.
+2. **Forja:** personagem teleportado até a Forja; `AetherEvent("Vender")`; Ouro 0→1 e Fragmentos 1→0.
+3. **Gear:** Ouro de teste concedido no servidor; `AetherEvent("EvoluirGear")`; rótulo passou de Tier 1 para
+   Tier 2, cor do `Handle` de marrom `(0.55, 0.47, 0.39)` para ciano `(0.31, 0.90, 1)` e altura de 1.8 para 2.1.
+4. **Ovo e Pet:** `ComprarOvo("Pedra")` sorteou Cristalito; após equipar, o modelo `Pet_Cristalito`
+   apareceu em `Workspace.AetherForge.Pets` a 4.1 studs do personagem e o multiplicador de Ouro subiu de 1 para 1.5.
+5. **Portal:** no Nível 1 o personagem foi devolvido ao lobby (Z = -31); com Nível 3 foi teleportado para o
+   Vale Esmeralda (Z = 179). Aguardado o cooldown de 3 s entre as duas tentativas.
+6. **UI:** `BtPets`, `BtGear` e `BtLoja` com `Visible=true`, `Active=true`, `ZIndex=1` e retângulos absolutos
+   sem interseção entre si.
+
+### Observações
+
+O Output também registrou o aviso esperado do DataStore local (place não publicado) e avisos de um asset
+externo — nenhum erro originado dos nossos scripts. Studio encerrado de volta em modo Edit.
+
+## Expansão 2.0 — Game Feel, Fusão, Rebirth, Runas, Meteoro e Retenção (02/12/2026)
+
+### Arquitetura adicional
+
+- `GameConfig.luau` ganhou tabelas de crítico/combo, fusão, rebirth, runas, meteoro, missões, presentes e códigos.
+- `Economy.luau` passou a interpretar chaves `Nome|Estagio`, aplicar multiplicadores de estágio e de Rebirth,
+  rolar pets com a Runa da Sorte e calcular o próximo estágio da fusão.
+- `DataManager.luau` usa `AetherForge_v2` e persiste `Gemas`, `Rebirths`, `Runas`, `CodigosResgatados`,
+  `Missoes` e `GiftsColetados`, migrando chaves antigas de pets para `|Normal`.
+- `WorldBuilder.luau` criou a Máquina de Fusão (núcleo giratório) e o Altar de Rebirth (anel Neon).
+- `GameServer.luau` concentra toda a validação: crítico/ponto fraco, combo, estilhaços magnéticos,
+  fusão, rebirth, runas, meteoro compartilhado, missões, presentes e códigos.
+- `Hud.luau`/`Effects.luau` adicionaram Gemas, combo, anúncios, seis abas, fusão na lista de Pets,
+  pop-ups 3D com `BillboardGui`, tremor de câmera e swing da Tool com `TweenService`.
+
+### Novas mecânicas
+
+1. **Game feel:** ponto fraco pulsante no cristal (fase compartilhada servidor/cliente), 20% de crítico
+   base ou 100% no ritmo, 3x Fragmentos, combo até 10x reduzindo o cooldown em 5% por golpe,
+   2–4 estilhaços com `CanCollide=false` atraídos ao tronco e números flutuantes em 3D.
+2. **Fusão:** 3 pets idênticos → Dourado (2x) → Etéreo (4x), com cor, partículas e modelo 3D atualizados.
+   Botão "Auto-Excluir Comuns" na aba de Pets.
+3. **Rebirth e Runas:** Nv.8 + 25.000 Ouro (escala por rebirth), reseta progresso, mantém pets/slots/gemas,
+   +50% permanente por rebirth e +10 Gemas. Runa Magnética (5), Sorte (10) e Velocidade (8).
+4. **Meteoro:** a cada 180 s com HP compartilhado; recompensa Ouro, Gemas e 15% de chance do pet
+   exclusivo *Fragmento Estelar* para todos que causaram dano.
+5. **Retenção:** 3 missões dinâmicas com resgate, 6 presentes por tempo online e 3 códigos únicos
+   (`FORJA2026`, `GEMAS5`, `LANCAMENTO`) persistidos para não repetir.
+
+### Testes via MCP — relatório exato
+
+Rodada consolidada em modo Play, uma sessão, hooks temporários removidos ao final:
+
+```
+[TESTE OK] 1_CRITICO_COMBO_ESTILHACOS ganho=6 estilhacos=3 combo=COMBO x2
+[TESTE OK] 2_FUSAO_DOURADA mult 1.2->2.4 dourado=true
+[TESTE OK] 3_REBIRTH_RUNA ouro=0 nivel=1 Rebirth 1 gemas 30->25
+[TESTE OK] 4_METEORO spawn=true hp=METEORO ETÉREO 3000 / 3000 destruido=true ouro 0->500 gemas 25->27
+[TESTE OK] 5_CODIGO_PRESENTE codigo 500->1000 repetido=1000 presente=1100
+```
+
+### Correções durante a auditoria
+
+- Hook de teste chamava `danificarMeteoro` enquanto a função injetada se chamava `danoMeteoro`;
+  corrigido no Studio (o arquivo `GameServer.luau` já usava o nome consistente).
+- Duas medições iniciais do teste 1 geraram `[TESTE FALHOU]` por esperar cooldown de 0,6 s e comparar
+  `Size.X == 0.45` com float exato; a lógica do jogo estava correta e a medição foi ajustada.
+- Playtest final sem hooks: Output com apenas o aviso esperado do DataStore local e avisos de asset externo.

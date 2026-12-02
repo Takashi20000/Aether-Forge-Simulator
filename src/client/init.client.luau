@@ -1,10 +1,12 @@
 --!strict
--- Ponto de entrada do cliente: liga eventos, HUD e efeitos visuais.
+-- Ponto de entrada do cliente: liga eventos, HUD e efeitos do jogo.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Hud = require(script.Parent.Hud)
 local Effects = require(script.Parent.Effects)
 
+local jogador = Players.LocalPlayer
 local AetherEvent = ReplicatedStorage:WaitForChild("AetherEvent") :: RemoteEvent
 local AetherNotify = ReplicatedStorage:WaitForChild("AetherNotify") :: RemoteEvent
 local AetherFx = ReplicatedStorage:WaitForChild("AetherFx") :: RemoteEvent
@@ -12,26 +14,47 @@ local AetherFx = ReplicatedStorage:WaitForChild("AetherFx") :: RemoteEvent
 Effects.iniciar()
 Hud.criar(AetherEvent)
 
--- Estado, avisos e abertura de janelas vindos do servidor.
+-- Estado, avisos, anúncios e abertura de janelas vindos do servidor.
 AetherNotify.OnClientEvent:Connect(function(acao, carga)
 	if acao == "Estado" then
 		Hud.atualizar(carga)
 	elseif acao == "Aviso" then
-		Hud.mensagem(carga)
+		Hud.aviso(carga)
+	elseif acao == "Anuncio" then
+		Hud.anunciar(carga)
 	elseif acao == "Nivel" then
-		Hud.mensagem("Nível " .. carga.Nivel .. " - " .. carga.Patente)
+		Hud.aviso("Nível " .. carga.Nivel .. " - " .. carga.Patente)
 	elseif acao == "AbrirBancada" then
 		Hud.alternar("Gear")
+	elseif acao == "AbrirFusao" then
+		Hud.alternar("Pets")
+	elseif acao == "AbrirRebirth" then
+		Hud.alternar("Loja")
 	end
 end)
 
--- Feedback visual: números, eclosão e evolução.
+-- Feedback visual: números, crítico, swing da ferramenta e eclosão.
 AetherFx.OnClientEvent:Connect(function(acao, carga)
 	if acao == "FloatText" then
 		Effects.flutuante(carga)
+		Effects.swing()
+	elseif acao == "Critico" then
+		Effects.critico(carga)
+		Effects.swing()
 	elseif acao == "Eclosao" then
 		Effects.eclosao(carga)
 	elseif acao == "Evolucao" then
 		Effects.evolucao(carga)
+	elseif acao == "Popup3D" then
+		Effects.popup3d(carga)
 	end
+end)
+
+-- Balanço também ao ativar a Tool na mão.
+jogador.CharacterAdded:Connect(function(personagem)
+	personagem.ChildAdded:Connect(function(filho)
+		if filho:IsA("Tool") and filho.Name == "Extrator Etéreo" then
+			filho.Activated:Connect(function() Effects.swing() end)
+		end
+	end)
 end)
