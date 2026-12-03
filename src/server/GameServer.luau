@@ -1182,4 +1182,99 @@ game:BindToClose(function()
 	end
 end)
 
+-- API de teste: só existe no Studio e nunca é criada em produção.
+if RunService:IsStudio() then
+	local Setores: { [string]: (DataManager.Dados, any) -> () } = {
+		Ouro = function(d, v)
+			d.Ouro = tonumber(v) or d.Ouro
+		end,
+		Nivel = function(d, v)
+			d.Nivel = tonumber(v) or d.Nivel
+		end,
+		XP = function(d, v)
+			d.XP = tonumber(v) or d.XP
+		end,
+		Gemas = function(d, v)
+			d.Gemas = tonumber(v) or d.Gemas
+		end,
+		Fragmentos = function(d, v)
+			d.Fragmentos = tonumber(v) or d.Fragmentos
+		end,
+		Rebirths = function(d, v)
+			d.Rebirths = tonumber(v) or d.Rebirths
+		end,
+		GearTier = function(d, v)
+			d.GearTier = tonumber(v) or d.GearTier
+		end,
+		Upgrades = function(d, v)
+			-- Payload de teste: lê apenas os três campos conhecidos.
+			if type(v) ~= "table" then
+				return
+			end
+			local t = v :: { [any]: any }
+			if type(t.Mochila) == "number" then
+				d.Upgrades.Mochila = t.Mochila
+			end
+			if type(t.Velocidade) == "number" then
+				d.Upgrades.Velocidade = t.Velocidade
+			end
+			if type(t.SlotPet) == "number" then
+				d.Upgrades.SlotPet = t.SlotPet
+			end
+		end,
+		InventarioPets = function(d, v)
+			if type(v) ~= "table" then
+				return
+			end
+			-- Reconstrói o inventário validando chave e quantidade.
+			local t = v :: { [any]: any }
+			local novo: { [string]: number } = {}
+			for chave, valor in pairs(t) do
+				if type(chave) == "string" and type(valor) == "number" then
+					novo[chave] = valor
+				end
+			end
+			d.InventarioPets = novo
+		end,
+	}
+
+	local teste = Instance.new("RemoteFunction")
+	teste.Name = "AetherTeste"
+	teste.Parent = ReplicatedStorage
+	teste.OnServerInvoke = function(jogador: Player, acao: string, carga: any)
+		local d = dadosJogador[jogador.UserId]
+		if not d then
+			return nil
+		end
+		if acao == "seed" and type(carga) == "table" then
+			for chave, valor in pairs(carga) do
+				local setor = Setores[chave]
+				if setor then
+					setor(d, valor)
+				end
+			end
+			if jogador.Character then
+				atualizarPatente(jogador, jogador.Character)
+			end
+			sincronizar(jogador)
+			return true
+		elseif acao == "estado" then
+			local humanoide = jogador.Character and jogador.Character:FindFirstChildOfClass("Humanoid")
+			return {
+				Ouro = d.Ouro,
+				Nivel = d.Nivel,
+				XP = d.XP,
+				Gemas = d.Gemas,
+				Fragmentos = d.Fragmentos,
+				Rebirths = d.Rebirths,
+				GearTier = d.GearTier,
+				Upgrades = d.Upgrades,
+				InventarioPets = d.InventarioPets,
+				WalkSpeed = if humanoide then humanoide.WalkSpeed else 0,
+			}
+		end
+		return nil
+	end
+end
+
 return true

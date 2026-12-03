@@ -62,6 +62,17 @@ Efeito nunca altera estado de jogo.
 | `Comprar` | `string` (chave do passe) | passe existe, `GamePassId > 0` |
 | `VenderAgora` | — | possui `MestreForja` |
 
+## 6. `AetherTeste` - somente Studio (QA)
+
+`RemoteFunction` criada apenas quando `RunService:IsStudio()`. Em produção ela nao existe: nao ha vetor de cheat publicado.
+
+| `acao` | `carga` | Efeito |
+|---|---|---|
+| `seed` | tabela com `Ouro`, `Nivel`, `XP`, `Gemas`, `Fragmentos`, `Rebirths`, `GearTier`, `Upgrades`, `InventarioPets` | aplica apenas chaves conhecidas no estado vivo do chamador e sincroniza |
+| `estado` | - | devolve `Ouro`, `Nivel`, `Upgrades`, `InventarioPets`, `WalkSpeed`... |
+
+Motivo: `execute_luau` do MCP roda em VM isolada, entao `require(DataManager)` nao altera o servidor vivo. Sem esta API, T4B/T6/T7 nao sao determinísticos.
+
 ## Rate limit
 
 Toda ação tem cooldown por jogador. Extração usa `Gear.Cooldown`; portais usam 3 s; compras usam debounce por ação. Nunca confie em `os.clock()` do cliente.

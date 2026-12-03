@@ -140,10 +140,13 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cantoBarra.CornerRadius = UDim.new(1, 0)
 	cantoBarra.Parent = barraXp
 	rotulo(topo, "XpTexto", "XP 0 / 100", UDim2.new(0, 14, 0, 56), nil, 12)
-	rotulo(topo, "Combo", "", UDim2.new(0, 390, 0, 8), Color3.fromRGB(255, 160, 80), 18)
+	-- Combo limitado à direita para não vazar da barra e invadir a PlayerList.
+	local combo = rotulo(topo, "Combo", "", UDim2.new(0, 390, 0, 8), Color3.fromRGB(255, 160, 80), 18)
+	combo.Size = UDim2.new(0, 170, 0, 26)
+	combo.TextXAlignment = Enum.TextXAlignment.Right
 
-	-- Painel lateral: recursos com ícones.
-	local lateral = painel("Lateral", UDim2.new(0, 250, 0, 176), UDim2.new(1, -262, 0, 12))
+	-- Painel lateral: começa abaixo da PlayerList nativa (topo direito).
+	local lateral = painel("Lateral", UDim2.new(0, 250, 0, 176), UDim2.new(1, -262, 0, 172))
 	linhaRecurso(lateral, "Ouro", "Ouro  0", 8, UiTheme.Dourado, UiIcons.ouro)
 	linhaRecurso(lateral, "Gemas", "Gemas  0", 38, UiTheme.Ciano, UiIcons.gemas)
 	linhaRecurso(lateral, "Mochila", "Mochila  0 / 100", 68, Color3.fromRGB(200, 170, 255), UiIcons.fragmentos)

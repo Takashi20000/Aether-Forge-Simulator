@@ -20,6 +20,26 @@ Todo teste imprime no Output `[TESTE OK] <id> <nome>` ou `[TESTE FALHOU] <id> <n
 | T13 | Persistência | sair e voltar (com API Services) | dados restaurados |
 | T14 | Dupe | duas compras no mesmo instante | apenas uma aplicada |
 
+## Como rodar os testes com estado determinístico
+
+`execute_luau` roda em uma VM isolada: `require(DataManager)` ali instancia uma segunda cópia e **não** altera o servidor vivo. Por isso o servidor expõe, **somente no Studio**, a `RemoteFunction` `ReplicatedStorage.AetherTeste`:
+
+```lua
+local teste = game:GetService("ReplicatedStorage"):WaitForChild("AetherTeste")
+teste:InvokeServer("seed", { Ouro = 25000, Nivel = 8, Upgrades = { Mochila = 0, Velocidade = 0 },
+    InventarioPets = { ["Golem de Rocha|Normal"] = 3 } })
+local estado = teste:InvokeServer("estado")   -- Ouro, Nivel, Upgrades, InventarioPets, WalkSpeed...
+```
+
+Em produção o remote não é criado (`RunService:IsStudio()`). Testes que exigem seed: T4B, T6, T7.
+
+## Critério de HUD (auditoria matemática)
+
+Com `vp = workspace.CurrentCamera.ViewportSize`, reprova quem, visível e com área > 0, invadir:
+
+1. **PlayerList**: `x + w > vp.X - 220` **e** `y < 160`, ignorando `TextLabel` com `BackgroundTransparency == 1` (não há fundo para cobrir) e janelas modais (`janela(...)` nasce `Visible = false`).
+2. **Hotbar**: faixa central inferior — `|x + w/2 - vp.X/2| < 340` **e** `y + h > vp.Y - 90`. O hotbar do Roblox é central; painéis no canto inferior direito não colidem com ele.
+
 ## Gates automáticos
 
 ```powershell
