@@ -236,3 +236,22 @@ Bootstrap e Fases A–D ainda não commitados; Fase F (testes 1, 2, 4B, 6, 7 e `
 - Fase F ainda não executada com a árvore estável.
 - Commitar esta entrega.
 
+
+## Entrega 4 — Fase F aprovada (03/12/2026)
+
+### Resultado no Play (place 109182943303424, viewport 1600x793)
+- `[TESTE OK]` T1 extração por clique; T2 extração por `ProximityPrompt` (0 -> 3 fragmentos); T4B upgrades (Mochila 1, Velocidade 1, WalkSpeed 20); T6 fusão (3 Normal -> 1 Dourado); T7 rebirth (nível 8 + 25k -> Rebirths 1, reset correto).
+- `[HUD OK]` — 0 colisões com PlayerList/Hotbar. Screenshot em `.opencode/screenshots/latest.png`.
+- Nenhum erro de módulo; avisos esperados: `StudioAccessToApisNotAllowed`, `ContentId` e plugin Assistant.
+
+### Bugs corrigidos
+- `Lateral` cobria a PlayerList nativa (y 12 -> 172) e `Combo` esticava 544 px para fora da barra (agora 170 px, alinhado à direita).
+- T2 falhava por bug do harness de teste, não do jogo: o script procurava o prompt na BasePart e a condição de exclusão do `CristalReal` estava invertida.
+
+### Infraestrutura
+- `ReplicatedStorage.AetherTeste` (RemoteFunction só no Studio): `seed` e `estado` para testes determinísticos, já que `execute_luau` roda em VM isolada.
+- Regra de HUD atualizada em `AGENTS.md` e na matriz: Hotbar é a faixa central; TextLabel transparente e janelas modais não contam.
+- `tools/ci/verify.ps1` e CI exigem 0 erros de tipo.
+
+### Pendências
+- Overbright do spawn/cristais; `BarraTopo` fixa de 560 px colide em telas < 1200 px; `Botoes` sob o botão de pular no mobile.
