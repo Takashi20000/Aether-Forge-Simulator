@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Hud = require(script.Hud)
 local Effects = require(script.Effects)
+local PromptController = require(script.ui.CustomPromptController)
 
 local jogador = Players.LocalPlayer
 local AetherEvent = ReplicatedStorage:WaitForChild("AetherEvent") :: RemoteEvent
@@ -17,6 +18,7 @@ Monetizacao.OnClientEvent:Connect(function(dados)
 end)
 
 Effects.iniciar()
+PromptController.iniciar()
 Hud.criar(AetherEvent)
 
 -- Estado, avisos, anúncios e abertura de janelas vindos do servidor.

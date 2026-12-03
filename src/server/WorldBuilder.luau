@@ -418,9 +418,10 @@ function Builder.build(): Folder
 			cristal:SetAttribute("MaxVida", Config.CristalVida)
 			cristal:SetAttribute("Zona", i)
 			local clique = Instance.new("ClickDetector")
-			clique.MaxActivationDistance = Config.AlcanceExtracao
+			-- Extrator Etéreo alcança 24 studs.
+			clique.MaxActivationDistance = Config.Extrator.Raio
 			clique.Parent = cristal
-			prompt(cristal, "Extrair Fragmentos", Config.AlcanceExtracao)
+			prompt(cristal, "Extrair Fragmentos", Config.Extrator.Raio)
 			cluster.Parent = cristais
 		end
 
@@ -739,9 +740,9 @@ function Builder.build(): Folder
 	real:SetAttribute("MaxVida", Config.CristalVida)
 	real:SetAttribute("Zona", 1)
 	local cliqueReal = Instance.new("ClickDetector")
-	cliqueReal.MaxActivationDistance = Config.AlcanceExtracao
+	cliqueReal.MaxActivationDistance = Config.Extrator.Raio
 	cliqueReal.Parent = real
-	prompt(real, "Extrair Cristal Real", Config.AlcanceExtracao)
+	prompt(real, "Extrair Cristal Real", Config.Extrator.Raio)
 	luz(real, Color3.fromRGB(255, 220, 100), 16, 1.4)
 	local bau = parte(
 		estacoes,

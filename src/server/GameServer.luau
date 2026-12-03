@@ -40,6 +40,7 @@ local combos: { [number]: { [number]: number } } = {}
 local sessaoInicio: { [number]: number } = {}
 local contribuidores: { [number]: boolean } = {}
 local meteorAtual: Part? = nil
+local buffMeteoro: { [number]: number } = {}
 
 local function notificar(jogador: Player, acao: string, carga: any)
 	AetherNotify:FireClient(jogador, acao, carga)
@@ -393,6 +394,21 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	if Monetization.raioIma(jogador) > alcance then
 		alcance = Monetization.raioIma(jogador)
 	end
+	-- Extrator Etéreo na mão: alcance 24, +50% fragmentos e +15% de crítico.
+	local segurandoExtrator = false
+	if jogador.Character then
+		for _, item in ipairs(jogador.Character:GetChildren()) do
+			if item:IsA("Tool") and item.Name == "Extrator Etéreo" then
+				segurandoExtrator = true
+				break
+			end
+		end
+	end
+	if segurandoExtrator then
+		alcance = math.max(alcance, Config.Extrator.Raio)
+	end
+	local bonusFrag = if segurandoExtrator then Config.Extrator.BonusFragmentos else 0
+	local bonusCrit = if segurandoExtrator then Config.Extrator.BonusCritico else 0
 	if string.sub(cristal.Name, 1, 11) == "CristalReal" and not Monetization.possui(jogador, "ImperadorVIP") then
 		return
 	end
@@ -421,16 +437,26 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	local fase = (os.clock() % Config.Critico.PeriodoPontoFraco) / Config.Critico.PeriodoPontoFraco
 	local noAlvo = fase < 0.2 or fase > 0.8
 	local critico = (not automatico and noRitmo == true and noAlvo)
-		or math.random() < (Config.Critico.Chance + Monetization.criticoBonus(jogador))
+		or math.random() < (Config.Critico.Chance + Monetization.criticoBonus(jogador) + bonusCrit)
 
 	local zi = cristal:GetAttribute("Zona") :: number?
 	local mult = zi and Config.Zonas[zi] and Config.Zonas[zi].Multiplicador or 1
 	if string.sub(cristal.Name, 1, 11) == "CristalReal" then
 		mult = 3
 	end
-	local poder = gear.Poder * Monetization.poderMult(jogador)
+	-- Buff do meteoro: x2 por 60 s.
+	local buffMult = 1
+	local expiraBuff = buffMeteoro[jogador.UserId]
+	if expiraBuff and os.clock() < expiraBuff then
+		buffMult = Config.Meteoro.BuffMultiplicador
+	end
+	local poder = gear.Poder * Monetization.poderMult(jogador) * buffMult
 	local quantidade = math.floor(
-		poder * mult * (critico and Config.Critico.Multiplicador or 1) * Monetization.bonusFragmentos(jogador)
+		poder
+			* mult
+			* (critico and Config.Critico.Multiplicador or 1)
+			* Monetization.bonusFragmentos(jogador)
+			* (1 + bonusFrag)
 	)
 	local livre = capacidade(jogador, d) - d.Fragmentos
 	if livre <= 0 then
@@ -765,13 +791,29 @@ local function danificarMeteoro(jogador: Player, dano: number)
 			local alvo = Players:GetPlayerByUserId(userId)
 			local dados = dadosJogador[userId]
 			if alvo and dados then
-				dados.Ouro += Config.Meteoro.Ouro
+				local poderGear = Config.Gear[dados.GearTier].Poder
+				local ganho = math.floor(Config.Meteoro.BonusFragmentos * poderGear * 5)
+				local livre = capacidade(alvo, dados) - dados.Fragmentos
+				local recebido = math.max(0, math.min(ganho, livre))
+				dados.Fragmentos += recebido
 				dados.Gemas += Config.Meteoro.Gemas
+				buffMeteoro[userId] = os.clock() + Config.Meteoro.BuffDuracao
 				if math.random() < Config.Meteoro.ChancePet then
 					local chave = Economy.ChavePet(Config.PetExclusivo.Nome)
 					dados.InventarioPets[chave] = (dados.InventarioPets[chave] or 0) + 1
 					notificar(alvo, "Aviso", "Pet exclusivo: Fragmento Estelar!")
 				end
+				notificar(
+					alvo,
+					"Aviso",
+					"+"
+						.. recebido
+						.. " fragmentos e x"
+						.. Config.Meteoro.BuffMultiplicador
+						.. " por "
+						.. Config.Meteoro.BuffDuracao
+						.. "s"
+				)
 				sincronizar(alvo)
 			end
 		end
@@ -786,30 +828,56 @@ local function spawnMeteor()
 	if meteorAtual then
 		return
 	end
+	-- Círculo de alerta no chão, 3 s antes da queda.
+	local centro = Vector3.new(math.random(-70, 70), 0, math.random(-70, 70))
+	local raio = Config.Meteoro.RaioQueda
+	local alerta = Instance.new("Part")
+	alerta.Name = "AlertaMeteoro"
+	alerta.Shape = Enum.PartType.Cylinder
+	alerta.Size = Vector3.new(0.4, raio * 2, raio * 2)
+	alerta.CFrame = CFrame.new(centro.X, 1.3, centro.Z) * CFrame.Angles(0, 0, math.rad(90))
+	alerta.Color = Color3.fromRGB(255, 70, 70)
+	alerta.Material = Enum.Material.Neon
+	alerta.Transparency = 0.35
+	alerta.Anchored = true
+	alerta.CanCollide = false
+	alerta.CanTouch = false
+	alerta.CanQuery = false
+	alerta.Parent = workspace
+	AetherNotify:FireAllClients("Anuncio", "☄️ METEORO A CAMINHO! Saia do círculo vermelho.")
+	task.delay(Config.Meteoro.Alerta, function()
+		if alerta.Parent then
+			alerta:Destroy()
+		end
+	end)
+
+	-- Rocha minerável: 6–8 studs, cai do alto e assenta no chão.
+	local tam = math.random(Config.Meteoro.TamanhoMin, Config.Meteoro.TamanhoMax)
 	local m = Instance.new("Part")
 	m.Name = "MeteoroColossal"
 	m.Shape = Enum.PartType.Ball
-	m.Size = Vector3.new(14, 14, 14)
-	m.Position = Config.Meteoro.Posicao
+	m.Size = Vector3.new(tam, tam, tam)
+	m.Position = Vector3.new(centro.X, 60, centro.Z)
 	m.Color = Color3.fromRGB(255, 180, 80)
 	m.Material = Enum.Material.Neon
 	m.Anchored = true
+	m.CanCollide = false
 	m:SetAttribute("HP", Config.Meteoro.Vida)
 	m.Parent = workspace
+	meteorAtual = m
 	local luz = Instance.new("PointLight")
-	luz.Color, luz.Range, luz.Brightness, luz.Parent = Color3.fromRGB(255, 170, 70), 90, 8, m
+	luz.Color, luz.Range, luz.Brightness, luz.Parent = Color3.fromRGB(255, 170, 70), 70, 6, m
 	local pe = Instance.new("ParticleEmitter")
 	pe.Color, pe.Rate, pe.Lifetime, pe.Speed, pe.Size, pe.Parent =
 		ColorSequence.new(Color3.fromRGB(255, 200, 80)),
-		60,
+		45,
 		NumberRange.new(1, 3),
 		NumberRange.new(5, 12),
-		NumberSequence.new(2),
+		NumberSequence.new(1.4),
 		m
 	local bg = Instance.new("BillboardGui")
-	-- Size em studs; offset acima da esfera de 14 studs do meteoro.
 	bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
-		"Etiqueta", UDim2.fromScale(12, 2.4), Vector3.new(0, 10, 0), false, 0.2, 38
+		"Etiqueta", UDim2.fromScale(12, 2.4), Vector3.new(0, tam / 2 + 3, 0), false, 0.2, 38
 	local label = Instance.new("TextLabel")
 	label.Name, label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent =
 		"Texto",
@@ -822,15 +890,38 @@ local function spawnMeteor()
 		0.4,
 		bg
 	bg.Parent = m
-	local cd = Instance.new("ClickDetector")
-	cd.MaxActivationDistance = 40
-	cd.Parent = m
-	cd.MouseClick:Connect(function(jogador)
-		danificarMeteoro(jogador, 1)
+
+	local queda = TweenService:Create(
+		m,
+		TweenInfo.new(0.7, Enum.EasingStyle.Quart, Enum.EasingDirection.In),
+		{ Position = Vector3.new(centro.X, tam / 2 + 1, centro.Z) }
+	)
+	task.delay(Config.Meteoro.Alerta, function()
+		if meteorAtual ~= m then
+			return
+		end
+		queda:Play()
+		queda.Completed:Wait()
+		if meteorAtual ~= m then
+			return
+		end
+		m.CanCollide = true
+		local cd = Instance.new("ClickDetector")
+		cd.MaxActivationDistance = 40
+		cd.Parent = m
+		cd.MouseClick:Connect(function(jogador)
+			danificarMeteoro(jogador, 1)
+		end)
+		local pp = Instance.new("ProximityPrompt")
+		pp.ActionText = "Minerar Meteoro"
+		pp.ObjectText = "Meteoro Etéreo"
+		pp.MaxActivationDistance = 14
+		pp.Parent = m
+		pp.Triggered:Connect(function(jogador)
+			danificarMeteoro(jogador, 1)
+		end)
 	end)
-	meteorAtual = m
-	AetherNotify:FireAllClients("Anuncio", "☄️ UM METEORO ETÉREO CAIU NA ZONA 1!")
-	task.delay(60, function()
+	task.delay(Config.Meteoro.Alerta + 60, function()
 		if meteorAtual == m then
 			contribuidores = {}
 			m:Destroy()

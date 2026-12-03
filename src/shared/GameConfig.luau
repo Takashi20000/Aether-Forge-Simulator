@@ -180,11 +180,26 @@ local Config = {
 	-- Evento dinâmico.
 	Meteoro = {
 		Intervalo = 180,
+		Alerta = 3,
+		RaioQueda = 9,
+		TamanhoMin = 6,
+		TamanhoMax = 8,
 		Vida = 3000,
 		Posicao = Vector3.new(0, 45, 30),
 		Ouro = 500,
+		BonusFragmentos = 5,
 		Gemas = 2,
+		BuffMultiplicador = 2,
+		BuffDuracao = 60,
 		ChancePet = 0.15,
+	},
+
+	-- Ferramenta de extração (Extrator Etéreo).
+	Extrator = {
+		Raio = 24,
+		Cooldown = 0.6,
+		BonusFragmentos = 0.5,
+		BonusCritico = 0.15,
 	},
 
 	-- Missões, presentes e códigos.

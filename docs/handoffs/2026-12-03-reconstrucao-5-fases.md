@@ -106,9 +106,21 @@ para o humanóide (raio ~2), sem expor o vazio.
 - Ovos: `Pedra` em `lobby + (16,1,20)`; `Cristalino`/`Cosmico` em `Centro + (0,1,-16)` — pequenos, ficam claros do anel (cristais em raio 18+).
 - Portais recebem `OuroRequerido` e `RebirthRequerido` a partir de `Config.Portais[i].Ouro/Rebirth`, e o rótulo passa a listar nível + ouro + rebirth.
 
-## Fases 3–5 `[PENDENTE]`
+## Fases 3–5
 
-3. `Extrator Etéreo` funcional, meteoro que cai no chão, prompts `[E]` customizados.
+### Fase 3 `[OK]` (código + gates; visual no Portão 3)
+
+- **Extrator Etéreo:** segurar a Tool dá **alcance 24**, **+50%** fragmentos (`Config.Extrator.BonusFragmentos`) e
+  **+15%** de crítico (`BonusCritico`). Os cristais — inclusive `CristalReal` (VIP) — agora têm ClickDetector e prompt
+  em `Config.Extrator.Raio = 24`. Cooldown é o base do gear (0,6 s no tier 1) reduzido pelo combo: desvio consciente
+  do "0,6 s fixo".
+- **Meteoro:** `AlertaMeteoro` (cilindro vermelho no chão) por 3 s → tween de queda → rocha de **6–8 studs** com
+  `ClickDetector` + `ProximityPrompt`. Ao quebrar: fragmentos `BonusFragmentos*Poder*5` (clamp na mochila), gemas,
+  chance de pet e **buff x2 por 60 s** (`buffMeteoro`, aplicado em `extrair`). Timeout de 60 s pós-queda.
+- **Prompt custom (`07`):** `src/client/ui/CustomPromptController.luau` aplica `Style=Custom` e `RequiresLineOfSight=false`;
+  balão `[E]` a `StudsOffsetWorldSpace=(0,3,0)`; reduz a distância a 12 **só** fora de cristais (cristais mantêm 24).
+  Desvio: **não** alteramos `CanCollide` de peças — o prompt é GUI sem colisão e mexer nisso quebraria as estações ao andar.
+- Gates: selene 0/0, stylua ok, luau-lsp 0/0, rojo build ok.
 
 ### Fase 3 — recon medido
 
