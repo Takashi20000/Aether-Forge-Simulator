@@ -1,8 +1,13 @@
 --!strict
 -- Interface dark-mode do Aether Forge: HUD, janelas, fusão, runas e progressão.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UiTheme = require(script.Parent.UiTheme)
+local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
+local monetCmd = ReplicatedStorage:WaitForChild("MonetizationCmd")
 
 local Hud = {}
+local passesOwned: { [string]: boolean } = {}
 local jogador = Players.LocalPlayer
 local evento: RemoteEvent
 local gui: ScreenGui
@@ -95,13 +100,17 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Botões de acesso rápido em duas linhas.
 	local botoes = Instance.new("Frame")
-	botoes.Name, botoes.Size, botoes.Position, botoes.BackgroundTransparency, botoes.Parent = "Botoes", UDim2.new(0, 330, 0, 96), UDim2.new(0.5, -165, 1, -106), 1, gui
+	botoes.Name, botoes.Size, botoes.Position, botoes.BackgroundTransparency, botoes.Parent = "Botoes", UDim2.new(0, 330, 0, 190), UDim2.new(0.5, -165, 1, -200), 1, gui
 	botao(botoes, "BtPets", "Pets", UDim2.new(0, 0, 0, 0), function() Hud.alternar("Pets") end, UDim2.new(0, 100, 0, 40))
 	botao(botoes, "BtGear", "Gear", UDim2.new(0, 115, 0, 0), function() Hud.alternar("Gear") end, UDim2.new(0, 100, 0, 40))
 	botao(botoes, "BtLoja", "Loja", UDim2.new(0, 230, 0, 0), function() Hud.alternar("Loja") end, UDim2.new(0, 100, 0, 40))
 	botao(botoes, "BtMissoes", "Missoes", UDim2.new(0, 0, 0, 50), function() Hud.alternar("Missoes") end, UDim2.new(0, 100, 0, 40))
 	botao(botoes, "BtPresentes", "Presentes", UDim2.new(0, 115, 0, 50), function() Hud.alternar("Presentes") end, UDim2.new(0, 100, 0, 40))
 	botao(botoes, "BtCodigos", "Codigos", UDim2.new(0, 230, 0, 50), function() Hud.alternar("Codigos") end, UDim2.new(0, 100, 0, 40))
+	botao(botoes, "BtRobux", "Loja Robux", UDim2.new(0, 0, 0, 100), function() Hud.alternar("Robux") end, UDim2.new(0, 330, 0, 36))
+	botao(botoes, "BtVenderAgora", "Vender Agora", UDim2.new(0, 0, 0, 142), function()
+		if passesOwned.MestreForja then monetCmd:FireServer("VenderAgora") else Hud.aviso("Requer Mestre Forja - 10 R$") end
+	end, UDim2.new(0, 330, 0, 36))
 
 	-- Pets: lista, ações e aba de fusão.
 	local pets = janela("JanelaPets", UDim2.new(0, 12, 0.18, 0), 430)
@@ -151,11 +160,41 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local caixa = Instance.new("TextBox")
 	caixa.Name, caixa.Size, caixa.Position, caixa.BackgroundColor3, caixa.Text, caixa.TextColor3, caixa.TextSize, caixa.Font, caixa.Parent = "Campo", UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 8), Color3.fromRGB(40, 48, 64), "", Color3.new(1, 1, 1), 16, Enum.Font.Gotham, codigos
 	botao(codigos, "BtCodigo", "Resgatar Codigo", UDim2.new(0, 8, 0, 58), function() if caixa.Text ~= "" then evento:FireServer("Codigo", caixa.Text) end end)
+
+	-- Loja Robux: grade dos 11 passes.
+	local robux = janela("JanelaRobux", UDim2.new(0.5, -240, 0.15, 0), 420)
+	for i, pass in ipairs(MonetizationConfig.GamePasses) do
+		local col = (i - 1) % 2
+		local lin = math.floor((i - 1) / 2)
+		local cartao = botao(robux, "Pass_" .. pass.Chave, pass.Nome .. " - " .. pass.Preco .. " R$", UDim2.new(0, 8 + col * 172, 0, 8 + lin * 70), function()
+			if pass.GamePassId > 0 then monetCmd:FireServer("Comprar", pass.Chave) else Hud.aviso("Passe " .. pass.Nome .. " ainda sem ID - em breve") end
+		end, UDim2.new(0, 164, 0, 62))
+		if pass.Destaque then cartao.BackgroundColor3 = UiTheme.Dourado end
+		if pass.Badge then cartao.Text = pass.Nome .. " ★ " .. pass.Preco .. " R$" end
+	end
+end
+
+-- Recebe o estado de monetização do servidor.
+function Hud.monetizacao(d: { [string]: any })
+	passesOwned = {}
+	for _, chave in ipairs(d.Passes or {}) do passesOwned[chave] = true end
+	local botaoVenda = gui:FindFirstChild("Botoes"):FindFirstChild("BtVenderAgora")
+	if botaoVenda then botaoVenda.Text = passesOwned.MestreForja and "Vender Agora" or "🔒 Vender 10 R$" end
+	local janelaRobux = gui:FindFirstChild("JanelaRobux")
+	if janelaRobux then
+		for _, pass in ipairs(MonetizationConfig.GamePasses) do
+			local cartao = janelaRobux:FindFirstChild("Pass_" .. pass.Chave)
+			if cartao and passesOwned[pass.Chave] then
+				cartao.Text = "ADQUIRIDO ✔ " .. pass.Nome
+				cartao.BackgroundColor3 = UiTheme.Verde
+			end
+		end
+	end
 end
 
 function Hud.alternar(nome: string)
 	janelaAtual = if janelaAtual == nome then "" else nome
-	for _, n in ipairs({ "JanelaPets", "JanelaGear", "JanelaLoja", "JanelaMissoes", "JanelaPresentes", "JanelaCodigos" }) do
+	for _, n in ipairs({ "JanelaPets", "JanelaGear", "JanelaLoja", "JanelaMissoes", "JanelaPresentes", "JanelaCodigos", "JanelaRobux" }) do
 		local alvo = gui:FindFirstChild(n)
 		if alvo and alvo:IsA("Frame") then alvo.Visible = n == "Janela" .. janelaAtual end
 	end

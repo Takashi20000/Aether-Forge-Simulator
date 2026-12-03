@@ -86,6 +86,12 @@ function Effects.critico(carga: any)
 	end
 end
 
+-- Rótulo auxiliar das janelas de eclosão.
+local function rotuloLocal(pai: Instance, texto: string, pos: UDim2, cor: Color3, tamanho: number)
+	local l = Instance.new("TextLabel")
+	l.Size, l.Position, l.BackgroundTransparency, l.Text, l.TextColor3, l.TextSize, l.Font, l.Parent = UDim2.new(1, -20, 0, 34), pos, 1, texto, cor, tamanho, Enum.Font.GothamBold, pai
+end
+
 -- Eclosão do ovo com nome e raridade do pet.
 function Effects.eclosao(d: { [string]: any })
 	local painel = Instance.new("Frame")
@@ -99,11 +105,6 @@ function Effects.eclosao(d: { [string]: any })
 		t:Play()
 		t.Completed:Connect(function() painel:Destroy() end)
 	end)
-end
-
-function rotuloLocal(pai: Instance, texto: string, pos: UDim2, cor: Color3, tamanho: number)
-	local l = Instance.new("TextLabel")
-	l.Size, l.Position, l.BackgroundTransparency, l.Text, l.TextColor3, l.TextSize, l.Font, l.Parent = UDim2.new(1, -20, 0, 34), pos, 1, texto, cor, tamanho, Enum.Font.GothamBold, pai
 end
 
 -- Aviso de evolução de gear, fusão ou rebirth.

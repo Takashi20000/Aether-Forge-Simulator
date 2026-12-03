@@ -25,3 +25,22 @@ Nunca salve scripts soltos na raiz do projeto: isso quebra a sincronização com
 - Após alterações, revise com `git status` e `git diff` e faça commits pequenos e descritivos.
 - Use os comandos personalizados em `.opencode/commands/`: `criar`, `salvar` e `py-ferramenta`.
 - Scripts auxiliares em Python ficam em `tools/`; gere `requirements.txt` quando usar bibliotecas externas.
+
+## 5. Protocolo de Continuidade Multi-Agente (OBRIGATÓRIO)
+
+**Ao INICIAR qualquer sessão ou tarefa:** leia `PROJECT_STATE.md` (além deste `AGENTS.md`) e execute `git status` e `git log -n 3 --oneline` antes de editar qualquer arquivo. Assim você sabe exatamente o que foi feito por último e qual é a próxima prioridade.
+
+**Ao FINALIZAR qualquer tarefa (antes de responder ao usuário):**
+1. Atualize `PROJECT_STATE.md`, movendo itens concluídos da Seção 4 para a Seção 2, registrando o nome do agente, o resumo exato das alterações e os novos próximos passos.
+2. Atualize o `DEVLOG.md` se houve mudança funcional ou visual relevante.
+3. Rode `powershell -ExecutionPolicy Bypass -File tools/verificar_handoff.ps1`.
+4. Execute `git add .`, `git commit` com mensagem semântica clara e `git push` se houver `origin`. Deixe a working tree limpa para o próximo agente.
+
+ Pontes para outros agentes: `CLAUDE.md`, `GEMINI.md`, `.agent/rules/continuidade.md`, `.github/copilot-instructions.md` e `.cursorrules` apontam todas para este arquivo e para `PROJECT_STATE.md`.
+
+## 6. Protocolo de Auditoria Visual, Layout & 3D (OBRIGATÓRIO)
+
+- **Idempotência de mapa:** sempre destrua a pasta anterior (`MapaAether` / `AetherForge`) no `Workspace` antes de gerar o cenário novamente, evitando peças e placas duplicadas.
+- **Inspeção visual real:** ao alterar HUD, iluminação ou modelos 3D, inicie o Playtest via MCP `Roblox_Studio`, aguarde 2 segundos, execute `powershell -ExecutionPolicy Bypass -File tools/capturar_studio.ps1` e leia `.opencode/screenshots/latest.png` com a ferramenta `Read`. Corrija textos sobrepostos, chão estourado, painéis cortados ou quadrados vazios antes de responder.
+- **Auditoria matemática de colisão do HUD:** via MCP no Playtest, percorra os `GuiObject`s visíveis e leia `AbsolutePosition`/`AbsoluteSize`. Imprima `[HUD OK]` ou `[HUD ERRO]` se algum elemento invadir a PlayerList nativa (`X > ViewportSize.X - 220` e `Y < 160`) ou a faixa da Hotbar (`Y + Altura > ViewportSize.Y - 90`).
+- **Auto-enquadramento de `ViewportFrame`:** todo `ViewportFrame` de Pet/Ovo/Gear deve ter `CurrentCamera` própria; calcule `local cf, size = model:GetBoundingBox()` e posicione a câmera em `CFrame.lookAt(cf.Position + Vector3.new(size.X * 0.45, size.Y * 0.25, size.Magnitude * 1.45), cf.Position)`. Nunca deixe quadros vazios.

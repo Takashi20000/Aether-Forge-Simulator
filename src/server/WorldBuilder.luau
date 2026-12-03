@@ -1,6 +1,7 @@
 --!strict
 -- Monta o mundo do Aether Forge só com peças nativas: sem assets externos.
-local Config = require(script.Parent.GameConfig)
+local Config = require(game.ReplicatedStorage.Shared.GameConfig)
+local ModelFactory = require(game.ReplicatedStorage.Shared.ModelFactory)
 
 local Builder = {}
 
@@ -24,8 +25,20 @@ local function etiqueta(pai: Instance, texto: string, cor: Color3, altura: numbe
 	bg.Name = "Etiqueta"
 	bg.Size = UDim2.new(0, 320, 0, 80)
 	bg.StudsOffset = Vector3.new(0, altura, 0)
-	bg.AlwaysOnTop = true
-	bg.MaxDistance = 150
+	bg.AlwaysOnTop = false
+	bg.MaxDistance = 35
+	local fundo = Instance.new("Frame")
+	fundo.Size = UDim2.new(1, 0, 1, 0)
+	fundo.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+	fundo.BackgroundTransparency = 0.25
+	fundo.Parent = bg
+	local canto = Instance.new("UICorner")
+	canto.CornerRadius = UDim.new(0, 8)
+	canto.Parent = fundo
+	local borda = Instance.new("UIStroke")
+	borda.Color = cor
+	borda.Thickness = 2
+	borda.Parent = fundo
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 1, 0)
 	label.BackgroundTransparency = 1
@@ -57,6 +70,31 @@ local function prompt(pai: Instance, texto: string, alcance: number)
 end
 
 function Builder.build(): Folder
+	-- Remove o Baseplate padrão e configura iluminação cinematográfica.
+	local baseplate = workspace:FindFirstChild("Baseplate")
+	if baseplate then baseplate:Destroy() end
+	local lighting = game:GetService("Lighting")
+	lighting.ClockTime = 14.5
+	lighting.Brightness = 2.2
+	lighting.Ambient = Color3.fromRGB(95, 105, 130)
+	lighting.OutdoorAmbient = Color3.fromRGB(120, 135, 160)
+	for _, nome in ipairs({ "Atmosphere", "SunRays", "ColorCorrection", "Bloom" }) do
+		local efeito = lighting:FindFirstChild(nome)
+		if not efeito then
+			efeito = Instance.new(if nome == "Atmosphere" then "Atmosphere" elseif nome == "SunRays" then "SunRaysEffect" elseif nome == "ColorCorrection" then "ColorCorrectionEffect" else "BloomEffect")
+			efeito.Name = nome
+			efeito.Parent = lighting
+		end
+	end
+	local correcao = lighting:FindFirstChild("ColorCorrection") :: ColorCorrectionEffect?
+	if correcao then correcao.Saturation, correcao.Contrast = 0.15, 0.08 end
+	local bloom = lighting:FindFirstChild("Bloom") :: BloomEffect?
+	if bloom then bloom.Intensity, bloom.Size, bloom.Threshold = 0.35, 24, 1.2 end
+
+	-- Mar de nuvens distante para dar sensação de ilhas flutuantes.
+	local nuvens = parte(workspace, "MarDeNuvens", Vector3.new(0, -90, 180), Vector3.new(2000, 2, 2000), Color3.fromRGB(190, 205, 230), Enum.Material.SmoothPlastic, 0.7)
+	nuvens.CanCollide = false
+
 	local antigo = workspace:FindFirstChild("AetherForge")
 	if antigo then antigo:Destroy() end
 
@@ -72,7 +110,12 @@ function Builder.build(): Folder
 
 	-- Plataformas, colunas e cristais das três zonas.
 	for i, zona in ipairs(Config.Zonas) do
-		local chao = parte(root, "Chao_Z" .. i, zona.Centro, Vector3.new(150, 2, 150), zona.Cor, Enum.Material.SmoothPlastic)
+		local materialChao = if i == 1 then Enum.Material.Grass elseif i == 2 then Enum.Material.Cobblestone else Enum.Material.Slate
+		local corChao = if i == 1 then Color3.fromRGB(110, 160, 105) elseif i == 2 then Color3.fromRGB(95, 140, 125) else Color3.fromRGB(75, 70, 95)
+		local chao = parte(root, "Chao_Z" .. i, zona.Centro, Vector3.new(150, 2, 150), corChao, materialChao)
+		-- Base rochosa cônica invertida sob a ilha.
+		local rocha = parte(root, "Raiz_Z" .. i, zona.Centro + Vector3.new(0, -14, 0), Vector3.new(90, 26, 90), Color3.fromRGB(80, 78, 95), Enum.Material.Slate)
+		rocha.Shape = Enum.PartType.Cylinder
 		etiqueta(chao, "ZONA " .. i .. " - " .. zona.Nome .. " (Nv." .. zona.Nivel .. ")", Color3.new(1, 1, 1), 8)
 
 		for j = 1, 4 do
@@ -87,8 +130,13 @@ function Builder.build(): Folder
 			local raio = 18 + (j % 3) * 10
 			local pos = zona.Centro + Vector3.new(math.cos(angulo) * raio, 4, math.sin(angulo) * raio)
 			local cor = zona.Cor:Lerp(Color3.fromRGB(255, 255, 255), 0.2)
-			local cristal = parte(cristais, "Cristal_Z" .. i .. "_" .. j, pos, Vector3.new(2.5, 7, 2.5), cor, Enum.Material.Neon, 0.1)
-			cristal.Rotation = Vector3.new(0, j * 23, 0)
+			local nomeCristal = "Cristal_Z" .. i .. "_" .. j
+			local cluster = ModelFactory.cristal(cor, 1)
+			cluster.Name = nomeCristal
+			cluster.PrimaryPart = cluster:FindFirstChild("Nucleo") :: Part?
+			cluster:SetPrimaryPartCFrame(CFrame.new(pos) * CFrame.Angles(0, j * 0.4, 0))
+			local cristal = cluster:FindFirstChild("Nucleo") :: Part
+			cristal.Name = nomeCristal
 			cristal:SetAttribute("Vida", Config.CristalVida)
 			cristal:SetAttribute("MaxVida", Config.CristalVida)
 			cristal:SetAttribute("Zona", i)
@@ -96,7 +144,7 @@ function Builder.build(): Folder
 			clique.MaxActivationDistance = Config.AlcanceExtracao
 			clique.Parent = cristal
 			prompt(cristal, "Extrair Fragmentos", Config.AlcanceExtracao)
-			luz(cristal, cor, 14, 3)
+			cluster.Parent = cristais
 		end
 
 		if i == 3 then
@@ -127,7 +175,11 @@ function Builder.build(): Folder
 	local chaves = { "Pedra", "Cristalino", "Cosmico" }
 	for i, chave in ipairs(chaves) do
 		local ovo = Config.Ovos[chave]
-		local pedestal = parte(estacoes, "Ovo_" .. chave, posicoesOvos[i], Vector3.new(10, 3, 10), ovo.Cor, Enum.Material.Neon)
+		local modeloOvo = ModelFactory.ovo(ovo.Cor, chave)
+		modeloOvo:SetPrimaryPartCFrame(CFrame.new(posicoesOvos[i]))
+		modeloOvo.Parent = estacoes
+		local pedestal = modeloOvo:FindFirstChild("Pedestal") :: Part
+		pedestal.Name = "Ovo_" .. chave
 		local chances = {}
 		for _, pet in ipairs(ovo.Pets) do
 			table.insert(chances, pet.Raridade .. " " .. math.floor(pet.Chance * 100) .. "%")
@@ -156,12 +208,50 @@ function Builder.build(): Folder
 	luz(altar, Color3.fromRGB(180, 100, 255), 35, 4)
 
 	-- Portais entre zonas.
+	-- Sala VIP: pavilhão dourado com barreira, Cristal Real e Baú.
+	local vip = lobby + Vector3.new(50, 2, 50)
+	local pisoVip = parte(estacoes, "PisoVIP", vip, Vector3.new(32, 1, 32), Color3.fromRGB(210, 185, 110), Enum.Material.Marble)
+	etiqueta(pisoVip, "SALA VIP - IMPERADOR", Color3.fromRGB(255, 215, 80), 7)
+	local barreira = parte(estacoes, "BarreiraVIP", vip + Vector3.new(-16, 4, 0), Vector3.new(1, 9, 14), Color3.fromRGB(255, 210, 90), Enum.Material.Neon, 0.6)
+	barreira.CanCollide = false
+	local real = parte(cristais, "CristalReal", vip + Vector3.new(6, 4, 4), Vector3.new(3, 8, 3), Color3.fromRGB(255, 230, 120), Enum.Material.Neon, 0.1)
+	real:SetAttribute("Vida", Config.CristalVida)
+	real:SetAttribute("MaxVida", Config.CristalVida)
+	real:SetAttribute("Zona", 1)
+	local cliqueReal = Instance.new("ClickDetector")
+	cliqueReal.MaxActivationDistance = Config.AlcanceExtracao
+	cliqueReal.Parent = real
+	prompt(real, "Extrair Cristal Real", Config.AlcanceExtracao)
+	luz(real, Color3.fromRGB(255, 220, 100), 20, 4)
+	local bau = parte(estacoes, "BauVIP", vip + Vector3.new(-6, 2, 10), Vector3.new(5, 3, 5), Color3.fromRGB(255, 200, 90), Enum.Material.Neon)
+	prompt(bau, "Abrir Baú VIP", 10)
+	luz(bau, Color3.fromRGB(255, 200, 90), 20, 3)
+
+	-- Vitrines dos passes populares.
+	for i = 1, 3 do
+		local corV = if i == 1 then Color3.fromRGB(140, 120, 100) elseif i == 2 then Color3.fromRGB(80, 230, 255) else Color3.fromRGB(255, 215, 80)
+		local totem = parte(estacoes, "Vitrine_" .. i, lobby + Vector3.new(-50, 2, 40 + (i - 1) * 12), Vector3.new(3, 8, 3), corV, Enum.Material.SmoothPlastic)
+		etiqueta(totem, "Passe " .. tostring(i * 5) .. " R$", corV, 5)
+	end
+
 	for i, info in ipairs(Config.Portais) do
 		local portal = parte(estacoes, "Portal_" .. i, info.Posicao, Vector3.new(22, 14, 2), Color3.fromRGB(180, 90, 255), Enum.Material.Neon, 0.55)
 		portal:SetAttribute("NivelRequerido", info.Nivel)
 		portal:SetAttribute("Zona", info.Zona)
 		etiqueta(portal, info.Nome .. " - Nv." .. info.Nivel, Color3.new(1, 1, 1), 10)
 		luz(portal, Color3.fromRGB(180, 90, 255), 35, 4)
+	end
+
+	-- Ambientação viva: árvores e lanternas ao longo dos caminhos.
+	for _, zona in ipairs(Config.Zonas) do
+		for j = 1, 6 do
+			local angulo = j * (math.pi / 3)
+			local arvore = ModelFactory.arvore(zona.Centro + Vector3.new(math.cos(angulo) * 62, 0, math.sin(angulo) * 62), 1)
+			arvore.Parent = root
+			if j % 2 == 0 then
+				ModelFactory.lanterna(zona.Centro + Vector3.new(math.cos(angulo) * 50, 0, math.sin(angulo) * 50)).Parent = root
+			end
+		end
 	end
 
 	local spawn = Instance.new("SpawnLocation")

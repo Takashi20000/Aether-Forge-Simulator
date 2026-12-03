@@ -10,6 +10,11 @@ local jogador = Players.LocalPlayer
 local AetherEvent = ReplicatedStorage:WaitForChild("AetherEvent") :: RemoteEvent
 local AetherNotify = ReplicatedStorage:WaitForChild("AetherNotify") :: RemoteEvent
 local AetherFx = ReplicatedStorage:WaitForChild("AetherFx") :: RemoteEvent
+local Monetizacao = ReplicatedStorage:WaitForChild("MonetizationEvent") :: RemoteEvent
+
+Monetizacao.OnClientEvent:Connect(function(dados)
+	Hud.monetizacao(dados)
+end)
 
 Effects.iniciar()
 Hud.criar(AetherEvent)

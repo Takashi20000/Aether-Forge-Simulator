@@ -10,6 +10,7 @@ local Config = require(Shared:WaitForChild("GameConfig"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Builder = require(script.Parent.WorldBuilder)
 local DataManager = require(script.Parent.DataManager)
+local Monetization = require(script.Parent.MonetizationServer)
 
 if not workspace:FindFirstChild("AetherForge") then Builder.build() end
 local root = workspace:WaitForChild("AetherForge") :: Folder
@@ -34,7 +35,7 @@ local dadosJogador: { [number]: DataManager.Dados } = {}
 local cooldowns: { [number]: number } = {}
 local ultimoPortal: { [number]: number } = {}
 local petCorpos: { [number]: { [string]: Part } } = {}
-local combos: { [number]: { number, number } } = {}
+local combos: { [number]: { [number]: number } } = {}
 local sessaoInicio: { [number]: number } = {}
 local contribuidores: { [number]: boolean } = {}
 local meteorAtual: Part? = nil
@@ -43,12 +44,13 @@ local function notificar(jogador: Player, acao: string, carga: any)
 	AetherNotify:FireClient(jogador, acao, carga)
 end
 
-local function capacidade(d: DataManager.Dados): number
-	return Config.CapacidadeInicial + d.Upgrades.Mochila * Config.CapacidadePorUpgrade
+local function capacidade(jogador: Player, d: DataManager.Dados): number
+	local base = Config.CapacidadeInicial + d.Upgrades.Mochila * Config.CapacidadePorUpgrade
+	return math.floor(base * Monetization.capacidadeMult(jogador))
 end
 
-local function slots(d: DataManager.Dados): number
-	return Config.SlotsPetBase + d.Upgrades.SlotPet
+local function slots(jogador: Player, d: DataManager.Dados): number
+	return Config.SlotsPetBase + d.Upgrades.SlotPet + Monetization.slotsBonus(jogador)
 end
 
 local function darFerramenta(jogador: Player, tier: number)
@@ -102,7 +104,7 @@ end
 local function adicionarXP(jogador: Player, quantia: number)
 	local d = dadosJogador[jogador.UserId]
 	if not d then return end
-	d.XP += quantia
+	d.XP += quantia * Monetization.multXP(jogador)
 	while d.XP >= Economy.XpNecessario(d.Nivel) do
 		d.XP -= Economy.XpNecessario(d.Nivel)
 		d.Nivel += 1
@@ -126,6 +128,8 @@ local function sincronizar(jogador: Player)
 		if gemas then gemas.Value = d.Gemas end
 	end
 	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, d.PetsEquipados, d.Rebirths)
+	multOuro *= Monetization.multOuro(jogador)
+	multXp *= Monetization.multXP(jogador)
 	local combo = combos[jogador.UserId]
 	notificar(jogador, "Estado", {
 		Ouro = d.Ouro, Fragmentos = d.Fragmentos, Nivel = d.Nivel, XP = d.XP,
@@ -134,7 +138,8 @@ local function sincronizar(jogador: Player)
 		Gemas = d.Gemas, Rebirths = d.Rebirths, Runas = d.Runas,
 		Upgrades = d.Upgrades, InventarioPets = d.InventarioPets, PetsEquipados = d.PetsEquipados,
 		Missoes = d.Missoes, GiftsColetados = d.GiftsColetados, CodigosResgatados = d.CodigosResgatados,
-		Capacidade = capacidade(d), Slots = slots(d), MultOuro = multOuro, MultXp = multXp,
+		Capacidade = capacidade(jogador, d), Slots = slots(jogador, d), MultOuro = multOuro, MultXp = multXp,
+		Passes = {},
 		Combo = combo and combo[1] or 0, EmMemoria = DataManager.estaEmMemoria(),
 	})
 end
@@ -218,6 +223,14 @@ local function estilhacos(jogador: Player, pos: Vector3, combo: number)
 	task.delay(1, function() som:Destroy() end)
 end
 
+-- Debounce por jogador usando o cooldown já reduzido.
+local function agoraCooldown(jogador: Player, cooldown: number): boolean
+	local agora = os.clock()
+	if agora - (cooldowns[jogador.UserId] or 0) < cooldown then return true end
+	cooldowns[jogador.UserId] = agora
+	return false
+end
+
 -- Extração validada: distância, cooldown, combo, crítico e ponto fraco.
 local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, automatico: boolean?)
 	local d = dadosJogador[jogador.UserId]
@@ -228,6 +241,8 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not hrp then return end
 	local alcance = d.Runas.Magnetica and Config.Runas.Magnetica.Alcance or Config.AlcanceExtracao
+	if Monetization.raioIma(jogador) > alcance then alcance = Monetization.raioIma(jogador) end
+	if string.sub(cristal.Name, 1, 11) == "CristalReal" and not Monetization.possui(jogador, "ImperadorVIP") then return end
 	if (hrp.Position - cristal.Position).Magnitude > alcance then return end
 
 	local gear = Config.Gear[d.GearTier]
@@ -246,12 +261,15 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 
 	local fase = (os.clock() % Config.Critico.PeriodoPontoFraco) / Config.Critico.PeriodoPontoFraco
 	local noAlvo = fase < 0.2 or fase > 0.8
-	local critico = (not automatico and noRitmo == true and noAlvo) or math.random() < Config.Critico.Chance
+	local critico = (not automatico and noRitmo == true and noAlvo)
+		or math.random() < (Config.Critico.Chance + Monetization.criticoBonus(jogador))
 
 	local zi = cristal:GetAttribute("Zona") :: number?
 	local mult = zi and Config.Zonas[zi] and Config.Zonas[zi].Multiplicador or 1
-	local quantidade = gear.Poder * mult * (critico and Config.Critico.Multiplicador or 1)
-	local livre = capacidade(d) - d.Fragmentos
+	if string.sub(cristal.Name, 1, 11) == "CristalReal" then mult = 3 end
+	local poder = gear.Poder * Monetization.poderMult(jogador)
+	local quantidade = math.floor(poder * mult * (critico and Config.Critico.Multiplicador or 1) * Monetization.bonusFragmentos(jogador))
+	local livre = capacidade(jogador, d) - d.Fragmentos
 	if livre <= 0 then notificar(jogador, "Aviso", "Mochila cheia! Venda na Forja."); return end
 	quantidade = math.min(quantidade, livre)
 	d.Fragmentos += quantidade
@@ -274,14 +292,6 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 		Combo = atual[1],
 	})
 	sincronizar(jogador)
-end
-
--- Debounce por jogador usando o cooldown já reduzido.
-function agoraCooldown(jogador: Player, cooldown: number): boolean
-	local agora = os.clock()
-	if agora - (cooldowns[jogador.UserId] or 0) < cooldown then return true end
-	cooldowns[jogador.UserId] = agora
-	return false
 end
 
 local function vender(jogador: Player)
@@ -319,7 +329,7 @@ local function comprarOvo(jogador: Player, chave: string)
 	if not d or not ovo then return end
 	if d.Ouro < ovo.Preco then notificar(jogador, "Aviso", "Faltam " .. (ovo.Preco - d.Ouro) .. " ouro"); return end
 	d.Ouro -= ovo.Preco
-	local pet = Economy.RolarPet(chave, d.Runas.Sorte == true)
+	local pet = Economy.RolarPet(chave, d.Runas.Sorte == true or Monetization.sorteDivina(jogador))
 	if not pet then return end
 	local chavePet = Economy.ChavePet(pet.Nome)
 	d.InventarioPets[chavePet] = (d.InventarioPets[chavePet] or 0) + 1
@@ -343,7 +353,7 @@ local function acaoPet(jogador: Player, carga: any)
 				return
 			end
 		end
-		if #d.PetsEquipados >= slots(d) then notificar(jogador, "Aviso", "Slots cheios!"); return end
+		if #d.PetsEquipados >= slots(jogador, d) then notificar(jogador, "Aviso", "Slots cheios!"); return end
 		table.insert(d.PetsEquipados, chave)
 		criarPetModelo(jogador, chave)
 	elseif carga.Acao == "Melhores" then
@@ -358,7 +368,7 @@ local function acaoPet(jogador: Player, carga: any)
 		table.sort(lista, function(a, b) return a.Forca > b.Forca end)
 		d.PetsEquipados = {}
 		for _, item in ipairs(lista) do
-			if #d.PetsEquipados >= slots(d) then break end
+			if #d.PetsEquipados >= slots(jogador, d) then break end
 			table.insert(d.PetsEquipados, item.Chave)
 		end
 		reconstruirPets(jogador)
@@ -593,6 +603,27 @@ local ppFusao = estacoes.MaquinaFusao and estacoes.MaquinaFusao:FindFirstChildOf
 if ppFusao then ppFusao.Triggered:Connect(function(j) notificar(j, "AbrirFusao", true) end) end
 local ppAltar = estacoes.AltarRebirth and estacoes.AltarRebirth:FindFirstChildOfClass("ProximityPrompt")
 if ppAltar then ppAltar.Triggered:Connect(function(j) notificar(j, "AbrirRebirth", true) end) end
+local ppBau = estacoes.BauVIP and estacoes.BauVIP:FindFirstChildOfClass("ProximityPrompt")
+if ppBau then ppBau.Triggered:Connect(function(j)
+	if not Monetization.possui(j, "ImperadorVIP") then notificar(j, "Aviso", "Apenas Imperador VIP"); return end
+	local d = dadosJogador[j.UserId]
+	if d then d.Gemas += 15 end
+	notificar(j, "Aviso", "Baú VIP: +15 Gemas")
+	sincronizar(j)
+end) end
+
+local barreira = estacoes:FindFirstChild("BarreiraVIP")
+if barreira then barreira.Touched:Connect(function(outro)
+	local humanoide = outro.Parent and outro.Parent:FindFirstChildOfClass("Humanoid")
+	if not humanoide then return end
+	local j = Players:GetPlayerFromCharacter(humanoide.Parent)
+	if not j then return end
+	if not Monetization.possui(j, "ImperadorVIP") then
+		local hrp = j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if hrp then hrp.CFrame = CFrame.new(Config.Zonas[1].Centro + Vector3.new(0, 4, -28)) end
+		notificar(j, "Aviso", "Sala VIP: requer Imperador VIP")
+	end
+end) end
 for _, chave in ipairs({ "Pedra", "Cristalino", "Cosmico" }) do
 	local ped = estacoes:FindFirstChild("Ovo_" .. chave)
 	local pp = ped and ped:FindFirstChildOfClass("ProximityPrompt")
@@ -682,11 +713,53 @@ task.spawn(function()
 	end
 end)
 
+-- Comandos exclusivos de Game Passes, todos validados no servidor.
+Monetization.registrar("VenderAgora", function(jogador)
+	if not Monetization.possui(jogador, "MestreForja") then
+		notificar(jogador, "Aviso", "Requer Mestre Forja (10 R$)")
+		return
+	end
+	vender(jogador)
+end)
+
+Monetization.registrar("Abrir3x", function(jogador, carga)
+	if not Monetization.possui(jogador, "TriploOvoAuto") or type(carga) ~= "string" then return end
+	local ovo = Config.Ovos[carga]
+	local d = dadosJogador[jogador.UserId]
+	if not ovo or not d then return end
+	local custo = ovo.Preco * 3
+	if d.Ouro < custo then notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro"); return end
+	d.Ouro -= custo
+	for _ = 1, 3 do
+		local pet = Economy.RolarPet(carga, d.Runas.Sorte == true or Monetization.sorteDivina(jogador))
+		if pet then
+			local chave = Economy.ChavePet(pet.Nome)
+			d.InventarioPets[chave] = (d.InventarioPets[chave] or 0) + 1
+			atualizarMissoes(jogador, "Ovos", 1)
+		end
+	end
+	AetherFx:FireClient(jogador, "Eclosao", { Nome = "3 pets!", Raridade = "Triplo" })
+	sincronizar(jogador)
+end)
+
+Monetization.registrar("BauVIP", function(jogador)
+	if not Monetization.possui(jogador, "ImperadorVIP") then
+		notificar(jogador, "Aviso", "Apenas Imperador VIP")
+		return
+	end
+	local d = dadosJogador[jogador.UserId]
+	if not d then return end
+	d.Gemas += 15
+	notificar(jogador, "Aviso", "Baú VIP: +15 Gemas")
+	sincronizar(jogador)
+end)
+
 Players.PlayerAdded:Connect(function(jogador)
 	local d = DataManager.carregar(jogador.UserId)
 	dadosJogador[jogador.UserId] = d
 	petCorpos[jogador.UserId] = {}
 	sessaoInicio[jogador.UserId] = os.time()
+	Monetization.carregar(jogador)
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -707,7 +780,19 @@ Players.PlayerAdded:Connect(function(jogador)
 		bg.Parent = hrp
 		atualizarPatente(jogador, personagem)
 		local humanoide = personagem:WaitForChild("Humanoid") :: Humanoid
-		humanoide.WalkSpeed = 16 + d.Upgrades.Velocidade * 4
+		humanoide.WalkSpeed = (16 + d.Upgrades.Velocidade * 4) * (Monetization.possui(jogador, "PassoVeloz") and 1.3 or 1)
+		if Monetization.possui(jogador, "PassoVeloz") then
+			local rastro = Instance.new("ParticleEmitter")
+			rastro.Color = ColorSequence.new(Color3.fromRGB(120, 220, 255))
+			rastro.Rate, rastro.Lifetime, rastro.Size, rastro.Parent = 20, NumberRange.new(0.3, 0.7), NumberSequence.new(0.3), hrp
+		end
+		if Monetization.possui(jogador, "ImperadorVIP") then
+			label.Text = "[VIP] " .. label.Text
+			label.TextColor3 = Color3.fromRGB(255, 215, 80)
+			local aura = Instance.new("ParticleEmitter")
+			aura.Color = ColorSequence.new(Color3.fromRGB(190, 120, 255))
+			aura.Rate, aura.Lifetime, aura.Speed, aura.Size, aura.Parent = 40, NumberRange.new(1, 2), NumberRange.new(2, 5), NumberSequence.new(0.6), hrp
+		end
 		darFerramenta(jogador, d.GearTier)
 		reconstruirPets(jogador)
 	end)

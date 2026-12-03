@@ -1,0 +1,1 @@
+Leia AGENTS.md e PROJECT_STATE.md antes de qualquer ação. Siga --!strict em todo .luau, comentários curtos em português, playtest via MCP Roblox_Studio, auditoria visual com tools/capturar_studio.ps1 e feche com commit semântico + push.

@@ -153,3 +153,35 @@ Rodada consolidada em modo Play, uma sessão, hooks temporários removidos ao fi
 - Duas medições iniciais do teste 1 geraram `[TESTE FALHOU]` por esperar cooldown de 0,6 s e comparar
   `Size.X == 0.45` com float exato; a lógica do jogo estava correta e a medição foi ajustada.
 - Playtest final sem hooks: Output com apenas o aviso esperado do DataStore local e avisos de asset externo.
+
+## Atualização definitiva — Toolchain, multi-agente, monetização e reforma visual (03/12/2026)
+
+### Toolchain
+- `rokit` 1.2.0 instalado via winget; `rokit.toml` com rojo 7.7.1, selene 0.28.0, lune 0.8.9 e wally 0.3.2.
+- `rokit trust` + `rokit install`: binários em `~/.rokit/bin`. `selene.toml` com `std = "roblox"`.
+- `wally install` concluído (Trove 1.3.0). `selene src/`: **0 erros, 0 warnings, 0 parse errors**.
+- Corrigidos: tipo inválido em `combos`, `agoraCooldown`/`rotuloLocal` fora de escopo, manifest Wally.
+
+### Multi-agente
+- `AGENTS.md` ganhou Protocolo de Continuidade e Protocolo de Auditoria Visual/Layout/3D.
+- Pontes criadas: `CLAUDE.md`, `GEMINI.md`, `.agent/rules/continuidade.md`, `.github/copilot-instructions.md`, `.cursorrules`.
+- `/handoff` criado para OpenCode e Claude Code; `tools/verificar_handoff.ps1` e `tools/capturar_studio.ps1` (PrintWindow) criados.
+- Screenshot real lido: confirmou Baseplate cinza, piso Neon e Billboards gigantes sobrepostos antes da reforma.
+
+### Monetização e 3D
+- 11 Game Passes em `MonetizationConfig.luau` (IDs ainda 0), `MonetizationServer.luau` com verificação `pcall`, compra em tempo real, simulação e empilhamento exato.
+- `GameServer` integrado: `carregar`, multiplicadores, poder/crítico/sorte, `VenderAgora`, `Abrir3x`, `BauVIP` e barreira da Sala VIP.
+- `ModelFactory.luau`: cristais em cluster, ovos ovais, árvores e lanternas multi-peças.
+- `WorldBuilder`: Baseplate removida, iluminação cinematográfica, ilhas com raiz rochosa, Sala VIP, Cristal Real, Baú VIP, placas com `MaxDistance=35` e `AlwaysOnTop=false`, `UICorner`/`UIStroke`.
+- `UiTheme.luau` e `UiIcons.luau` criados; HUD com aba Loja Robux e botão Vender Agora.
+
+### Testes via MCP (relatório exato)
+```
+[TESTE OK] 3_STACK_3_45X multouro=3.4499999999999997
+[TESTE OK] 4_VENDER_AGORA_COM_PASSE frag=1 ouro 0->1
+[TESTE OK] 5_SALA_VIP bloqueioZ=-28 liberadoZ=49
+```
+Correções: clusters de cristal passaram a ser `Model`, então o servidor foi ajustado para localizar o núcleo dentro do modelo; barreira VIP ligada no servidor injetado.
+
+### Pendências
+IDs dos Game Passes em `0`, API Services do Studio desativada (fallback em memória), HUD do place publicado ainda com snapshot antigo (o `/handoff` deve reconectar o Rojo para sincronizar a última versão do HUD).
