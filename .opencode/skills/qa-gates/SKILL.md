@@ -12,7 +12,7 @@ Use este skill antes de declarar qualquer entrega concluída.
 | Gate | Critério | Comando |
 |---|---|---|
 | **G0 — Estático** | `selene` 0/0, `stylua --check` OK | `selene src/` · `stylua --check src/` |
-| **G1 — Tipos/Testes** | `luau-lsp` ≤ baseline (45 até a Sprint 1, depois 0), testes unitários verdes | `luau-lsp analyze --sourcemap=sourcemap.json --definitions=tools/ci/globalTypes.d.luau src/` · `lune run tests/unit` |
+| **G1 — Tipos/Testes** | `luau-lsp` 0 erros, testes unitários verdes | `luau-lsp analyze --sourcemap=sourcemap.json --definitions=tools/ci/globalTypes.d.luau src/` · `lune run tests/unit` |
 | **G2 — Runtime** | Play sem erro de módulo, RemoteEvents sem erro, save/load OK | `start_stop_play` + `get_console_output` |
 | **G3 — Performance** | FPS mobile ≥ 30, sem vazamento de conexões, heartbeat estável | F9 / `Stats` no Play |
 | **G4 — Dados** | session lock, migração, fallback de API Services, sem dupe | teste de compra dupla e reconexão |
@@ -69,4 +69,4 @@ Salve em `docs/qa/<AAAA-MM-DD>-<tarefa>.md`:
 
 ## Definição de pronto
 
-Lint 0/0 · tipos ≤ baseline (`docs/qa/TIPOS_BASELINE.md`) · build OK · Play sem erros · screenshot anexado · budget de performance respeitado · contratos e `PROJECT_STATE.md` atualizados.
+Lint 0/0 · tipos 0 · build OK · Play sem erros · screenshot anexado · budget de performance respeitado · contratos e `PROJECT_STATE.md` atualizados.

@@ -3,7 +3,7 @@
 param(
     [switch]$SkipTypes,
     [switch]$SkipBuild,
-    [int]$MaxTypeErrors = 45
+    [int]$MaxTypeErrors = 0
 )
 
 $ErrorActionPreference = "Continue"

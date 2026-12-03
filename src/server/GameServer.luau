@@ -113,7 +113,9 @@ end
 
 local function atualizarPatente(jogador: Player, personagem: Model)
 	local hrp = personagem:FindFirstChild("HumanoidRootPart")
-	local texto = hrp and hrp:FindFirstChild("Patente") and hrp.Patente:FindFirstChild("Texto")
+	-- Busca a placa sem indexar propriedade inexistente.
+	local patente = hrp and hrp:FindFirstChild("Patente")
+	local texto = patente and patente:FindFirstChild("Texto")
 	local d = dadosJogador[jogador.UserId]
 	if texto and texto:IsA("TextLabel") and d then
 		texto.Text = "Nv." .. d.Nivel .. " - " .. Economy.Patente(d.Nivel)
@@ -248,7 +250,11 @@ local function removerPetModelo(jogador: Player, chave: string)
 	end
 	local corpo = corpos[chave]
 	if corpo then
-		corpo.Parent:Destroy()
+		-- Parent pode ser nil se o modelo já saiu do jogo.
+		local pai = corpo.Parent
+		if pai then
+			pai:Destroy()
+		end
 		corpos[chave] = nil
 	end
 end
@@ -691,7 +697,8 @@ local function danificarMeteoro(jogador: Player, dano: number)
 	hp -= dano * poder * 25
 	m:SetAttribute("HP", math.max(0, hp))
 	contribuidores[jogador.UserId] = true
-	local texto = m:FindFirstChild("Etiqueta") and m.Etiqueta:FindFirstChild("Texto")
+	local etiqueta = m:FindFirstChild("Etiqueta")
+	local texto = etiqueta and etiqueta:FindFirstChild("Texto")
 	if texto and texto:IsA("TextLabel") then
 		texto.Text = "METEORO ETÉREO  " .. math.ceil(math.max(0, hp)) .. " / " .. Config.Meteoro.Vida
 	end
@@ -858,31 +865,37 @@ for _, c in ipairs(cristaisFolder:GetChildren()) do
 		end
 	end
 end
-local ppForja = estacoes.Forja and estacoes.Forja:FindFirstChildOfClass("ProximityPrompt")
+-- Prompts das estações: busca tolerante a nomes ausentes.
+local estacaoForja = estacoes:FindFirstChild("Forja")
+local ppForja = estacaoForja and estacaoForja:FindFirstChildOfClass("ProximityPrompt")
 if ppForja then
 	ppForja.Triggered:Connect(function(j)
 		vender(j)
 	end)
 end
-local ppBancada = estacoes.BancadaGear and estacoes.BancadaGear:FindFirstChildOfClass("ProximityPrompt")
+local estacaoBancada = estacoes:FindFirstChild("BancadaGear")
+local ppBancada = estacaoBancada and estacaoBancada:FindFirstChildOfClass("ProximityPrompt")
 if ppBancada then
 	ppBancada.Triggered:Connect(function(j)
 		notificar(j, "AbrirBancada", true)
 	end)
 end
-local ppFusao = estacoes.MaquinaFusao and estacoes.MaquinaFusao:FindFirstChildOfClass("ProximityPrompt")
+local estacaoFusao = estacoes:FindFirstChild("MaquinaFusao")
+local ppFusao = estacaoFusao and estacaoFusao:FindFirstChildOfClass("ProximityPrompt")
 if ppFusao then
 	ppFusao.Triggered:Connect(function(j)
 		notificar(j, "AbrirFusao", true)
 	end)
 end
-local ppAltar = estacoes.AltarRebirth and estacoes.AltarRebirth:FindFirstChildOfClass("ProximityPrompt")
+local estacaoAltar = estacoes:FindFirstChild("AltarRebirth")
+local ppAltar = estacaoAltar and estacaoAltar:FindFirstChildOfClass("ProximityPrompt")
 if ppAltar then
 	ppAltar.Triggered:Connect(function(j)
 		notificar(j, "AbrirRebirth", true)
 	end)
 end
-local ppBau = estacoes.BauVIP and estacoes.BauVIP:FindFirstChildOfClass("ProximityPrompt")
+local estacaoBau = estacoes:FindFirstChild("BauVIP")
+local ppBau = estacaoBau and estacaoBau:FindFirstChildOfClass("ProximityPrompt")
 if ppBau then
 	ppBau.Triggered:Connect(function(j)
 		if not Monetization.possui(j, "ImperadorVIP") then
@@ -899,8 +912,10 @@ if ppBau then
 end
 
 local barreira = estacoes:FindFirstChild("BarreiraVIP")
-if barreira then
-	barreira.Touched:Connect(function(outro)
+-- Só conecta Touched se a barreira for mesmo uma BasePart.
+local barreiraParte: BasePart? = if barreira and barreira:IsA("BasePart") then barreira else nil
+if barreiraParte then
+	barreiraParte.Touched:Connect(function(outro)
 		local humanoide = outro.Parent and outro.Parent:FindFirstChildOfClass("Humanoid")
 		if not humanoide then
 			return
@@ -934,7 +949,7 @@ end
 
 -- Portais com bloqueio por nível.
 for _, portal in ipairs(estacoes:GetChildren()) do
-	if string.sub(portal.Name, 1, 6) == "Portal" then
+	if portal:IsA("BasePart") and string.sub(portal.Name, 1, 6) == "Portal" then
 		portal.Touched:Connect(function(outro)
 			local humanoide = outro.Parent and outro.Parent:FindFirstChildOfClass("Humanoid")
 			if not humanoide then
@@ -974,7 +989,7 @@ local anguloMundo = 0
 RunService.Heartbeat:Connect(function(dt)
 	anguloMundo += dt
 	local nucleo = estacoes:FindFirstChild("NucleoFusao")
-	if nucleo then
+	if nucleo and nucleo:IsA("BasePart") then
 		nucleo.Rotation = Vector3.new(0, anguloMundo * 60, 0)
 	end
 	if meteorAtual then

@@ -39,8 +39,8 @@ jobs:
           luau-lsp analyze --sourcemap=sourcemap.json --definitions=tools/ci/globalTypes.d.luau src/ > types.log 2>&1 || true
           cat types.log
           ERRORS=$(grep -c "TypeError" types.log || true)
-          echo "Erros de tipo: $ERRORS (baseline 45)"
-          test "$ERRORS" -le 45
+          echo "Erros de tipo: $ERRORS"
+          test "$ERRORS" -eq 0
 
       - name: Build
         run: rojo build default.project.json -o build.rbxlx

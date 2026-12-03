@@ -45,4 +45,4 @@
 | API Services desligado no Studio | fallback em memória explícito + teste com API ligada antes de publicar |
 | Memória mobile com muitos pets | budgets, materiais compartilhados, limite de visíveis, `StreamingEnabled` |
 | Contexto estourado | isolamento de MCP, task cards, `steps`, laudos compactos |
-| Baseline de tipos (45) | gate impede regressão; Sprint 1 zera |
+| Baseline de tipos (45) | **zerado na Sprint 1**; gate agora exige 0 |

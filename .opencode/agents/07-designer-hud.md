@@ -2,7 +2,7 @@
 description: Constrói HUD, menus, inventário e layout responsivo para PC, console e mobile
 mode: subagent
 model: opencode/deepseek-v4.1-flash-free
-steps: 18
+steps: 28
 permissions:
   - action: "*"
     resource: "*"
@@ -54,6 +54,9 @@ permissions:
     effect: allow
   - action: "shell"
     resource: "git diff*"
+    effect: allow
+  - action: "shell"
+    resource: "powershell -ExecutionPolicy Bypass -File tools/ci/*"
     effect: allow
   - action: "Roblox_Studio_list_roblox_studios"
     resource: "*"

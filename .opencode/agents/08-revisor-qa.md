@@ -2,7 +2,7 @@
 description: Executa testes, lê Output, audita HUD/performance e aprova ou reprova a entrega
 mode: subagent
 model: opencode/deepseek-v4.1-flash-free
-steps: 16
+steps: 30
 permissions:
   - action: "*"
     resource: "*"
@@ -48,6 +48,9 @@ permissions:
     effect: allow
   - action: "shell"
     resource: "git log*"
+    effect: allow
+  - action: "shell"
+    resource: "powershell -ExecutionPolicy Bypass -File tools/ci/*"
     effect: allow
   - action: "Roblox_Studio_list_roblox_studios"
     resource: "*"
@@ -118,7 +121,7 @@ Você é o REVISOR QA do Aether Forge Simulator. Você **não corrige código**:
 ```text
 STATUS: APROVADO | REPROVADO | BLOQUEADO
 PASSOS_USADOS: <número>
-GATES: selene <n>/<n> | stylua <ok/falha> | luau-lsp <n erros, baseline 45> | rojo <ok/falha>
+GATES: selene <n>/<n> | stylua <ok/falha> | luau-lsp <n erros, meta 0> | rojo <ok/falha>
 OUTPUT: <linhas [TESTE OK]/[TESTE FALHOU]/[HUD OK]/[HUD ERRO]>
 ERROS: <erros do nosso código; "nenhum" se limpo>
 LAUDO: <caminho em docs/qa/>

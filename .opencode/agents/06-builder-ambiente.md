@@ -2,7 +2,7 @@
 description: Constrói ilhas, zonas, portais, colisões e decoração do mapa no Studio
 mode: subagent
 model: opencode/deepseek-v4.1-flash-free
-steps: 18
+steps: 24
 permissions:
   - action: "*"
     resource: "*"
@@ -51,6 +51,9 @@ permissions:
     effect: allow
   - action: "shell"
     resource: "git diff*"
+    effect: allow
+  - action: "shell"
+    resource: "powershell -ExecutionPolicy Bypass -File tools/ci/*"
     effect: allow
   - action: "Roblox_Studio_list_roblox_studios"
     resource: "*"

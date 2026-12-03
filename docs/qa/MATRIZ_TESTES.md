@@ -42,3 +42,4 @@ rojo build default.project.json -o build.rbxlx
 - `StudioAccessToApisNotAllowed` (DataStore em memória).
 - `GamePassId = 0` (passes ainda não publicados).
 - Renderização preta por Studio minimizado — restaurar a janela e capturar de novo.
+- **25 cristais na pasta `Cristais`** não é duplicata: são 6 + 8 + 10 das zonas (24) mais o `CristalReal` exclusivo do `WorldBuilder` (linha ~465). O teste de idempotência deve contar 25, não 24.

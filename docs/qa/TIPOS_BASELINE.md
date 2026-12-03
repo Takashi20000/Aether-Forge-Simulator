@@ -1,27 +1,38 @@
 # Baseline de erros de tipo (luau-lsp)
 
 - **Data:** 2026-12-03
+- **Status:** **ZERADO — 0 erros em `src/`**
 - **Comando:** `luau-lsp analyze --sourcemap=sourcemap.json --definitions=tools/ci/globalTypes.d.luau src/`
-- **Total:** 45 erros em 3 arquivos.
+- **Atalho:** `powershell -ExecutionPolicy Bypass -File tools/ci/types.ps1`
 
-| Arquivo | Erros | Causa dominante |
+## Histórico
+
+| Momento | Erros | Distribuição |
 |---|---:|---|
-| `src/client/Hud.luau` | 21 | campos customizados em `Frame` (`Hud.Ouro`, `Hud.Lista`, ...) e `Instance` sem tipo |
-| `src/server/GameServer.luau` | 16 | tabelas dinâmicas e `Instance?` sem narrowing |
-| `src/shared/Economy.luau` | 8 | `Economy.Pet` pode retornar `nil`; tabela de config sem tipo |
+| Bootstrap da fábrica | 45 | `Hud.luau` 21 · `GameServer.luau` 16 · `Economy.luau` 8 |
+| Sprint 1 (tipos) | **0** | — |
+
+## O que foi corrigido
+
+### `src/client/Hud.luau` (21 → 0)
+- `estilizar(b: GuiButton)` → `estilizar(b: TextButton)`; `TextColor3`/`Font` existem no tipo.
+- `Hud.monetizacao`: guarda de `FindFirstChild` + `IsA("TextButton")` antes de ler `Text`/`BackgroundColor3`.
+- `Hud.atualizar`: casts locais `:: any` **comentados** para filhos acessados por nome (`BarraTopo`, `Lateral`, janelas).
+- `lista` mantém tipo forte `ScrollingFrame`.
+
+### `src/server/GameServer.luau` (16 → 0)
+- Indexação dinâmica (`hrp.Patente`, `m.Etiqueta`, `estacoes.Forja`, ...) trocada por `FindFirstChild`.
+- `corpo.Parent` com guarda de `nil`.
+- `barreira`/`portais`/`nucleo` com `IsA("BasePart")` antes de `Touched`/`Rotation`.
+
+### `src/shared/Economy.luau` (8 → 0)
+- `export type PetInfo` e `PetOvo = PetInfo & { Chance: number }`.
+- `Economy.Pet(nome: string): PetInfo?`.
+- `SepararChave` com narrow de `string.match` e fallback `"Normal"`.
+- `ProximoEstagio` com `local estagios: { string }`.
+- `Multiplicadores` com `local rb: number`.
 
 ## Regra do gate
 
-Até a Sprint 1, o gate aceita **≤ 45** erros (`verify.ps1 -MaxTypeErrors 45`).
-A Sprint 1 (`03-scripter-core`) deve zerar o baseline:
-
-1. Tipar os módulos de config (`shared/types`).
-2. Trocar campos soltos em `Frame` por tabelas tipadas ou atributos.
-3. Narrowing explícito de `Instance?` antes de indexar.
-4. `Economy.Pet` retornar `Pet?` e tratar `nil` nos chamadores.
-
-Quando o total chegar a 0, mudar o default para `0` no `verify.ps1` e no CI.
-
-## Por que não corrigir agora
-
-O bootstrap não deve reescrever lógica de jogo. O baseline existe para impedir regressão enquanto a migração não começa.
+`tools/ci/verify.ps1` e o CI agora exigem **0** erros (`-MaxTypeErrors 0`).
+Não reintroduza `:: any` sem comentário curto explicando o acesso dinâmico.

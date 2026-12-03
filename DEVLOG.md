@@ -214,3 +214,25 @@ IDs dos Game Passes em `0`, API Services do Studio desativada (fallback em memó
 ### Pendências
 Bootstrap e Fases A–D ainda não commitados; Fase F (testes 1, 2, 4B, 6, 7 e `[HUD OK]`) pendente; baseline de tipos precisa chegar a 0 na Sprint 1.
 
+## Entrega 3 — Sprint 1 de tipos (03/12/2026)
+
+### Resultado
+- `luau-lsp`: **45 → 0** erros em `src/`.
+- `src/client/Hud.luau` (21 → 0): `estilizar` tipado como `TextButton`, guards `IsA("TextButton")`, casts `:: any` comentados para filhos acessados por nome.
+- `src/server/GameServer.luau` (16 → 0): `FindFirstChild` no lugar de indexação dinâmica, guarda de `Parent` nil, `IsA("BasePart")` em barreira/portais/núcleo.
+- `src/shared/Economy.luau` (8 → 0): `PetInfo`/`PetOvo`, `Pet(): PetInfo?`, narrow de `string.match`, `estagios` tipado.
+- Nenhuma mudança de comportamento; `selene` 0/0, `stylua` ok, `rojo build` ok.
+
+### Infraestrutura da fábrica
+- `tools/ci/types.ps1` e `tools/ci/lint.ps1`: injetam o PATH do Rokit para os subagentes.
+- Agentes 03/04/06/07/08 ganharam permissão para `powershell -File tools/ci/*`; passos elevados (28–30).
+- Skill `visao-projeto` + `tools/overview.ps1`.
+- Confirmado que 25 cristais = 24 das zonas + `CristalReal` (não é duplicata).
+
+### Incidente
+- O primeiro Play da Fase F sofreu re-sync do Rojo no meio da execução, reiniciando o servidor e duplicando a instância do `DataManager`. Regra nova: não editar `src/` durante Play de teste.
+
+### Pendências
+- Fase F ainda não executada com a árvore estável.
+- Commitar esta entrega.
+

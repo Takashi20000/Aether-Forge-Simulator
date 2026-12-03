@@ -2,7 +2,7 @@
 description: Implementa persistência, BigNum, configuração, remotes e anti-cheat do núcleo
 mode: subagent
 model: opencode/deepseek-v4.1-flash-free
-steps: 20
+steps: 28
 permissions:
   - action: "*"
     resource: "*"
@@ -81,6 +81,9 @@ permissions:
     effect: allow
   - action: "shell"
     resource: "git log*"
+    effect: allow
+  - action: "shell"
+    resource: "powershell -ExecutionPolicy Bypass -File tools/ci/*"
     effect: allow
   - action: "question"
     resource: "*"

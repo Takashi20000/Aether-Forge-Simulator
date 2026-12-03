@@ -52,6 +52,9 @@ permissions:
   - action: "skill"
     resource: "qa-gates"
     effect: allow
+  - action: "skill"
+    resource: "visao-projeto"
+    effect: allow
   - action: "subagent"
     resource: "02-game-designer"
     effect: allow

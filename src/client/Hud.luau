@@ -14,7 +14,8 @@ local evento: RemoteEvent
 local gui: ScreenGui
 local janelaAtual = ""
 
-local function estilizar(b: GuiButton, cor: Color3?)
+-- Aplica o visual padrão em botões de texto (TextColor3/Font só existem em TextButton).
+local function estilizar(b: TextButton, cor: Color3?)
 	b.BackgroundColor3 = cor or UiTheme.Cartao
 	b.TextColor3 = UiTheme.Texto
 	b.Font = UiTheme.Corpo
@@ -327,15 +328,16 @@ function Hud.monetizacao(d: { [string]: any })
 	for _, chave in ipairs(d.Passes or {}) do
 		passesOwned[chave] = true
 	end
-	local botaoVenda = gui:FindFirstChild("Botoes"):FindFirstChild("BtVenderAgora")
-	if botaoVenda then
+	local botoes = gui:FindFirstChild("Botoes")
+	local botaoVenda = botoes and botoes:FindFirstChild("BtVenderAgora")
+	if botaoVenda and botaoVenda:IsA("TextButton") then
 		botaoVenda.Text = passesOwned.MestreForja and "Vender Agora" or "🔒 Vender 10 R$"
 	end
 	local janelaRobux = gui:FindFirstChild("JanelaRobux")
 	if janelaRobux then
 		for _, pass in ipairs(MonetizationConfig.GamePasses) do
 			local cartao = janelaRobux:FindFirstChild("Pass_" .. pass.Chave)
-			if cartao and passesOwned[pass.Chave] then
+			if cartao and cartao:IsA("TextButton") and passesOwned[pass.Chave] then
 				cartao.Text = "ADQUIRIDO ✔ " .. pass.Nome
 				cartao.BackgroundColor3 = UiTheme.Verde
 			end
@@ -383,13 +385,14 @@ end
 
 -- Atualiza números, listas, missões e opções de fusão.
 function Hud.atualizar(d: { [string]: any })
-	local topo = gui:FindFirstChild("BarraTopo") :: Frame
+	-- Filhos do painel são acessados por nome: cast único para any.
+	local topo = gui:FindFirstChild("BarraTopo") :: any
 	topo.Nivel.Text = "Nv." .. d.Nivel .. " - " .. d.Patente
 	topo.XpFundo.XpBarra.Size = UDim2.new(math.clamp(d.XP / math.max(1, d.XpNecessario), 0, 1), 0, 1, 0)
 	topo.XpTexto.Text = "XP " .. UiTheme.numero(d.XP) .. " / " .. UiTheme.numero(d.XpNecessario)
 	topo.Combo.Text = d.Combo > 1 and ("COMBO x" .. d.Combo) or ""
 
-	local lat = gui:FindFirstChild("Lateral") :: Frame
+	local lat = gui:FindFirstChild("Lateral") :: any
 	lat.Ouro.Text = "Ouro  " .. UiTheme.numero(d.Ouro)
 	lat.Gemas.Text = "Gemas  " .. UiTheme.numero(d.Gemas)
 	lat.Mochila.Text = "Mochila  " .. UiTheme.numero(d.Fragmentos) .. " / " .. UiTheme.numero(d.Capacidade)
@@ -400,11 +403,13 @@ function Hud.atualizar(d: { [string]: any })
 		.. " XP"
 	lat.Prestigio.Text = "Rebirth " .. d.Rebirths
 
-	local gear = gui:FindFirstChild("JanelaGear") :: Frame
+	local gear = gui:FindFirstChild("JanelaGear") :: any
 	gear.Atual.Text = "Atual: " .. d.GearNome .. " (Tier " .. d.GearTier .. ")"
 	gear.Proximo.Text = "Próximo: Tier " .. math.min(d.GearTier + 1, 5)
 
-	local lista = gui:FindFirstChild("JanelaPets").Lista :: ScrollingFrame
+	-- Lista de pets dentro da janela: também resolvida por nome.
+	local janelaPets = gui:FindFirstChild("JanelaPets") :: any
+	local lista = janelaPets.Lista :: ScrollingFrame
 	lista:ClearAllChildren()
 	local y = 0
 	for chave, qtd in pairs(d.InventarioPets) do
@@ -434,7 +439,8 @@ function Hud.atualizar(d: { [string]: any })
 	end
 	lista.CanvasSize = UDim2.new(0, 0, 0, y)
 
-	local missoes = gui:FindFirstChild("JanelaMissoes") :: Frame
+	-- Missões e presentes: rótulos buscados por nome dentro do painel.
+	local missoes = gui:FindFirstChild("JanelaMissoes") :: any
 	for i, m in ipairs(d.Missoes) do
 		local nome = if m.Tipo == 1
 			then "Extraia 30 cristais"
@@ -444,7 +450,7 @@ function Hud.atualizar(d: { [string]: any })
 		missoes["Missao" .. i].Text = nome .. " - " .. math.min(m.Progresso, meta) .. "/" .. meta
 	end
 
-	local presentes = gui:FindFirstChild("JanelaPresentes") :: Frame
+	local presentes = gui:FindFirstChild("JanelaPresentes") :: any
 	for i = 1, 6 do
 		local ja = d.GiftsColetados[i] == true
 		presentes["Presente" .. i].Text = ja and ("Presente " .. i .. " [COLETADO]")
