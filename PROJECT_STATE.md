@@ -41,11 +41,15 @@ Três problemas estruturais foram resolvidos nesta sessão:
 ## 4. Fila de Próximos Passos (Backlog Priorizado)
 
 1. `[P1]` Corrigir overbright do spawn/cristais (o cristal da zona 1 aparece como blob branco) e a faixa escura do mar de nuvens.
-2. `[P1]` Barra superior responsiva: `BarraTopo` tem 560 px fixos e colide com a PlayerList em viewports < ~1200 px.
-3. `[P1]` Sprint 1 do core (continuação): ProfileStore vendorizado, BigNum próprio, testes unitários em `tests/unit`.
-4. `[P2]` Painel `Botoes` no canto inferior direito fica sob o botão de pulo no mobile — reposicionar no layout mobile.
-5. `[P2]` Integrar os FBX (`ForjaCentral`, `AetherPickaxe`, `RunicAnvil`) como `MeshPart`.
-6. `[P2]` Fusion (`elttob/fusion@0.3.0`) quando a UI crescer.
+2. `[P1]` **Máquina de Fusão não tem modelo**: `Estacoes.MaquinaFusao` é uma laje lisa; só o `NucleoFusao` gira. Precisa de `ModelFactory` como a forja e a bancada.
+3. `[P1]` **Loja de ovos sem preço**: `Hud.luau` monta o botão com `"Comprar " .. chave` e omite `Config.Ovos[chave].Preco`.
+4. `[P1]` **Janela de Pets sem estado vazio**: com 0 pets a grade fica cinza sem texto explicativo.
+5. `[P1]` Barra superior responsiva: `BarraTopo` tem 560 px fixos e colide com a PlayerList em viewports < ~1200 px.
+6. `[P1]` Sprint 1 do core (continuação): ProfileStore vendorizado, BigNum próprio, testes unitários em `tests/unit`.
+7. `[P2]` Aplicar os offsets de câmera do tour (aérea mais próxima, bancada acima do cristal, altar pelos fundos, portal mais perto) em `docs/handoffs/2026-12-03-tour.md`.
+8. `[P2]` Painel `Botoes` no canto inferior direito fica sob o botão de pulo no mobile — reposicionar no layout mobile.
+9. `[P2]` Integrar os FBX (`ForjaCentral`, `AetherPickaxe`, `RunicAnvil`) como `MeshPart`.
+10. `[P2]` Fusion (`elttob/fusion@0.3.0`) quando a UI crescer.
 
 ## 5. Ambiente & Ferramentas Conectadas
 
