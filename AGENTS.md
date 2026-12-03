@@ -1,4 +1,4 @@
-# AGENTS.md — Regras Permanentes do `NOME-DO-JOGO`
+# AGENTS.md — Regras Permanentes do `Aether Forge Simulator`
 
 Estas diretrizes são **obrigatórias para todas as sessões** do OpenCode neste repositório. Leia-as antes de escrever qualquer código.
 
