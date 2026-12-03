@@ -36,7 +36,7 @@ local function etiqueta(pai: Instance, titulo: string, subtitulo: string, cor: C
 	bg.StudsOffsetWorldSpace = Vector3.new(0, altura, 0)
 	bg.AlwaysOnTop = false
 	bg.LightInfluence = 0.25
-	bg.MaxDistance = 24
+	bg.MaxDistance = 38
 	local fundo = Instance.new("Frame")
 	fundo.Size = UDim2.new(1, 0, 1, 0)
 	fundo.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
@@ -79,8 +79,9 @@ end
 local function luz(pai: Instance, cor: Color3, alcance: number, intensidade: number)
 	local l = Instance.new("PointLight")
 	l.Color = cor
-	l.Range = alcance
-	l.Brightness = intensidade
+	-- Clamp: evita manchas neon na grama sem apagar o brilho dos cristais.
+	l.Range = math.min(alcance, 14)
+	l.Brightness = math.clamp(intensidade, 0, 1.2)
 	l.Shadows = false
 	l.Parent = pai
 end
@@ -95,50 +96,160 @@ local function prompt(pai: Instance, texto: string, alcance: number)
 end
 
 local function decorar(pai: Instance, modelo: Model, posicao: Vector3, rotY: number?)
-	modelo:PivotTo(CFrame.new(posicao) * CFrame.Angles(0, rotY or 0, 0))
+	-- Assenta pela base do bounding box: o pivô dos modelos não é a base.
+	ModelFactory.assentar(modelo, posicao, rotY)
 	modelo.Parent = pai
 	return modelo
 end
 
--- Nuvens: mar de nuvens em camadas + tufos no horizonte.
+-- Cilindro vertical: o eixo nativo do Cylinder é X, então giramos 90° em Z.
+local function cilindro(
+	pai: Instance,
+	nome: string,
+	pos: Vector3,
+	altura: number,
+	diametro: number,
+	cor: Color3,
+	material: Enum.Material
+): Part
+	local p = parte(pai, nome, pos, Vector3.new(altura, diametro, diametro), cor, material)
+	p.Shape = Enum.PartType.Cylinder
+	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+	return p
+end
+
+-- Peça de cenário distante: só silhueta, nunca colide nem entra em raycast.
+local function fantasma(p: Part): Part
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	return p
+end
+
+-- Nuvens: mar único, bem abaixo das ilhas, + tufos achatados que quebram o plano.
 local function nuvens(root: Instance)
+	-- Camada única: um só plano evita aresta dura entre dois mares sobrepostos.
+	-- 20000 de lado: a borda do mar some muito além do alcance da câmera.
 	local mar = parte(
 		root,
 		"MarDeNuvens",
-		Vector3.new(0, -120, 0),
-		Vector3.new(4000, 4, 4000),
-		Color3.fromRGB(206, 218, 238),
+		Vector3.new(0, -140, 0),
+		Vector3.new(20000, 4, 20000),
+		Color3.fromRGB(198, 212, 236),
 		Enum.Material.SmoothPlastic,
-		0.55
+		0.72
 	)
+	-- Decorativo: não colide, não é tocado, não entra em raycast e não projeta sombra.
 	mar.CanCollide = false
-	local mar2 = parte(
-		root,
-		"MarDeNuvens_Alto",
-		Vector3.new(0, -86, 0),
-		Vector3.new(4000, 3, 4000),
-		Color3.fromRGB(224, 234, 250),
-		Enum.Material.SmoothPlastic,
-		0.78
-	)
-	mar2.CanCollide = false
+	mar.CanQuery = false
+	mar.CanTouch = false
+	mar.CastShadow = false
+
+	-- Tufos: esferas achatadas em anel, com tamanho/altura variados para dar volume.
 	local pasta = Instance.new("Folder")
 	pasta.Name = "Nuvens"
 	pasta.Parent = root
-	for i = 1, 16 do
-		local angulo = (i - 1) * (math.pi * 2 / 16)
-		local raio = 260 + (i % 4) * 70
+	for i = 1, 24 do
+		local raio = 380 + (i % 7) * 110
+		local angulo = math.rad((i - 1) * 15)
+		local pos = Vector3.new(math.cos(angulo) * raio, -150 - (i % 5) * 14, math.sin(angulo) * raio)
 		local tufo = parte(
 			pasta,
-			"Tufo" .. i,
-			Vector3.new(math.cos(angulo) * raio, -58 - (i % 3) * 10, math.sin(angulo) * raio),
-			Vector3.new(110 + (i % 3) * 30, 26, 110 + (i % 2) * 40),
-			Color3.fromRGB(232, 240, 252),
+			"TufoNuvem" .. i,
+			pos,
+			Vector3.new(240 + (i % 5) * 70, 10 + (i % 3) * 4, 240 + (i % 4) * 60),
+			Color3.fromRGB(226, 236, 250),
 			Enum.Material.SmoothPlastic,
-			0.5
+			0.40 + (i % 3) * 0.07
 		)
+		-- Achatado: Shape Ball com eixo Y baixo simula cúmulo, não bolha.
 		tufo.Shape = Enum.PartType.Ball
 		tufo.CanCollide = false
+		tufo.CanQuery = false
+		tufo.CanTouch = false
+		tufo.CastShadow = false
+	end
+end
+
+-- Horizonte: anel de ilhas escuras e distantes que preenche o vazio do fundo.
+local function ilhasDistantes(root: Instance)
+	local horizonte = Instance.new("Folder")
+	horizonte.Name = "Horizonte"
+	horizonte.Parent = root
+
+	local corRocha = Color3.fromRGB(72, 78, 102)
+	local corTronco = Color3.fromRGB(50, 54, 74)
+	local corCopa = Color3.fromRGB(58, 66, 86)
+
+	for i = 1, 8 do
+		-- Ângulo deslocado: evita simetria de roda que denuncia o truque.
+		local angulo = (i - 1) * (math.pi * 2 / 8) + 0.35
+		local raio = 900 + (i % 3) * 220
+		local centro = Vector3.new(math.cos(angulo) * raio, 0, math.sin(angulo) * raio)
+
+		local ilha = Instance.new("Model")
+		ilha.Name = "IlhaDistante_" .. i
+		ilha.Parent = horizonte
+
+		local largX = 90 + (i % 4) * 30
+		local largZ = 90 + (i % 3) * 25
+		local topoY = -6 - (i % 3) * 14
+
+		-- Bloco superior: o "chão" visível da silhueta.
+		fantasma(
+			parte(
+				ilha,
+				"Topo",
+				centro + Vector3.new(0, topoY, 0),
+				Vector3.new(largX, 8, largZ),
+				corRocha,
+				Enum.Material.Slate
+			)
+		)
+
+		-- Cone de base: cilindro estreito bem abaixo, sugere a raiz rochosa da ilha.
+		fantasma(
+			cilindro(
+				ilha,
+				"Base",
+				centro + Vector3.new(0, -32, 0),
+				40,
+				math.min(largX, largZ) * 0.55,
+				corRocha,
+				Enum.Material.Slate
+			)
+		)
+
+		-- Duas árvores escuras: tronco + copa, apenas para dar escala à silhueta.
+		local topoBloco = topoY + 4
+		for j = 1, 2 do
+			local desvioX = if j == 1 then -largX * 0.22 else largX * 0.24
+			local desvioZ = if j == 1 then largZ * 0.12 else -largZ * 0.16
+			local pe = centro + Vector3.new(desvioX, 0, desvioZ)
+			fantasma(
+				cilindro(
+					ilha,
+					"Tronco_" .. j,
+					pe + Vector3.new(0, topoBloco + 3.5, 0),
+					7,
+					2,
+					corTronco,
+					Enum.Material.Slate
+				)
+			)
+			local copa = fantasma(
+				parte(
+					ilha,
+					"Copa_" .. j,
+					pe + Vector3.new(0, topoBloco + 10.5, 0),
+					Vector3.new(7, 7, 7),
+					corCopa,
+					Enum.Material.Slate
+				)
+			)
+			copa.Shape = Enum.PartType.Ball
+		end
 	end
 end
 
@@ -183,19 +294,23 @@ local function vila(root: Instance, lobby: Vector3)
 end
 
 function Builder.build(): Folder
-	-- Remove o Baseplate padrão e configura iluminação cinematográfica suave.
+	-- Remove o Baseplate padrão e configura iluminação equilibrada.
 	local baseplate = workspace:FindFirstChild("Baseplate")
 	if baseplate then
 		baseplate:Destroy()
 	end
 	local lighting = game:GetService("Lighting")
-	lighting.ClockTime = 15.2
-	lighting.Brightness = 1.25
-	lighting.Ambient = Color3.fromRGB(42, 48, 64)
-	lighting.OutdoorAmbient = Color3.fromRGB(78, 88, 108)
-	lighting.EnvironmentDiffuseScale = 0.55
-	lighting.EnvironmentSpecularScale = 0.35
+	lighting.ClockTime = 15
+	lighting.Brightness = 1.45
+	lighting.Ambient = Color3.fromRGB(105, 115, 140)
+	lighting.OutdoorAmbient = Color3.fromRGB(130, 145, 170)
+	lighting.EnvironmentDiffuseScale = 0.6
+	lighting.EnvironmentSpecularScale = 0.8
 	lighting.GlobalShadows = true
+	-- ShadowSoftness pode faltar em definições de tipo antigas: protege com pcall.
+	pcall(function()
+		(lighting :: any).ShadowSoftness = 0.5
+	end)
 	for _, nome in ipairs({ "Atmosphere", "SunRays", "ColorCorrection", "Bloom" }) do
 		local efeito = lighting:FindFirstChild(nome)
 		if not efeito then
@@ -211,24 +326,24 @@ function Builder.build(): Folder
 		end
 	end
 	local atmosfera = lighting:FindFirstChild("Atmosphere") :: Atmosphere
-	atmosfera.Density = 0.3
-	atmosfera.Offset = 0.12
-	atmosfera.Color = Color3.fromRGB(196, 210, 230)
-	atmosfera.Decay = Color3.fromRGB(108, 116, 130)
-	atmosfera.Glare = 0.08
-	atmosfera.Haze = 1.6
+	atmosfera.Density = 0.18
+	atmosfera.Offset = 0.15
+	atmosfera.Color = Color3.fromRGB(199, 212, 232)
+	atmosfera.Decay = Color3.fromRGB(106, 118, 134)
+	atmosfera.Glare = 0.05
+	atmosfera.Haze = 0.55
 	local raios = lighting:FindFirstChild("SunRays") :: SunRaysEffect
-	raios.Intensity = 0.05
-	raios.Spread = 0.45
+	raios.Intensity = 0.08
+	raios.Spread = 0.6
 	local correcao = lighting:FindFirstChild("ColorCorrection") :: ColorCorrectionEffect
-	correcao.Saturation = 0.08
-	correcao.Contrast = 0.12
-	correcao.Brightness = -0.02
-	correcao.TintColor = Color3.fromRGB(255, 248, 236)
+	correcao.Saturation = 0.12
+	correcao.Contrast = 0.08
+	correcao.Brightness = 0
+	correcao.TintColor = Color3.fromRGB(255, 250, 242)
 	local bloom = lighting:FindFirstChild("Bloom") :: BloomEffect
-	bloom.Intensity = 0.18
-	bloom.Size = 20
-	bloom.Threshold = 1.35
+	bloom.Intensity = 0.15
+	bloom.Threshold = 1.6
+	bloom.Size = 24
 
 	local antigo = workspace:FindFirstChild("AetherForge")
 	if antigo then
@@ -239,6 +354,7 @@ function Builder.build(): Folder
 	root.Name = "AetherForge"
 	root.Parent = workspace
 	nuvens(root)
+	ilhasDistantes(root)
 	local cristais = Instance.new("Folder")
 	cristais.Name = "Cristais"
 	cristais.Parent = root
@@ -246,7 +362,7 @@ function Builder.build(): Folder
 	estacoes.Name = "Estacoes"
 	estacoes.Parent = root
 
-	-- Ilhas: plataforma, raiz rochosa, colunas e cristais.
+	-- Ilhas: plataforma, raiz rochosa, obeliscos e cristais.
 	for i, zona in ipairs(Config.Zonas) do
 		local materialChao = if i == 1
 			then Enum.Material.Grass
@@ -255,8 +371,16 @@ function Builder.build(): Folder
 		local corChao = if i == 1
 			then Color3.fromRGB(96, 148, 98)
 			elseif i == 2 then Color3.fromRGB(84, 132, 120)
-			else Color3.fromRGB(66, 62, 86)
-		local chao = parte(root, "Chao_Z" .. i, zona.Centro, Vector3.new(150, 2, 150), corChao, materialChao)
+			else Color3.fromRGB(92, 84, 116)
+		-- Chao com 6 de espessura e centro rebaixado: o topo continua em y = 1.
+		local chao = parte(
+			root,
+			"Chao_Z" .. i,
+			zona.Centro + Vector3.new(0, -2, 0),
+			Vector3.new(150, 6, 150),
+			corChao,
+			materialChao
+		)
 		chao:SetAttribute("Zona", i)
 		etiqueta(
 			chao,
@@ -273,36 +397,21 @@ function Builder.build(): Folder
 		for j = 1, 4 do
 			local angulo = (j - 1) * math.pi / 2 + math.pi / 4
 			local pos = zona.Centro + Vector3.new(math.cos(angulo) * 58, 0, math.sin(angulo) * 58)
-			parte(
-				root,
-				"Coluna_Z" .. i .. "_" .. j,
-				pos + Vector3.new(0, 7, 0),
-				Vector3.new(3, 14, 3),
-				Color3.fromRGB(78, 80, 96),
-				Enum.Material.Slate
-			)
-			local ponta = parte(
-				root,
-				"ColunaPonta_Z" .. i .. "_" .. j,
-				pos + Vector3.new(0, 15, 0),
-				Vector3.new(1.6, 3, 1.6),
-				zona.Cor,
-				Enum.Material.Neon,
-				0.1
-			)
-			ponta:SetAttribute("Girar", true)
-			luz(ponta, zona.Cor, 16, 0.9)
+			local obelisco = ModelFactory.obelisco(pos, zona.Cor, math.rad(j * 22))
+			obelisco.Name = "Obelisco_Z" .. i .. "_" .. j
+			obelisco.Parent = root
 		end
 
 		for j = 1, zona.Cristais do
 			local angulo = (j - 1) * (math.pi * 2 / zona.Cristais)
 			local raio = 18 + (j % 3) * 9
 			local pos = zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio)
-			local cor = zona.Cor:Lerp(Color3.fromRGB(255, 255, 255), 0.18)
+			local cor = zona.Cor:Lerp(Color3.fromRGB(255, 255, 255), 0.05)
 			local nomeCristal = "Cristal_Z" .. i .. "_" .. j
 			local cluster = ModelFactory.cristal(cor, 1)
 			cluster.Name = nomeCristal
-			cluster:PivotTo(CFrame.new(pos) * CFrame.Angles(0, j * 0.45, 0))
+			-- Assenta o cluster pela base (pivô no núcleo a 2,1 studs do chão).
+			ModelFactory.assentar(cluster, pos, j * 0.45)
 			local cristal = cluster:FindFirstChild("Nucleo") :: Part
 			cristal.Name = nomeCristal
 			cristal:SetAttribute("Vida", Config.CristalVida)
@@ -364,24 +473,34 @@ function Builder.build(): Folder
 		"Forja",
 		lobby + Vector3.new(-30, 1, 14),
 		Vector3.new(14, 2, 14),
-		Color3.fromRGB(88, 90, 104),
+		Color3.fromRGB(84, 86, 100),
 		Enum.Material.Slate
 	)
-	etiqueta(forja, "FORJA", "Vender fragmentos", Color3.fromRGB(255, 214, 120), 7)
+	-- Plataforma larga sob a estação: assenta a forja monumental sem flutuar.
+	parte(
+		estacoes,
+		"ForjaBase",
+		forja.Position + Vector3.new(0, -0.5, 0),
+		Vector3.new(18, 1, 18),
+		Color3.fromRGB(76, 78, 92),
+		Enum.Material.Slate
+	)
+	etiqueta(forja, "FORJA", "Vender fragmentos", Color3.fromRGB(255, 214, 120), 13)
 	prompt(forja, "Vender Fragmentos", 12)
 	local forjaDecor = ModelFactory.forjaDecor()
 	decorar(estacoes, forjaDecor, forja.Position + Vector3.new(0, 1, 0))
 
 	-- Bancada de gear: mesa com ferramentas.
-	local bancada = parte(
+	local bancada = cilindro(
 		estacoes,
 		"BancadaGear",
 		lobby + Vector3.new(30, 1, 14),
-		Vector3.new(14, 2, 14),
-		Color3.fromRGB(84, 86, 100),
+		2,
+		13,
+		Color3.fromRGB(126, 122, 116),
 		Enum.Material.Slate
 	)
-	etiqueta(bancada, "BANCADA DE GEAR", "Evoluir e upgrades", Color3.fromRGB(150, 230, 255), 7)
+	etiqueta(bancada, "BANCADA DE GEAR", "Evoluir e upgrades", Color3.fromRGB(150, 230, 255), 14)
 	prompt(bancada, "Abrir Bancada", 12)
 	local bancadaDecor = ModelFactory.bancadaDecor()
 	decorar(estacoes, bancadaDecor, bancada.Position + Vector3.new(0, 1, 0))
@@ -393,14 +512,15 @@ function Builder.build(): Folder
 	for i, chave in ipairs(chaves) do
 		local ovo = Config.Ovos[chave]
 		local modeloOvo = ModelFactory.ovo(ovo.Cor, chave)
-		modeloOvo:PivotTo(CFrame.new(posicoesOvos[i]))
+		-- Casca do ovo ficava enterrada: assenta pela base do box, não pelo pedestal.
+		ModelFactory.assentar(modeloOvo, posicoesOvos[i])
 		modeloOvo.Parent = estacoes
 		local pedestal = modeloOvo:FindFirstChild("Pedestal") :: Part
 		local chances = {}
 		for _, pet in ipairs(ovo.Pets) do
 			table.insert(chances, pet.Raridade .. " " .. math.floor(pet.Chance * 100) .. "%")
 		end
-		etiqueta(pedestal, ovo.Nome, ovo.Preco .. " ouro | " .. table.concat(chances, " "), Color3.new(1, 1, 1), 7)
+		etiqueta(pedestal, ovo.Nome, ovo.Preco .. " ouro | " .. table.concat(chances, " "), Color3.new(1, 1, 1), 9)
 		prompt(pedestal, "Comprar Ovo", 12)
 		luz(pedestal, ovo.Cor, 16, 1.0)
 	end
@@ -434,47 +554,169 @@ function Builder.build(): Folder
 		Color3.fromRGB(96, 90, 116),
 		Enum.Material.Marble
 	)
-	etiqueta(altar, "ALTAR DE REBIRTH", "Nível 8 + 25.000 ouro", Color3.fromRGB(205, 155, 255), 9)
+	etiqueta(altar, "ALTAR DE REBIRTH", "Nível 8 + 25.000 ouro", Color3.fromRGB(205, 155, 255), 20)
 	prompt(altar, "Rebirth", 12)
 	local altarDecor = ModelFactory.altarDecor()
 	decorar(estacoes, altarDecor, altar.Position + Vector3.new(0, 1, 0))
 
-	-- Sala VIP: piso, colunas, cristal real, baú e barreira.
+	-- Sala VIP: piso de mármore, colunas, portal, tapete, trono, cristal e baú.
 	local vip = lobby + Vector3.new(50, 1, 50)
+	-- `vip` é o centro do piso (2 de espessura): o topo pisável fica 1 acima.
+	local topoVip = vip.Y + 1
+
 	local pisoVip =
-		parte(estacoes, "PisoVIP", vip, Vector3.new(34, 2, 34), Color3.fromRGB(206, 184, 120), Enum.Material.Marble)
-	etiqueta(pisoVip, "SALA VIP", "Exclusivo Imperador", Color3.fromRGB(255, 220, 100), 8)
+		parte(estacoes, "PisoVIP", vip, Vector3.new(34, 2, 34), Color3.fromRGB(198, 190, 178), Enum.Material.Marble)
+	etiqueta(pisoVip, "SALA VIP", "Exclusivo Imperador", Color3.fromRGB(255, 220, 100), 14)
+
+	-- Filetes dourados rentes ao topo: desenham o perímetro sem virar pista.
+	local filetesPiso = {
+		{ Vector3.new(0, 1.08, 16.4), Vector3.new(34, 0.15, 1.2) },
+		{ Vector3.new(0, 1.08, -16.4), Vector3.new(34, 0.15, 1.2) },
+		{ Vector3.new(16.4, 1.08, 0), Vector3.new(1.2, 0.15, 34) },
+		{ Vector3.new(-16.4, 1.08, 0), Vector3.new(1.2, 0.15, 34) },
+	}
+	for i, filete in ipairs(filetesPiso) do
+		parte(
+			estacoes,
+			"FileteVIP_" .. i,
+			vip + filete[1],
+			filete[2],
+			Color3.fromRGB(255, 215, 120),
+			Enum.Material.Neon,
+			0.35
+		)
+	end
+
+	-- Quatro colunas (fuste + base + capitel). Só duas recebem luz pontual.
 	for i = 1, 4 do
 		local sinalX = if i % 2 == 1 then -1 else 1
 		local sinalZ = if i <= 2 then -1 else 1
-		local coluna = parte(
+		local eixo = Vector3.new(vip.X + sinalX * 14, 0, vip.Z + sinalZ * 14)
+		local fuste = parte(
 			estacoes,
 			"ColunaVIP_" .. i,
-			vip + Vector3.new(sinalX * 14, 6, sinalZ * 14),
+			eixo + Vector3.new(0, 6, 0),
 			Vector3.new(2.5, 12, 2.5),
 			Color3.fromRGB(230, 206, 140),
 			Enum.Material.Marble
 		)
-		luz(coluna, Color3.fromRGB(255, 220, 120), 18, 1.0)
+		parte(
+			estacoes,
+			"BaseColunaVIP_" .. i,
+			eixo + Vector3.new(0, 1.4, 0),
+			Vector3.new(3.4, 0.8, 3.4),
+			Color3.fromRGB(230, 206, 140),
+			Enum.Material.Marble
+		)
+		parte(
+			estacoes,
+			"CapitelVIP_" .. i,
+			eixo + Vector3.new(0, 10.6, 0),
+			Vector3.new(3.4, 0.8, 3.4),
+			Color3.fromRGB(230, 206, 140),
+			Enum.Material.Marble
+		)
+		if i == 1 or i == 4 then
+			luz(fuste, Color3.fromRGB(255, 220, 120), 14, 1.0)
+		end
 	end
+
+	-- Portal de entrada a oeste: dois pilares, viga e véu neon sem colisão.
+	local portalX = vip.X - 16.5
+	for i, sinalZ in ipairs({ -1, 1 }) do
+		parte(
+			estacoes,
+			"VIP_Pilar" .. i,
+			Vector3.new(portalX, 7.5, vip.Z + sinalZ * 8),
+			Vector3.new(2.5, 11, 2.5),
+			Color3.fromRGB(230, 206, 140),
+			Enum.Material.Marble
+		)
+	end
+	parte(
+		estacoes,
+		"VIP_Viga",
+		Vector3.new(portalX, 13.5, vip.Z),
+		Vector3.new(3, 2, 18),
+		Color3.fromRGB(230, 206, 140),
+		Enum.Material.Marble
+	)
 	local barreira = parte(
 		estacoes,
 		"BarreiraVIP",
-		vip + Vector3.new(-17, 4, 0),
-		Vector3.new(1, 9, 16),
-		Color3.fromRGB(255, 210, 90),
+		Vector3.new(portalX, 7.5, vip.Z),
+		Vector3.new(0.5, 9, 14),
+		Color3.fromRGB(255, 236, 170),
 		Enum.Material.Neon,
-		0.6
+		0.86
 	)
 	barreira.CanCollide = false
+
+	-- Tapete do portal ao trono, com dois filetes dourados de borda.
+	parte(
+		estacoes,
+		"VIP_Tapete",
+		vip + Vector3.new(0, 1.1, 0),
+		Vector3.new(26, 0.12, 7),
+		Color3.fromRGB(150, 44, 58),
+		Enum.Material.Fabric
+	)
+	for i, sinalZ in ipairs({ -1, 1 }) do
+		parte(
+			estacoes,
+			"FileteTapete" .. i,
+			vip + Vector3.new(0, 1.16, sinalZ * 3.6),
+			Vector3.new(26, 0.14, 0.5),
+			Color3.fromRGB(255, 215, 120),
+			Enum.Material.Metal
+		)
+	end
+
+	-- Trono encostado na parede leste, olhando para o portal.
+	local ouro = Color3.fromRGB(220, 200, 150)
+	local trono = Vector3.new(vip.X + 11, topoVip, vip.Z)
+	parte(estacoes, "Trono_Base", trono + Vector3.new(0, 0.6, 0), Vector3.new(5, 1.2, 4), ouro, Enum.Material.Marble)
+	parte(estacoes, "Trono_Assento", trono + Vector3.new(0, 1.7, 0), Vector3.new(5, 1, 3), ouro, Enum.Material.Marble)
+	parte(
+		estacoes,
+		"Trono_Encosto",
+		trono + Vector3.new(2.2, 4.2, 0),
+		Vector3.new(1, 6, 4.4),
+		ouro,
+		Enum.Material.Marble
+	)
+	parte(estacoes, "Trono_Braco1", trono + Vector3.new(0, 2.6, -2), Vector3.new(1, 2.4, 1), ouro, Enum.Material.Marble)
+	parte(estacoes, "Trono_Braco2", trono + Vector3.new(0, 2.6, 2), Vector3.new(1, 2.4, 1), ouro, Enum.Material.Marble)
+	local coroa = parte(
+		estacoes,
+		"Trono_Coroa",
+		trono + Vector3.new(2.2, 7.6, 0),
+		Vector3.new(1.2, 1.2, 1.2),
+		Color3.fromRGB(255, 215, 100),
+		Enum.Material.Neon,
+		0.1
+	)
+	coroa.Shape = Enum.PartType.Ball
+	for i, sinalZ in ipairs({ -1, 1 }) do
+		parte(
+			estacoes,
+			"Trono_Ponta" .. i,
+			trono + Vector3.new(2.2, 8.8, sinalZ * 0.6),
+			Vector3.new(0.4, 1.4, 0.4),
+			Color3.fromRGB(255, 215, 100),
+			Enum.Material.Neon,
+			0.1
+		)
+	end
+
 	local real = parte(
 		cristais,
 		"CristalReal",
 		vip + Vector3.new(6, 5, 4),
-		Vector3.new(3, 8, 3),
+		Vector3.new(2.4, 6, 2.4),
 		Color3.fromRGB(255, 230, 120),
 		Enum.Material.Neon,
-		0.08
+		0.4
 	)
 	real:SetAttribute("Vida", Config.CristalVida)
 	real:SetAttribute("MaxVida", Config.CristalVida)
@@ -517,48 +759,116 @@ function Builder.build(): Folder
 
 	-- Portais com arco monumental.
 	for i, info in ipairs(Config.Portais) do
+		-- Sapata: topo em y = 1 (mesma altura do deck da ponte) e 23 de largura
+		-- para cobrir os pilares do arco, que ficam em ±8.
+		parte(
+			estacoes,
+			"PortalSapata_" .. i,
+			Vector3.new(info.Posicao.X, 0.4, info.Posicao.Z),
+			Vector3.new(23, 1.2, 10),
+			Color3.fromRGB(70, 74, 88),
+			Enum.Material.Slate
+		)
 		local arco =
 			ModelFactory.arcoPortal(Vector3.new(info.Posicao.X, 1, info.Posicao.Z), Color3.fromRGB(180, 110, 255))
 		arco.Name = "ArcoPortal_" .. i
 		arco.Parent = estacoes
+		-- Dois aros estáticos cruzados: dão leitura de vórtice ao portal.
+		local aro1 = parte(
+			estacoes,
+			"PortalAro_" .. i .. "_1",
+			info.Posicao,
+			Vector3.new(12, 13.5, 0.25),
+			Color3.fromRGB(190, 120, 255),
+			Enum.Material.Neon,
+			0.55
+		)
+		-- Aros são só visuais: sem toque/raycast, não disputam o cooldown do portal.
+		aro1.CanCollide = false
+		aro1.CanTouch = false
+		aro1.CanQuery = false
+		local aro2 = parte(
+			estacoes,
+			"PortalAro_" .. i .. "_2",
+			info.Posicao,
+			Vector3.new(13.5, 12, 0.25),
+			Color3.fromRGB(190, 120, 255),
+			Enum.Material.Neon,
+			0.75
+		)
+		aro2.CanCollide = false
+		aro2.CanTouch = false
+		aro2.CanQuery = false
 		local portal = parte(
 			estacoes,
 			"Portal_" .. i,
 			info.Posicao,
-			Vector3.new(12, 12, 1),
+			Vector3.new(10, 12, 0.6),
 			Color3.fromRGB(170, 90, 255),
 			Enum.Material.Neon,
-			0.45
+			0.55
 		)
 		portal:SetAttribute("NivelRequerido", info.Nivel)
 		portal:SetAttribute("Zona", info.Zona)
-		etiqueta(portal, info.Nome, "Requer nível " .. info.Nivel, Color3.fromRGB(225, 205, 255), 9)
+		etiqueta(portal, info.Nome, "Requer nível " .. info.Nivel, Color3.fromRGB(225, 205, 255), 21)
 		luz(portal, Color3.fromRGB(180, 90, 255), 20, 1.2)
 	end
 
-	-- Ambientação: árvores, lanternas e pedras.
-	for _, zona in ipairs(Config.Zonas) do
-		for j = 1, 6 do
-			local angulo = j * (math.pi / 3) + 0.3
-			local arvore =
-				ModelFactory.arvore(zona.Centro + Vector3.new(math.cos(angulo) * 64, 0, math.sin(angulo) * 64), 1)
-			arvore.Parent = root
-			if j % 2 == 0 then
-				ModelFactory.lanterna(zona.Centro + Vector3.new(math.cos(angulo) * 52, 0, math.sin(angulo) * 52)).Parent =
-					root
-			end
-		end
-		for j = 1, 5 do
-			local angulo = j * 1.1 + 0.6
-			local pedra = parte(
-				root,
-				"Pedra_Z" .. zona.Centro.Z .. "_" .. j,
-				zona.Centro + Vector3.new(math.cos(angulo) * 44, 0.8, math.sin(angulo) * 44),
-				Vector3.new(2 + j % 3, 1.6, 2 + (j + 1) % 3),
-				Color3.fromRGB(78, 80, 92),
-				Enum.Material.Slate
+	-- Ambientação em escala real: árvores, arbustos, lanternas e pedras.
+	-- y = 1 em todas: o topo do chão das zonas fica em y = 1, não em 0.
+	local coresCopa = {
+		Color3.fromRGB(58, 138, 76),
+		Color3.fromRGB(48, 150, 152),
+		Color3.fromRGB(126, 74, 176),
+	}
+	for i, zona in ipairs(Config.Zonas) do
+		local corCopa = coresCopa[i] or coresCopa[1]
+
+		-- 14 árvores: raio largo abre a clareira e libera a visão das estações.
+		for j = 1, 14 do
+			local angulo = (j - 1) * (math.pi * 2 / 14) + i * 0.7
+			local raio = 54 + (j % 4) * 6
+			local escala = 0.9 + (j % 3) * 0.1
+			local arvore = ModelFactory.arvore(
+				zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio),
+				escala,
+				corCopa:Lerp(Color3.new(1, 1, 1), (j % 3) * 0.06)
 			)
-			pedra.CFrame = CFrame.new(pedra.Position) * CFrame.Angles(0, angulo, math.rad(8))
+			arvore.Name = "Arvore_" .. i .. "_" .. j
+			arvore.Parent = root
+		end
+
+		-- 10 arbustos entre 42 e 70 studs: preenchem o sub-bosque sem fechar a praça.
+		for j = 1, 10 do
+			local angulo = (j - 1) * (math.pi * 2 / 10) + i * 0.4
+			local raio = 42 + (j % 5) * 7
+			local arbusto = ModelFactory.arbusto(
+				zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio),
+				0.9 + (j % 3) * 0.15,
+				corCopa:Lerp(Color3.fromRGB(255, 255, 255), 0.08 * (j % 4))
+			)
+			arbusto.Name = "Arbusto_" .. i .. "_" .. j
+			arbusto.Parent = root
+		end
+
+		-- 8 pedras entre 38 e 62 studs, soltas no anel externo.
+		for j = 1, 8 do
+			local angulo = (j - 1) * (math.pi * 2 / 8) + i * 0.9
+			local raio = 38 + (j % 4) * 8
+			local pedra = ModelFactory.pedra(
+				zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio),
+				0.9 + (j % 3) * 0.18
+			)
+			pedra.Name = "Pedra_" .. i .. "_" .. j
+			pedra.Parent = root
+		end
+
+		-- Duas lanternas por zona, no anel interno de circulação.
+		for j = 1, 2 do
+			local angulo = i * 0.7 + (j - 1) * math.pi
+			local lanterna =
+				ModelFactory.lanterna(zona.Centro + Vector3.new(math.cos(angulo) * 52, 1, math.sin(angulo) * 52))
+			lanterna.Parent = root
 		end
 	end
 

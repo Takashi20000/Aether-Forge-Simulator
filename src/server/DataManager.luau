@@ -1,6 +1,9 @@
 --!strict
 -- Persistência do Aether Forge: DataStore com fallback em memória.
 local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.GameConfig)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 
 export type Dados = {
 	Ouro: number,
@@ -10,7 +13,7 @@ export type Dados = {
 	Fragmentos: number,
 	Gemas: number,
 	Rebirths: number,
-	Upgrades: { Mochila: number, Velocidade: number, SlotPet: number },
+	Upgrades: { Mochila: number, Velocidade: number, SlotPet: number, Inventario: number },
 	InventarioPets: { [string]: number },
 	PetsEquipados: { string },
 	Runas: { [string]: boolean },
@@ -57,7 +60,7 @@ local function novo(): Dados
 		Fragmentos = 0,
 		Gemas = 0,
 		Rebirths = 0,
-		Upgrades = { Mochila = 0, Velocidade = 0, SlotPet = 0 },
+		Upgrades = { Mochila = 0, Velocidade = 0, SlotPet = 0, Inventario = 0 },
 		InventarioPets = {},
 		PetsEquipados = {},
 		Runas = {},
@@ -92,12 +95,16 @@ local function normalizar(raw: any): Dados
 		dados.Gemas = math.max(0, math.floor(raw.Gemas))
 	end
 	if type(raw.Rebirths) == "number" then
-		dados.Rebirths = math.clamp(math.floor(raw.Rebirths), 0, 100)
+		dados.Rebirths = math.clamp(math.floor(raw.Rebirths), 0, Config.Rebirth.MaxRebirths)
 	end
 	if type(raw.Upgrades) == "table" then
-		for _, chave in ipairs({ "Mochila", "Velocidade", "SlotPet" }) do
-			if type(raw.Upgrades[chave]) == "number" then
-				dados.Upgrades[chave] = math.clamp(math.floor(raw.Upgrades[chave]), 0, 20)
+		local tabela: any = dados.Upgrades
+		local limites: any = Config.Upgrades
+		for _, chave in ipairs({ "Mochila", "Velocidade", "SlotPet", "Inventario" }) do
+			local info = limites[chave]
+			if info and type(raw.Upgrades[chave]) == "number" then
+				local v = Economy.SanitizeNumber(raw.Upgrades[chave], info.MaxLevel)
+				tabela[chave] = math.clamp(math.floor(v), 0, info.MaxLevel)
 			end
 		end
 	end
@@ -105,16 +112,21 @@ local function normalizar(raw: any): Dados
 	if type(raw.InventarioPets) == "table" then
 		for nome, quantidade in pairs(raw.InventarioPets) do
 			if type(nome) == "string" and type(quantidade) == "number" then
-				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
-				dados.InventarioPets[chave] = math.max(1, math.floor(quantidade))
+				local qtd = math.floor(Economy.SanitizeNumber(quantidade, Config.MAX_PET_INVENTORY_COM_PASS))
+				if qtd > 0 then
+					local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
+					dados.InventarioPets[chave] = qtd
+				end
 			end
 		end
 	end
 	if type(raw.PetsEquipados) == "table" then
 		for _, nome in ipairs(raw.PetsEquipados) do
-			if type(nome) == "string" and #dados.PetsEquipados < 4 then
+			if type(nome) == "string" and #dados.PetsEquipados < Config.MAX_EQUIPPED_SLOTS_COM_PASS then
 				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
-				table.insert(dados.PetsEquipados, chave)
+				if not table.find(dados.PetsEquipados, chave) then
+					table.insert(dados.PetsEquipados, chave)
+				end
 			end
 		end
 	end
@@ -194,6 +206,7 @@ function DataManager.salvar(userId: number, dados: Dados): boolean
 			Mochila = dados.Upgrades.Mochila,
 			Velocidade = dados.Upgrades.Velocidade,
 			SlotPet = dados.Upgrades.SlotPet,
+			Inventario = dados.Upgrades.Inventario,
 		},
 		InventarioPets = {},
 		PetsEquipados = {},

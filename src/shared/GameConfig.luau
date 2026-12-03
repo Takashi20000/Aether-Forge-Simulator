@@ -2,8 +2,12 @@
 -- Configuração central do Aether Forge Simulator: todos os números vivem aqui.
 local Config = {
 	NomeJogo = "Aether Forge Simulator",
-	Versao = "2.0.0",
+	Versao = "2.1.0",
 
+	-- Tetos globais: barreira anti-inf/NaN para toda economia.
+	LimiteGlobal = 1000000,
+
+	-- Legado da mochila de fragmentos: mantido para compatibilidade.
 	CapacidadeInicial = 100,
 	CapacidadePorUpgrade = 100,
 	XpBase = 100,
@@ -11,7 +15,20 @@ local Config = {
 	BonusOuroPorNivel = 0.05,
 	XpPorFragmento = 2,
 	XpBonusForja = 0.5,
+
+	-- Slots de pet equipados: base, teto normal e teto com passe.
 	SlotsPetBase = 3,
+	MAX_EQUIPPED_SLOTS = 6,
+	MAX_EQUIPPED_SLOTS_COM_PASS = 8,
+
+	-- Inventário de pets: base, pacote por upgrade e tetos.
+	INVENTARIO_BASE = 25,
+	INVENTARIO_PACOTE = 5,
+	MAX_PET_INVENTORY = 100,
+	MAX_PET_INVENTORY_COM_PASS = 200,
+
+	-- Velocidade do personagem: base, ganho por nível e teto absoluto.
+	Velocidade = { Base = 16, PorNivel = 2, Absoluto = 44 },
 
 	Patentes = {
 		{ Nivel = 1, Nome = "Aprendiz" },
@@ -104,10 +121,22 @@ local Config = {
 
 	PetExclusivo = { Nome = "Fragmento Estelar", Raridade = "Lendario", Ouro = 30, XP = 5 },
 
+	-- Upgrades com custo geométrico: Preco * Crescimento ^ nivelAtual.
 	Upgrades = {
-		Mochila = { Nome = "Capacidade de Mochila", Preco = 200 },
-		Velocidade = { Nome = "Velocidade de Movimento", Preco = 300 },
-		SlotPet = { Nome = "+1 Slot de Pet", Preco = 2000 },
+		Mochila = { Nome = "Capacidade de Mochila", Preco = 200, Crescimento = 1.85, MaxLevel = 20 },
+		Inventario = { Nome = "Espaco do Inventario", Preco = 300, Crescimento = 2.3, MaxLevel = 15 },
+		Velocidade = { Nome = "Velocidade de Movimento", Preco = 150, Crescimento = 2.45, MaxLevel = 10 },
+		SlotPet = { Nome = "+1 Slot de Pet", Preco = 1500, Crescimento = 10, MaxLevel = 3 },
+	},
+
+	-- Intervalos de multiplicador por raridade: chave usada em PetInfo.Raridade.
+	Raridades = {
+		Comum = { Min = 1.15, Max = 1.35 },
+		Incomum = { Min = 1.45, Max = 1.75 },
+		Raro = { Min = 1.9, Max = 2.4 },
+		Epico = { Min = 2.6, Max = 3.5 },
+		Lendario = { Min = 3.8, Max = 5.2 },
+		Mitico = { Min = 6, Max = 8.5 },
 	},
 
 	CristalVida = 10,
@@ -126,11 +155,20 @@ local Config = {
 	},
 
 	-- Prestígio e moeda secundária.
-	Rebirth = { Nivel = 8, OuroBase = 25000, BonusPorRebirth = 0.5, Gemas = 10 },
+	-- Prestígio: custo geométrico e bônus permanente por rebirth.
+	Rebirth = {
+		Nivel = 8,
+		OuroBase = 25000,
+		CrescimentoCusto = 2.6,
+		BonusPorRebirth = 0.35,
+		Gemas = 10,
+		MaxRebirths = 30,
+	},
+	-- Runas são compra única: MaxLevel 1 trava recompra.
 	Runas = {
-		Magnetica = { Nome = "Runa Magnetica", Preco = 5, Alcance = 34 },
-		Sorte = { Nome = "Runa da Sorte", Preco = 10 },
-		Velocidade = { Nome = "Runa de Velocidade", Preco = 8, Bonus = 0.25 },
+		Magnetica = { Nome = "Runa Magnetica", Preco = 5, Alcance = 34, MaxLevel = 1 },
+		Sorte = { Nome = "Runa da Sorte", Preco = 10, MaxLevel = 1 },
+		Velocidade = { Nome = "Runa de Velocidade", Preco = 8, Bonus = 0.25, MaxLevel = 1 },
 	},
 
 	-- Evento dinâmico.

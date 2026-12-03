@@ -34,9 +34,18 @@ rot.TextSize = 15
 rot.Font = Enum.Font.GothamBold
 rot.TextXAlignment = Enum.TextXAlignment.Left
 rot.Text = "TOUR"
+-- Rótulo de debug: só aparece quando o atributo é ligado (nunca no jogo normal).
+rot.Visible = ReplicatedStorage:GetAttribute("TourRotulo") == true
 rot.Parent = info
 
 cam.CameraType = Enum.CameraType.Scriptable
+
+-- O tour é sobre o mundo: esconde mochila e lista de jogadores do CoreGui.
+local StarterGui = game:GetService("StarterGui")
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+end)
 
 -- Posição de uma estação: Part direta ou pivô do Model.
 local function posDe(nome: string): Vector3?
@@ -81,30 +90,32 @@ end
 
 local pontos: { [string]: () -> boolean } = {}
 
--- Vista aérea: posição fixa validada (mapa ocupa 0..360 em Z, 0 em X).
+-- Vista aérea: câmera recuada o bastante para as 3 ilhas inteiras no quadro.
 pontos.aerea = function(): boolean
-	olhar(Vector3.new(245, 155, 345), Vector3.new(0, 0, 180))
+	olhar(Vector3.new(150, 200, 560), Vector3.new(0, 0, 180))
 	return true
 end
 
--- Zonas: câmera alta e afastada no eixo +Z.
+-- Zonas: 3/4 lateral na altura do jogador, com a praça no centro (sem a VIP no primeiro plano).
 for i = 1, 3 do
 	local zona = cfg.Zonas[i]
 	pontos["zona" .. i] = function(): boolean
 		if not zona then
 			return false
 		end
-		olhar(zona.Centro + Vector3.new(30, 95, 150), zona.Centro + Vector3.new(0, 10, 0))
+		olhar(zona.Centro + Vector3.new(70, 32, -22), zona.Centro + Vector3.new(0, 7, 10))
 		return true
 	end
 end
 
+-- Forja: 3/4 da praça pelo lado da boca de magma, longe o bastante para a
+-- chaminé de ~16 studs não tapar a etiqueta.
 pontos.forja = function(): boolean
-	return estacao("Forja", Vector3.new(17, 15, 26), Vector3.new(0, 5, 0))
+	return estacao("Forja", Vector3.new(19, 14, 18), Vector3.new(0, 9, 0))
 end
--- Bancada: sobe acima do cristal que cobre o primeiro plano.
+-- Bancada: agora pela frente (o painel das picaretas fica em -Z).
 pontos.bancada = function(): boolean
-	return estacao("BancadaGear", Vector3.new(16, 26, 25), Vector3.new(0, 3, 0))
+	return estacao("BancadaGear", Vector3.new(17, 13, 16), Vector3.new(0, 6, 0))
 end
 pontos.ovos = function(): boolean
 	return estacao("Ovo_Cristalino", Vector3.new(28, 20, 44), Vector3.new(0, 5, 0))
@@ -112,16 +123,16 @@ end
 pontos.fusao = function(): boolean
 	return estacao("MaquinaFusao", Vector3.new(17, 15, 26), Vector3.new(0, 6, 0))
 end
--- Altar: filmed from behind, avoids the eggs in the foreground.
+-- Altar: da praça para o fundo, escadaria e feixe no quadro.
 pontos.altar = function(): boolean
-	return estacao("AltarRebirth", Vector3.new(19, 16, -29), Vector3.new(0, 4, 0))
+	return estacao("AltarRebirth", Vector3.new(16, 14, 22), Vector3.new(0, 9, 0))
 end
--- Barreira VIP vista de fora, com o arco inteiro no quadro.
+-- VIP vista de fora: portão de entrada no quadro, tapete e trono ao fundo.
 pontos.vip_fora = function(): boolean
-	return estacao("BarreiraVIP", Vector3.new(30, 26, 40), Vector3.new(0, 4, 0))
+	return estacao("BarreiraVIP", Vector3.new(-40, 14, -10), Vector3.new(0, 5, 0))
 end
 pontos.vip_dentro = function(): boolean
-	return estacao("BauVIP", Vector3.new(14, 12, 22), Vector3.new(0, 4, 0))
+	return estacao("BauVIP", Vector3.new(12, 10, -16), Vector3.new(0, 4, 0))
 end
 pontos.portais = function(): boolean
 	return estacao("Portal_1", Vector3.new(12, 11, 26), Vector3.new(0, 3, 0))

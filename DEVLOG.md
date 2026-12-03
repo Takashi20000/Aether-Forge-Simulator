@@ -288,3 +288,107 @@ em todos os modelos — afeta o mapa inteiro.
 
 ### Gates
 `rojo sourcemap OK | selene 0/0 | stylua OK | luau-lsp 0/0 | rojo build OK`.
+
+## Entrega 6 — Reforma visual em 4 fases (03/12/2026)
+
+Reforma de arte, HUD e game feel conduzida pelo `01-orquestrador` com captura em Play a cada rodada.
+Registro completo em `docs/handoffs/2026-12-03-reforma-visual.md`.
+
+### Fase 1 — mundo, ilhas e iluminação
+- **Iluminação:** `ClockTime 15`, `Brightness 1.45`, `Ambient (105,115,140)`, `OutdoorAmbient
+  (130,145,170)`, `ShadowSoftness 0.5`, `Atmosphere` (Density 0.18, Haze 0.55, Glare 0.05),
+  `SunRays` 0.08/0.6, `ColorCorrection` (Saturation 0.12, Contrast 0.08), `Bloom` 0.15/1.6.
+  Todo `PointLight` ficou limitado a `Range ≤ 14` e `Brightness ≤ 1.2`.
+- **Horizonte:** mar de nuvens único de 20.000 studs em `y = −140` + 24 tufos achatados + 8 ilhas
+  distantes em anel (raio 900–1340). As 16 esferas `Tufo` que apareciam como "bolas cinzentas" saíram.
+- **Ilhas:** `Chao_Z` de 2 → 6 studs; `raizRochosa` em 6 camadas (Ø 172 → 26) com 6 estalactites, 3
+  veios de cristal e 6 blocos de beiral.
+- **Bug do topo lilás:** a `Camada1` da raiz tinha o topo em `y = +1`, coplanar com o gramado — a
+  rocha aparecia por cima da grama. Agora o topo fica 1 stud **abaixo** do chão.
+- **Natureza:** 42 árvores de ~16 studs (tronco em 3 segmentos, 4 raízes, copa de 5 esferas), 30
+  arbustos, 24 pedras, obeliscos com pedra clara no lugar dos "pinos".
+- **Fix sistêmico `ModelFactory.assentar`:** assenta o **fundo do bounding box** no chão em vez do
+  pivô. Aplicado em `decorar`, `cristal`, `ovo`, `arvore`, `arcoPortal`, `casa`, `ruina`, `lanterna`
+  e `obelisco`. Era a causa de o altar afundar ~5 studs e a bancada ~2,2.
+- **Billboards** do `GameServer` migrados de `Offset` para **Studs** com `MaxDistance` 38/45.
+
+### Fase 2 — `ModelFactory` hero
+| Estação | O que foi construído |
+|---|---|
+| Forja | 24 parts: fornalha de ~15 studs, chaminé, boca de magma, bigorna, martelo etéreo flutuante, carrinho de minério, `ForjaBase` 18×18 |
+| Portal | arco de ~20 studs (pilares Ø3, lintel, capitéis, cristais, runas) + 2 aros cruzados + sapata de 23 studs |
+| Altar | 20 parts: escadaria de 3 degraus, obelisco, cristal giratório, feixe de 26 studs, 4 tochas, 4 runas |
+| Sala VIP | 32 parts: piso de mármore com filetes dourados, 4 colunas, portal de entrada com cortina de energia, tapete, trono com coroa |
+| Bancada | 15 parts: tampo, painel, 3 picaretas, lâmpada de oficina, caixote; base virou cilindro de pedra Ø13 |
+| Ovos | manchas na cor do ovo (não brancas), etiqueta a 9 studs |
+| Bloom | `Intensity 0.15`, `Threshold 1.6`; cristais com núcleo na cor da zona, runas a 0.8 de transparência, `CristalReal` 2,4×6×2,4 |
+
+### Fase 3 — HUD/UX
+- **Bug do texto cinza:** o `UIGradient` morava no próprio `TextButton` e tingia as letras. O fundo
+  virou um `Frame` filho `Fundo` (canto 8, gradiente vertical +22% branco → −18% preto) e o botão
+  ficou transparente com texto branco puro, `TextSize 15` e `UIStroke` contextual de 1,5 px.
+- **Segunda armadilha:** sob `ZIndexBehavior` padrão (`Sibling`) um filho desenha **acima** do texto do
+  pai e o `Fundo` esconderia as letras. `gui.ZIndexBehavior = Global` e ZIndex herdado do pai
+  (`Botoes` em 0) resolvem — e impedem a barra de ações de cobrir a janela aberta.
+- **Pílulas de recurso:** cada linha virou `Pilha<recurso>` (canto 13, fundo `(20,26,38)`, stroke na cor
+  do recurso); `Hud.atualizar` lê o texto por `textoRecurso()`.
+- **Modais:** `X` vermelho `(196,62,74)` em todas as 7 janelas + `ESC` fecha tudo; abertura exclusiva
+  preservada.
+- **Barra superior:** 560 px fixos → 520 px com `UISizeConstraint` 400–560; `Combo` ancorado à direita.
+- **Tour:** câmeras novas (forja pelo lado da boca de magma, bancada pela frente); `Backpack` e
+  `PlayerList` do CoreGui desligados; etiquetas das estações com `MaxDistance = 38`.
+
+### Ferramenta de captura
+`shot.ps1` escolhe a **maior** janela do Studio, usa `PrintWindow(PW_RENDERFULLCONTENT)` e repete até
+a imagem ter variação de cor (o viewport fica branco por alguns segundos após o Play).
+
+### Gates
+`rojo sourcemap OK | selene 0/0 | stylua OK | luau-lsp 0/0 | rojo build OK`.
+
+## Entrega 7 — Economia v2.1 com tetos rígidos (03/12/2026)
+
+Correção da quebra matemática diagnosticada em playtest (slots infinitos, `WalkSpeed` sem teto,
+multiplicadores em cascata até `1e50+`, compras baratas ilimitadas). Laudo em
+`docs/qa/2026-12-03-economia-final.md`.
+
+### Antes × Depois
+
+| Sistema | Antes | Depois (teto / curva) |
+|---|---|---|
+| Slots equipados | `3 + Upgrades.SlotPet + passe`, sem limite | base 3 · **máx. 6** (8 com passe) · `floor(1500 * 10^n)` · `MaxLevel = 3` |
+| Inventário de pets | 100 vagas de mochila, sem teto de pets | base 25 · **máx. 100** (200 com passe) · `floor(300 * 2.3^n)` por +5 · `MaxLevel = 15` |
+| Velocidade | `16 + nivel*4`, sem clamp | base 16, **teto 44** · `floor(150 * 2.45^n)` · `MaxLevel = 10` |
+| Multiplicador de pets | `ouro *= pet.Ouro * estagio` (cascata) | `1 + Σ(pet * estagio − 1)` · faixa por raridade 1,15–8,50 |
+| Rebirth | custo linear `25000*(r+1)`, ganho `+0,5×` | custo `floor(25000 * 2.6^r)` · ganho **aditivo** `+0,35×` · **máx. 30** |
+| Upgrades | `floor(Preco*(n+1)^1.35)`, sem teto | `floor(Preco * Crescimento^n)`, growth ≥ 1,85, **`MaxLevel` explícito nos 4** |
+
+### Arquivos alterados
+- `src/shared/GameConfig.luau` — `Versao 2.1.0`, `LimiteGlobal = 1e6`, tetos, `Velocidade`, tabela
+  `Raridades` (6 faixas), `Upgrades` com `Preco/Crescimento/MaxLevel`, `Rebirth.MaxRebirths = 30`.
+- `src/shared/Economy.luau` — `SanitizeNumber`, `MultiplicadorPet`, `Capacidade`, `SlotsEquipados`,
+  `CustoRebirth`; `Multiplicadores` reescrito sem `*` no loop de pets; `CustoUpgrade` devolve `math.huge`
+  no teto.
+- `src/server/GameServer.luau` — `capacidade()` mantida como **mochila de fragmentos**; nova
+  `capacidadePets()` e `velocidade()`; bloqueio de ovos antes do débito; `NIVEL MAXIMO`; `WalkSpeed`
+  clampeado no spawn e na compra; `AetherTeste.seed` sanitizado.
+- `src/server/DataManager.luau` — `Upgrades.Inventario`, limites por `MaxLevel`, rebirth ≤ 30,
+  slots ≤ 8 sem duplicata, `NaN/inf` descartados.
+- `src/client/Hud.luau` — 4 botões de upgrade lendo `Config`/`Economy`, `Nv X/MAX` e selo
+  `NÍVEL MÁXIMO`; nenhum preço é enviado pelo cliente.
+- `docs/contracts/GameLoop.md` / `DataSchema.md` — fórmulas, tetos e 10 invariantes atualizados.
+
+### Playtest (portão de validação)
+```text
+[TESTE Vel] nivel=10 WalkSpeed=36        → OK (≤44)
+[TESTE Slot] nivel=3                     → OK
+[TESTE Seed] rb=30 gear=5 ups=20/15/10/3 → OK
+[TESTE Mult] ouro=1.5999999999999999 finito=true → OK (aditivo, não 1.728)
+[TESTE RebirthCusto] 25000/65000/169000 → OK
+[TESTE UpgradeCusto] 150/inf            → OK
+[TESTE OK] | [HUD OK]
+```
+Gates: `selene 0/0 | stylua ok | luau-lsp 0/0 | rojo build OK`.
+
+### Dossiê de continuidade
+`docs/handoffs/DOSSIE-ANTIGRAVITY.md` — 16 seções para o Antigravity retomar o projeto (skills, plugins,
+MCPs, contratos, estado, capturas, próximos passos e armadilhas).

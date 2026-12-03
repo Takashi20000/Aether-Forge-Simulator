@@ -1,16 +1,16 @@
 <#
   Captura nomeada do tour visual (2026-12-03).
 
-  Escolhe a MAIOR janela do RobloxStudioBeta (ignora splash/diálogos de 350x60),
-  restaura e captura com `PrintWindow(PW_RENDERFULLCONTENT)`, que não depende de
-  qual janela está em primeiro plano. `CopyFromScreen` fica só como fallback,
-  porque captura o que estiver sobreposto.
+  - Escolhe a MAIOR janela do RobloxStudioBeta (ignora splash/diálogos de 350x60).
+  - Captura com `PrintWindow(PW_RENDERFULLCONTENT)` (não depende de foco).
+  - Repete a captura até a imagem ter variação de cor (o viewport do Studio fica
+    branco/preto por alguns segundos depois do Play iniciar, e o PrintWindow
+    devolve esse frame vazio).
 
   Chamado como `tools/ci/../../docs/handoffs/shot.ps1` porque a allowlist de
   `shell` dos agentes só aceita `powershell -ExecutionPolicy Bypass -File tools/ci/*`.
-  Mover para `tools/ci/shot.ps1` quando houver permissão de escrita nesse caminho.
 #>
-param([string]$Nome = "shot")
+param([string]$Nome = "shot", [int]$Tentativas = 12)
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -32,7 +32,7 @@ Set-Location $repo
 $pasta = Join-Path $repo ".opencode\screenshots\tour"
 New-Item -ItemType Directory -Force -Path $pasta | Out-Null
 
-# Maior janela do Studio com handle válido (splash e diálogos ficam de fora).
+# Maior janela do Studio com handle válido.
 $alvo = Get-Process -Name 'RobloxStudioBeta' -ErrorAction SilentlyContinue |
     Where-Object { $_.MainWindowHandle -ne 0 } |
     ForEach-Object {
@@ -60,24 +60,48 @@ if ($largura -le 0 -or $altura -le 0) {
     exit 1
 }
 
-$bmp = New-Object System.Drawing.Bitmap $largura, $altura
-$gfx = [System.Drawing.Graphics]::FromImage($bmp)
-$hdc = $gfx.GetHdc()
-$ok = [AetherWin]::PrintWindow($h, $hdc, 2)
-$gfx.ReleaseHdc($hdc)
-
-$modo = "PrintWindow"
-if (-not $ok) {
-    # Fallback: traz para frente e captura a tela.
-    [void][AetherWin]::SetForegroundWindow($h)
-    Start-Sleep -Milliseconds 600
-    $gfx.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)
-    $modo = "CopyFromScreen"
+# Variação de cor em uma grade 8x8 dentro do VIEWPORT (não da janela inteira).
+# A amostra antiga incluía a barra de ferramentas escura: um viewport completamente
+# branco ainda dava variação ~228 e o retry nunca disparava.
+function Get-Variacao([System.Drawing.Bitmap]$bmp) {
+    $min = 255
+    $max = 0
+    for ($x = 0; $x -lt 8; $x++) {
+        for ($y = 0; $y -lt 8; $y++) {
+            $fx = 0.22 + 0.50 * ($x + 0.5) / 8
+            $fy = 0.28 + 0.55 * ($y + 0.5) / 8
+            $px = $bmp.GetPixel([int]($bmp.Width * $fx), [int]($bmp.Height * $fy))
+            $lum = [int](($px.R + $px.G + $px.B) / 3)
+            if ($lum -lt $min) { $min = $lum }
+            if ($lum -gt $max) { $max = $lum }
+        }
+    }
+    return ($max - $min)
 }
 
 $destino = Join-Path $pasta ("{0}.png" -f $Nome)
-$bmp.Save($destino, [System.Drawing.Imaging.ImageFormat]::Png)
-$gfx.Dispose()
-$bmp.Dispose()
+$variacao = 0
+$tentativa = 0
 
-Write-Output ("SHOT_OK {0} ({1} x {2}, {3})" -f $Nome, $largura, $altura, $modo)
+for ($tentativa = 1; $tentativa -le $Tentativas; $tentativa++) {
+    $bmp = New-Object System.Drawing.Bitmap $largura, $altura
+    $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+    $hdc = $gfx.GetHdc()
+    $ok = [AetherWin]::PrintWindow($h, $hdc, 2)
+    $gfx.ReleaseHdc($hdc)
+    if (-not $ok) {
+        [void][AetherWin]::SetForegroundWindow($h)
+        Start-Sleep -Milliseconds 500
+        $gfx.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)
+    }
+    $variacao = Get-Variacao $bmp
+    $bmp.Save($destino, [System.Drawing.Imaging.ImageFormat]::Png)
+    $gfx.Dispose()
+    $bmp.Dispose()
+    if ($variacao -ge 12) {
+        break
+    }
+    Start-Sleep -Milliseconds 2000
+}
+
+Write-Output ("SHOT_OK {0} ({1} x {2}, variacao {3}, tentativa {4})" -f $Nome, $largura, $altura, $variacao, $tentativa)

@@ -1,42 +1,44 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
-- **Status da Sessão:** `ENTREGA_5_OK`
+- **Status da Sessão:** `ENTREGA_7_OK`
 - **Último Agente:** `01-orquestrador`
 - **Data/Hora (BRT):** `2026-12-03`
-- **Branch / Último Commit:** `main` (`db9916d`)
-- **Foco Atual:** correções do tour visual entregues; próximo passo é o pacote visual P0 (iluminação e pivô do `decorar`).
+- **Branch / Último Commit:** `main` (`abd9119` — pendente de commit desta entrega)
+- **Foco Atual:** reforma visual das Fases 1–4 e reforma matemática da economia v2.1 concluídas e aprovadas; próximo passo é commitar e publicar.
 
 ## 1. Última Sessão & Handoff
 
-Entrega 5: correções dos três bugs que o tour visual revelou, captura das 15 tomadas e o plano de arte.
+Entrega 7: reforma visual em 4 fases + reforma da economia com tetos rígidos, validada com `[TESTE OK]` e `[HUD OK]`.
 
-1. **Máquina de Fusão** ganhou modelo de verdade (`fusaoDecor` reescrita, 25 parts). A causa do "laje
-   lisa" era o `PrimaryPart` em `y = 6.2` local somado ao `PivotTo` do `decorar`, que afundava o modelo
-   dentro da base. O `NucleoFusao` agora é filho direto de `Estacoes`, então o `GameServer` volta a
-   encontrá-lo.
-2. **Loja** mostra preço (`Ovo de Pedra · 100 g`).
-3. **Janela de Pets** tem estado vazio legível e lista com fundo de painel (antes era o cinza padrão do
-   `ScrollingFrame`).
-4. **Tour visual:** 15 PNGs em `.opencode/screenshots/tour/`, controlador em
-   `docs/handoffs/tour-camera.luau`, wrapper em `docs/handoffs/shot.ps1`.
-5. **Plano de melhorias:** `docs/handoffs/2026-12-03-melhorias-visuais.md` (reconstrução das 8 estações,
-   layout do lobby, ilhas, iluminação, critérios de aceite).
+1. **Fase 1 (mundo):** iluminação equilibrada, mar de nuvens, 8 ilhas distantes, `Chao_Z` 6, raiz rochosa
+   em 6 camadas, 42 árvores e obeliscos. Causa do topo lilás corrigida (topo da `Camada1` abaixo da grama).
+   `ModelFactory.assentar` virou o padrão de posicionamento — resolvia o altar afundado ~5 studs.
+2. **Fase 2 (ModelFactory hero):** forja monumental (24 parts), arco de portal (~20 studs), altar em
+   escadaria (20 parts), sala VIP (32 parts), bancada de armeiro (15 parts, base circular), ovos e cristais
+   sem estourar no bloom. `MaxDistance` das etiquetas subiu para 38.
+3. **Fase 3 (HUD):** botões com fundo `Frame` separado (o `UIGradient` no `TextButton` tingia o texto),
+   `ZIndexBehavior.Global`, pílulas de recurso, `X` vermelho + `ESC`, barra superior responsiva.
+4. **Fase 4 (economia v2.1):** pets somam (`1 + Σ(mult−1)`), pilares multiplicam, `SanitizeNumber`
+   barra NaN/inf, tetos de slots (6/8), inventário (100/200), velocidade (10 níveis / 44 studs) e
+   upgrades com `MaxLevel` + custo exponencial. Cliente envia só a chave.
+5. **Tour:** câmeras novas (forja pela boca de magma, bancada pela frente) e capturas recapturadas.
 
-**Achado importante:** `WorldBuilder.decorar` afunda **todos** os decors (altar ~5, bancada ~2,2, forja
-~1,6, cristais ~2,1 studs) porque os `PrimaryPart` não estão na origem local. É a maior causa da leitura
-de "protótipo" — está no topo do backlog.
+**Laudo:** `docs/qa/2026-12-03-economia-final.md` — `[TESTE OK]` e `[HUD OK]`, gates limpos.
+**Dossiê para continuidade:** `docs/handoffs/DOSSIE-ANTIGRAVITY.md` (16 seções, autocontido).
 
-**Atenção:** o Studio foi deixado em **Edit**; `tools/ci/shot.ps1` continua inexistente (ver seção 3).
+**Atenção:** o Studio foi deixado em **Play**; a árvore de trabalho tem todas as alterações desta entrega
+**não commitadas**. Antes de publicar, pare o Play e rode `git status`.
 
 ## 2. Estado Atual dos Sistemas
 
-- `src/shared/`: GameConfig, Economy (`PetInfo`/`PetOvo`), MonetizationConfig (11 passes), ModelFactory (fusão reconstruída) - `[OK]`.
-- `src/server/`: DataManager (v2), WorldBuilder (25 cristais, ilhas/VIP/lighting, `NucleoFusao` reparentado), GameServer (todas as mecânicas + monetização + `AetherTeste`), MonetizationServer, init.server - `[OK]`.
-- `src/client/`: Hud (HUD responsivo, preço nos ovos, estado vazio de pets), Effects, UiTheme, UiIcons, init.client - `[OK]`.
-- Fábrica: `.opencode/agents/01..08`, 6 skills (inclui `visao-projeto`) - `[OK]`.
-- Contratos: `docs/contracts/{RemoteEvents,DataSchema,Assets,GameLoop,MCP}.md` - `[OK]`.
+- `src/shared/`: GameConfig v2.1 (tetos, curvas, raridades), Economy (`SanitizeNumber`, soma aditiva, `CustoRebirth`), MonetizationConfig (11 passes), ModelFactory (assentar + modelos hero) - `[OK]`.
+- `src/server/`: DataManager (v2 com `Upgrades.Inventario` e limites por `MaxLevel`), WorldBuilder (mundo reformado), GameServer (autoridade nas compras, `WalkSpeed` clampado, billboards em Studs), MonetizationServer, init.server - `[OK]`.
+- `src/client/`: Hud (botões legíveis, pílulas, `Nv X/MAX`, `X` + `ESC`), Effects, UiTheme, UiIcons, init.client - `[OK]`.
+- Fábrica: `.opencode/agents/01..08`, 6 skills, 5 comandos - `[OK]`.
+- Contratos: `docs/contracts/{RemoteEvents,DataSchema,Assets,GameLoop,MCP}.md` - `[OK]` (GameLoop v2.1 e DataSchema atualizados).
 - Gates: `selene` 0/0, `stylua --check` ok, `luau-lsp` **0 erros**, `rojo build` ok - `[OK]`.
-- QA: T1, T2, T4B, T6, T7 e `[HUD OK]` - `[OK]` (`docs/qa/2026-12-03-fase-f-r3.md`); tour visual com 15 PNGs em `.opencode/screenshots/tour/` e `[HUD OK]` nas 3 janelas - `[OK]` (`docs/handoffs/2026-12-03-tour.md`).
+- QA: `[TESTE OK]` + `[HUD OK]` em `docs/qa/2026-12-03-economia-final.md` (50 compras, seed absurdo, soma aditiva 1.6) - `[OK]`.
+- Tour visual: 15 PNGs em `.opencode/screenshots/tour/` recapturados após a reforma - `[OK]`.
 - CI: `.github/workflows/ci.yml` (exige 0 erros de tipo) + `tools/ci/verify.ps1` - `[OK]`.
 
 ## 3. Pendências Técnicas & Configurações Manuais
@@ -50,16 +52,20 @@ de "protótipo" — está no topo do backlog.
 
 ## 4. Fila de Próximos Passos (Backlog Priorizado)
 
-1. `[P0]` **Iluminação**: `Atmosphere.Haze = 1.6` lava o horizonte, `Brightness = 1.25` transforma a grama em verde-limão e `Bloom` estoura cristais/altar. Números medidos e sugestões na seção 8 de `docs/handoffs/2026-12-03-melhorias-visuais.md`.
-2. `[P0]` **`decorar` afunda todos os decors**: `ModelFactory` monta os modelos com `PrimaryPart` fora da origem local e `WorldBuilder.decorar` usa `model:PivotTo(alvo)`, então cada decoração afunda — altar ~5, bancada ~2,2, forja ~1,6, cristais ~2,1 studs. Decidir entre compensar o pivô em `decorar` ou padronizar `PrimaryPart` na origem local (afeta o mapa inteiro).
-3. `[P1]` **Pacote visual** de `docs/handoffs/2026-12-03-melhorias-visuais.md`: estações de 2 studs em grade, ilhas chapadas, pontes rasas, portal como `Part` plano e 40% de céu vazio na vista aérea.
-4. `[P1]` Barra superior responsiva: `BarraTopo` tem 560 px fixos e colide com a PlayerList em viewports < ~1200 px.
-5. `[P1]` Sprint 1 do core (continuação): ProfileStore vendorizado, BigNum próprio, testes unitários em `tests/unit`.
-6. `[P2]` `NucleoFusao` é uma `Ball`: a `Rotation` do `GameServer` não produz efeito visível. Girar os `AnelOrbital1..3` (filhos de `Estacoes.FusaoDecor`) ou trocar o `Shape`.
-7. `[P2]` Placa "R$" da forja cortada na borda esquerda da tomada 05 — reposicionar o billboard.
-8. `[P2]` Painel `Botoes` no canto inferior direito fica sob o botão de pulo no mobile — reposicionar no layout mobile.
-9. `[P2]` Integrar os FBX (`ForjaCentral`, `AetherPickaxe`, `RunicAnvil`) como `MeshPart`.
-10. `[P2]` Fusion (`elttob/fusion@0.3.0`) quando a UI crescer.
+1. `[P0]` Rodar `tools/verificar_handoff.ps1`, `git add .`, commit semântico e `git push` — nada foi
+   commitado desde `abd9119`.
+2. `[P0]` Parar o Play e publicar o place; conferir no Studio que o Rojo sincronizou a última versão.
+3. `[P1]` Preencher os 11 `GamePassId` em `MonetizationConfig.luau` (hoje `0`) e ativar *Studio Access
+   to API Services* para o DataStore real.
+4. `[P1]` Remover o asset `rbxassetid://203785492` do place (6 avisos de `ContentId` no Output; não vem de `src/`).
+5. `[P1]` Testes unitários em `tests/unit/Economy.spec.luau` (`SanitizeNumber`, `MultiplicadorPet`,
+   `Multiplicadores`, `CustoUpgrade`, `CustoRebirth`, `Capacidade`, `SlotsEquipados`) — não existe `tests/`.
+6. `[P2]` RNG por servidor e pity de ovos em `Economy.RolarPet`.
+7. `[P2]` Girar `AnelOrbital1..3` da máquina de fusão (o `NucleoFusao` é uma `Ball`).
+8. `[P2]` Ícones compostos nos botões do HUD e `ViewportFrame` 3D na janela de pets.
+9. `[P2]` Reposicionar o painel `Botoes` no mobile (encosta na faixa da Hotbar em 960 px).
+10. `[P2]` Integrar os FBX (`ForjaCentral`, `AetherPickaxe`, `RunicAnvil`) como `MeshPart`; Fusion
+    (`elttob/fusion`) quando a UI crescer.
 
 ## 5. Ambiente & Ferramentas Conectadas
 

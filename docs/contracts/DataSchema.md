@@ -12,10 +12,13 @@
 | `GearTier` | `number` | `1` | 1–5 |
 | `Fragmentos` | `number` | `0` | ≥ 0 |
 | `Gemas` | `number` | `0` | ≥ 0 |
-| `Rebirths` | `number` | `0` | 0–100 |
-| `Upgrades` | `{ Mochila, Velocidade, SlotPet }` | `0,0,0` | 0–20 cada |
+| `Rebirths` | `number` | `0` | 0–30 (`Config.Rebirth.MaxRebirths`) |
+| `Upgrades` | `{ Mochila, Inventario, Velocidade, SlotPet }` | `0,0,0,0` | Mochila 0–20 · Inventario 0–15 · Velocidade 0–10 · SlotPet 0–3 |
 | `InventarioPets` | `{ [string]: number }` | `{}` | chave `Nome\|Estagio` |
-| `PetsEquipados` | `{ string }` | `{}` | máx. 4 |
+| `PetsEquipados` | `{ string }` | `{}` | máx. 6 (8 com Game Pass), sem duplicatas |
+
+> Todos os limites acima são lidos de `GameConfig.luau` — o `DataManager` não hardcoda números.
+> `normalizar()` descarta valores `NaN`/`inf`/negativos via `Economy.SanitizeNumber`.
 | `Runas` | `{ [string]: boolean }` | `{}` | chaves de `GameConfig.Runas` |
 | `CodigosResgatados` | `{ [string]: boolean }` | `{}` | — |
 | `Missoes` | `{ { Tipo: number, Progresso: number } }` | 3 missões zeradas | 3 |

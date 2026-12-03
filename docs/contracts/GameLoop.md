@@ -2,18 +2,50 @@
 
 > Fonte: `src/shared/GameConfig.luau` e `src/shared/Economy.luau`. Números vivem lá; aqui ficam as fórmulas e invariantes.
 
-## Fórmulas
+## Fórmulas (v2.1 — soma intra-categoria, produto entre pilares)
 
 ```text
-XP necessário(n)   = floor(XpBase * n^ExpoenteXp)        -- 100 * n^1.5
-Custo upgrade(k,n) = floor(Preco(k) * (n+1)^1.35)
-Multiplicador ouro = (1 + (nivel-1)*0.05 + rebirths*0.5) * Π(pet.Ouro * estagio)
-Multiplicador XP   = (1 + rebirths*0.5) * Π(pet.XP * estagio)
+XP necessário(n)   = floor(XpBase * n^ExpoenteXp)          -- 100 * n^1.5
+Custo upgrade(k,n) = floor(Preco(k) * Crescimento(k)^n)    -- n = nível ATUAL
+Custo rebirth(r)   = floor(OuroBase * 2.6^r)
+Mult pet (raridade) = clamp(pet.Ouro, Raridade.Min, Raridade.Max)
+Soma pets          = 1 + Σ(multPet * estagio - 1)          -- ADITIVO, nunca Π
+Mult ouro          = (1 + (nivel-1)*0.05) * (1 + rebirths*0.35) * SomaPetsOuro
+Mult XP            = (1 + rebirths*0.35) * SomaPetsXP
+Ganho final        = ValorBaseCristal * MultGear * MultOuro * BonusZona * MultGamePass
+SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e6)
 ```
 
+- Toda multiplicação de pilares passa por `SanitizeNumber` com `LimiteGlobal = 1e6`.
+- **É proibido** usar `ouro *= pet.Ouro` em loop — pets somam, só os pilares multiplicam.
 - `estagio`: `Normal = 1`, `Dourado = 2`, `Etereo = 4`.
 - Bônus de forja: `+50%` de XP ao vender (`XpBonusForja`).
 - `XP por fragmento = 2`.
+
+### Tetos rígidos (`Hard Caps`)
+
+| Sistema | Base | Teto | Curva de preço | MaxLevel |
+|---|---:|---:|---|---:|
+| Slots equipados | 3 | 6 (8 com Game Pass) | `floor(1500 * 10^n)` | 3 |
+| Inventário de pets | 25 | 100 (200 com Game Pass) | `floor(300 * 2.3^n)` por +5 vagas | 15 |
+| Velocidade | 16 studs/s | 44 absoluto | `floor(150 * 2.45^n)` | 10 |
+| Mochila | 100 vagas | +100 por nível | `floor(200 * 1.85^n)` | 20 |
+| Rebirth | 25.000 ouro | 30 rebirths | `floor(25000 * 2.6^n)` | 30 |
+| Gear | tier 1 | tier 5 | tabela fixa | 5 |
+| Runas | — | compra única | tabela fixa em gemas | 1 |
+
+### Multiplicadores individuais por raridade
+
+| Raridade | Faixa |
+|---|---:|
+| Comum | 1,15 – 1,35 |
+| Incomum | 1,45 – 1,75 |
+| Raro | 1,90 – 2,40 |
+| Épico | 2,60 – 3,50 |
+| Lendário | 3,80 – 5,20 |
+| Mítico | 6,00 – 8,50 |
+
+`WalkSpeed` é sempre `clamp(16 + nivel*2 (×1,3 com PassoVeloz), 16, 44)`, aplicado no spawn e na compra.
 
 ## Gear
 
@@ -50,8 +82,9 @@ Multiplicador XP   = (1 + rebirths*0.5) * Π(pet.XP * estagio)
 
 ## Rebirth
 
-- Requisitos: nível ≥ 8 e 25.000 de ouro.
-- Ganho: `+0,5×` ouro e XP por rebirth, `+10` gemas.
+- Requisitos: nível ≥ 8 e `floor(25000 * 2.6^rebirths)` de ouro.
+- Ganho: `+0,35×` **aditivo** por rebirth (`1 + rebirths*0,35`), `+10` gemas. Não dobra.
+- Teto rígido: 30 rebirths.
 - Reset: nível, XP, ouro e gear; mantém pets, gemas, runas, rebirths e códigos.
 
 ## Eventos e retenção
@@ -71,6 +104,10 @@ Multiplicador XP   = (1 + rebirths*0.5) * Π(pet.XP * estagio)
 4. Rebirth nunca reduz conquista permanente.
 5. Compra duplicada não duplica item.
 6. Pet equipado sempre pertence ao jogador.
+7. `#PetsEquipados ≤ maxSlots(jogador)` e `totalPets ≤ capacidade(jogador)` — o servidor barra antes de cobrar.
+8. `Upgrade`: cliente envia só a chave; `nivel >= MaxLevel` ⇒ `NIVEL MAXIMO` e nenhum débito.
+9. `WalkSpeed ≤ 44` em spawn e compra, mesmo com Game Pass.
+10. `Multiplicadores` não contém `*` dentro do loop de pets; o resultado é finito e ≤ `1e6`.
 
 ## Dívida técnica conhecida
 

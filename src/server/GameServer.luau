@@ -45,13 +45,32 @@ local function notificar(jogador: Player, acao: string, carga: any)
 	AetherNotify:FireClient(jogador, acao, carga)
 end
 
+-- Capacidade da mochila de fragmentos (extracao), com sanitizacao.
 local function capacidade(jogador: Player, d: DataManager.Dados): number
 	local base = Config.CapacidadeInicial + d.Upgrades.Mochila * Config.CapacidadePorUpgrade
-	return math.floor(base * Monetization.capacidadeMult(jogador))
+	return math.floor(Economy.SanitizeNumber(base, Config.LimiteGlobal) * Monetization.capacidadeMult(jogador))
 end
 
+-- Capacidade de pets: formula pura da Economy + multiplicador do passe, com teto.
+local function capacidadePets(jogador: Player, d: DataManager.Dados): number
+	local base = Economy.Capacidade(d)
+	return math.clamp(math.floor(base * Monetization.capacidadeMult(jogador)), 0, Config.MAX_PET_INVENTORY_COM_PASS)
+end
+
+-- Slots equipados: mesma regra da config, sem duplicar numeros.
 local function slots(jogador: Player, d: DataManager.Dados): number
-	return Config.SlotsPetBase + d.Upgrades.SlotPet + Monetization.slotsBonus(jogador)
+	return Economy.SlotsEquipados(d, Monetization.slotsBonus(jogador))
+end
+
+-- Velocidade autoritativa: upgrade + passe, sempre dentro do teto absoluto.
+local function velocidade(jogador: Player, d: DataManager.Dados): number
+	local base = Config.Velocidade.Base + d.Upgrades.Velocidade * Config.Velocidade.PorNivel
+	local pass = Monetization.possui(jogador, "PassoVeloz") and 1.3 or 1
+	return math.clamp(
+		Economy.SanitizeNumber(base * pass, Config.LimiteGlobal),
+		Config.Velocidade.Base,
+		Config.Velocidade.Absoluto
+	)
 end
 
 local function darFerramenta(jogador: Player, tier: number)
@@ -231,7 +250,9 @@ local function criarPetModelo(jogador: Player, chave: string)
 			ColorSequence.new(cor), 30, NumberRange.new(0.5, 1.2), NumberRange.new(2, 5), NumberSequence.new(0.4), corpo
 	end
 	local bg = Instance.new("BillboardGui")
-	bg.Size, bg.StudsOffset, bg.AlwaysOnTop = UDim2.new(0, 180, 0, 40), Vector3.new(0, 2, 0), true
+	-- Size em studs (scale) para o rótulo não crescer com a distância.
+	bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
+		UDim2.fromScale(5, 1.2), Vector3.new(0, 2.8, 0), false, 0.2, 38
 	local label = Instance.new("TextLabel")
 	label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent =
 		UDim2.new(1, 0, 1, 0), 1, nome .. " [" .. estagio .. "]", cor, true, Enum.Font.GothamBold, 0.4, bg
@@ -472,6 +493,15 @@ local function comprarOvo(jogador: Player, chave: string)
 		notificar(jogador, "Aviso", "Faltam " .. (ovo.Preco - d.Ouro) .. " ouro")
 		return
 	end
+	-- Blindagem: soma o inventario inteiro antes de cobrar qualquer coisa.
+	local totalPets = 0
+	for _, qtd in pairs(d.InventarioPets) do
+		totalPets += qtd
+	end
+	if totalPets >= capacidadePets(jogador, d) then
+		notificar(jogador, "Aviso", "Inventario cheio - compre mais vagas")
+		return
+	end
 	d.Ouro -= ovo.Preco
 	local pet = Economy.RolarPet(chave, d.Runas.Sorte == true or Monetization.sorteDivina(jogador))
 	if not pet then
@@ -591,7 +621,12 @@ local function rebirth(jogador: Player)
 	if not d then
 		return
 	end
-	local custo = Config.Rebirth.OuroBase * (d.Rebirths + 1)
+	-- Teto de rebirth antes de qualquer debito; custo so no servidor.
+	if d.Rebirths >= Config.Rebirth.MaxRebirths then
+		notificar(jogador, "Aviso", "Rebirth maximo atingido")
+		return
+	end
+	local custo = Economy.CustoRebirth(d.Rebirths)
 	if d.Nivel < Config.Rebirth.Nivel or d.Ouro < custo then
 		notificar(jogador, "Aviso", "Rebirth exige Nv." .. Config.Rebirth.Nivel .. " e " .. custo .. " ouro")
 		return
@@ -604,7 +639,7 @@ local function rebirth(jogador: Player)
 		atualizarPatente(jogador, jogador.Character)
 	end
 	AetherFx:FireClient(jogador, "Evolucao", "REBIRTH " .. d.Rebirths)
-	notificar(jogador, "Aviso", "Rebirth " .. d.Rebirths .. ": +50% permanente!")
+	notificar(jogador, "Aviso", "Rebirth " .. d.Rebirths .. ": +35% permanente!")
 	sincronizar(jogador)
 end
 
@@ -749,8 +784,9 @@ local function spawnMeteor()
 		NumberSequence.new(2),
 		m
 	local bg = Instance.new("BillboardGui")
-	bg.Name, bg.Size, bg.StudsOffset, bg.AlwaysOnTop, bg.MaxDistance =
-		"Etiqueta", UDim2.new(0, 360, 0, 70), Vector3.new(0, 12, 0), true, 400
+	-- Size em studs; offset acima da esfera de 14 studs do meteoro.
+	bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
+		"Etiqueta", UDim2.fromScale(12, 2.4), Vector3.new(0, 10, 0), false, 0.2, 38
 	local label = Instance.new("TextLabel")
 	label.Name, label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent =
 		"Texto",
@@ -760,7 +796,7 @@ local function spawnMeteor()
 		Color3.new(1, 1, 1),
 		true,
 		Enum.Font.GothamBold,
-		0.5,
+		0.4,
 		bg
 	bg.Parent = m
 	local cd = Instance.new("ClickDetector")
@@ -809,21 +845,28 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		resgatarMissao(jogador, carga)
 	elseif acao == "Upgrade" and type(carga) == "string" then
 		local d = dadosJogador[jogador.UserId]
+		-- Cliente manda so a chave: preco e novo nivel sao do servidor.
+		local info = Config.Upgrades[carga]
 		local nivel = d.Upgrades[carga]
-		if not nivel or not Config.Upgrades[carga] then
+		if not info or type(nivel) ~= "number" then
+			return
+		end
+		if nivel >= info.MaxLevel then
+			notificar(jogador, "Aviso", "NIVEL MAXIMO")
 			return
 		end
 		local custo = Economy.CustoUpgrade(carga, nivel)
-		if d.Ouro < custo then
-			notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro")
+		local ouro = Economy.SanitizeNumber(d.Ouro, Config.LimiteGlobal)
+		if ouro < custo then
+			notificar(jogador, "Aviso", "Faltam " .. (custo - ouro) .. " ouro")
 			return
 		end
-		d.Ouro -= custo
+		d.Ouro = ouro - custo
 		d.Upgrades[carga] = nivel + 1
 		if carga == "Velocidade" and jogador.Character then
 			local h = jogador.Character:FindFirstChildOfClass("Humanoid")
 			if h then
-				h.WalkSpeed = 16 + d.Upgrades.Velocidade * 4
+				h.WalkSpeed = velocidade(jogador, d)
 			end
 		end
 		sincronizar(jogador)
@@ -1124,16 +1167,16 @@ Players.PlayerAdded:Connect(function(jogador)
 	jogador.CharacterAdded:Connect(function(personagem)
 		local hrp = personagem:WaitForChild("HumanoidRootPart") :: BasePart
 		local bg = Instance.new("BillboardGui")
-		bg.Name, bg.Size, bg.StudsOffset, bg.AlwaysOnTop =
-			"Patente", UDim2.new(0, 280, 0, 50), Vector3.new(0, 2.6, 0), true
+		-- Patente em studs, visível só de perto.
+		bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
+			"Patente", UDim2.fromScale(6.5, 1.2), Vector3.new(0, 2.8, 0), false, 0.2, 45
 		local label = Instance.new("TextLabel")
 		label.Name, label.Size, label.BackgroundTransparency, label.TextScaled, label.Font, label.TextColor3, label.TextStrokeTransparency, label.Parent =
 			"Texto", UDim2.new(1, 0, 1, 0), 1, true, Enum.Font.GothamBold, Color3.fromRGB(255, 220, 120), 0.4, bg
 		bg.Parent = hrp
 		atualizarPatente(jogador, personagem)
 		local humanoide = personagem:WaitForChild("Humanoid") :: Humanoid
-		humanoide.WalkSpeed = (16 + d.Upgrades.Velocidade * 4)
-			* (Monetization.possui(jogador, "PassoVeloz") and 1.3 or 1)
+		humanoide.WalkSpeed = velocidade(jogador, d)
 		if Monetization.possui(jogador, "PassoVeloz") then
 			local rastro = Instance.new("ParticleEmitter")
 			rastro.Color = ColorSequence.new(Color3.fromRGB(120, 220, 255))
@@ -1201,26 +1244,41 @@ if RunService:IsStudio() then
 			d.Fragmentos = tonumber(v) or d.Fragmentos
 		end,
 		Rebirths = function(d, v)
-			d.Rebirths = tonumber(v) or d.Rebirths
+			local n = tonumber(v)
+			if n then
+				d.Rebirths = math.floor(
+					math.clamp(Economy.SanitizeNumber(n, Config.Rebirth.MaxRebirths), 0, Config.Rebirth.MaxRebirths)
+				)
+			end
 		end,
 		GearTier = function(d, v)
-			d.GearTier = tonumber(v) or d.GearTier
+			local n = tonumber(v)
+			if n then
+				d.GearTier = math.floor(math.clamp(Economy.SanitizeNumber(n, #Config.Gear), 1, #Config.Gear))
+			end
 		end,
 		Upgrades = function(d, v)
-			-- Payload de teste: lê apenas os três campos conhecidos.
+			-- Payload de teste: cada chave respeita o MaxLevel da config.
 			if type(v) ~= "table" then
 				return
 			end
 			local t = v :: { [any]: any }
-			if type(t.Mochila) == "number" then
-				d.Upgrades.Mochila = t.Mochila
+			-- Sem escrita dinâmica: enumera as 4 chaves explicitamente.
+			local function limitar(chave: string, atual: number): number
+				local info = Config.Upgrades[chave]
+				if type(t[chave]) ~= "number" or not info then
+					return atual
+				end
+				return math.clamp(
+					math.floor(Economy.SanitizeNumber(t[chave] :: number, info.MaxLevel)),
+					0,
+					info.MaxLevel
+				)
 			end
-			if type(t.Velocidade) == "number" then
-				d.Upgrades.Velocidade = t.Velocidade
-			end
-			if type(t.SlotPet) == "number" then
-				d.Upgrades.SlotPet = t.SlotPet
-			end
+			d.Upgrades.Mochila = limitar("Mochila", d.Upgrades.Mochila)
+			d.Upgrades.Inventario = limitar("Inventario", d.Upgrades.Inventario)
+			d.Upgrades.Velocidade = limitar("Velocidade", d.Upgrades.Velocidade)
+			d.Upgrades.SlotPet = limitar("SlotPet", d.Upgrades.SlotPet)
 		end,
 		InventarioPets = function(d, v)
 			if type(v) ~= "table" then
