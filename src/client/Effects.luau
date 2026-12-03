@@ -23,9 +23,34 @@ function Effects.iniciar()
 	end
 end
 
+-- Explosão de partículas num ponto do mundo (usada na venda da forja).
+function Effects.burst(pos: Vector3, cor: Color3)
+	local parte = Instance.new("Part")
+	parte.Anchored, parte.CanCollide, parte.CanTouch, parte.CanQuery, parte.Transparency, parte.Size =
+		true, false, false, false, 1, Vector3.new(0.2, 0.2, 0.2)
+	parte.Position = pos
+	parte.Parent = workspace
+	local p = Instance.new("ParticleEmitter")
+	p.Color = ColorSequence.new(cor)
+	p.Rate = 0
+	p.Lifetime = NumberRange.new(0.4, 0.9)
+	p.Speed = NumberRange.new(8, 16)
+	p.SpreadAngle = Vector2.new(180, 180)
+	p.Size = NumberSequence.new(0.6)
+	p.Parent = parte
+	p:Emit(40)
+	task.delay(1, function()
+		parte:Destroy()
+	end)
+end
+
 -- Texto flutuante na tela (venda, ouro etc.).
 function Effects.flutuante(carga: any)
 	local texto = if type(carga) == "table" then carga.Texto else tostring(carga)
+	-- Venda de ouro: faísca dourada no ponto da forja.
+	if type(carga) == "table" and typeof(carga.Posicao) == "Vector3" and string.find(texto, "Ouro") then
+		Effects.burst(carga.Posicao, Color3.fromRGB(255, 205, 90))
+	end
 	local l = Instance.new("TextLabel")
 	l.Size, l.Position, l.BackgroundTransparency, l.Text, l.TextColor3, l.TextSize, l.Font, l.TextStrokeTransparency, l.Parent =
 		UDim2.new(0, 300, 0, 40),
@@ -150,7 +175,23 @@ function Effects.eclosao(d: { [string]: any })
 	rotuloLocal(painel, "OVO ABERTO!", UDim2.new(0, 10, 0, 10), Color3.fromRGB(255, 230, 130), 24)
 	rotuloLocal(painel, d.Nome .. " (" .. d.Raridade .. ")", UDim2.new(0, 10, 0, 48), Color3.new(1, 1, 1), 24)
 	painel.Size = UDim2.new(0, 20, 0, 20)
-	TweenService:Create(painel, TweenInfo.new(0.35), { Size = UDim2.new(0, 380, 0, 120) }):Play()
+	-- Flash quente cobrindo a tela antes do painel abrir.
+	local flash = Instance.new("Frame")
+	flash.Size, flash.Position, flash.BackgroundColor3, flash.BackgroundTransparency, flash.BorderSizePixel =
+		UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.fromRGB(255, 240, 180), 0.2, 0
+	flash.ZIndex = 50
+	flash.Parent = gui
+	TweenService:Create(flash, TweenInfo.new(0.5, Enum.EasingStyle.Quart), {
+		BackgroundTransparency = 1,
+	}):Play()
+	task.delay(0.6, function()
+		flash:Destroy()
+	end)
+	TweenService:Create(
+		painel,
+		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Size = UDim2.new(0, 380, 0, 120) }
+	):Play()
 	task.delay(2, function()
 		local t = TweenService:Create(painel, TweenInfo.new(0.4), { BackgroundTransparency = 1 })
 		t:Play()

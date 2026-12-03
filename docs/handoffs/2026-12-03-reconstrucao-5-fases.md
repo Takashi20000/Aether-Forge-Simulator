@@ -133,12 +133,84 @@ para o humanóide (raio ~2), sem expor o vazio.
 - **Prompts:** não existe `CustomPromptController`; os prompts são `ProximityPrompt` cru em `WorldBuilder:prompt`.
   Criar `src/client/CustomPromptController.luau` com `ProximityPromptStyle.Custom`, `Attachment` em `Y=3`,
   `CanCollide=false`, `RequiresLineOfSight=false`, `MaxActivationDistance=12`.
-4. HUD com identidade arcana + Juice Engine (frenesi, mochila cheia, forja explosiva, hatch, marcos).
-5. Auditoria final, 4 capturas e `git push`.
+### Fase 4 `[OK]` (código + gates; visual no Portão 4)
+
+- **4A identidade (`07`):** hover-in `0.18 / Back / Out`, hover-out `0.16 / Quart / Out`; `aplicarContornos(gui)`
+  garante `UIStroke` escuro 2 px `Contextual` em 100% dos textos — inclusive os criados depois (`DescendantAdded`);
+  `FileteDourado` de 2 px no topo de painéis/janelas; card de pet mostra `x<MultiplicadorPet × MultiplicadorEstagio>`.
+  `estilizar` passou a **reusar** o stroke do contorno para não duplicar o traço.
+- **4B juice (`04`):** `Effects.burst(pos, cor)` (40 partículas) na venda com ouro; a eclosão do ovo ganha flash
+  Quart 0,5 s antes do pop `Back/Out` 0,45 s.
+- **4C HUD (`07`):** botão `FRENESI`; `Beam` dourado `HRP → AetherForge.Estacoes.Forja` por 4 s quando o aviso traz
+  "mochila ... cheia"; `Hud.anunciar` virou banner central com entrada Back/Out e auto-ocultar em 3 s (sem duplicar).
+- **4D servidor (`04`):** `FRENESI = { Duracao = 15, Multiplicador = 2, Cooldown = 120 }`; `ativarFrenesi` alimenta
+  `frenesiAtivo`/`frenesiCooldown`; `extrair` aplica x2 (**x4** somado ao buff do meteoro); handler `"Frenesi"`.
+- Gates: selene 0/0, stylua ok, luau-lsp 0/0, rojo build ok.
+- Desvios: números do Frenesi ficaram em constantes do `GameServer` (não no `GameConfig`) e estão registrados em
+  `docs/contracts/GameLoop.md`; `CanCollide` do mundo intacto (prompt é GUI, sem colisão).
+
+### Fase 5 `[OK]` — aprovada pelo `08`
+
+- Bateria do `08` (Portão 3+4) com place fresco, 6 rodadas; veredito **APROVADO** em
+  `docs/qa/2026-12-03-entrega8-final.md`.
+- `[TESTE OK]`: `frenesi` (x2/15 s + "Frenesi em recarga"), `extrator-raio` (24 studs), `prompt-e`
+  (`AetherPrompt` 190×54 visível), `meteoro-dano` (3000→2700→2400), `meteoro-morte` (HP 0 → destruído →
+  "+1375 fragmentos e x2 por 60s"). `[HUD OK]` com janelas fechadas e com `JanelaGear` (`Fechar` em `Y=182`).
+- Gates no estado final (`verify.ps1` pelo `04`): rojo sourcemap OK, selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK.
+- 4 capturas lidas: `fase5_hud`, `fase5_cristal` (pill `[E]`), `fase5_meteoro` (basalto + lascas + placa 3000/3000),
+  `fase5_forja` (placa 240×70 px). Nenhum defeito bloqueante; sobras estéticas no backlog P2 do `PROJECT_STATE`.
+
+#### QA — rodada 1 `[BLOQUEADA]`
+
+Place de Play obsoleto (meteoro ainda em `y=45` fixo, sem `AlertaMeteoro`, `Backpack` vazio): nada foi
+validado. Laudo `docs/qa/2026-12-03-reconstrucao-fases3-4.md`.
+
+#### QA — rodada 2 `[REPROVADA]`
+
+Place fresco confirmado (`GameServer` com `FRENESI` e `AlertaMeteoro`). Passaram: `frenesi` (aviso + recarga),
+`prompt-custom` (`Style=Custom`, `RequiresLineOfSight=false`), `[HUD OK]` (só o `BtVenderAgora`, isento).
+Falharam: **Tool não entregue** (`Backpack` vazio — `darFerramenta` só rodava no `CharacterAdded`, que pode
+não disparar quando o personagem já existe no Play solo) e **dano do meteoro** (`3.000 ÷ 25` = 120 golpes).
+Correções no `04`: `Backpack` via `FindFirstChildOfClass` + entrega em `task.spawn(WaitForChild("Backpack"))`,
+dano `×100`, prompt com `HoldDuration=0` e gancho `AetherTeste("meteoro")`.
+
+#### QA — rodada 3 `[REPROVADA]`
+
+`tool` OK (`<0,2 s`), `recompensa-buff` OK (`+1375 fragmentos e x2 por 60s`), `[HUD OK]` em 1600×793, 4 capturas
+`SHOT_OK` em `.opencode/screenshots/tour/fase5_{hud,cristal,meteoro,forja}.png`. Falhou: `meteoro-dano` —
+com `Poder 55` (conta semeada) **1 golpe mata** a rocha. As imagens revelaram ainda: pill `[E]` **ausente**,
+meteoro como esfera neon amarela, placa `FORJA` cortada, toast de rebirth sobre o painel de nível e valor de
+ouro estourando o pill. Laudo `docs/qa/2026-12-03-fase3-rodada3.md`.
+
+#### QA — rodada 4 `[REPROVADA]`
+
+`prompt-e` **OK** (pill 190×54 na tela) e `meteoro-dano` OK. Falharam: `stylua` em `Hud.luau:717`, 2 falsos
+positivos de PlayerList (`JanelaPets` invisível) e `meteoro-morte` sem o Aviso de "x2" (leitura tardia do toast).
+Laudo `docs/qa/2026-12-03-rodada4.md`.
+
+#### QA — rodada 5 `[REPROVADA]`
+
+`meteoro-morte` leu "+0 fragmentos e x2 por 60s" — a mochila da conta semeada estava cheia (clamp correto, UX ruim).
+Gates não auditáveis no agente (binários fora do PATH). Laudo da rodada 5 no handoff de QA.
+
+#### QA — rodada 6 `[APROVADA na mecânica]`
+
+`meteoro-morte` OK com `Fragmentos = 0` semeado (`+1375 fragmentos e x2 por 60s`), `[HUD OK]` fechado e com a
+`JanelaGear` aberta (`Fechar` em `Y=182`). Restou só arte. `04` adicionou o Aviso "Mochila cheia! Venda na Forja."
+Laudo `docs/qa/2026-12-03-rodada6.md`.
+
+#### QA — veredito final `[APROVADO]`
+
+Arte do meteoro refeita (7–9 studs, lascas de basalto, brasa menor, `Highlight` removido), placa da forja em
+240×70 px e 4 capturas recapturadas. Laudo `docs/qa/2026-12-03-entrega8-final.md`.
 
 ## Pendências conhecidas
 
-- `stylua --check` reprovou `src/shared/MonetizationConfig.luau:114` (fim de arquivo) após o commit
-  `7912a43`; a correção foi delegada e precisa ser revalidada com `tools/ci/lint.ps1`.
-- O `verify.ps1` completo não roda dentro dos subagentes (allowlist só cobre `tools/ci/*`); `lint.ps1`
-  e `types.ps1` cobrem os gates que usamos.
+- `stylua --check` está limpo em todo o `src/` no commit da Entrega 8 (a pendência antiga de
+  `MonetizationConfig.luau:114` foi resolvida).
+- Gates completos só rodam pelo helper: `verify.ps1` injeta `%USERPROFILE%\.rokit\bin` no PATH; chamar os
+  binários direto falha nos subagentes. Rode pelo `04`.
+- `shot.ps1` funciona em 06/07, mas foi negado ao 08; com a aba **Server** ativa do Studio a captura sai sem HUD.
+- Sobras estéticas (P2): placa FORJA vs prompt em câmera baixa, veios de lava no meteoro e banner de zona do mundo
+  encostando no painel de nível em câmeras altas.
+

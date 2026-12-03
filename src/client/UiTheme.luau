@@ -37,7 +37,8 @@ end
 function UiTheme.animar(botao: GuiButton)
 	local original = botao.Size
 	botao.MouseEnter:Connect(function()
-		TweenService:Create(botao, TweenInfo.new(0.15), {
+		-- Back/Out: o botão "salta" um pouco ao entrar, dando peso de botão físico.
+		TweenService:Create(botao, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Size = UDim2.new(
 				original.X.Scale * 1.06,
 				original.X.Offset * 1.06,
@@ -47,19 +48,43 @@ function UiTheme.animar(botao: GuiButton)
 		}):Play()
 	end)
 	botao.MouseLeave:Connect(function()
-		TweenService:Create(botao, TweenInfo.new(0.15), { Size = original }):Play()
+		-- Quart/Out: volta rápida e sem quique, para não parecer travada.
+		TweenService:Create(botao, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Size = original,
+		}):Play()
 	end)
 end
 
--- Formata números grandes como 12.5K / 1.4M.
+-- Formata números grandes como 12.5K / 1.4M / 2.4T (até ~2 decimais).
+local SUFIXOS = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+
 function UiTheme.numero(valor: number): string
-	if valor >= 1000000 then
-		return string.format("%.1fM", valor / 1000000)
+	if valor ~= valor then
+		return "0"
 	end
-	if valor >= 1000 then
-		return string.format("%.1fK", valor / 1000)
+	if valor == math.huge then
+		return "∞"
 	end
-	return tostring(math.floor(valor))
+	local sinal = if valor < 0 then "-" else ""
+	local n = math.abs(valor)
+	local i = 0
+	-- Cada degrau divide por 1000 até caber em 3 dígitos ou esgotar os sufixos.
+	while n >= 1000 and i < #SUFIXOS - 1 do
+		n /= 1000
+		i += 1
+	end
+	if i == 0 then
+		return sinal .. tostring(math.floor(n))
+	end
+	-- 2 decimais quando < 10, 1 quando < 100: mantém a pílula curta.
+	local casas = if n < 10 then 2 elseif n < 100 then 1 else 0
+	local texto = string.format("%." .. casas .. "f", n)
+	-- Remove zeros à direita ("1.50" vira "1.5", "12.0" vira "12").
+	if casas > 0 then
+		texto = string.gsub(texto, "0+$", "")
+		texto = string.gsub(texto, "%.$", "")
+	end
+	return sinal .. texto .. SUFIXOS[i + 1]
 end
 
 return UiTheme

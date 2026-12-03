@@ -29,14 +29,23 @@ local function parte(
 end
 
 -- Placa compacta: título + subtítulo, curta distância e sem dominar a tela.
-local function etiqueta(pai: Instance, titulo: string, subtitulo: string, cor: Color3, altura: number): BillboardGui
+-- Tamanho/distância opcionais: a forja usa escala em studs para caber na tela.
+local function etiqueta(
+	pai: Instance,
+	titulo: string,
+	subtitulo: string,
+	cor: Color3,
+	altura: number,
+	tamanho: UDim2?,
+	maxDistancia: number?
+): BillboardGui
 	local bg = Instance.new("BillboardGui")
 	bg.Name = "Etiqueta"
-	bg.Size = UDim2.new(0, 210, 0, 58)
+	bg.Size = tamanho or UDim2.new(0, 210, 0, 58)
 	bg.StudsOffsetWorldSpace = Vector3.new(0, altura, 0)
 	bg.AlwaysOnTop = false
 	bg.LightInfluence = 0.25
-	bg.MaxDistance = 38
+	bg.MaxDistance = maxDistancia or 38
 	local fundo = Instance.new("Frame")
 	fundo.Size = UDim2.new(1, 0, 1, 0)
 	fundo.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
@@ -58,6 +67,7 @@ local function etiqueta(pai: Instance, titulo: string, subtitulo: string, cor: C
 	tituloLabel.Text = titulo
 	tituloLabel.TextColor3 = cor
 	tituloLabel.TextScaled = true
+	tituloLabel.TextWrapped = false
 	tituloLabel.Font = Enum.Font.GothamBold
 	tituloLabel.TextXAlignment = Enum.TextXAlignment.Center
 	tituloLabel.Parent = fundo
@@ -69,6 +79,7 @@ local function etiqueta(pai: Instance, titulo: string, subtitulo: string, cor: C
 	subLabel.Text = subtitulo
 	subLabel.TextColor3 = Color3.fromRGB(210, 218, 232)
 	subLabel.TextScaled = true
+	subLabel.TextWrapped = false
 	subLabel.Font = Enum.Font.Gotham
 	subLabel.TextXAlignment = Enum.TextXAlignment.Center
 	subLabel.Parent = fundo
@@ -493,16 +504,21 @@ function Builder.build(): Folder
 			Color3.fromRGB(76, 78, 92),
 			Enum.Material.Slate
 		)
+		local decor = ModelFactory.forjaDecor()
+		decorar(estacoes, decor, forja.Position + Vector3.new(0, 1, 0))
+		-- Altura visual (laje + monumento): a placa sobe só até o meio-alto.
+		local alturaForja = forja.Size.Y + decor:GetExtentsSize().Y
 		local bonus = math.floor((info.mult - 1) * 100 + 0.5)
 		etiqueta(
 			forja,
 			"FORJA",
 			if bonus > 0 then "Vender (+" .. bonus .. "%)" else "Vender fragmentos",
 			Color3.fromRGB(255, 214, 120),
-			13
+			alturaForja * 0.35,
+			UDim2.new(0, 240, 0, 70),
+			48
 		)
 		prompt(forja, "Vender Fragmentos", 12)
-		decorar(estacoes, ModelFactory.forjaDecor(), forja.Position + Vector3.new(0, 1, 0))
 	end
 
 	-- Bancada de gear: mesa com ferramentas.
@@ -856,6 +872,24 @@ function Builder.build(): Folder
 		return pertoX and (corredor1 or corredor2)
 	end
 
+	-- Forjas Z1/Z2/Z3: vegetação a menos de 26 studs encobre a estação.
+	local posicoesForjas = {
+		lobby + Vector3.new(-30, 1, 14),
+		Config.Zonas[2].Centro + Vector3.new(0, 1, 0),
+		Config.Zonas[3].Centro + Vector3.new(0, 1, 0),
+	}
+	local function pertoDeForja(pos: Vector3, raio: number?): boolean
+		local limite = raio or 26
+		local plano = Vector3.new(pos.X, 0, pos.Z)
+		for _, p in ipairs(posicoesForjas) do
+			-- Distância no plano XZ: a altura da árvore não conta.
+			if (plano - Vector3.new(p.X, 0, p.Z)).Magnitude < limite then
+				return true
+			end
+		end
+		return false
+	end
+
 	for i, zona in ipairs(Config.Zonas) do
 		local corCopa = coresCopa[i] or coresCopa[1]
 
@@ -865,7 +899,7 @@ function Builder.build(): Folder
 			local raio = 54 + (j % 4) * 6
 			local escala = 0.9 + (j % 3) * 0.1
 			local pos = zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio)
-			if not naPonte(pos) then
+			if not naPonte(pos) and not pertoDeForja(pos) then
 				local arvore = ModelFactory.arvore(pos, escala, corCopa:Lerp(Color3.new(1, 1, 1), (j % 3) * 0.06))
 				arvore.Name = "Arvore_" .. i .. "_" .. j
 				arvore.Parent = root
@@ -877,7 +911,7 @@ function Builder.build(): Folder
 			local angulo = (j - 1) * (math.pi * 2 / 10) + i * 0.4
 			local raio = 42 + (j % 5) * 7
 			local pos = zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio)
-			if not naPonte(pos) then
+			if not naPonte(pos) and not pertoDeForja(pos) then
 				local arbusto = ModelFactory.arbusto(
 					pos,
 					0.9 + (j % 3) * 0.15,

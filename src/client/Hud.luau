@@ -2,6 +2,7 @@
 -- Interface do Aether Forge: HUD, janelas, fusão, runas e progressão.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local UiTheme = require(script.Parent.UiTheme)
 local UiIcons = require(script.Parent.UiIcons)
@@ -16,6 +17,13 @@ local jogador = Players.LocalPlayer
 local evento: RemoteEvent
 local gui: ScreenGui
 local janelaAtual = ""
+-- Versão do banner: um fechamento antigo não pode apagar um marco mais novo.
+local anuncioVersao = 0
+-- Guia da forja: evita empilhar feixes quando a mochila continua cheia.
+local guiaForjaAtiva = false
+-- Tweens do banner: guardados para cancelar um marco anterior no meio da animação.
+local anuncioEntrada: Tween? = nil
+local anuncioSaida: Tween? = nil
 
 -- Gradiente vertical do fundo: topo iluminado, base sombreada (efeito glossy).
 local function sequenciaBrilho(cor: Color3): ColorSequence
@@ -66,13 +74,14 @@ local function estilizar(b: TextButton, cor: Color3?)
 	canto.Parent = fundo
 	gradiente(fundo, base)
 	-- Contextual: o contorno escuro acompanha as letras e garante leitura.
-	-- 1,5 px basta: 2 px comia as letras de 15 px.
-	local borda = Instance.new("UIStroke")
+	-- Reaproveita a borda criada por aplicarContornos: criar outra duplicaria o traço.
+	local existente = b:FindFirstChildOfClass("UIStroke")
+	local borda: UIStroke = existente or Instance.new("UIStroke")
+	borda.Parent = b
 	borda.Color = Color3.fromRGB(15, 18, 28)
-	borda.Thickness = 1.5
+	borda.Thickness = 2
 	borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	borda.Transparency = 0.15
-	borda.Parent = b
 	UiTheme.animar(b)
 end
 
@@ -128,6 +137,14 @@ local function painel(nome: string, tam: UDim2, pos: UDim2, transparencia: numbe
 	borda.Thickness = 1.5
 	borda.Transparency = 0.35
 	borda.Parent = f
+	-- Filé dourado no topo: assinatura visual arcana dos painéis.
+	local filete = Instance.new("Frame")
+	filete.Name = "FileteDourado"
+	filete.Size = UDim2.new(1, 0, 0, 2)
+	filete.BackgroundColor3 = UiTheme.Dourado
+	filete.BorderSizePixel = 0
+	filete.ZIndex = f.ZIndex + 1
+	filete.Parent = f
 	return f
 end
 
@@ -194,6 +211,9 @@ local function linhaRecurso(
 	l.Font = UiTheme.Corpo
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	l.TextYAlignment = Enum.TextYAlignment.Center
+	-- Números enormes (ex.: 224Qa) não podem vazar a pílula.
+	l.TextWrapped = false
+	l.TextTruncate = Enum.TextTruncate.AtEnd
 	l.Parent = pilha
 	return l
 end
@@ -205,6 +225,32 @@ local function textoRecurso(lateral: Instance, nome: string, texto: string)
 	if alvo and alvo:IsA("TextLabel") then
 		alvo.Text = texto
 	end
+end
+
+-- Contorno escuro de 2 px em todo texto: legibilidade sobre qualquer fundo.
+local function aplicarContornos(raiz: Instance)
+	local function em(inst: Instance)
+		if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
+			local alvo = inst :: GuiObject
+			local existente = alvo:FindFirstChildOfClass("UIStroke")
+			if existente then
+				existente.Thickness = 2
+				existente.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			else
+				local s = Instance.new("UIStroke")
+				s.Color = Color3.fromRGB(15, 18, 28)
+				s.Thickness = 2
+				s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+				s.Transparency = 0.1
+				s.Parent = alvo
+			end
+		end
+	end
+	for _, d in ipairs(raiz:GetDescendants()) do
+		em(d)
+	end
+	-- Textos criados depois (lista de pets, avisos) também recebem contorno.
+	raiz.DescendantAdded:Connect(em)
 end
 
 function Hud.criar(eventoRemoto: RemoteEvent)
@@ -252,10 +298,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	linhaRecurso(lateral, "Prestigio", "Rebirth 0", 132, Color3.fromRGB(200, 150, 255), UiIcons.rebirth)
 
 	local aviso = Instance.new("TextLabel")
+	-- Aviso à esquerda do painel de nível: nunca sobrepõe topo-centro nem o banner.
 	aviso.Name, aviso.Size, aviso.Position, aviso.BackgroundTransparency, aviso.Text, aviso.TextColor3, aviso.TextSize, aviso.Font, aviso.TextStrokeTransparency, aviso.Parent =
 		"Aviso",
-		UDim2.new(0, 620, 0, 32),
-		UDim2.new(0.5, -310, 0, 96),
+		UDim2.new(0, 270, 0, 30),
+		UDim2.new(0, 16, 0, 16),
 		1,
 		"",
 		Color3.fromRGB(255, 235, 150),
@@ -263,18 +310,56 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		Enum.Font.GothamBold,
 		0.5,
 		gui
-	local anuncio = Instance.new("TextLabel")
-	anuncio.Name, anuncio.Size, anuncio.Position, anuncio.BackgroundTransparency, anuncio.Text, anuncio.TextColor3, anuncio.TextSize, anuncio.Font, anuncio.TextStrokeTransparency, anuncio.Parent =
-		"Anuncio",
-		UDim2.new(0, 800, 0, 44),
-		UDim2.new(0.5, -400, 0, 128),
-		1,
-		"",
-		Color3.fromRGB(255, 170, 90),
-		24,
-		Enum.Font.GothamBold,
-		0.5,
-		gui
+	aviso.TextXAlignment = Enum.TextXAlignment.Left
+	aviso.TextWrapped = false
+	aviso.TextTruncate = Enum.TextTruncate.AtEnd
+
+	-- Banner de marco: frame escuro com filete dourado, logo abaixo da barra superior.
+	local banner = Instance.new("Frame")
+	banner.Name = "Anuncio"
+	banner.Size = UDim2.new(1, -460, 0, 52)
+	banner.Position = UDim2.new(0.5, 0, 0, 96)
+	banner.AnchorPoint = Vector2.new(0.5, 0)
+	banner.BackgroundColor3 = UiTheme.Fundo
+	banner.BackgroundTransparency = 0.08
+	banner.BorderSizePixel = 0
+	banner.Visible = false
+	banner.Parent = gui
+	-- Largura limitada: em telas largas encolhe e nunca invade a PlayerList.
+	local limiteBanner = Instance.new("UISizeConstraint")
+	limiteBanner.MaxSize = Vector2.new(560, 52)
+	limiteBanner.MinSize = Vector2.new(200, 52)
+	limiteBanner.Parent = banner
+	local cantoBanner = Instance.new("UICorner")
+	cantoBanner.CornerRadius = UDim.new(0, 10)
+	cantoBanner.Parent = banner
+	local bordaBanner = Instance.new("UIStroke")
+	bordaBanner.Color = UiTheme.Dourado
+	bordaBanner.Thickness = 2
+	bordaBanner.Transparency = 0.2
+	bordaBanner.Parent = banner
+	local fileteBanner = Instance.new("Frame")
+	fileteBanner.Name = "FileteDourado"
+	fileteBanner.Size = UDim2.new(1, 0, 0, 2)
+	fileteBanner.Position = UDim2.new(0, 0, 1, -2)
+	fileteBanner.BackgroundColor3 = UiTheme.Dourado
+	fileteBanner.BorderSizePixel = 0
+	fileteBanner.Parent = banner
+	-- Texto escalável: o banner encolhe no celular sem perder legibilidade.
+	local textoBanner = Instance.new("TextLabel")
+	textoBanner.Name = "Texto"
+	textoBanner.Size = UDim2.new(1, -24, 1, -10)
+	textoBanner.Position = UDim2.new(0, 12, 0, 5)
+	textoBanner.BackgroundTransparency = 1
+	textoBanner.Text = ""
+	textoBanner.TextColor3 = UiTheme.Dourado
+	textoBanner.TextScaled = true
+	textoBanner.Font = Enum.Font.GothamBold
+	textoBanner.Parent = banner
+	local limiteTexto = Instance.new("UITextSizeConstraint")
+	limiteTexto.MaxTextSize = 26
+	limiteTexto.MinTextSize = 12
+	limiteTexto.Parent = textoBanner
 
 	-- Ações rápidas: painel no canto inferior direito, livre da hotbar central.
 	local botoes = Instance.new("Frame")
@@ -303,7 +388,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end, UDim2.new(0, 172, 0, 42))
 	botao(botoes, "BtRobux", "Loja Robux", UDim2.new(0, 0, 0, 148), function()
 		Hud.alternar("Robux")
-	end, UDim2.new(0, 352, 0, 40), UiTheme.Dourado)
+	end, UDim2.new(0, 172, 0, 40), UiTheme.Dourado)
+	-- Frenesi Etéreo: evento curto do servidor, sem contador próprio no HUD.
+	botao(botoes, "BtFrenesi", "FRENESI", UDim2.new(0, 180, 0, 148), function()
+		evento:FireServer("Frenesi")
+	end, UDim2.new(0, 172, 0, 40), UiTheme.Roxo)
 	botao(botoes, "BtVenderAgora", "Vender Agora", UDim2.new(0, 0, 0, 196), function()
 		if passesOwned.MestreForja then
 			monetCmd:FireServer("VenderAgora")
@@ -313,7 +402,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end, UDim2.new(0, 352, 0, 40), UiTheme.Verde)
 
 	-- Pets: lista, ações e aba de fusão.
-	local pets = janela("JanelaPets", UDim2.new(0, 12, 0.18, 0), 440)
+	local pets = janela("JanelaPets", UDim2.new(0, 12, 0, 176), 440)
 	rotulo(pets, "TituloFusao", "FUSÃO — 3 pets iguais", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
 	local lista = Instance.new("ScrollingFrame")
 	lista.Name = "Lista"
@@ -333,7 +422,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end, UDim2.new(1, -20, 0, 34))
 
 	-- Gear: tiers e upgrades limitados pelo teto de cada melhoria.
-	local gear = janela("JanelaGear", UDim2.new(1, -372, 0.18, 0), 360)
+	local gear = janela("JanelaGear", UDim2.new(1, -372, 0, 176), 360)
 	rotulo(gear, "Atual", "Atual: Tier 1", UDim2.new(0, 10, 0, 8), UiTheme.Ciano, 16)
 	rotulo(gear, "Proximo", "Próximo: Tier 2", UDim2.new(0, 10, 0, 38), nil, 14)
 	rotulo(gear, "Custo", "Evolua para extrair mais", UDim2.new(0, 10, 0, 68), nil, 12)
@@ -457,6 +546,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			janelaAtual = ""
 		end
 	end)
+
+	-- Último passo: nenhum texto fica sem contorno.
+	aplicarContornos(gui)
 end
 
 -- Recebe o estado de monetização do servidor.
@@ -506,9 +598,47 @@ function Hud.alternar(nome: string)
 	end
 end
 
+-- Guia visual: feixe dourado do jogador até a Forja quando a mochila enche.
+local function guiarForja()
+	if guiaForjaAtiva then
+		return
+	end
+	local plr = Players.LocalPlayer
+	local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local est = workspace:FindFirstChild("AetherForge")
+	local estacoes = est and est:FindFirstChild("Estacoes")
+	local forja = estacoes and estacoes:FindFirstChild("Forja")
+	if not (hrp and forja and forja:IsA("BasePart")) then
+		return
+	end
+	local destino: BasePart = forja
+	guiaForjaAtiva = true
+	local a0 = Instance.new("Attachment")
+	a0.Parent = hrp
+	local a1 = Instance.new("Attachment")
+	a1.Parent = destino
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.Color = ColorSequence.new(UiTheme.Dourado)
+	beam.Width0, beam.Width1 = 0.6, 0.6
+	beam.FaceCamera = true
+	beam.Parent = hrp
+	task.delay(4, function()
+		beam:Destroy()
+		a0:Destroy()
+		a1:Destroy()
+		guiaForjaAtiva = false
+	end)
+end
+
 function Hud.aviso(texto: string)
 	local a = gui:FindFirstChild("Aviso") :: TextLabel
 	a.Text = texto
+	-- Minúsculo: a mensagem do servidor pode variar em maiúsculas.
+	local minusculo = string.lower(texto)
+	if string.find(minusculo, "mochila", 1, true) and string.find(minusculo, "cheia", 1, true) then
+		guiarForja()
+	end
 	task.delay(3, function()
 		if a.Text == texto then
 			a.Text = ""
@@ -516,13 +646,57 @@ function Hud.aviso(texto: string)
 	end)
 end
 
+-- Banner de marco: desce com quique, fica 3 s e sobe de volta.
 function Hud.anunciar(texto: string)
-	local a = gui:FindFirstChild("Anuncio") :: TextLabel
-	a.Text = texto
-	task.delay(5, function()
-		if a.Text == texto then
-			a.Text = ""
+	local frame = gui and gui:FindFirstChild("Anuncio")
+	if not (frame and frame:IsA("Frame")) then
+		return
+	end
+	local rotuloBanner = frame:FindFirstChild("Texto")
+	if not (rotuloBanner and rotuloBanner:IsA("TextLabel")) then
+		return
+	end
+	-- Reinicia o mesmo banner em vez de criar um segundo toast.
+	anuncioVersao += 1
+	local versao = anuncioVersao
+	-- Cancela animações anteriores: sem isso duas animações disputariam a posição.
+	if anuncioEntrada then
+		anuncioEntrada:Cancel()
+	end
+	if anuncioSaida then
+		anuncioSaida:Cancel()
+	end
+	rotuloBanner.Text = texto
+	frame.Visible = true
+	frame.Position = UDim2.new(0.5, 0, 0, 56)
+	frame.BackgroundTransparency = 0.4
+	rotuloBanner.TextTransparency = 1
+	anuncioEntrada = TweenService:Create(frame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0.5, 0, 0, 96),
+		BackgroundTransparency = 0.08,
+	})
+	-- Local explícito: o campo do módulo é opcional e não pode ser chamado direto.
+	local entrada = anuncioEntrada
+	if entrada then
+		entrada:Play()
+	end
+	TweenService:Create(rotuloBanner, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
+	task.delay(3, function()
+		if versao ~= anuncioVersao then
+			return
 		end
+		local saida = TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+			Position = UDim2.new(0.5, 0, 0, 56),
+			BackgroundTransparency = 1,
+		})
+		anuncioSaida = saida
+		TweenService:Create(rotuloBanner, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+		saida.Completed:Once(function()
+			if versao == anuncioVersao then
+				frame.Visible = false
+			end
+		end)
+		saida:Play()
 	end)
 end
 
@@ -543,7 +717,11 @@ function Hud.atualizar(d: { [string]: any })
 	textoRecurso(
 		lat,
 		"Mult",
-		"x" .. math.floor(d.MultOuro * 100) / 100 .. " ouro | x" .. math.floor(d.MultXp * 100) / 100 .. " XP"
+		"x"
+			.. UiTheme.numero(math.floor(d.MultOuro * 100) / 100)
+			.. " ouro | x"
+			.. UiTheme.numero(math.floor(d.MultXp * 100) / 100)
+			.. " XP"
 	)
 	textoRecurso(lat, "Prestigio", "Rebirth " .. d.Rebirths)
 
@@ -590,10 +768,16 @@ function Hud.atualizar(d: { [string]: any })
 				eq = true
 			end
 		end
+		-- Multiplicador do card: pet x estágio, como o servidor calcula.
+		local nomePet, estagioPet = Economy.SepararChave(chave)
+		local defPet = Economy.Pet(nomePet)
+		local multPet = if defPet
+			then Economy.MultiplicadorPet(defPet) * Economy.MultiplicadorEstagio(estagioPet)
+			else 1
 		botao(
 			lista,
 			"Pet_" .. chave,
-			(eq and "[EQUIPADO] " or "[EQUIPAR] ") .. chave .. " x" .. qtd,
+			(eq and "[EQUIPADO] " or "[EQUIPAR] ") .. chave .. " x" .. qtd .. " · x" .. string.format("%.1f", multPet),
 			UDim2.new(0, 0, 0, y),
 			function()
 				evento:FireServer("Pet", { Acao = "Equipar", Nome = chave })

@@ -9,24 +9,8 @@ local Controller = {}
 
 local DISTANCIA_ESTACAO = 12
 local jogador = Players.LocalPlayer
-local camada: ScreenGui? = nil
 local ativo: BillboardGui? = nil
 local promptAtivo: ProximityPrompt? = nil
-
--- Garante a camada (ScreenGui) que hospeda os balões dos prompts.
-local function garantirCamada(): ScreenGui
-	if camada and camada.Parent then
-		return camada
-	end
-	local nova = Instance.new("ScreenGui")
-	nova.Name = "AetherPromptGui"
-	nova.ResetOnSpawn = false
-	nova.IgnoreGuiInset = true
-	nova.DisplayOrder = 50
-	nova.Parent = jogador:WaitForChild("PlayerGui")
-	camada = nova
-	return nova
-end
 
 -- Ajusta o prompt: estilo próprio e distância curta, exceto cristais (Extrator).
 local function configurar(prompt: ProximityPrompt)
@@ -57,10 +41,22 @@ local function texto(pai: Instance, nome: string, cor: Color3, fonte: Enum.Font)
 	return label
 end
 
+-- Resolve a peça que serve de adornee: prompts às vezes moram em um Model.
+local function parteDe(inst: Instance): BasePart?
+	if inst:IsA("BasePart") then
+		return inst
+	end
+	if inst:IsA("Model") then
+		return inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)
+	end
+	return nil
+end
+
 -- Cria o BillboardGui do prompt: pílula escura, filete dourado, [E] e ação.
 local function construir(prompt: ProximityPrompt)
 	local alvo = prompt.Parent
-	if not alvo then
+	local parte = if alvo then parteDe(alvo) else nil
+	if not (alvo and parte) then
 		return
 	end
 
@@ -75,10 +71,14 @@ local function construir(prompt: ProximityPrompt)
 	balao.AlwaysOnTop = true
 	balao.MaxDistance = 42
 	balao.LightInfluence = 0
-	balao.Adornee = alvo
-	balao.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
-	balao.Size = UDim2.new(0, 4.8, 0, 1.4)
-	balao.Parent = garantirCamada()
+	-- Adornee precisa de BasePart: um Model deixaria o balão sem posição.
+	balao.Adornee = parte
+	balao.StudsOffsetWorldSpace = Vector3.new(0, parte.Size.Y * 0.5 + 2, 0)
+	-- Offset do BillboardGui é em PIXELS (escala seria em studs):
+	-- 4,8 x 1,4 px deixava o balão invisível. 190 x 54 px é estável a 10–42 studs.
+	balao.Size = UDim2.new(0, 190, 0, 54)
+	-- PlayerGui direto: BillboardGui dentro de Folder/ScreenGui não renderiza.
+	balao.Parent = jogador:WaitForChild("PlayerGui")
 
 	local pilula = Instance.new("Frame")
 	pilula.Name = "Pilula"
@@ -132,8 +132,7 @@ end
 
 -- Liga os eventos e aplica o estilo aos prompts existentes e futuros.
 function Controller.iniciar()
-	garantirCamada()
-
+	-- Camada de balões: nada a criar aqui; cada balão vai direto ao PlayerGui.
 	for _, item in Workspace:GetDescendants() do
 		if item:IsA("ProximityPrompt") then
 			configurar(item)

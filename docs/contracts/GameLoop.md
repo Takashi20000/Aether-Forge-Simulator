@@ -57,6 +57,9 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 | 4 | Manopla Estelar | 3.500 | 20 | 0,3 s |
 | 5 | Núcleo Singularidade | 15.000 | 55 | 0,2 s |
 
+- **Extrator Etéreo (Tool):** segurando a ferramenta, o jogador ganha `+50%` fragmentos, `+15%` de crítico e
+  alcance `24` studs (`Config.Extrator`), somando ao bônus do tier. Sem a Tool, vale só o gear equipado.
+
 ## Zonas
 
 | Zona | Nível | Ouro | Rebirth | Centro | Multiplicador | Cristais | Forja |
@@ -96,7 +99,8 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 
 | Sistema | Regra |
 |---|---|
-| Meteoro | a cada 180 s; 500 ouro, 2 gemas, 15% de chance de pet |
+| Meteoro | a cada 180 s; alerta de 3 s, queda no círculo de raio 9, rocha de 6–8 studs com 3.000 HP; ao quebrar: `5×Poder×5` fragmentos (clamp na mochila), 2 gemas, 15% de pet e buff **x2 por 60 s** |
+| Frenesi Etéreo | botão no HUD: **x2** por 15 s, recarga de 120 s por jogador; empilha com o buff do meteoro (x4 no pico) |
 | Missões | 3 diárias: extrair 30, vender 1.000, chocar 2 ovos |
 | Presentes | 60 s a 1.200 s, ouro + gemas crescentes |
 | Códigos | `FORJA2026`, `GEMAS5`, `LANCAMENTO` — resgate único |

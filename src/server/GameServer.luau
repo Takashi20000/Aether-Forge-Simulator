@@ -41,6 +41,10 @@ local sessaoInicio: { [number]: number } = {}
 local contribuidores: { [number]: boolean } = {}
 local meteorAtual: Part? = nil
 local buffMeteoro: { [number]: number } = {}
+-- Frenesi Etéreo: x2 por 15 s, recarga de 120 s por jogador.
+local FRENESI = { Duracao = 15, Multiplicador = 2, Cooldown = 120 }
+local frenesiAtivo: { [number]: number } = {}
+local frenesiCooldown: { [number]: number } = {}
 
 local function notificar(jogador: Player, acao: string, carga: any)
 	AetherNotify:FireClient(jogador, acao, carga)
@@ -75,8 +79,13 @@ local function velocidade(jogador: Player, d: DataManager.Dados): number
 end
 
 local function darFerramenta(jogador: Player, tier: number)
+	-- Em Play solo o Backpack pode não existir no instante do PlayerAdded.
+	local backpack = jogador:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
 	local alvos: { Instance } = {}
-	for _, item in ipairs(jogador.Backpack:GetChildren()) do
+	for _, item in ipairs(backpack:GetChildren()) do
 		if item:IsA("Tool") and item.Name == "Extrator Etéreo" then
 			table.insert(alvos, item)
 		end
@@ -128,7 +137,7 @@ local function darFerramenta(jogador: Player, tier: number)
 			Vector3.new(1.4, 0, 0),
 			handle
 	end
-	tool.Parent = jogador.Backpack
+	tool.Parent = backpack
 end
 
 local function atualizarPatente(jogador: Player, personagem: Model)
@@ -449,6 +458,10 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	local expiraBuff = buffMeteoro[jogador.UserId]
 	if expiraBuff and os.clock() < expiraBuff then
 		buffMult = Config.Meteoro.BuffMultiplicador
+	end
+	-- Frenesi curto empilha com o buff do meteoro (x4 no pico).
+	if (frenesiAtivo[jogador.UserId] or 0) > os.clock() then
+		buffMult *= FRENESI.Multiplicador
 	end
 	local poder = gear.Poder * Monetization.poderMult(jogador) * buffMult
 	local quantidade = math.floor(
@@ -778,7 +791,8 @@ local function danificarMeteoro(jogador: Player, dano: number)
 	end
 	local d = dadosJogador[jogador.UserId]
 	local poder = d and Config.Gear[d.GearTier].Poder or 1
-	hp -= dano * poder * 25
+	-- Poder entra limitado (1..3): 10 a 30 golpes, sem one-shot no tier 5.
+	hp -= dano * math.clamp(poder, 1, 3) * 100
 	m:SetAttribute("HP", math.max(0, hp))
 	contribuidores[jogador.UserId] = true
 	local etiqueta = m:FindFirstChild("Etiqueta")
@@ -814,6 +828,10 @@ local function danificarMeteoro(jogador: Player, dano: number)
 						.. Config.Meteoro.BuffDuracao
 						.. "s"
 				)
+				-- Mochila lotada: a recompensa é clampada e o jogador precisa saber.
+				if recebido < ganho then
+					notificar(alvo, "Aviso", "Mochila cheia! Venda na Forja.")
+				end
 				sincronizar(alvo)
 			end
 		end
@@ -851,29 +869,38 @@ local function spawnMeteor()
 		end
 	end)
 
-	-- Rocha minerável: 6–8 studs, cai do alto e assenta no chão.
-	local tam = math.random(Config.Meteoro.TamanhoMin, Config.Meteoro.TamanhoMax)
+	-- Rocha minerável: 7–9 studs, cai do alto e assenta no chão.
+	local tam = math.random(Config.Meteoro.TamanhoMin + 1, Config.Meteoro.TamanhoMax + 1)
 	local m = Instance.new("Part")
 	m.Name = "MeteoroColossal"
 	m.Shape = Enum.PartType.Ball
 	m.Size = Vector3.new(tam, tam, tam)
 	m.Position = Vector3.new(centro.X, 60, centro.Z)
-	m.Color = Color3.fromRGB(255, 180, 80)
-	m.Material = Enum.Material.Neon
+	m.Color = Color3.fromRGB(58, 50, 48)
+	m.Material = Enum.Material.Slate
 	m.Anchored = true
 	m.CanCollide = false
 	m:SetAttribute("HP", Config.Meteoro.Vida)
 	m.Parent = workspace
 	meteorAtual = m
+	-- Brasa interna: luz curta e fumaça, sem tingir a rocha inteira de amarelo.
 	local luz = Instance.new("PointLight")
-	luz.Color, luz.Range, luz.Brightness, luz.Parent = Color3.fromRGB(255, 170, 70), 70, 6, m
-	local pe = Instance.new("ParticleEmitter")
-	pe.Color, pe.Rate, pe.Lifetime, pe.Speed, pe.Size, pe.Parent =
-		ColorSequence.new(Color3.fromRGB(255, 200, 80)),
-		45,
+	luz.Color, luz.Range, luz.Brightness, luz.Parent = Color3.fromRGB(255, 120, 40), 34, 3, m
+	local brasa = Instance.new("ParticleEmitter")
+	brasa.Color, brasa.Rate, brasa.Lifetime, brasa.Speed, brasa.Size, brasa.Parent =
+		ColorSequence.new(Color3.fromRGB(255, 110, 30)),
+		14,
+		NumberRange.new(0.4, 0.9),
 		NumberRange.new(1, 3),
-		NumberRange.new(5, 12),
-		NumberSequence.new(1.4),
+		NumberSequence.new(0.3),
+		m
+	local fumaca = Instance.new("ParticleEmitter")
+	fumaca.Color, fumaca.Rate, fumaca.Lifetime, fumaca.Speed, fumaca.Size, fumaca.Parent =
+		ColorSequence.new(Color3.fromRGB(70, 62, 58)),
+		10,
+		NumberRange.new(2, 4),
+		NumberRange.new(1, 3),
+		NumberSequence.new(2),
 		m
 	local bg = Instance.new("BillboardGui")
 	bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
@@ -906,6 +933,23 @@ local function spawnMeteor()
 			return
 		end
 		m.CanCollide = true
+		-- Crosta: lascas de basalto em volta do núcleo, só depois de assentar.
+		for i = 1, 5 do
+			local angulo = i * (math.pi * 2 / 5) + 0.4
+			local lasca = Instance.new("Part")
+			lasca.Name = "CrostaMeteoro"
+			lasca.Size = Vector3.new(1.6, 1.2, 1.4)
+			lasca.CFrame = CFrame.new(
+				m.Position + Vector3.new(math.cos(angulo) * (tam * 0.62), -tam * 0.2, math.sin(angulo) * (tam * 0.62))
+			) * CFrame.Angles(angulo, i * 0.7, angulo * 0.4)
+			lasca.Color = Color3.fromRGB(48, 41, 39)
+			lasca.Material = Enum.Material.Slate
+			lasca.Anchored = true
+			lasca.CanCollide = false
+			lasca.CanTouch = false
+			lasca.CanQuery = false
+			lasca.Parent = m
+		end
 		local cd = Instance.new("ClickDetector")
 		cd.MaxActivationDistance = 40
 		cd.Parent = m
@@ -916,6 +960,9 @@ local function spawnMeteor()
 		pp.ActionText = "Minerar Meteoro"
 		pp.ObjectText = "Meteoro Etéreo"
 		pp.MaxActivationDistance = 14
+		pp.HoldDuration = 0
+		pp.RequiresLineOfSight = false
+		pp.Enabled = true
 		pp.Parent = m
 		pp.Triggered:Connect(function(jogador)
 			danificarMeteoro(jogador, 1)
@@ -928,6 +975,18 @@ local function spawnMeteor()
 			meteorAtual = nil
 		end
 	end)
+end
+
+-- Frenesi Etéreo: ativa o x2 curto com recarga por jogador.
+local function ativarFrenesi(jogador: Player)
+	local agora = os.clock()
+	if agora - (frenesiCooldown[jogador.UserId] or 0) < FRENESI.Cooldown then
+		notificar(jogador, "Aviso", "Frenesi em recarga")
+		return
+	end
+	frenesiCooldown[jogador.UserId] = agora
+	frenesiAtivo[jogador.UserId] = agora + FRENESI.Duracao
+	notificar(jogador, "Aviso", "FRENESI ETEREO! x" .. FRENESI.Multiplicador .. " por " .. FRENESI.Duracao .. "s")
 end
 
 -- Comandos validados do cliente.
@@ -986,6 +1045,8 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		sincronizar(jogador)
 	elseif acao == "DispararMeteoro" then
 		spawnMeteor()
+	elseif acao == "Frenesi" then
+		ativarFrenesi(jogador)
 	end
 end)
 
@@ -1311,6 +1372,13 @@ Players.PlayerAdded:Connect(function(jogador)
 		v.Parent = stats
 	end
 
+	-- Entrega a Tool mesmo quando o personagem já existe (Play solo).
+	task.spawn(function()
+		if jogador:WaitForChild("Backpack", 15) then
+			darFerramenta(jogador, d.GearTier)
+		end
+	end)
+
 	jogador.CharacterAdded:Connect(function(personagem)
 		local hrp = personagem:WaitForChild("HumanoidRootPart") :: BasePart
 		local bg = Instance.new("BillboardGui")
@@ -1463,6 +1531,11 @@ if RunService:IsStudio() then
 			end
 			sincronizar(jogador)
 			return true
+		elseif acao == "meteoro" then
+			-- Gancho de teste: aplica um golpe e devolve o HP restante.
+			danificarMeteoro(jogador, 1)
+			local m = meteorAtual
+			return if m then m:GetAttribute("HP") else nil
 		elseif acao == "estado" then
 			local humanoide = jogador.Character and jogador.Character:FindFirstChildOfClass("Humanoid")
 			return {

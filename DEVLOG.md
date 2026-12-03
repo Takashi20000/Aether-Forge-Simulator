@@ -392,3 +392,67 @@ Gates: `selene 0/0 | stylua ok | luau-lsp 0/0 | rojo build OK`.
 ### Dossiê de continuidade
 `docs/handoffs/DOSSIE-ANTIGRAVITY.md` — 16 seções para o Antigravity retomar o projeto (skills, plugins,
 MCPs, contratos, estado, capturas, próximos passos e armadilhas).
+
+## Entrega 8 — Reconstrução em 5 fases (03/12/2026)
+
+Reconstrução espacial, mecânica, visual e sensorial fechada com gates limpos e bateria de QA.
+Handoff completo em `docs/handoffs/2026-12-03-reconstrucao-5-fases.md`.
+
+### Fase 1 — planta baixa auditada
+
+- Blueprint gerado **dentro do Studio** (`docs/handoffs/mapa-blueprint.luau`), 160 objetos desenhados com
+  coordenadas X/Z, raios e corredores; `[PLANTA OK]` depois de eliminar 4 conflitos reais (forja sobre cristal,
+  ovo fora da zona, portal em corredor, Sala VIP aberta).
+
+### Fase 2 — mundo e progressão
+
+- Spawn invisível (sem tapete), Sala VIP fechada (4 paredes, teto, vidro e campo de força), divisas de zona com
+  paredes invisíveis de ponta a ponta e **vãos de 14 studs** nas pontes, piso de resgate em `Y = -55`.
+- Requisitos reais: Z2 Nv.5 + 2.500 ouro; Z3 Nv.15 + 50.000 + 1 rebirth. Chegada em `Centro + (16,4,0)`.
+- 3 forjas (x1,0 / x1,1 / x1,25 na venda), 1 ovo por zona, pets com `CanCollide/CanTouch/CanQuery = false` +
+  `Massless`, billboards a +1,6 acima da bounding box e multiplicador no rótulo.
+
+### Fase 3 — Extrator, Meteoro e prompts
+
+- `Config.Extrator` (raio 24, +50% fragmentos, +15% de crítico) aplicado quando a Tool está equipada; cristais
+  de zona e `CristalReal` com ClickDetector/prompt em 24.
+- Meteoro: `AlertaMeteoro` (cilindro vermelho) por 3 s → tween de queda → rocha de 7–9 studs com lascas de
+  basalto, 3.000 HP e **300 de dano por golpe** (`clamp(poder,1,3)`); recompensa `5×Poder×5` fragmentos com clamp
+  na mochila, gemas, 15% de pet e **buff x2 por 60 s**. Aviso "Mochila cheia! Venda na Forja." quando corta.
+- `src/client/ui/CustomPromptController.luau`: `Style = Custom`, `RequiresLineOfSight = false`, balão `[E]` de
+  190×54 px no `PlayerGui`, `Adornee` em `BasePart`; 12 studs para estações, **24 para cristais**.
+
+### Fase 4 — HUD e juice
+
+- Filete dourado em painéis/janelas, `UIStroke` escuro 2 px em **100%** dos textos (inclusive criados depois),
+  hover `Back/Out` ↔ `Quart/Out`, multiplicador no card de pet, `UiTheme.numero` com sufixos até `Dc`.
+- Frenesi Etéreo (x2 por 15 s, recarga 120 s, empilha com o meteoro em x4), `Beam` dourado até a Forja com a
+  mochila cheia, explosão de partículas na venda, flash na eclosão e banner de marco com auto-ocultar.
+- `Aviso` no topo-esquerda; `JanelaPets`/`JanelaGear` ancoradas em `Y = 176` (fora da faixa da PlayerList).
+
+### Defeitos encontrados pelo QA e corrigidos
+
+| Defeito | Causa | Correção |
+|---|---|---|
+| Tool não entregue no Play solo | `darFerramenta` só no `CharacterAdded` | entrega no `PlayerAdded` via `WaitForChild("Backpack", 15)` |
+| 120 golpes para quebrar o meteoro | dano `×25` | `×100` com `clamp(poder, 1, 3)` |
+| Pill `[E]` invisível | `BillboardGui.Size` com offset 4,8×1,4 (=pixels) | 190×54 px, parent no `PlayerGui`, `Adornee` em `BasePart` |
+| `120K` virava `12K` | `gsub("%.?0+$")` rodando sem casa decimal | remove zeros só quando `casas > 0` |
+| Janelas invadindo a PlayerList | âncora `0.18` (y ≈ 142) | âncora fixa `0, 176` |
+
+### Gates e QA
+
+```text
+selene 0/0 · stylua ok · luau-lsp 0/0 · rojo build ok
+[TESTE OK] frenesi · extrator-raio · prompt-e · meteoro-dano (3000→2700→2400)
+[TESTE OK] meteoro-morte (HP 0 → "+1375 fragmentos e x2 por 60s") · [HUD OK]
+```
+
+Laudos: `docs/qa/2026-12-03-reconstrucao-fases3-4.md` até `2026-12-03-rodada6.md`.
+Capturas: `.opencode/screenshots/tour/fase5_{hud,cristal,meteoro,forja}.png`.
+
+### Backlog de polimento (P2)
+
+- Placa "FORJA" ainda disputa espaço com o prompt na câmera baixa; enquadramento do tour pode melhorar.
+- Silhueta do meteoro pode ganhar veios de lava animados.
+- Banner de zona (billboard do mundo) encosta no painel de nível em câmeras altas.
