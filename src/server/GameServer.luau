@@ -232,6 +232,11 @@ local function criarPetModelo(jogador: Player, chave: string)
 	corpo.Name = "Corpo"
 	corpo.Shape, corpo.Size, corpo.Color, corpo.Material =
 		Enum.PartType.Ball, Vector3.new(2, 2, 2), cor, Enum.Material.Neon
+	-- Pet não empurra nada nem é alvo de raycast; Massless evita inércia.
+	corpo.CanCollide = false
+	corpo.CanTouch = false
+	corpo.CanQuery = false
+	corpo.Massless = true
 	corpo.Parent = modelo
 	modelo.PrimaryPart = corpo
 	for _, x in ipairs({ -0.55, 0.55 }) do
@@ -243,6 +248,10 @@ local function criarPetModelo(jogador: Player, chave: string)
 			Enum.Material.Neon,
 			Vector3.new(x, 0.3, -0.95),
 			corpo
+		olho.CanCollide = false
+		olho.CanTouch = false
+		olho.CanQuery = false
+		olho.Massless = true
 	end
 	if estagio ~= "Normal" then
 		local p = Instance.new("ParticleEmitter")
@@ -251,11 +260,23 @@ local function criarPetModelo(jogador: Player, chave: string)
 	end
 	local bg = Instance.new("BillboardGui")
 	-- Size em studs (scale) para o rótulo não crescer com a distância.
-	bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
-		UDim2.fromScale(5, 1.2), Vector3.new(0, 2.8, 0), false, 0.2, 38
+	bg.Size = UDim2.fromScale(6, 1.4)
+	-- 1,6 stud acima da bounding box (topo do corpo em Size.Y/2).
+	bg.StudsOffsetWorldSpace = Vector3.new(0, corpo.Size.Y / 2 + 1.6, 0)
+	bg.AlwaysOnTop = false
+	bg.LightInfluence = 0.2
+	bg.MaxDistance = 38
+	local multPet = Economy.MultiplicadorPet(def) * Economy.MultiplicadorEstagio(estagio)
 	local label = Instance.new("TextLabel")
 	label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent =
-		UDim2.new(1, 0, 1, 0), 1, nome .. " [" .. estagio .. "]", cor, true, Enum.Font.GothamBold, 0.4, bg
+		UDim2.new(1, 0, 1, 0),
+		1,
+		nome .. " [" .. estagio .. "] x" .. string.format("%.1f", multPet),
+		cor,
+		true,
+		Enum.Font.GothamBold,
+		0.4,
+		bg
 	bg.Parent = corpo
 	modelo.Parent = petsFolder
 	if not petCorpos[jogador.UserId] then

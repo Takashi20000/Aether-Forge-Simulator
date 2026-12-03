@@ -48,8 +48,13 @@ Fatiada para não comprimir geometria:
 | 2A1 | spawn invisível sem anel, casa fora da ponte, vegetação fora dos corredores | `[OK]` |
 | 2A2 | Sala VIP fechada (4 paredes + teto), barreiras de divisa, guarda-corpo e piso de resgate em `y = -55` | `[OK]` + fix do vão das pontes |
 | 2A3 | Forja nas Z2/Z3 (+10%/+25%), 1 ovo por zona, requisitos reais no portal (nível+ouro+rebirth) | `[OK]` |
-| 2B | pets sem colisão (`CanCollide/CanTouch/CanQuery = false`, `Massless`) | pendente |
-| 2C | billboards a 1,2–2,0 studs do topo + multiplicador nos pets | pendente |
+| 2B | pets sem colisão (`CanCollide/CanTouch/CanQuery = false`, `Massless`) | `[OK]` código+gates; visual na Fase 5 |
+| 2C | billboards a 1,6 stud do topo + multiplicador efetivo (pet × estágio) | `[OK]` código+gates; visual na Fase 5 |
+
+2B/2C aplicados em `criarPetModelo`: corpo e olhos com `CanCollide/CanTouch/CanQuery = false` + `Massless = true`;
+billboard em `corpo.Size.Y/2 + 1.6` e texto `nome [estágio] x<mult>` com `MultiplicadorPet * MultiplicadorEstagio`.
+A captura visual do pet (equipar via seed + remote e fotografar) fica na bateria de 4 screenshots da Fase 5,
+para não gastar rodadas agora.
 
 **Portão 2 aprovado (`08`):** `[PORTAO2 OK]` corredores `x=0` livres em `z=76/104/256/284`; forjas
 `Forja mult=1 (-30,1,14)`, `ForjaZ2 mult=1.1 (0,1,180)`, `ForjaZ3 mult=1.25 (0,1,360)`; ovos
