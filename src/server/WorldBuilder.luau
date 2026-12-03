@@ -418,6 +418,12 @@ function Builder.build(): Folder
 	prompt(fusao, "Abrir Fusão", 12)
 	local fusaoDecor = ModelFactory.fusaoDecor()
 	decorar(estacoes, fusaoDecor, fusao.Position + Vector3.new(0, 1, 0))
+	-- O núcleo vira filho direto de `estacoes`: o GameServer o busca por nome
+	-- para girar. Reparentar parte ancorada preserva a posição no mundo.
+	local nucleoFusao = fusaoDecor:FindFirstChild("NucleoFusao")
+	if nucleoFusao and nucleoFusao:IsA("BasePart") then
+		nucleoFusao.Parent = estacoes
+	end
 
 	-- Altar de rebirth.
 	local altar = parte(

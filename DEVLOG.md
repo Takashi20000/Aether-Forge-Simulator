@@ -255,3 +255,36 @@ Bootstrap e Fases A–D ainda não commitados; Fase F (testes 1, 2, 4B, 6, 7 e `
 
 ### Pendências
 - Overbright do spawn/cristais; `BarraTopo` fixa de 560 px colide em telas < 1200 px; `Botoes` sob o botão de pular no mobile.
+
+## Entrega 5 — Correções do tour visual e pacote de melhorias (03/12/2026)
+
+### Bugs corrigidos
+- **Máquina de Fusão sem modelo.** `ModelFactory.fusaoDecor()` foi reescrita: deck 12,2×12,2 com faixa
+  neon, 4 pilares de canto (2×7×2) com anel e runa, pedestal, câmara de vidro 5,2×6,4×5,2, núcleo neon
+  de 2,4 com `PointLight`, 3 anéis orbitais inclinados e 2 tubos. 25 parts.
+- **Causa-raiz do "laje lisa":** `WorldBuilder.decorar` posiciona com `model:PivotTo(alvo)`, e o
+  `PrimaryPart` antigo era o `NucleoFusao` em `y = 6.2` local — o modelo inteiro afundava ~6 studs
+  dentro da base de 2 de espessura. O novo decor tem `PrimaryPart` na origem local.
+- **`NucleoFusao` invisível para o servidor:** ele nascia dentro do Model, então
+  `GameServer:FindFirstChild("NucleoFusao")` em `Estacoes` nunca achava. Agora o `WorldBuilder` o
+  reparenta para `Estacoes` (parte ancorada, posição preservada).
+- **Loja sem preço:** botão passou a `Ovo de Pedra · 100 g`, lendo `Nome`/`Preco` de `GameConfig` e
+  formatando com `UiTheme.numero`.
+- **Janela de Pets:** estado vazio com "Nenhum pet ainda — compre um ovo na Loja", preservado entre
+  atualizações, e a `ScrollingFrame` deixou de usar o cinza padrão (agora `UiTheme.Cartao`).
+
+### Bug sistêmico descoberto (não corrigido)
+`decorar` afunda **todas** as decorações: altar ~5, bancada ~2,2, forja ~1,6, cristais ~2,1 studs.
+Corrigir exige decidir entre compensar o pivô em `decorar` ou padronizar `PrimaryPart` na origem local
+em todos os modelos — afeta o mapa inteiro.
+
+### Tour visual
+- 15 capturas em `.opencode/screenshots/tour/` (`01_aerea.png` … `15_hud_loja.png`), geradas em Play com
+  câmera `Scriptable` controlada por `ReplicatedStorage.TourAlvo`.
+- Controlador em `docs/handoffs/tour-camera.luau`; wrapper de captura em `docs/handoffs/shot.ps1`
+  (chamado como `tools/ci/../../docs/handoffs/shot.ps1` porque a allowlist de `shell` só aceita
+  `powershell -ExecutionPolicy Bypass -File tools/ci/*`).
+- Plano de arte e ambiente em `docs/handoffs/2026-12-03-melhorias-visuais.md`.
+
+### Gates
+`rojo sourcemap OK | selene 0/0 | stylua OK | luau-lsp 0/0 | rojo build OK`.

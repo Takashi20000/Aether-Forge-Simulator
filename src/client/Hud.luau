@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UiTheme = require(script.Parent.UiTheme)
 local UiIcons = require(script.Parent.UiIcons)
 local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
+local Config = require(ReplicatedStorage.Shared.GameConfig)
 local monetCmd = ReplicatedStorage:WaitForChild("MonetizationCmd")
 
 local Hud = {}
@@ -215,8 +216,15 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local pets = janela("JanelaPets", UDim2.new(0, 12, 0.18, 0), 440)
 	rotulo(pets, "TituloFusao", "FUSÃO — 3 pets iguais", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
 	local lista = Instance.new("ScrollingFrame")
-	lista.Name, lista.Size, lista.Position, lista.ScrollBarThickness, lista.Parent =
-		"Lista", UDim2.new(1, -20, 1, -116), UDim2.new(0, 10, 0, 34), 6, pets
+	lista.Name = "Lista"
+	lista.Size = UDim2.new(1, -20, 1, -116)
+	lista.Position = UDim2.new(0, 10, 0, 34)
+	lista.ScrollBarThickness = 6
+	-- Fundo escuro do tema: evita o cinza-claro padrão do ScrollingFrame.
+	lista.BackgroundColor3 = UiTheme.Cartao
+	lista.BackgroundTransparency = 0.15
+	lista.BorderSizePixel = 0
+	lista.Parent = pets
 	botao(pets, "Melhores", "Equipar Melhores", UDim2.new(0, 10, 1, -76), function()
 		evento:FireServer("Pet", { Acao = "Melhores" })
 	end, UDim2.new(1, -20, 0, 34))
@@ -242,7 +250,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local loja = janela("JanelaLoja", UDim2.new(0.5, -180, 0.2, 0), 370)
 	rotulo(loja, "TituloOvos", "OVOS", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
 	for i, chave in ipairs({ "Pedra", "Cristalino", "Cosmico" }) do
-		botao(loja, "Ovo_" .. chave, "Comprar " .. chave, UDim2.new(0, 10, 0, 34 + (i - 1) * 38), function()
+		-- Nome e preço vêm do GameConfig: o jogador precisa saber o custo.
+		local ovo = Config.Ovos[chave]
+		local nome = if ovo and ovo.Nome then ovo.Nome else chave
+		local preco = if ovo and ovo.Preco then ovo.Preco else 0
+		local texto = nome .. " · " .. UiTheme.numero(preco) .. " g"
+		botao(loja, "Ovo_" .. chave, texto, UDim2.new(0, 10, 0, 34 + (i - 1) * 38), function()
 			evento:FireServer("ComprarOvo", chave)
 		end, UDim2.new(1, -20, 0, 34))
 	end
@@ -413,9 +426,17 @@ function Hud.atualizar(d: { [string]: any })
 	-- Lista de pets dentro da janela: também resolvida por nome.
 	local janelaPets = gui:FindFirstChild("JanelaPets") :: any
 	local lista = janelaPets.Lista :: ScrollingFrame
-	lista:ClearAllChildren()
+	-- Preserva o aviso de estado vazio; apenas os botões são recriados.
+	local vazio = lista:FindFirstChild("Vazio")
+	for _, filho in ipairs(lista:GetChildren()) do
+		if filho ~= vazio then
+			filho:Destroy()
+		end
+	end
 	local y = 0
+	local total = 0
 	for chave, qtd in pairs(d.InventarioPets) do
+		total += 1
 		local eq = false
 		for _, c in ipairs(d.PetsEquipados) do
 			if c == chave then
@@ -441,6 +462,26 @@ function Hud.atualizar(d: { [string]: any })
 		end
 	end
 	lista.CanvasSize = UDim2.new(0, 0, 0, y)
+
+	-- Estado vazio: sem pets, mostra uma dica centralizada em vez de área cinza.
+	if total == 0 then
+		if not vazio then
+			local dica = Instance.new("TextLabel")
+			dica.Name = "Vazio"
+			dica.Size = UDim2.new(1, 0, 0, 64)
+			dica.Position = UDim2.new(0, 0, 0, 8)
+			dica.BackgroundTransparency = 1
+			dica.Text = "Nenhum pet ainda — compre um ovo na Loja"
+			-- Texto claro para ficar legível sobre o fundo escuro da lista.
+			dica.TextColor3 = Color3.fromRGB(205, 216, 232)
+			dica.TextSize = 15
+			dica.Font = UiTheme.Corpo
+			dica.TextWrapped = true
+			dica.Parent = lista
+		end
+	elseif vazio then
+		vazio:Destroy()
+	end
 
 	-- Missões e presentes: rótulos buscados por nome dentro do painel.
 	local missoes = gui:FindFirstChild("JanelaMissoes") :: any

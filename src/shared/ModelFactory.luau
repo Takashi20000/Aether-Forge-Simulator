@@ -69,6 +69,13 @@ local function luz(pai: Instance, cor: Color3, alcance: number, intensidade: num
 	l.Parent = pai
 end
 
+-- Decoração pura: não colide, não é tocada e não entra em raycast.
+local function decorativo(p: BasePart)
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+end
+
 -- Aglomerado de cristais: base de pedra, seis pontas inclinadas e núcleo neon.
 function ModelFactory.cristal(cor: Color3, escala: number): Model
 	local m = novoModelo("CrystalCluster")
@@ -584,33 +591,124 @@ function ModelFactory.altarDecor(): Model
 	return m
 end
 
--- Máquina de fusão: três anéis e núcleo flutuante.
+-- Máquina de fusão: deck, pilares, câmara de vidro, núcleo e anéis orbitais.
+-- O deck fica na origem local (0,0,0) para o PivotTo do WorldBuilder assentar no chão.
 function ModelFactory.fusaoDecor(): Model
 	local m = novoModelo("FusaoDecor")
-	for i = 1, 3 do
-		local anel = cilindro(
-			"Anel" .. i,
-			Vector3.new(0, 2 + i * 1.2, 0),
-			0.25,
-			5 - i * 0.8,
-			Color3.fromRGB(255, 215, 90),
-			Enum.Material.Neon,
-			0.15
-		)
-		anel.Parent = m
+	local escuro = Color3.fromRGB(58, 54, 76)
+	local neon = Color3.fromRGB(255, 214, 96)
+	local runaCor = Color3.fromRGB(150, 235, 255)
+
+	-- Deck central: PrimaryPart do decor, mantém o pivô na base do modelo.
+	local deck = parte("DeckFusao", Vector3.new(0, 0, 0), Vector3.new(12.2, 0.3, 12.2), escuro, Enum.Material.Metal)
+	decorativo(deck)
+	deck.Parent = m
+	m.PrimaryPart = deck
+
+	-- Faixa neon no perímetro do deck (lê de longe como máquina ligada).
+	local faixas = {
+		{ Vector3.new(0, 0.18, 6.15), Vector3.new(12.5, 0.16, 0.4) },
+		{ Vector3.new(0, 0.18, -6.15), Vector3.new(12.5, 0.16, 0.4) },
+		{ Vector3.new(6.15, 0.18, 0), Vector3.new(0.4, 0.16, 12.5) },
+		{ Vector3.new(-6.15, 0.18, 0), Vector3.new(0.4, 0.16, 12.5) },
+	}
+	for i, faixa in ipairs(faixas) do
+		local p = parte("FaixaFusao" .. i, faixa[1], faixa[2], neon, Enum.Material.Neon, 0.15)
+		decorativo(p)
+		p.Parent = m
 	end
+
+	-- Quatro pilares de canto, com anel neon no topo e runa na face externa.
+	local cantos = {
+		Vector3.new(-5, 0, -5),
+		Vector3.new(5, 0, -5),
+		Vector3.new(-5, 0, 5),
+		Vector3.new(5, 0, 5),
+	}
+	for i, canto in ipairs(cantos) do
+		-- Pilar colide: o jogador pisa e esbarra nele.
+		local pilar =
+			parte("PilarFusao" .. i, canto + Vector3.new(0, 3.65, 0), Vector3.new(2, 7, 2), escuro, Enum.Material.Slate)
+		pilar.Parent = m
+		local anel =
+			cilindro("AnelPilar" .. i, canto + Vector3.new(0, 7.35, 0), 0.35, 2.5, neon, Enum.Material.Neon, 0.1)
+		decorativo(anel)
+		anel.Parent = m
+		local sinalX = if canto.X > 0 then 1 else -1
+		local runa = parte(
+			"RunaFusao" .. i,
+			Vector3.new(canto.X + sinalX * 1.1, 5.4, canto.Z),
+			Vector3.new(0.4, 0.4, 1.2),
+			runaCor,
+			Enum.Material.Neon,
+			0.1
+		)
+		decorativo(runa)
+		runa.Parent = m
+	end
+
+	-- Pedestal curto que sustenta a câmara de vidro.
+	local pedestal = cilindro("PedestalFusao", Vector3.new(0, 2.0, 0), 4.0, 3.6, escuro, Enum.Material.Slate)
+	decorativo(pedestal)
+	pedestal.Parent = m
+
+	-- Câmara de vidro achatada em volta do núcleo.
+	local camara = esfera(
+		"CamaraFusao",
+		Vector3.new(0, 7, 0),
+		Vector3.new(5.2, 6.4, 5.2),
+		Color3.fromRGB(176, 226, 255),
+		Enum.Material.Glass,
+		0.72
+	)
+	decorativo(camara)
+	camara.Parent = m
+
+	-- Núcleo neon: o WorldBuilder reparenta para `estacoes` (GameServer gira).
 	local nucleo = esfera(
 		"NucleoFusao",
-		Vector3.new(0, 6.2, 0),
-		Vector3.new(2.2, 2.2, 2.2),
-		Color3.fromRGB(255, 240, 160),
+		Vector3.new(0, 7, 0),
+		Vector3.new(2.4, 2.4, 2.4),
+		Color3.fromRGB(255, 240, 170),
 		Enum.Material.Neon,
-		0.1
+		0.05
 	)
+	decorativo(nucleo)
 	nucleo.Parent = m
 	nucleo:SetAttribute("Girar", true)
-	luz(nucleo, Color3.fromRGB(255, 220, 100), 18, 1.4)
-	m.PrimaryPart = nucleo
+	luz(nucleo, Color3.fromRGB(255, 220, 100), 20, 1.4)
+
+	-- Três anéis orbitais inclinados: um quase horizontal e dois verticais cruzados.
+	local orbitais = {
+		{ 16, 0 },
+		{ 74, 55 },
+		{ 74, -55 },
+	}
+	for i, orbital in ipairs(orbitais) do
+		local anel = cilindro("AnelOrbital" .. i, Vector3.new(0, 7, 0), 0.22, 7.0, neon, Enum.Material.Neon, 0.45)
+		-- Cilindro nasce no eixo X: giramos para a vertical e inclinamos.
+		anel.CFrame = CFrame.new(anel.Position)
+			* CFrame.Angles(0, math.rad(orbital[2]), 0)
+			* CFrame.Angles(math.rad(orbital[1]), 0, math.rad(90))
+		decorativo(anel)
+		anel.Parent = m
+	end
+
+	-- Dois tubos laterais ligando o deck à câmara.
+	for i = 1, 2 do
+		local sinal = if i == 1 then -1 else 1
+		local tubo = parte(
+			"TuboFusao" .. i,
+			Vector3.new(sinal * 3.0, 3.4, 0),
+			Vector3.new(0.7, 4.2, 0.7),
+			Color3.fromRGB(74, 70, 92),
+			Enum.Material.Metal
+		)
+		tubo.CFrame = CFrame.new(tubo.Position) * CFrame.Angles(0, 0, math.rad(sinal * 16))
+		decorativo(tubo)
+		tubo.Parent = m
+	end
+
 	return m
 end
 
