@@ -6,7 +6,8 @@ local UiIcons = {}
 
 local function base(pai: Instance, nome: string, cor: Color3, x: number, y: number, tamanho: number): Frame
 	local f = Instance.new("Frame")
-	f.Name, f.Size, f.Position, f.BackgroundColor3, f.BorderSizePixel, f.Parent = nome, UDim2.new(0, tamanho, 0, tamanho), UDim2.new(0, x, 0, y), cor, 0, pai
+	f.Name, f.Size, f.Position, f.BackgroundColor3, f.BorderSizePixel, f.Parent =
+		nome, UDim2.new(0, tamanho, 0, tamanho), UDim2.new(0, x, 0, y), cor, 0, pai
 	local g = Instance.new("UIGradient")
 	g.Color = ColorSequence.new(Color3.new(1, 1, 1), cor)
 	g.Parent = f

@@ -1,0 +1,59 @@
+# Contrato — DataSchema
+
+> Fonte: `src/server/DataManager.luau` (versão `AetherForge_v2`).
+
+## Estrutura (`Dados`)
+
+| Campo | Tipo | Default | Limite |
+|---|---|---|---|
+| `Ouro` | `number` | `0` | ≥ 0, inteiro |
+| `Nivel` | `number` | `1` | 1–1000 |
+| `XP` | `number` | `0` | ≥ 0 |
+| `GearTier` | `number` | `1` | 1–5 |
+| `Fragmentos` | `number` | `0` | ≥ 0 |
+| `Gemas` | `number` | `0` | ≥ 0 |
+| `Rebirths` | `number` | `0` | 0–100 |
+| `Upgrades` | `{ Mochila, Velocidade, SlotPet }` | `0,0,0` | 0–20 cada |
+| `InventarioPets` | `{ [string]: number }` | `{}` | chave `Nome\|Estagio` |
+| `PetsEquipados` | `{ string }` | `{}` | máx. 4 |
+| `Runas` | `{ [string]: boolean }` | `{}` | chaves de `GameConfig.Runas` |
+| `CodigosResgatados` | `{ [string]: boolean }` | `{}` | — |
+| `Missoes` | `{ { Tipo: number, Progresso: number } }` | 3 missões zeradas | 3 |
+| `GiftsColetados` | `{ [number]: boolean }` | `{}` | — |
+
+## Chave de pet
+
+`"<Nome>|<Estagio>"`, com `Estagio ∈ { Normal, Dourado, Etereo }`.
+Chaves antigas sem `|` migram para `|Normal` no load.
+
+## Migração e sanitização
+
+1. Todo valor vindo do DataStore passa por `normalizar()`.
+2. Tipo errado → usa o default.
+3. Número fora da faixa → `math.clamp`.
+4. Chaves desconhecidas são descartadas.
+5. Nunca confie no formato salvo: um perfil corrompido deve virar um perfil novo, não derrubar o servidor.
+
+## Persistência
+
+- Store: `DataStoreService:GetDataStore("AetherForge_v2")`.
+- `GetAsync`/`SetAsync` com `pcall`.
+- Falha de API → `modoMemoria = true`, aviso único no Output e progresso só na sessão.
+- Aviso esperado em Studio: `StudioAccessToApisNotAllowed`.
+
+## Alvo (migração para ProfileStore)
+
+| Requisito | Hoje | Alvo |
+|---|---|---|
+| Session locking | não | sim |
+| Autosave | só em eventos | a cada 60 s |
+| Migração versionada | `normalizar` | `SchemaVersion` + migradores |
+| Fallback Studio | memória | memória explícita |
+| Teste de dupe | manual | automático em `tests/integration` |
+
+## Invariantes
+
+- Saldo nunca negativo.
+- `PetsEquipados` nunca contém pet que o jogador não possui.
+- `Rebirth` nunca reduz conquistas permanentes.
+- Uma compra não pode ser aplicada duas vezes (debounce + validação).

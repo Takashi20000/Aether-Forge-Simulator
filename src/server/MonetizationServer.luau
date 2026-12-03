@@ -54,8 +54,12 @@ end
 
 -- Liga/desliga um passe no modo simulação (somente Studio).
 function Monetization.ativar(jogador: Player, chave: string, ligado: boolean)
-	if not Config.PorChave[chave] or not Monetization.noModoSimulacao() then return end
-	if not cache[jogador.UserId] then cache[jogador.UserId] = {} end
+	if not Config.PorChave[chave] or not Monetization.noModoSimulacao() then
+		return
+	end
+	if not cache[jogador.UserId] then
+		cache[jogador.UserId] = {}
+	end
 	cache[jogador.UserId][chave] = ligado == true
 	Monetization.sincronizar(jogador)
 end
@@ -106,7 +110,9 @@ function Monetization.sincronizar(jogador: Player)
 	local t = cache[jogador.UserId] or {}
 	local lista = {}
 	for chave, val in pairs(t) do
-		if val then table.insert(lista, chave) end
+		if val then
+			table.insert(lista, chave)
+		end
 	end
 	Status:FireClient(jogador, {
 		Passes = lista,
@@ -118,10 +124,14 @@ end
 
 -- Compra em tempo real: aplica benefícios na hora que o Roblox confirma.
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(jogador, passId, wasPurchased)
-	if not wasPurchased then return end
+	if not wasPurchased then
+		return
+	end
 	for _, pass in ipairs(Config.GamePasses) do
 		if pass.GamePassId == passId then
-			if not cache[jogador.UserId] then cache[jogador.UserId] = {} end
+			if not cache[jogador.UserId] then
+				cache[jogador.UserId] = {}
+			end
 			cache[jogador.UserId][pass.Chave] = true
 			Status:FireClient(jogador, { Compra = pass.Chave, Nome = pass.Nome })
 			Monetization.sincronizar(jogador)
@@ -145,7 +155,9 @@ Comandos.OnServerEvent:Connect(function(jogador, acao, carga)
 		end
 	else
 		local fn = handlers[acao]
-		if fn then fn(jogador, carga) end
+		if fn then
+			fn(jogador, carga)
+		end
 	end
 end)
 

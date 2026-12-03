@@ -37,7 +37,14 @@ end
 function UiTheme.animar(botao: GuiButton)
 	local original = botao.Size
 	botao.MouseEnter:Connect(function()
-		TweenService:Create(botao, TweenInfo.new(0.15), { Size = UDim2.new(original.X.Scale * 1.06, original.X.Offset * 1.06, original.Y.Scale * 1.06, original.Y.Offset * 1.06) }):Play()
+		TweenService:Create(botao, TweenInfo.new(0.15), {
+			Size = UDim2.new(
+				original.X.Scale * 1.06,
+				original.X.Offset * 1.06,
+				original.Y.Scale * 1.06,
+				original.Y.Offset * 1.06
+			),
+		}):Play()
 	end)
 	botao.MouseLeave:Connect(function()
 		TweenService:Create(botao, TweenInfo.new(0.15), { Size = original }):Play()
@@ -46,8 +53,12 @@ end
 
 -- Formata números grandes como 12.5K / 1.4M.
 function UiTheme.numero(valor: number): string
-	if valor >= 1000000 then return string.format("%.1fM", valor / 1000000) end
-	if valor >= 1000 then return string.format("%.1fK", valor / 1000) end
+	if valor >= 1000000 then
+		return string.format("%.1fM", valor / 1000000)
+	end
+	if valor >= 1000 then
+		return string.format("%.1fK", valor / 1000)
+	end
 	return tostring(math.floor(valor))
 end
 

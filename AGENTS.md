@@ -15,15 +15,19 @@ Estas diretrizes são **obrigatórias para todas as sessões** do OpenCode neste
 Nunca salve scripts soltos na raiz do projeto: isso quebra a sincronização com o Rojo e suja o histórico do Git.
 
 ## 3. Fluxo obrigatório ao criar/alterar uma mecânica
-1. Use o MCP `Roblox_Studio` para criar/ajustar as peças 3D no `Workspace` (quando necessário).
-2. Inicie um **playtest** pelo MCP.
-3. Leia os logs da janela **Output** pelo MCP.
+1. Delegue ao especialista certo (ver Seção 7): `02-game-designer` para números, `03-scripter-core` para dados/economia, `04-scripter-gameplay` para o loop, `06-builder-ambiente` para o mapa, `07-designer-hud` para a interface.
+2. O agente com MCP faz o playtest e lê o **Output**.
+3. `08-revisor-qa` roda os gates e imprime `[TESTE OK]`/`[TESTE FALHOU]` e `[HUD OK]`/`[HUD ERRO]`.
 4. Corrija **qualquer erro** encontrado antes de finalizar a resposta.
 5. Somente então entregue o resumo ao usuário.
 
+**MCP é negado por padrão.** O chat principal não tem acesso a `Roblox_Studio_*` nem `blender_*`; use os agentes com allowlist (05, 06, 07 e 08). Detalhes em `docs/contracts/MCP.md`.
+
 ## 4. Fluxo de trabalho e ferramentas
+- Antes de reportar, rode `powershell -ExecutionPolicy Bypass -File tools/ci/verify.ps1`.
+- Gates: `selene src/` (0/0), `stylua --check src/` (ok), `luau-lsp analyze` (≤ baseline), `rojo build` (ok).
 - Após alterações, revise com `git status` e `git diff` e faça commits pequenos e descritivos.
-- Use os comandos personalizados em `.opencode/commands/`: `criar`, `salvar` e `py-ferramenta`.
+- Use os comandos personalizados em `.opencode/commands/`: `orquestrar`, `criar`, `salvar` e `py-ferramenta`.
 - Scripts auxiliares em Python ficam em `tools/`; gere `requirements.txt` quando usar bibliotecas externas.
 
 ## 5. Protocolo de Continuidade Multi-Agente (OBRIGATÓRIO)
@@ -44,3 +48,20 @@ Nunca salve scripts soltos na raiz do projeto: isso quebra a sincronização com
 - **Inspeção visual real:** ao alterar HUD, iluminação ou modelos 3D, inicie o Playtest via MCP `Roblox_Studio`, aguarde 2 segundos, execute `powershell -ExecutionPolicy Bypass -File tools/capturar_studio.ps1` e leia `.opencode/screenshots/latest.png` com a ferramenta `Read`. Corrija textos sobrepostos, chão estourado, painéis cortados ou quadrados vazios antes de responder.
 - **Auditoria matemática de colisão do HUD:** via MCP no Playtest, percorra os `GuiObject`s visíveis e leia `AbsolutePosition`/`AbsoluteSize`. Imprima `[HUD OK]` ou `[HUD ERRO]` se algum elemento invadir a PlayerList nativa (`X > ViewportSize.X - 220` e `Y < 160`) ou a faixa da Hotbar (`Y + Altura > ViewportSize.Y - 90`).
 - **Auto-enquadramento de `ViewportFrame`:** todo `ViewportFrame` de Pet/Ovo/Gear deve ter `CurrentCamera` própria; calcule `local cf, size = model:GetBoundingBox()` e posicione a câmera em `CFrame.lookAt(cf.Position + Vector3.new(size.X * 0.45, size.Y * 0.25, size.Magnitude * 1.45), cf.Position)`. Nunca deixe quadros vazios.
+
+## 7. Fábrica de agentes (OpenCode)
+
+```text
+01-orquestrador (primary)  delega, integra, documenta e fecha o Git
+├── 02-game-designer       docs/gdd, docs/balance
+├── 03-scripter-core       src/server/core, src/shared/{config,math,types}, tests
+├── 04-scripter-gameplay   src/server/gameplay, src/client/gameplay
+├── 05-modelador-blender   assets/models, assets/textures, tools/blender
+├── 06-builder-ambiente    src/server/world, src/shared/world, WorldBuilder
+├── 07-designer-hud        src/client/ui, Hud, UiTheme, UiIcons
+└── 08-revisor-qa          docs/qa (somente leitura de código)
+```
+
+- Fronteiras e permissões vivem em `.opencode/agents/*.md`.
+- Skills em `.opencode/skills/` (`roblox-luau`, `incremental-balance`, `roblox-ui`, `blender-lowpoly`, `qa-gates`).
+- Contratos em `docs/contracts/`; handoffs em `docs/handoffs/`.

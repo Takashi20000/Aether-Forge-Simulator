@@ -1,15 +1,15 @@
 ---
-description: Ativa o agente orquestrador para delegar trabalho a workers, auditor e statekeeper
+description: Ativa o orquestrador da fábrica de desenvolvimento e delega para os 7 especialistas
 ---
-Use o agente `orquestrador` como responsável por esta sessão. Ele não executa ações: apenas delega via `subagent`, monitora os relatórios e controla o orçamento de passos.
+Use o agente `01-orquestrador` como responsável por esta sessão.
 
 Objetivo: $ARGUMENTS
 
-Regras para o orquestrador nesta execução:
-1. Ler `AGENTS.md`, `PROJECT_STATE.md`, `DEVLOG.md` e `git status` antes de delegar.
-2. Dividir o objetivo em tarefas de no máximo 6 ações para `worker`; no máximo 3 workers simultâneos.
-3. Cada worker deve reportar STATUS / PASSOS_USADOS / ARQUIVOS / TESTES / PENDÊNCIAS.
-4. Usar `auditor` para playtest via MCP, `[TESTE OK]`/`[TESTE FALHOU]`, auditoria de HUD e screenshot quando aplicável.
-5. Se qualquer agente chegar perto do limite de passos, pará-lo e rebriefar o restante em um agente novo com contexto limpo — nunca reexecutar o mesmo escopo.
-6. Terminar com `statekeeper` atualizando `PROJECT_STATE.md`, `DEVLOG.md`, `README.md` e fazendo commit/push.
-7. Responder com checklist curto:Delegado / Validado / Documentado / Commitado.
+Regras desta execução:
+1. Ler `PROJECT_STATE.md`, `docs/contracts/` e `docs/handoffs/` antes de delegar.
+2. Dividir o objetivo em tarefas de no máximo 6 ações por subagente; no máximo 3 subagentes simultâneos.
+3. Escolher o especialista certo: `02-game-designer` (números), `03-scripter-core` (dados/economia), `04-scripter-gameplay` (loop/pets/VFX), `05-modelador-blender` (assets 3D), `06-builder-ambiente` (mapa), `07-designer-hud` (interface), `08-revisor-qa` (testes).
+4. Cada subagente reporta STATUS / PASSOS_USADOS / ARQUIVOS / TESTES / PENDÊNCIAS.
+5. Se um agente chegar perto do limite de passos, pare e rebriefe o restante em um agente novo — nunca reexecutar o mesmo escopo.
+6. Encerrar com `08-revisor-qa` aprovando os gates; depois atualizar `PROJECT_STATE.md`/`DEVLOG.md` e commitar.
+7. Responder com checklist curto: Delegado / Validado / Documentado / Commitado.

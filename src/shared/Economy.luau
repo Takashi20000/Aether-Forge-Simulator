@@ -11,7 +11,9 @@ end
 function Economy.Patente(nivel: number): string
 	local atual = Config.Patentes[1].Nome
 	for _, p in ipairs(Config.Patentes) do
-		if nivel >= p.Nivel then atual = p.Nome end
+		if nivel >= p.Nivel then
+			atual = p.Nome
+		end
 	end
 	return atual
 end
@@ -20,10 +22,14 @@ end
 function Economy.Pet(nome: string)
 	for _, ovo in pairs(Config.Ovos) do
 		for _, pet in ipairs(ovo.Pets) do
-			if pet.Nome == nome then return pet end
+			if pet.Nome == nome then
+				return pet
+			end
 		end
 	end
-	if Config.PetExclusivo.Nome == nome then return Config.PetExclusivo end
+	if Config.PetExclusivo.Nome == nome then
+		return Config.PetExclusivo
+	end
 	return nil
 end
 
@@ -34,7 +40,9 @@ end
 
 function Economy.SepararChave(chave: string): (string, string)
 	local nome, estagio = string.match(chave, "^(.+)|(.+)$")
-	if not nome then return chave, "Normal" end
+	if not nome then
+		return chave, "Normal"
+	end
 	return nome, estagio
 end
 
@@ -45,7 +53,9 @@ end
 -- Próximo estágio da fusão, ou nil quando já é Etéreo.
 function Economy.ProximoEstagio(estagio: string): string?
 	for i, nome in ipairs(Config.Fusao.Estagios) do
-		if nome == estagio then return Config.Fusao.Estagios[i + 1] end
+		if nome == estagio then
+			return Config.Fusao.Estagios[i + 1]
+		end
 	end
 	return nil
 end
@@ -70,12 +80,16 @@ end
 -- Roleta de pets; a Runa da Sorte dobra pesos de raridade alta.
 function Economy.RolarPet(chaveOvo: string, sorteAtiva: boolean?)
 	local ovo = Config.Ovos[chaveOvo]
-	if not ovo then return nil end
+	if not ovo then
+		return nil
+	end
 	local pesos = {}
 	local total = 0
 	for i, pet in ipairs(ovo.Pets) do
 		local peso = pet.Chance
-		if sorteAtiva and pet.Raridade ~= "Comum" then peso *= 2 end
+		if sorteAtiva and pet.Raridade ~= "Comum" then
+			peso *= 2
+		end
 		pesos[i] = peso
 		total += peso
 	end
@@ -83,14 +97,18 @@ function Economy.RolarPet(chaveOvo: string, sorteAtiva: boolean?)
 	local acumulado = 0
 	for i, peso in ipairs(pesos) do
 		acumulado += peso
-		if sorteio <= acumulado then return ovo.Pets[i] end
+		if sorteio <= acumulado then
+			return ovo.Pets[i]
+		end
 	end
 	return ovo.Pets[#ovo.Pets]
 end
 
 function Economy.CustoUpgrade(chave: string, nivelAtual: number): number
 	local info = Config.Upgrades[chave]
-	if not info then return math.huge end
+	if not info then
+		return math.huge
+	end
 	return math.floor(info.Preco * (nivelAtual + 1) ^ 1.35)
 end
 

@@ -185,3 +185,32 @@ Correções: clusters de cristal passaram a ser `Model`, então o servidor foi a
 
 ### Pendências
 IDs dos Game Passes em `0`, API Services do Studio desativada (fallback em memória), HUD do place publicado ainda com snapshot antigo (o `/handoff` deve reconectar o Rojo para sincronizar a última versão do HUD).
+
+## Entrega 2 — Fábrica de desenvolvimento (03/12/2026)
+
+### Equipe
+- `.opencode/agents/` agora tem 8 agentes: `01-orquestrador` (primary), `02-game-designer`, `03-scripter-core`, `04-scripter-gameplay`, `05-modelador-blender`, `06-builder-ambiente`, `07-designer-hud`, `08-revisor-qa`.
+- Os antigos `orquestrador`, `worker`, `auditor` e `statekeeper` foram removidos (substituídos pelo novo organograma).
+- Cada agente tem fronteira de arquivos fechada, orçamento de passos e allowlist de MCP.
+
+### Skills
+- `.opencode/skills/`: `roblox-luau`, `incremental-balance`, `roblox-ui`, `blender-lowpoly`, `qa-gates`.
+
+### Contratos e documentação
+- `docs/contracts/`: RemoteEvents, DataSchema, Assets, GameLoop, MCP.
+- `docs/gdd/GDD.md`, `docs/balance/BALANCE.md`, `docs/qa/MATRIZ_TESTES.md`, `docs/qa/TIPOS_BASELINE.md`, `docs/handoffs/TEMPLATE.md`, `docs/ARCHITECTURE.md`.
+
+### Toolchain e gates
+- `rokit.toml` ganhou `stylua 2.6.0` e `luau-lsp 1.70.1`.
+- `stylua.toml`, `.luaurc` (strict), `tools/ci/verify.ps1` e `.github/workflows/ci.yml`.
+- `selene src/`: **0/0/0**. `stylua --check src/`: **ok**. `luau-lsp`: **45 erros** (baseline registrado). `rojo build`: **ok**.
+- `stylua src/` reformatou 13 arquivos (somente formatação, sem mudança de lógica).
+
+### MCP
+- `~/.config/opencode/opencode.json` migrado para `mcp.servers` (V2) e `codemode: true`.
+- `Roblox_Studio_*`, `blender_*`, `generate_image` e `generate_video` negados globalmente; liberados por allowlist nos agentes 05–08.
+- `uvx blender-mcp` foi mantido (conexão já funcionava); a troca para `mcp-for-blender` fica como melhoria opcional.
+
+### Pendências
+Bootstrap e Fases A–D ainda não commitados; Fase F (testes 1, 2, 4B, 6, 7 e `[HUD OK]`) pendente; baseline de tipos precisa chegar a 0 na Sprint 1.
+

@@ -12,6 +12,9 @@
 # Mapa de origem gerado pelo Rojo
 sourcemap.json
 
+# Definições do Roblox baixadas pelo luau-lsp
+tools/ci/globalTypes.d.luau
+
 # Backups temporários do Studio
 *.rbxlx~
 *.rbxl~

@@ -21,9 +21,30 @@ local Config = {
 	},
 
 	Zonas = {
-		{ Nome = "Clareira Inicial", Nivel = 1, Centro = Vector3.new(0, 0, 0), Cor = Color3.fromRGB(90, 180, 120), Multiplicador = 1, Cristais = 6 },
-		{ Nome = "Vale Esmeralda", Nivel = 3, Centro = Vector3.new(0, 0, 180), Cor = Color3.fromRGB(60, 220, 160), Multiplicador = 4, Cristais = 8 },
-		{ Nome = "Nucleo Abissal", Nivel = 6, Centro = Vector3.new(0, 0, 360), Cor = Color3.fromRGB(150, 70, 220), Multiplicador = 15, Cristais = 10 },
+		{
+			Nome = "Clareira Inicial",
+			Nivel = 1,
+			Centro = Vector3.new(0, 0, 0),
+			Cor = Color3.fromRGB(90, 180, 120),
+			Multiplicador = 1,
+			Cristais = 6,
+		},
+		{
+			Nome = "Vale Esmeralda",
+			Nivel = 3,
+			Centro = Vector3.new(0, 0, 180),
+			Cor = Color3.fromRGB(60, 220, 160),
+			Multiplicador = 4,
+			Cristais = 8,
+		},
+		{
+			Nome = "Nucleo Abissal",
+			Nivel = 6,
+			Centro = Vector3.new(0, 0, 360),
+			Cor = Color3.fromRGB(150, 70, 220),
+			Multiplicador = 15,
+			Cristais = 10,
+		},
 	},
 
 	Portais = {
@@ -36,12 +57,20 @@ local Config = {
 		{ Nome = "Broca de Quartzo", Custo = 150, Poder = 3, Cooldown = 0.5, Cor = Color3.fromRGB(80, 230, 255) },
 		{ Nome = "Lanca de Plasma", Custo = 800, Poder = 8, Cooldown = 0.4, Cor = Color3.fromRGB(255, 130, 50) },
 		{ Nome = "Manopla Estelar", Custo = 3500, Poder = 20, Cooldown = 0.3, Cor = Color3.fromRGB(190, 90, 255) },
-		{ Nome = "Nucleo Singularidade", Custo = 15000, Poder = 55, Cooldown = 0.2, Cor = Color3.fromRGB(255, 215, 80) },
+		{
+			Nome = "Nucleo Singularidade",
+			Custo = 15000,
+			Poder = 55,
+			Cooldown = 0.2,
+			Cor = Color3.fromRGB(255, 215, 80),
+		},
 	},
 
 	Ovos = {
 		Pedra = {
-			Nome = "Ovo de Pedra", Preco = 100, Cor = Color3.fromRGB(160, 150, 130),
+			Nome = "Ovo de Pedra",
+			Preco = 100,
+			Cor = Color3.fromRGB(160, 150, 130),
 			Pets = {
 				{ Nome = "Golem de Rocha", Raridade = "Comum", Chance = 0.65, Ouro = 1.2, XP = 1 },
 				{ Nome = "Cristalito", Raridade = "Raro", Chance = 0.25, Ouro = 1.5, XP = 1 },
@@ -50,7 +79,9 @@ local Config = {
 			},
 		},
 		Cristalino = {
-			Nome = "Ovo Cristalino", Preco = 1000, Cor = Color3.fromRGB(90, 220, 255),
+			Nome = "Ovo Cristalino",
+			Preco = 1000,
+			Cor = Color3.fromRGB(90, 220, 255),
 			Pets = {
 				{ Nome = "Sprite Azul", Raridade = "Comum", Chance = 0.60, Ouro = 2.2, XP = 1.2 },
 				{ Nome = "Prisma Vivo", Raridade = "Raro", Chance = 0.28, Ouro = 3.0, XP = 1.4 },
@@ -59,7 +90,9 @@ local Config = {
 			},
 		},
 		Cosmico = {
-			Nome = "Ovo Cosmico", Preco = 10000, Cor = Color3.fromRGB(180, 120, 255),
+			Nome = "Ovo Cosmico",
+			Preco = 10000,
+			Cor = Color3.fromRGB(180, 120, 255),
 			Pets = {
 				{ Nome = "Orbe Astral", Raridade = "Comum", Chance = 0.55, Ouro = 6.0, XP = 1.8 },
 				{ Nome = "Cometa", Raridade = "Raro", Chance = 0.30, Ouro = 9.0, XP = 2.3 },
@@ -101,7 +134,14 @@ local Config = {
 	},
 
 	-- Evento dinâmico.
-	Meteoro = { Intervalo = 180, Vida = 3000, Posicao = Vector3.new(0, 45, 30), Ouro = 500, Gemas = 2, ChancePet = 0.15 },
+	Meteoro = {
+		Intervalo = 180,
+		Vida = 3000,
+		Posicao = Vector3.new(0, 45, 30),
+		Ouro = 500,
+		Gemas = 2,
+		ChancePet = 0.15,
+	},
 
 	-- Missões, presentes e códigos.
 	Missoes = {

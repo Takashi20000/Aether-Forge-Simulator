@@ -3,8 +3,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Hud = require(script.Parent.Hud)
-local Effects = require(script.Parent.Effects)
+local Hud = require(script.Hud)
+local Effects = require(script.Effects)
 
 local jogador = Players.LocalPlayer
 local AetherEvent = ReplicatedStorage:WaitForChild("AetherEvent") :: RemoteEvent
@@ -59,7 +59,9 @@ end)
 jogador.CharacterAdded:Connect(function(personagem)
 	personagem.ChildAdded:Connect(function(filho)
 		if filho:IsA("Tool") and filho.Name == "Extrator Etéreo" then
-			filho.Activated:Connect(function() Effects.swing() end)
+			filho.Activated:Connect(function()
+				Effects.swing()
+			end)
 		end
 	end)
 end)

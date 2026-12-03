@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  gates:
+    name: Gates Luau
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar toolchain (Rokit)
+        uses: CompeyDev/setup-rokit@v0.2.1
+
+      - name: Instalar ferramentas
+        run: rokit install --no-trust-check
+
+      - name: Sourcemap
+        run: rojo sourcemap default.project.json -o sourcemap.json
+
+      - name: Definicoes do Roblox
+        run: |
+          mkdir -p tools/ci
+          curl -fsSL https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau -o tools/ci/globalTypes.d.luau
+
+      - name: Selene
+        run: selene src/
+
+      - name: StyLua
+        run: stylua --check src/
+
+      - name: Luau LSP
+        run: |
+          luau-lsp analyze --sourcemap=sourcemap.json --definitions=tools/ci/globalTypes.d.luau src/ > types.log 2>&1 || true
+          cat types.log
+          ERRORS=$(grep -c "TypeError" types.log || true)
+          echo "Erros de tipo: $ERRORS (baseline 45)"
+          test "$ERRORS" -le 45
+
+      - name: Build
+        run: rojo build default.project.json -o build.rbxlx
+
+      - name: Testes unitarios
+        run: |
+          if [ -d tests/unit ] && [ -n "$(find tests/unit -name '*.luau' -print -quit)" ]; then
+            lune run tests/unit/run.luau
+          else
+            echo "Sem testes unitarios ainda."
+          fi
