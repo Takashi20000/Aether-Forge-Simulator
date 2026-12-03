@@ -281,8 +281,8 @@ local function vila(root: Instance, lobby: Vector3)
 			telhado = Color3.fromRGB(86, 110, 92),
 		},
 		{
-			pos = lobby + Vector3.new(0, 0, 66),
-			rot = math.rad(180),
+			pos = lobby + Vector3.new(-54, 0, 44),
+			rot = math.rad(135),
 			parede = Color3.fromRGB(214, 202, 176),
 			telhado = Color3.fromRGB(140, 88, 62),
 		},
@@ -467,28 +467,42 @@ function Builder.build(): Folder
 	local ponte2 = ModelFactory.ponte(Vector3.new(0, 0, 270), 34, 12)
 	ponte2.Parent = root
 
-	-- Forja: base de pedra + bigorna, magma e braseiros.
-	local forja = parte(
-		estacoes,
-		"Forja",
-		lobby + Vector3.new(-30, 1, 14),
-		Vector3.new(14, 2, 14),
-		Color3.fromRGB(84, 86, 100),
-		Enum.Material.Slate
-	)
-	-- Plataforma larga sob a estação: assenta a forja monumental sem flutuar.
-	parte(
-		estacoes,
-		"ForjaBase",
-		forja.Position + Vector3.new(0, -0.5, 0),
-		Vector3.new(18, 1, 18),
-		Color3.fromRGB(76, 78, 92),
-		Enum.Material.Slate
-	)
-	etiqueta(forja, "FORJA", "Vender fragmentos", Color3.fromRGB(255, 214, 120), 13)
-	prompt(forja, "Vender Fragmentos", 12)
-	local forjaDecor = ModelFactory.forjaDecor()
-	decorar(estacoes, forjaDecor, forja.Position + Vector3.new(0, 1, 0))
+	-- Forja: 1 por zona. Z2 rende +10% na venda, Z3 +25%.
+	-- Z2/Z3 ficam no centro exato (unico vazio de 14x14 antes do anel de cristais em raio 18).
+	local forjas = {
+		{ nome = "Forja", mult = 1.0, pos = lobby + Vector3.new(-30, 1, 14) },
+		{ nome = "ForjaZ2", mult = 1.1, pos = Config.Zonas[2].Centro + Vector3.new(0, 1, 0) },
+		{ nome = "ForjaZ3", mult = 1.25, pos = Config.Zonas[3].Centro + Vector3.new(0, 1, 0) },
+	}
+	for _, info in ipairs(forjas) do
+		local forja = parte(
+			estacoes,
+			info.nome,
+			info.pos,
+			Vector3.new(14, 2, 14),
+			Color3.fromRGB(84, 86, 100),
+			Enum.Material.Slate
+		)
+		forja:SetAttribute("MultiplicadorVenda", info.mult)
+		parte(
+			estacoes,
+			info.nome .. "Base",
+			forja.Position + Vector3.new(0, -0.5, 0),
+			Vector3.new(18, 1, 18),
+			Color3.fromRGB(76, 78, 92),
+			Enum.Material.Slate
+		)
+		local bonus = math.floor((info.mult - 1) * 100 + 0.5)
+		etiqueta(
+			forja,
+			"FORJA",
+			if bonus > 0 then "Vender (+" .. bonus .. "%)" else "Vender fragmentos",
+			Color3.fromRGB(255, 214, 120),
+			13
+		)
+		prompt(forja, "Vender Fragmentos", 12)
+		decorar(estacoes, ModelFactory.forjaDecor(), forja.Position + Vector3.new(0, 1, 0))
+	end
 
 	-- Bancada de gear: mesa com ferramentas.
 	local bancada = cilindro(
@@ -505,9 +519,12 @@ function Builder.build(): Folder
 	local bancadaDecor = ModelFactory.bancadaDecor()
 	decorar(estacoes, bancadaDecor, bancada.Position + Vector3.new(0, 1, 0))
 
-	-- Pedestais de ovos.
-	local posicoesOvos =
-		{ lobby + Vector3.new(-34, 1, -12), lobby + Vector3.new(0, 1, -12), lobby + Vector3.new(34, 1, -12) }
+	-- Pedestais de ovos: um por zona (Pedra Z1, Cristalino Z2, Cosmico Z3).
+	local posicoesOvos = {
+		lobby + Vector3.new(16, 1, 20),
+		Config.Zonas[2].Centro + Vector3.new(0, 1, -16),
+		Config.Zonas[3].Centro + Vector3.new(0, 1, -16),
+	}
 	local chaves = { "Pedra", "Cristalino", "Cosmico" }
 	for i, chave in ipairs(chaves) do
 		local ovo = Config.Ovos[chave]
@@ -809,8 +826,17 @@ function Builder.build(): Folder
 			0.55
 		)
 		portal:SetAttribute("NivelRequerido", info.Nivel)
+		portal:SetAttribute("OuroRequerido", info.Ouro)
+		portal:SetAttribute("RebirthRequerido", info.Rebirth)
 		portal:SetAttribute("Zona", info.Zona)
-		etiqueta(portal, info.Nome, "Requer nível " .. info.Nivel, Color3.fromRGB(225, 205, 255), 21)
+		local requisitos = "Requer nível " .. info.Nivel
+		if info.Ouro > 0 then
+			requisitos ..= " + " .. info.Ouro .. " ouro"
+		end
+		if info.Rebirth > 0 then
+			requisitos ..= " + " .. info.Rebirth .. " rebirth"
+		end
+		etiqueta(portal, info.Nome, requisitos, Color3.fromRGB(225, 205, 255), 21)
 		luz(portal, Color3.fromRGB(180, 90, 255), 20, 1.2)
 	end
 
@@ -821,6 +847,14 @@ function Builder.build(): Folder
 		Color3.fromRGB(48, 150, 152),
 		Color3.fromRGB(126, 74, 176),
 	}
+	-- Corredores das pontes: nenhuma vegetação nasce aqui.
+	local function naPonte(pos: Vector3): boolean
+		local pertoX = math.abs(pos.X) < 24
+		local corredor1 = pos.Z > 60 and pos.Z < 120
+		local corredor2 = pos.Z > 240 and pos.Z < 300
+		return pertoX and (corredor1 or corredor2)
+	end
+
 	for i, zona in ipairs(Config.Zonas) do
 		local corCopa = coresCopa[i] or coresCopa[1]
 
@@ -829,38 +863,40 @@ function Builder.build(): Folder
 			local angulo = (j - 1) * (math.pi * 2 / 14) + i * 0.7
 			local raio = 54 + (j % 4) * 6
 			local escala = 0.9 + (j % 3) * 0.1
-			local arvore = ModelFactory.arvore(
-				zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio),
-				escala,
-				corCopa:Lerp(Color3.new(1, 1, 1), (j % 3) * 0.06)
-			)
-			arvore.Name = "Arvore_" .. i .. "_" .. j
-			arvore.Parent = root
+			local pos = zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio)
+			if not naPonte(pos) then
+				local arvore = ModelFactory.arvore(pos, escala, corCopa:Lerp(Color3.new(1, 1, 1), (j % 3) * 0.06))
+				arvore.Name = "Arvore_" .. i .. "_" .. j
+				arvore.Parent = root
+			end
 		end
 
 		-- 10 arbustos entre 42 e 70 studs: preenchem o sub-bosque sem fechar a praça.
 		for j = 1, 10 do
 			local angulo = (j - 1) * (math.pi * 2 / 10) + i * 0.4
 			local raio = 42 + (j % 5) * 7
-			local arbusto = ModelFactory.arbusto(
-				zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio),
-				0.9 + (j % 3) * 0.15,
-				corCopa:Lerp(Color3.fromRGB(255, 255, 255), 0.08 * (j % 4))
-			)
-			arbusto.Name = "Arbusto_" .. i .. "_" .. j
-			arbusto.Parent = root
+			local pos = zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio)
+			if not naPonte(pos) then
+				local arbusto = ModelFactory.arbusto(
+					pos,
+					0.9 + (j % 3) * 0.15,
+					corCopa:Lerp(Color3.fromRGB(255, 255, 255), 0.08 * (j % 4))
+				)
+				arbusto.Name = "Arbusto_" .. i .. "_" .. j
+				arbusto.Parent = root
+			end
 		end
 
 		-- 8 pedras entre 38 e 62 studs, soltas no anel externo.
 		for j = 1, 8 do
 			local angulo = (j - 1) * (math.pi * 2 / 8) + i * 0.9
 			local raio = 38 + (j % 4) * 8
-			local pedra = ModelFactory.pedra(
-				zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio),
-				0.9 + (j % 3) * 0.18
-			)
-			pedra.Name = "Pedra_" .. i .. "_" .. j
-			pedra.Parent = root
+			local pos = zona.Centro + Vector3.new(math.cos(angulo) * raio, 1, math.sin(angulo) * raio)
+			if not naPonte(pos) then
+				local pedra = ModelFactory.pedra(pos, 0.9 + (j % 3) * 0.18)
+				pedra.Name = "Pedra_" .. i .. "_" .. j
+				pedra.Parent = root
+			end
 		end
 
 		-- Duas lanternas por zona, no anel interno de circulação.
@@ -872,6 +908,106 @@ function Builder.build(): Folder
 		end
 	end
 
+	-- ===== Fechamento da Sala VIP: 4 paredes (3 com janela de vidro) + teto =====
+	local pv = Color3.fromRGB(198, 190, 178)
+	local vid = Color3.fromRGB(255, 232, 170)
+	local yP = topoVip
+	local function muro(
+		nome: string,
+		pos: Vector3,
+		tam: Vector3,
+		cor: Color3?,
+		mat: Enum.Material?,
+		transp: number?
+	): Part
+		return parte(estacoes, nome, pos, tam, cor or pv, mat or Enum.Material.Marble, transp)
+	end
+	-- Norte (z + 17) com janela central de 16 x 5.
+	muro("VIP_N_Baixo", Vector3.new(vip.X, yP + 2.25, vip.Z + 17), Vector3.new(36, 4.5, 1))
+	muro("VIP_N_Alto", Vector3.new(vip.X, yP + 10.75, vip.Z + 17), Vector3.new(36, 2.5, 1))
+	muro("VIP_N_Esq", Vector3.new(vip.X - 13, yP + 7, vip.Z + 17), Vector3.new(10, 5, 1))
+	muro("VIP_N_Dir", Vector3.new(vip.X + 13, yP + 7, vip.Z + 17), Vector3.new(10, 5, 1))
+	muro("VIP_N_Vidro", Vector3.new(vip.X, yP + 7, vip.Z + 17), Vector3.new(16, 5, 0.4), vid, Enum.Material.Glass, 0.5)
+	-- Sul (z - 17).
+	muro("VIP_S_Baixo", Vector3.new(vip.X, yP + 2.25, vip.Z - 17), Vector3.new(36, 4.5, 1))
+	muro("VIP_S_Alto", Vector3.new(vip.X, yP + 10.75, vip.Z - 17), Vector3.new(36, 2.5, 1))
+	muro("VIP_S_Esq", Vector3.new(vip.X - 13, yP + 7, vip.Z - 17), Vector3.new(10, 5, 1))
+	muro("VIP_S_Dir", Vector3.new(vip.X + 13, yP + 7, vip.Z - 17), Vector3.new(10, 5, 1))
+	muro("VIP_S_Vidro", Vector3.new(vip.X, yP + 7, vip.Z - 17), Vector3.new(16, 5, 0.4), vid, Enum.Material.Glass, 0.5)
+	-- Leste (x + 17).
+	muro("VIP_L_Baixo", Vector3.new(vip.X + 17, yP + 2.25, vip.Z), Vector3.new(1, 4.5, 36))
+	muro("VIP_L_Alto", Vector3.new(vip.X + 17, yP + 10.75, vip.Z), Vector3.new(1, 2.5, 36))
+	muro("VIP_L_Esq", Vector3.new(vip.X + 17, yP + 7, vip.Z - 13), Vector3.new(1, 5, 10))
+	muro("VIP_L_Dir", Vector3.new(vip.X + 17, yP + 7, vip.Z + 13), Vector3.new(1, 5, 10))
+	muro("VIP_L_Vidro", Vector3.new(vip.X + 17, yP + 7, vip.Z), Vector3.new(0.4, 5, 16), vid, Enum.Material.Glass, 0.5)
+	-- Oeste (x - 17): dois segmentos, deixando a abertura do portal (z +- 9).
+	muro("VIP_O_1", Vector3.new(vip.X - 17, yP + 6, vip.Z + 13), Vector3.new(1, 12, 8))
+	muro("VIP_O_2", Vector3.new(vip.X - 17, yP + 6, vip.Z - 13), Vector3.new(1, 12, 8))
+	-- Teto: impede pular por cima.
+	muro("VIP_Teto", Vector3.new(vip.X, yP + 12.4, vip.Z), Vector3.new(36, 0.8, 36))
+
+	-- ===== Divisas a prova de contorno, perimetro e piso de resgate =====
+	-- Invisivel e solido: o jogador bate, mas nao ve nem toca.
+	local function barreiraMapa(nome: string, pos: Vector3, tam: Vector3): Part
+		local p = parte(root, nome, pos, tam, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 1)
+		p.CanCollide = true
+		p.CanTouch = false
+		p.CanQuery = false
+		return p
+	end
+	for _, z in ipairs({ 108, 288 }) do
+		local sufixo = if z == 108 then "1" else "2"
+		barreiraMapa("Divisa" .. sufixo .. "_Esq", Vector3.new(-41, 40, z), Vector3.new(68, 80, 2))
+		barreiraMapa("Divisa" .. sufixo .. "_Dir", Vector3.new(41, 40, z), Vector3.new(68, 80, 2))
+		-- Gatilho no vao do portal: o servidor decide quem passa (CanCollide = false).
+		local gatilho = parte(
+			root,
+			"GatilhoZona" .. sufixo,
+			Vector3.new(0, 6, z),
+			Vector3.new(14, 12, 4),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			1
+		)
+		gatilho.CanCollide = false
+		gatilho.CanTouch = true
+		gatilho.CanQuery = false
+	end
+	-- Perimetro invisivel das 3 ilhas. Os lados que recebem ponte tem um vao
+	-- central de 14 studs (|x| < 7), do tamanho da ponte; os demais ficam fechados.
+	local ponteN = { true, true, false }
+	local ponteS = { false, true, true }
+	for i, zona in ipairs(Config.Zonas) do
+		local c = zona.Centro
+		if ponteN[i] then
+			barreiraMapa("Perim" .. i .. "_N_Esq", Vector3.new(c.X - 41, 20, c.Z + 76), Vector3.new(68, 40, 2))
+			barreiraMapa("Perim" .. i .. "_N_Dir", Vector3.new(c.X + 41, 20, c.Z + 76), Vector3.new(68, 40, 2))
+		else
+			barreiraMapa("Perim" .. i .. "_N", Vector3.new(c.X, 20, c.Z + 76), Vector3.new(154, 40, 2))
+		end
+		if ponteS[i] then
+			barreiraMapa("Perim" .. i .. "_S_Esq", Vector3.new(c.X - 41, 20, c.Z - 76), Vector3.new(68, 40, 2))
+			barreiraMapa("Perim" .. i .. "_S_Dir", Vector3.new(c.X + 41, 20, c.Z - 76), Vector3.new(68, 40, 2))
+		else
+			barreiraMapa("Perim" .. i .. "_S", Vector3.new(c.X, 20, c.Z - 76), Vector3.new(154, 40, 2))
+		end
+		barreiraMapa("Perim" .. i .. "_L", Vector3.new(c.X + 76, 20, c.Z), Vector3.new(2, 40, 154))
+		barreiraMapa("Perim" .. i .. "_O", Vector3.new(c.X - 76, 20, c.Z), Vector3.new(2, 40, 154))
+	end
+	-- Piso de resgate: quem cair abaixo de -50 toca aqui e o servidor teleporta de volta.
+	local resgate = parte(
+		root,
+		"PisoResgate",
+		Vector3.new(0, -55, 250),
+		Vector3.new(900, 2, 1000),
+		Color3.new(1, 1, 1),
+		Enum.Material.SmoothPlastic,
+		1
+	)
+	resgate.CanCollide = false
+	resgate.CanTouch = true
+	resgate.CanQuery = false
+
 	-- Spawn: plataforma central, virado para o centro da ilha.
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "SpawnAether"
@@ -880,22 +1016,13 @@ function Builder.build(): Folder
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
-	spawn.Transparency = 0.25
-	spawn.Color = Color3.fromRGB(150, 220, 255)
-	spawn.Material = Enum.Material.Neon
+	-- Spawn invisível: o jogador nasce sem ver placa nem "tapete" neon.
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	spawn.CanTouch = false
+	spawn.Color = Color3.new(1, 1, 1)
+	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Parent = root
-	for i = 1, 8 do
-		local angulo = (i - 1) * math.pi / 4
-		parte(
-			root,
-			"AnelSpawn_" .. i,
-			lobby + Vector3.new(math.cos(angulo) * 6, 2.2, -52 + math.sin(angulo) * 6),
-			Vector3.new(1, 1, 1),
-			Color3.fromRGB(150, 220, 255),
-			Enum.Material.Neon,
-			0.2
-		)
-	end
 
 	return root
 end

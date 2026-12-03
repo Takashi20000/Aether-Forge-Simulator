@@ -439,7 +439,7 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	sincronizar(jogador)
 end
 
-local function vender(jogador: Player)
+local function vender(jogador: Player, forja: BasePart?)
 	local d = dadosJogador[jogador.UserId]
 	if not d then
 		return
@@ -450,16 +450,18 @@ local function vender(jogador: Player)
 		return
 	end
 	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, d.PetsEquipados, d.Rebirths)
-	local ganho = math.floor(frag * multOuro)
+	-- Bônus da forja da zona: Z2 +10%, Z3 +25%.
+	local multZona = 1
+	if forja then
+		multZona = (forja:GetAttribute("MultiplicadorVenda") :: number?) or 1
+	end
+	local ganho = math.floor(frag * multOuro * multZona)
 	d.Ouro += ganho
 	d.Fragmentos = 0
 	adicionarXP(jogador, math.floor(frag * multXp * Config.XpBonusForja))
 	atualizarMissoes(jogador, "Vender", ganho)
-	AetherFx:FireClient(
-		jogador,
-		"FloatText",
-		{ Texto = "+" .. ganho .. " Ouro!", Posicao = workspace.AetherForge.Estacoes.Forja.Position }
-	)
+	local posicao = if forja then forja.Position else Vector3.new(0, 0, 0)
+	AetherFx:FireClient(jogador, "FloatText", { Texto = "+" .. ganho .. " Ouro!", Posicao = posicao })
 	notificar(jogador, "Aviso", "Vendido: +" .. ganho .. " ouro")
 	sincronizar(jogador)
 end
@@ -909,12 +911,15 @@ for _, c in ipairs(cristaisFolder:GetChildren()) do
 	end
 end
 -- Prompts das estações: busca tolerante a nomes ausentes.
-local estacaoForja = estacoes:FindFirstChild("Forja")
-local ppForja = estacaoForja and estacaoForja:FindFirstChildOfClass("ProximityPrompt")
-if ppForja then
-	ppForja.Triggered:Connect(function(j)
-		vender(j)
-	end)
+for _, nomeForja in ipairs({ "Forja", "ForjaZ2", "ForjaZ3" }) do
+	local estacaoForja = estacoes:FindFirstChild(nomeForja)
+	local forjaParte: BasePart? = if estacaoForja and estacaoForja:IsA("BasePart") then estacaoForja else nil
+	local ppForja = forjaParte and forjaParte:FindFirstChildOfClass("ProximityPrompt")
+	if ppForja then
+		ppForja.Triggered:Connect(function(j)
+			vender(j, forjaParte)
+		end)
+	end
 end
 local estacaoBancada = estacoes:FindFirstChild("BancadaGear")
 local ppBancada = estacaoBancada and estacaoBancada:FindFirstChildOfClass("ProximityPrompt")
@@ -990,6 +995,25 @@ for _, chave in ipairs({ "Pedra", "Cristalino", "Cosmico" }) do
 	end
 end
 
+-- Piso de resgate: quem cair no vazio volta ao spawn.
+local pisoResgate = root:FindFirstChild("PisoResgate")
+if pisoResgate and pisoResgate:IsA("BasePart") then
+	pisoResgate.Touched:Connect(function(outro)
+		local humanoide = outro.Parent and outro.Parent:FindFirstChildOfClass("Humanoid")
+		if not humanoide then
+			return
+		end
+		local j = Players:GetPlayerFromCharacter(humanoide.Parent)
+		if not j then
+			return
+		end
+		local hrp = j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if hrp then
+			hrp.CFrame = CFrame.new(Config.Zonas[1].Centro + Vector3.new(0, 4, -28))
+		end
+	end)
+end
+
 -- Portais com bloqueio por nível.
 for _, portal in ipairs(estacoes:GetChildren()) do
 	if portal:IsA("BasePart") and string.sub(portal.Name, 1, 6) == "Portal" then
@@ -1012,14 +1036,25 @@ for _, portal in ipairs(estacoes:GetChildren()) do
 				return
 			end
 			local req = portal:GetAttribute("NivelRequerido") :: number?
+			local reqOuro = portal:GetAttribute("OuroRequerido") :: number?
+			local reqRebirth = portal:GetAttribute("RebirthRequerido") :: number?
+			local falta: string? = nil
 			if req and d.Nivel < req then
+				falta = "Nivel " .. req
+			elseif reqOuro and reqOuro > 0 and d.Ouro < reqOuro then
+				falta = reqOuro .. " ouro"
+			elseif reqRebirth and reqRebirth > 0 and d.Rebirths < reqRebirth then
+				falta = reqRebirth .. " rebirth"
+			end
+			if falta then
 				hrp.CFrame = CFrame.new(Config.Zonas[1].Centro + Vector3.new(0, 4, -28))
-				notificar(j, "Aviso", "Nivel " .. req .. " necessario!")
+				notificar(j, "Aviso", "Requer " .. falta .. "!")
 			else
 				local zi = portal:GetAttribute("Zona") :: number?
 				local z = zi and Config.Zonas[zi]
 				if z then
-					hrp.CFrame = CFrame.new(z.Centro + Vector3.new(0, 4, 0))
+					-- Chega ao lado da forja central, nunca em cima dela.
+					hrp.CFrame = CFrame.new(z.Centro + Vector3.new(16, 4, 0))
 					notificar(j, "Aviso", "Bem-vindo a " .. z.Nome .. "!")
 				end
 			end

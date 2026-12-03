@@ -59,11 +59,15 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 
 ## Zonas
 
-| Zona | Nível | Centro | Multiplicador | Cristais |
-|---|---:|---|---:|---:|
-| Clareira Inicial | 1 | `(0,0,0)` | 1 | 6 |
-| Vale Esmeralda | 3 | `(0,0,180)` | 4 | 8 |
-| Núcleo Abissal | 6 | `(0,0,360)` | 15 | 10 |
+| Zona | Nível | Ouro | Rebirth | Centro | Multiplicador | Cristais | Forja |
+|---|---:|---:|---:|---|---:|---:|---|
+| Clareira Inicial | 1 | 0 | 0 | `(0,0,0)` | 1 | 6 | x1,0 |
+| Vale Esmeralda | 5 | 2.500 | 0 | `(0,0,180)` | 4 | 8 | x1,1 |
+| Núcleo Abissal | 15 | 50.000 | 1 | `(0,0,360)` | 15 | 10 | x1,25 |
+
+- **Requisito de entrada** checado no portal (nível **e** ouro **e** rebirth); faltando qualquer um, o jogador volta ao spawn da Z1.
+- **Teleporte de chegada** em `Centro + (16,4,0)`: ao lado da forja central, nunca em cima dela.
+- **Forja por zona:** `Forja` (x1,0), `ForjaZ2` (x1,1), `ForjaZ3` (x1,25). O bônus incide só sobre a venda de fragmentos, multiplicando o `MultOuro`.
 
 ## Ovos
 
@@ -75,6 +79,7 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 
 - Soma = 1,00 em todos.
 - Runa da Sorte **dobra o peso** de raridades não-comuns, normalizando pelo total.
+- **1 ovo por zona:** Pedra (Z1), Cristalino (Z2), Cósmico (Z3). O acesso segue o requisito da zona, então o ovo de Z3 só é alcançável com 1 rebirth.
 
 ## Fusão
 

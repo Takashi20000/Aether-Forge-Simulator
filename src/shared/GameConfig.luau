@@ -41,6 +41,8 @@ local Config = {
 		{
 			Nome = "Clareira Inicial",
 			Nivel = 1,
+			Ouro = 0,
+			Rebirth = 0,
 			Centro = Vector3.new(0, 0, 0),
 			Cor = Color3.fromRGB(90, 180, 120),
 			Multiplicador = 1,
@@ -48,7 +50,9 @@ local Config = {
 		},
 		{
 			Nome = "Vale Esmeralda",
-			Nivel = 3,
+			Nivel = 5,
+			Ouro = 2500,
+			Rebirth = 0,
 			Centro = Vector3.new(0, 0, 180),
 			Cor = Color3.fromRGB(60, 220, 160),
 			Multiplicador = 4,
@@ -56,7 +60,9 @@ local Config = {
 		},
 		{
 			Nome = "Nucleo Abissal",
-			Nivel = 6,
+			Nivel = 15,
+			Ouro = 50000,
+			Rebirth = 1,
 			Centro = Vector3.new(0, 0, 360),
 			Cor = Color3.fromRGB(150, 70, 220),
 			Multiplicador = 15,
@@ -65,8 +71,8 @@ local Config = {
 	},
 
 	Portais = {
-		{ Nome = "Portal do Vale", Nivel = 3, Posicao = Vector3.new(0, 7, 90), Zona = 2 },
-		{ Nome = "Portal Abissal", Nivel = 6, Posicao = Vector3.new(0, 7, 270), Zona = 3 },
+		{ Nome = "Portal do Vale", Nivel = 5, Ouro = 2500, Rebirth = 0, Posicao = Vector3.new(0, 7, 90), Zona = 2 },
+		{ Nome = "Portal Abissal", Nivel = 15, Ouro = 50000, Rebirth = 1, Posicao = Vector3.new(0, 7, 270), Zona = 3 },
 	},
 
 	Gear = {
