@@ -167,8 +167,11 @@ end
 
 -- Cria um modal já com botão X: toda janela precisa de saída visível.
 local function janela(nome: string, pos: UDim2, altura: number): Frame
-	local f = painel(nome, UDim2.new(0, 360, 0, altura), pos, 0.06)
+	-- Transparência 0: nada do HUD de trás vaza para dentro da janela.
+	local f = painel(nome, UDim2.new(0, 360, 0, altura), pos, 0)
 	f.Visible = false
+	-- Nenhum recorte: título e ✕ ficam inteiros mesmo colados no topo.
+	f.ClipsDescendants = false
 	local fechar = Instance.new("TextButton")
 	fechar.Name = "Fechar"
 	fechar.Size = UDim2.new(0, 26, 0, 26)
@@ -178,7 +181,7 @@ local function janela(nome: string, pos: UDim2, altura: number): Frame
 	fechar.BackgroundColor3 = Color3.fromRGB(196, 62, 74)
 	fechar.TextColor3 = Color3.new(1, 1, 1)
 	fechar.BorderSizePixel = 0
-	fechar.ZIndex = 10
+	fechar.ZIndex = 12
 	fechar.Parent = f
 	-- 22 px de teto num selo de 26 px: o X continua centralizado.
 	ajustarTexto(fechar, 16, 22)
@@ -186,8 +189,8 @@ local function janela(nome: string, pos: UDim2, altura: number): Frame
 	cantoFechar.CornerRadius = UDim.new(0, 8)
 	cantoFechar.Parent = fechar
 	fechar.MouseButton1Click:Connect(function()
-		f.Visible = false
-		janelaAtual = ""
+		-- Fecha pelo estado central: o escurecimento sai de cena junto.
+		Hud.alternar("")
 	end)
 	return f
 end
@@ -273,6 +276,485 @@ local function aplicarContornos(raiz: Instance)
 	raiz.DescendantAdded:Connect(em)
 end
 
+-- ---------------------------------------------------------------------------
+-- Estado compartilhado das janelas de Pets e Presentes.
+-- ---------------------------------------------------------------------------
+
+-- Último estado recebido: o cronômetro dos presentes lê daqui a cada segundo.
+local estadoAtual: { [string]: any } = {}
+-- Checkboxes de exclusão do menu de pets: chave do inventário -> marcado.
+local selecionado: { [string]: boolean } = {}
+-- Relógio local da sessão: estimativa quando o servidor não manda TempoSessao.
+local inicioSessao = os.clock()
+
+-- Cores por raridade: mesma paleta no selo, na borda e na esfera do card.
+local CORES_RARIDADE: { [string]: Color3 } = {
+	Comum = Color3.fromRGB(170, 178, 190),
+	Raro = Color3.fromRGB(90, 160, 255),
+	Epico = Color3.fromRGB(190, 120, 255),
+	Lendario = Color3.fromRGB(255, 205, 90),
+	Mitico = Color3.fromRGB(255, 120, 200),
+}
+
+local function corDaRaridade(raridade: string): Color3
+	return CORES_RARIDADE[raridade] or CORES_RARIDADE.Comum
+end
+
+-- Cronômetro mm:ss: 90 s vira "01:30"; acima de uma hora o minuto cresce.
+local function formatarTempo(segundos: number): string
+	local total = math.max(0, math.floor(segundos))
+	return string.format("%02d:%02d", math.floor(total / 60), total % 60)
+end
+
+-- Recompensa exata do presente: omite o recurso que vale zero.
+local function textoRecompensa(info: { Tempo: number, Ouro: number, Gemas: number }): string
+	local partes: { string } = {}
+	if info.Gemas > 0 then
+		partes[#partes + 1] = UiTheme.numero(info.Gemas) .. (if info.Gemas > 1 then " Gemas" else " Gema")
+	end
+	if info.Ouro > 0 then
+		partes[#partes + 1] = UiTheme.numero(info.Ouro) .. " Ouro"
+	end
+	return "+" .. table.concat(partes, " + ")
+end
+
+-- Ícone do card: moeda, gema ou baú quando o prêmio é misto.
+local function emojiRecompensa(info: { Tempo: number, Ouro: number, Gemas: number }): string
+	if info.Gemas > 0 and info.Ouro > 0 then
+		return "🎁"
+	end
+	if info.Gemas > 0 then
+		return "💎"
+	end
+	return "💰"
+end
+
+-- Enquadramento do retrato: câmera própria, de frente para os olhos do pet.
+-- Roda no frame seguinte ao Parent: modelo recém-inserido ainda mede (0,0,0)
+-- e a câmera acabaria dentro da peça (é o que pinta o quadro de branco).
+local function enquadrarEsfera(quadro: ViewportFrame, alvo: Instance)
+	local camera = quadro.CurrentCamera
+	if not camera then
+		return
+	end
+	task.defer(function()
+		if not alvo.Parent then
+			return
+		end
+		local centro: Vector3
+		local tamanho: Vector3
+		if alvo:IsA("Model") then
+			local cf, size = alvo:GetBoundingBox()
+			centro, tamanho = cf.Position, size
+		elseif alvo:IsA("BasePart") then
+			centro, tamanho = alvo.CFrame.Position, alvo.Size
+		else
+			return
+		end
+		-- Diagonal da peça: distância estável para corpos redondos.
+		local m = tamanho.Magnitude
+		if m <= 0 then
+			return
+		end
+		-- Frente: os olhos ficam em z = -0,95 do Corpo, então a câmera vem daí.
+		camera.FieldOfView = 30
+		camera.CFrame = CFrame.lookAt(centro + Vector3.new(0, tamanho.Y * 0.2, -m * 1.35), centro)
+	end)
+end
+
+-- Prepara o clone do pet: remove enfeites que não renderizam no quadro e troca
+-- Neon por plástico liso (Neon vira clarão branco dentro do ViewportFrame).
+local function prepararModeloPet(modelo: Model)
+	for _, d in ipairs(modelo:GetDescendants()) do
+		if d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
+			d:Destroy()
+		elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon and d.Name ~= "Olho" then
+			-- Olho neon é a única exceção: é o brilho do rosto.
+			d.Material = Enum.Material.SmoothPlastic
+		end
+	end
+end
+
+-- Retrato do pet: esfera + dois olhos + piso escuro, montado dentro do quadro.
+local function montarRetratoPet(quadro: ViewportFrame, cor: Color3)
+	local modelo = Instance.new("Model")
+	modelo.Name = "Pet"
+	local corpo = Instance.new("Part")
+	corpo.Name = "Corpo"
+	corpo.Shape = Enum.PartType.Ball
+	corpo.Size = Vector3.new(2, 2, 2)
+	-- Escurece 15%: a cor pura estoura contra o fundo escuro do quadro.
+	corpo.Color = Color3.new(cor.R * 0.85, cor.G * 0.85, cor.B * 0.85)
+	corpo.Material = Enum.Material.SmoothPlastic
+	corpo.Anchored = true
+	corpo.CanCollide = false
+	corpo.CanTouch = false
+	corpo.CanQuery = false
+	corpo.Position = Vector3.new(0, 0, 0)
+	corpo.Parent = modelo
+	-- Olhos na face -Z: é a frente que a câmera do quadro enxerga.
+	for _, x in ipairs({ -0.55, 0.55 }) do
+		local olho = Instance.new("Part")
+		olho.Name = "Olho"
+		olho.Shape = Enum.PartType.Ball
+		olho.Size = Vector3.new(0.35, 0.35, 0.35)
+		olho.Color = Color3.new(1, 1, 1)
+		-- Neon branco: é o brilho do rosto no retrato.
+		olho.Material = Enum.Material.Neon
+		olho.Anchored = true
+		olho.CanCollide = false
+		olho.CanTouch = false
+		olho.CanQuery = false
+		olho.Position = Vector3.new(x, 0.3, -0.95)
+		olho.Parent = modelo
+	end
+	-- Sem piso: em 54 px ele lia como retângulo preto cortando o pet.
+	prepararModeloPet(modelo)
+	modelo.Parent = quadro
+	enquadrarEsfera(quadro, corpo)
+end
+
+-- Monta o card de um pet (estrutura fixa; os textos mudam em atualizarCartaoPet).
+local function criarCartaoPet(pai: Instance, chave: string): Frame
+	local cartao = Instance.new("Frame")
+	cartao.Name = "Pet_" .. chave
+	cartao.Size = UDim2.new(0, 196, 0, 118)
+	cartao.BackgroundColor3 = Color3.fromRGB(30, 36, 50)
+	cartao.BorderSizePixel = 0
+	cartao.ZIndex = 2
+	cartao.Parent = pai
+	local canto = Instance.new("UICorner")
+	canto.CornerRadius = UDim.new(0, 10)
+	canto.Parent = cartao
+	local borda = Instance.new("UIStroke")
+	borda.Color = CORES_RARIDADE.Comum
+	borda.Thickness = 1.5
+	borda.Parent = cartao
+
+	-- Retrato 3D: nunca fica vazio, o pet nasce junto com o card.
+	local quadro = Instance.new("ViewportFrame")
+	quadro.Name = "Icone"
+	-- 72 px: libera 20 px de texto sem encolher o pet a ponto de sumir.
+	quadro.Size = UDim2.new(0, 72, 0, 72)
+	quadro.Position = UDim2.new(0, 8, 0, 8)
+	quadro.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
+	quadro.BackgroundTransparency = 0
+	quadro.BorderSizePixel = 0
+	quadro.ZIndex = 3
+	-- Sem piso: o contraste vem da luz de estúdio, não de uma caixa preta.
+	quadro.Ambient = Color3.fromRGB(90, 95, 110)
+	quadro.LightColor = Color3.fromRGB(255, 245, 230)
+	quadro.LightDirection = Vector3.new(-0.4, -1, 0.6)
+	quadro.Parent = cartao
+	local cantoIcone = Instance.new("UICorner")
+	cantoIcone.CornerRadius = UDim.new(0, 8)
+	cantoIcone.Parent = quadro
+	-- Câmera própria por quadro (AGENTS.md §6): sem ela o retrato fica vazio.
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.Parent = quadro
+	quadro.CurrentCamera = camera
+	montarRetratoPet(quadro, corDaRaridade("Comum"))
+
+	-- Nome: 78 px de largura em duas linhas ("Golem de Rocha" sem reticências).
+	local nomePet = Instance.new("TextLabel")
+	nomePet.Name = "Nome"
+	-- Retrato de 72 px + 8 de respiro: o texto começa em x = 80.
+	nomePet.Size = UDim2.new(1, -118, 0, 30)
+	nomePet.Position = UDim2.new(0, 80, 0, 8)
+	nomePet.BackgroundTransparency = 1
+	nomePet.Text = ""
+	nomePet.TextColor3 = UiTheme.Texto
+	-- Tamanho fixo: TextScaled comprime o nome até cortar letras.
+	nomePet.TextSize = 12
+	nomePet.Font = UiTheme.Corpo
+	nomePet.TextXAlignment = Enum.TextXAlignment.Left
+	nomePet.TextYAlignment = Enum.TextYAlignment.Top
+	nomePet.TextWrapped = true
+	nomePet.TextTruncate = Enum.TextTruncate.None
+	nomePet.ZIndex = 4
+	nomePet.Parent = cartao
+
+	local selo = Instance.new("TextLabel")
+	selo.Name = "Raridade"
+	selo.Size = UDim2.new(0, 86, 0, 16)
+	selo.Position = UDim2.new(0, 80, 0, 40)
+	selo.BackgroundTransparency = 1
+	selo.Text = ""
+	selo.TextColor3 = CORES_RARIDADE.Comum
+	selo.Font = UiTheme.Corpo
+	selo.TextXAlignment = Enum.TextXAlignment.Left
+	selo.ZIndex = 3
+	selo.Parent = cartao
+	ajustarTexto(selo, 10, 13)
+
+	local mult = Instance.new("TextLabel")
+	mult.Name = "Multiplicador"
+	mult.Size = UDim2.new(0, 76, 0, 26)
+	mult.Position = UDim2.new(0, 80, 0, 62)
+	mult.BackgroundTransparency = 1
+	mult.Text = ""
+	mult.TextColor3 = UiTheme.Dourado
+	mult.Font = Enum.Font.GothamBold
+	mult.TextXAlignment = Enum.TextXAlignment.Left
+	mult.ZIndex = 3
+	mult.Parent = cartao
+	ajustarTexto(mult, 13, 18)
+
+	-- Quantas cópias existem: largura fixa no canto direito da linha do nome.
+	local contador = Instance.new("TextLabel")
+	contador.Name = "Contador"
+	contador.Size = UDim2.new(0, 30, 0, 16)
+	contador.Position = UDim2.new(1, -32, 0, 4)
+	contador.BackgroundTransparency = 1
+	contador.Text = ""
+	contador.TextColor3 = Color3.fromRGB(210, 220, 235)
+	contador.TextSize = 13
+	contador.Font = UiTheme.Corpo
+	contador.TextXAlignment = Enum.TextXAlignment.Right
+	contador.ZIndex = 4
+	contador.Parent = cartao
+
+	-- Clique no card: equipa ou desequipa uma cópia desta chave.
+	local clique = Instance.new("TextButton")
+	clique.Name = "Clique"
+	clique.Size = UDim2.new(1, 0, 1, 0)
+	clique.BackgroundTransparency = 1
+	clique.Text = ""
+	clique.AutoButtonColor = false
+	clique.ZIndex = 4
+	clique.Parent = cartao
+	clique.MouseButton1Click:Connect(function()
+		evento:FireServer("Pet", { Acao = "Equipar", Nome = chave })
+	end)
+
+	-- Checkbox de exclusão: fica acima do clique para não equipar sem querer.
+	local check = Instance.new("TextButton")
+	check.Name = "Check"
+	check.Size = UDim2.new(0, 20, 0, 20)
+	check.Position = UDim2.new(1, -28, 0, 28)
+	check.BackgroundColor3 = Color3.fromRGB(20, 25, 36)
+	check.Text = ""
+	check.TextColor3 = Color3.new(1, 1, 1)
+	check.BorderSizePixel = 0
+	check.ZIndex = 5
+	check.Parent = cartao
+	local cantoCheck = Instance.new("UICorner")
+	cantoCheck.CornerRadius = UDim.new(0, 4)
+	cantoCheck.Parent = check
+	local bordaCheck = Instance.new("UIStroke")
+	bordaCheck.Color = Color3.fromRGB(120, 132, 152)
+	bordaCheck.Thickness = 1.5
+	bordaCheck.Parent = check
+	ajustarTexto(check, 10, 14)
+	check.MouseButton1Click:Connect(function()
+		selecionado[chave] = not (selecionado[chave] == true)
+		check.Text = if selecionado[chave] then "✓" else ""
+		check.BackgroundColor3 = if selecionado[chave] then UiTheme.Verde else Color3.fromRGB(20, 25, 36)
+	end)
+
+	return cartao
+end
+
+-- Atualiza textos e borda de um card já criado (sem recriar o ViewportFrame).
+local function atualizarCartaoPet(cartao: Frame, chave: string, qtd: number, equipadas: number, marcado: boolean)
+	local nome, estagio = Economy.SepararChave(chave)
+	local def = Economy.Pet(nome)
+	local raridade = if def then def.Raridade else "Comum"
+	local cor = corDaRaridade(raridade)
+	local mult = if def then Economy.MultiplicadorPet(def) * Economy.MultiplicadorEstagio(estagio) else 1
+	local completo = qtd > 0 and equipadas >= qtd
+
+	local borda = cartao:FindFirstChildOfClass("UIStroke")
+	if borda then
+		-- Borda verde quando todas as cópias estão equipadas.
+		borda.Color = if completo then UiTheme.Verde else cor
+		borda.Thickness = if completo then 2 else 1.5
+	end
+	local nomePet = cartao:FindFirstChild("Nome")
+	if nomePet and nomePet:IsA("TextLabel") then
+		nomePet.Text = nome
+	end
+	local selo = cartao:FindFirstChild("Raridade")
+	if selo and selo:IsA("TextLabel") then
+		selo.Text = raridade .. (if estagio ~= "Normal" then " · " .. estagio else "")
+		selo.TextColor3 = cor
+	end
+	local multLabel = cartao:FindFirstChild("Multiplicador")
+	if multLabel and multLabel:IsA("TextLabel") then
+		multLabel.Text = "⚡ x" .. string.format("%.1f", mult)
+	end
+	local contador = cartao:FindFirstChild("Contador")
+	if contador and contador:IsA("TextLabel") then
+		contador.Text = "x" .. qtd
+	end
+	local check = cartao:FindFirstChild("Check")
+	if check and check:IsA("TextButton") then
+		check.Text = if marcado then "✓" else ""
+		check.BackgroundColor3 = if marcado then UiTheme.Verde else Color3.fromRGB(20, 25, 36)
+	end
+	local quadro = cartao:FindFirstChild("Icone")
+	if quadro and quadro:IsA("ViewportFrame") then
+		local modelo = quadro:FindFirstChild("Pet")
+		local corpo = modelo and modelo:FindFirstChild("Corpo")
+		if modelo and corpo and corpo:IsA("BasePart") then
+			-- Cor da raridade escurecida 15%: não estoura no fundo escuro.
+			corpo.Color = Color3.new(cor.R * 0.85, cor.G * 0.85, cor.B * 0.85)
+			-- Clone veio só com o Corpo: monta os dois olhos como no servidor.
+			if #(modelo:GetChildren()) <= 1 then
+				for _, x in ipairs({ -0.55, 0.55 }) do
+					local olho = Instance.new("Part")
+					olho.Name = "Olho"
+					olho.Shape = Enum.PartType.Ball
+					olho.Size = Vector3.new(0.35, 0.35, 0.35)
+					olho.Color = Color3.new(1, 1, 1)
+					olho.Material = Enum.Material.Neon
+					olho.Anchored, olho.CanCollide, olho.CanTouch, olho.CanQuery = true, false, false, false
+					olho.CFrame = corpo.CFrame * CFrame.new(x, 0.3, -0.95)
+					olho.Parent = modelo
+				end
+			end
+			enquadrarEsfera(quadro, corpo)
+		end
+	end
+end
+
+-- Redesenha os rótulos dos presentes; só age com a janela aberta.
+local function atualizarPresentes()
+	local janelaPresentes = gui and gui:FindFirstChild("JanelaPresentes")
+	local lista = janelaPresentes and janelaPresentes:FindFirstChild("Lista")
+	if not (janelaPresentes and janelaPresentes:IsA("Frame") and janelaPresentes.Visible and lista) then
+		return
+	end
+	-- Tempo de sessão: o servidor manda quando puder; senão o relógio local estima.
+	local tempo: number = estadoAtual.TempoSessao
+	if type(tempo) ~= "number" then
+		tempo = os.clock() - inicioSessao
+	end
+	local coletados: { [number]: boolean } = estadoAtual.GiftsColetados or {}
+	for i, info in ipairs(Config.Presentes) do
+		local cartao = lista:FindFirstChild("Presente" .. i)
+		if cartao and cartao:IsA("Frame") then
+			local coletado = coletados[i] == true
+			local restante = math.max(0, info.Tempo - tempo)
+			-- Uma única derivação de estado: cronômetro e botão nunca divergem.
+			local pronto = restante <= 0 and not coletado
+			local cronometro = cartao:FindFirstChild("Cronometro")
+			local libera = cartao:FindFirstChild("Libera")
+			local resgatar = cartao:FindFirstChild("Resgatar")
+			if cronometro and cronometro:IsA("TextLabel") then
+				local texto = if coletado then "COLETADO" elseif pronto then "PRONTO" else formatarTempo(restante)
+				cronometro.Text = texto
+				cronometro.TextColor3 = if coletado or pronto then UiTheme.Verde else UiTheme.Dourado
+			end
+			if libera and libera:IsA("TextLabel") then
+				libera.Visible = not (coletado or pronto)
+			end
+			if resgatar and resgatar:IsA("TextButton") then
+				-- Coletado: o rótulo COLETADO assume e o botão sai de cena.
+				resgatar.Visible = not coletado
+				local fundo = resgatar:FindFirstChild("Fundo")
+				if pronto then
+					resgatar.Text = "RESGATAR!"
+					resgatar.Active, resgatar.Interactable, resgatar.AutoButtonColor = true, true, true
+					if fundo and fundo:IsA("Frame") then
+						fundo.BackgroundColor3 = UiTheme.Verde
+					end
+				elseif not coletado then
+					resgatar.Text = "BLOQUEADO"
+					resgatar.Active, resgatar.Interactable, resgatar.AutoButtonColor = false, false, false
+					if fundo and fundo:IsA("Frame") then
+						fundo.BackgroundColor3 = Color3.fromRGB(70, 78, 92)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Constrói o card de um presente: recompensa exata, cronômetro e resgate.
+local function criarCartaoPresente(pai: Instance, indice: number, info: { Tempo: number, Ouro: number, Gemas: number })
+	local cartao = Instance.new("Frame")
+	cartao.Name = "Presente" .. indice
+	-- 70 px: seis cards cabem no Canvas calculado pelo container.
+	cartao.Size = UDim2.new(0, 300, 0, 70)
+	cartao.BackgroundColor3 = Color3.fromRGB(32, 38, 52)
+	cartao.BackgroundTransparency = 0.03
+	cartao.BorderSizePixel = 0
+	cartao.LayoutOrder = indice
+	cartao.ZIndex = 2
+	cartao.Parent = pai
+	local canto = Instance.new("UICorner")
+	canto.CornerRadius = UDim.new(0, 10)
+	canto.Parent = cartao
+	local borda = Instance.new("UIStroke")
+	borda.Color = UiTheme.Dourado
+	borda.Thickness = 1.5
+	borda.Transparency = 0.4
+	borda.Parent = cartao
+
+	local icone = Instance.new("TextLabel")
+	icone.Name = "Icone"
+	icone.Size = UDim2.new(0, 44, 0, 44)
+	icone.Position = UDim2.new(0, 10, 0, 13)
+	icone.BackgroundTransparency = 1
+	icone.Text = emojiRecompensa(info)
+	icone.TextColor3 = UiTheme.Dourado
+	icone.Font = UiTheme.Corpo
+	icone.ZIndex = 3
+	icone.Parent = cartao
+	ajustarTexto(icone, 18, 26)
+
+	local recompensa = Instance.new("TextLabel")
+	recompensa.Name = "Recompensa"
+	recompensa.Size = UDim2.new(0, 134, 0, 22)
+	recompensa.Position = UDim2.new(0, 58, 0, 4)
+	recompensa.BackgroundTransparency = 1
+	recompensa.Text = textoRecompensa(info)
+	recompensa.TextColor3 = Color3.fromRGB(235, 240, 250)
+	recompensa.Font = Enum.Font.GothamBold
+	recompensa.TextXAlignment = Enum.TextXAlignment.Left
+	recompensa.ZIndex = 3
+	recompensa.Parent = cartao
+	ajustarTexto(recompensa, 12, 17)
+
+	local libera = Instance.new("TextLabel")
+	libera.Name = "Libera"
+	libera.Size = UDim2.new(0, 62, 0, 20)
+	libera.Position = UDim2.new(0, 58, 0, 30)
+	libera.BackgroundTransparency = 1
+	libera.Text = "Libera em"
+	libera.TextColor3 = Color3.fromRGB(170, 180, 196)
+	libera.Font = UiTheme.Corpo
+	libera.TextXAlignment = Enum.TextXAlignment.Left
+	libera.ZIndex = 3
+	libera.Parent = cartao
+	ajustarTexto(libera, 11, 14)
+
+	local cronometro = Instance.new("TextLabel")
+	cronometro.Name = "Cronometro"
+	cronometro.Size = UDim2.new(0, 74, 0, 22)
+	cronometro.Position = UDim2.new(0, 118, 0, 29)
+	cronometro.BackgroundTransparency = 1
+	-- Vazio até a primeira atualização: quem escreve é a função de estado única.
+	cronometro.Text = ""
+	cronometro.TextColor3 = UiTheme.Dourado
+	cronometro.Font = Enum.Font.GothamBold
+	cronometro.TextXAlignment = Enum.TextXAlignment.Left
+	cronometro.ZIndex = 3
+	cronometro.Parent = cartao
+	ajustarTexto(cronometro, 13, 18)
+
+	-- Sem selo "✓ Coletado" extra: o próprio cronômetro anuncia "COLETADO".
+	local resgatar = botao(cartao, "Resgatar", "", UDim2.new(1, -104, 0, 18), function()
+		evento:FireServer("Presente", indice)
+	end, UDim2.new(0, 94, 0, 34), Color3.fromRGB(70, 78, 92))
+	-- 34 px de altura: teto 18 mantém "RESGATAR!" inteiro no botão.
+	ajustarTexto(resgatar, 11, 18)
+
+	return cartao
+end
+
 function Hud.criar(eventoRemoto: RemoteEvent)
 	evento = eventoRemoto
 	gui = Instance.new("ScreenGui")
@@ -282,6 +764,19 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Global: garante que o texto do botão (ZIndex 2) fique acima do Frame Fundo (1).
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
 	gui.Parent = jogador:WaitForChild("PlayerGui")
+
+	-- Escurecimento atrás das janelas: sem ele o HUD de trás atravessa o painel.
+	local escurecimento = Instance.new("Frame")
+	escurecimento.Name = "Escurecimento"
+	escurecimento.Size = UDim2.fromScale(1, 1)
+	escurecimento.BackgroundColor3 = Color3.new(0, 0, 0)
+	escurecimento.BackgroundTransparency = 0.45
+	escurecimento.BorderSizePixel = 0
+	escurecimento.ZIndex = 5
+	escurecimento.Visible = false
+	-- Absorve cliques: nada do HUD atrás responde com uma janela aberta.
+	escurecimento.Active = true
+	escurecimento.Parent = gui
 
 	-- Barra superior: nível, XP e combo.
 	local topo = painel("BarraTopo", UDim2.new(0, 520, 0, 76), UDim2.new(0.5, -260, 0, 12))
@@ -324,21 +819,38 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	linhaRecurso(lateral, "Prestigio", "Rebirth 0", 132, Color3.fromRGB(200, 150, 255), UiIcons.rebirth)
 
 	local aviso = Instance.new("TextLabel")
-	-- Aviso à esquerda do painel de nível: nunca sobrepõe topo-centro nem o banner.
-	aviso.Name, aviso.Size, aviso.Position, aviso.BackgroundTransparency, aviso.Text, aviso.TextColor3, aviso.TextSize, aviso.Font, aviso.TextStrokeTransparency, aviso.Parent =
+	-- Toast abaixo da barra de nível (que termina em y=88), nunca sobre ela.
+	aviso.Name, aviso.Size, aviso.Position, aviso.BackgroundColor3, aviso.BackgroundTransparency, aviso.Text, aviso.TextColor3, aviso.TextSize, aviso.Font, aviso.TextStrokeTransparency, aviso.Visible, aviso.ZIndex, aviso.Parent =
 		"Aviso",
-		UDim2.new(0, 270, 0, 30),
-		UDim2.new(0, 16, 0, 16),
-		1,
+		UDim2.new(0, 320, 0, 26),
+		UDim2.new(0, 16, 0, 96),
+		UiTheme.Fundo,
+		0.25,
 		"",
-		Color3.fromRGB(255, 235, 150),
+		UiTheme.Dourado,
 		16,
 		Enum.Font.GothamBold,
 		0.5,
+		false,
+		3,
 		gui
 	aviso.TextXAlignment = Enum.TextXAlignment.Left
 	aviso.TextWrapped = false
 	aviso.TextTruncate = Enum.TextTruncate.AtEnd
+	-- Toast em 3: sopra o HUD (2) e não vaza sobre a janela (10).
+	aviso.ZIndex = 3
+	local cantoAviso = Instance.new("UICorner")
+	cantoAviso.CornerRadius = UDim.new(0, 8)
+	cantoAviso.Parent = aviso
+	local padAviso = Instance.new("UIPadding")
+	padAviso.PaddingLeft = UDim.new(0, 8)
+	padAviso.PaddingRight = UDim.new(0, 8)
+	padAviso.Parent = aviso
+	-- Regra única do toast: a caixa só aparece quando há texto real.
+	aviso:GetPropertyChangedSignal("Text"):Connect(function()
+		aviso.Visible = string.match(aviso.Text, "%S") ~= nil
+	end)
+	aviso.Visible = false
 
 	-- Banner de marco: frame escuro com filete dourado, logo abaixo da barra superior.
 	local banner = Instance.new("Frame")
@@ -393,33 +905,24 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		"Botoes", UDim2.new(0, 360, 0, 250), UDim2.new(1, -372, 1, -262), 1, gui
 	-- Camada 0: os botões daqui ficam no nível dos painéis (1), então um modal
 	-- aberto ainda cobre a barra em vez de deixá-la boiando sobre a janela.
-	botoes.ZIndex = 0
+	botoes.ZIndex = 2
 	botao(botoes, "BtPets", "Pets", UDim2.new(0, 0, 0, 0), function()
 		Hud.alternar("Pets")
 	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtGear", "Gear", UDim2.new(0, 180, 0, 0), function()
-		Hud.alternar("Gear")
-	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtLoja", "Loja", UDim2.new(0, 0, 0, 48), function()
+	-- Loja ocupa o lugar do antigo Gear: só Gemas e Game Passes moram aqui.
+	botao(botoes, "BtLoja", "Loja", UDim2.new(0, 180, 0, 0), function()
 		Hud.alternar("Loja")
 	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtMissoes", "Missões", UDim2.new(0, 180, 0, 48), function()
+	botao(botoes, "BtMissoes", "Missões", UDim2.new(0, 0, 0, 48), function()
 		Hud.alternar("Missoes")
 	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtPresentes", "Presentes", UDim2.new(0, 0, 0, 96), function()
+	botao(botoes, "BtPresentes", "Presentes", UDim2.new(0, 180, 0, 48), function()
 		Hud.alternar("Presentes")
 	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtCodigos", "Códigos", UDim2.new(0, 180, 0, 96), function()
+	botao(botoes, "BtCodigos", "Códigos", UDim2.new(0, 0, 0, 96), function()
 		Hud.alternar("Codigos")
-	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtRobux", "Loja Robux", UDim2.new(0, 0, 0, 148), function()
-		Hud.alternar("Robux")
-	end, UDim2.new(0, 172, 0, 40), UiTheme.Dourado)
-	-- Frenesi Etéreo: evento curto do servidor, sem contador próprio no HUD.
-	botao(botoes, "BtFrenesi", "FRENESI", UDim2.new(0, 180, 0, 148), function()
-		evento:FireServer("Frenesi")
-	end, UDim2.new(0, 172, 0, 40), UiTheme.Roxo)
-	botao(botoes, "BtVenderAgora", "Vender Agora", UDim2.new(0, 0, 0, 196), function()
+	end, UDim2.new(0, 352, 0, 40))
+	botao(botoes, "BtVenderAgora", "Vender Agora", UDim2.new(0, 0, 0, 148), function()
 		if passesOwned.MestreForja then
 			monetCmd:FireServer("VenderAgora")
 		else
@@ -427,27 +930,144 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 	end, UDim2.new(0, 352, 0, 40), UiTheme.Verde)
 
-	-- Pets: lista, ações e aba de fusão.
-	local pets = janela("JanelaPets", UDim2.new(0, 12, 0, 176), 440)
-	rotulo(pets, "TituloFusao", "FUSÃO — 3 pets iguais", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
+	-- Pets: grade de cards com retrato, raridade e multiplicador.
+	local pets = janela("JanelaPets", UDim2.new(0.5, 0, 0.5, 0), 440)
+	pets.Size = UDim2.fromScale(0.68, 0.72)
+	pets.AnchorPoint = Vector2.new(0.5, 0.5)
+	pets.Position = UDim2.new(0.5, 0, 0.5, 0)
+	-- O X herdado da janela vira o ✕ do cabeçalho (mesma ação de fechar).
+	local fecharPets = pets:FindFirstChild("Fechar")
+	if fecharPets and fecharPets:IsA("TextButton") then
+		fecharPets.Text = "✕"
+		fecharPets.Position = UDim2.new(1, -40, 0, 8)
+		fecharPets.Size = UDim2.new(0, 32, 0, 32)
+		ajustarTexto(fecharPets, 16, 22)
+	end
+
+	-- Cabeçalho: título à esquerda, contadores dourado/cinza e ✕ à direita.
+	local cabecalho = Instance.new("Frame")
+	cabecalho.Name = "Cabecalho"
+	cabecalho.Size = UDim2.new(1, 0, 0, 60)
+	cabecalho.Position = UDim2.new(0, 0, 0, 0)
+	cabecalho.BackgroundTransparency = 1
+	cabecalho.ZIndex = 3
+	cabecalho.Parent = pets
+	local tituloPets = Instance.new("TextLabel")
+	tituloPets.Name = "TituloPets"
+	tituloPets.Size = UDim2.new(0, 240, 0, 28)
+	tituloPets.Position = UDim2.new(0, 16, 0, 4)
+	tituloPets.BackgroundTransparency = 1
+	tituloPets.Text = "SEUS PETS"
+	tituloPets.TextColor3 = UiTheme.Texto
+	tituloPets.Font = Enum.Font.GothamBold
+	tituloPets.TextXAlignment = Enum.TextXAlignment.Left
+	tituloPets.ZIndex = 3
+	tituloPets.Parent = cabecalho
+	ajustarTexto(tituloPets, 16, 24)
+	local equipadosPets = Instance.new("TextLabel")
+	equipadosPets.Name = "Equipados"
+	equipadosPets.Size = UDim2.new(0, 170, 0, 20)
+	equipadosPets.Position = UDim2.new(0, 16, 0, 34)
+	equipadosPets.BackgroundTransparency = 1
+	equipadosPets.Text = "Equipados: 0 / 0"
+	equipadosPets.TextColor3 = UiTheme.Dourado
+	equipadosPets.Font = UiTheme.Corpo
+	equipadosPets.TextXAlignment = Enum.TextXAlignment.Left
+	equipadosPets.ZIndex = 3
+	equipadosPets.Parent = cabecalho
+	ajustarTexto(equipadosPets, 11, 15)
+	local inventarioPets = Instance.new("TextLabel")
+	inventarioPets.Name = "Inventario"
+	inventarioPets.Size = UDim2.new(0, 170, 0, 20)
+	inventarioPets.Position = UDim2.new(0, 192, 0, 34)
+	inventarioPets.BackgroundTransparency = 1
+	inventarioPets.Text = "Inventário: 0 pets"
+	inventarioPets.TextColor3 = Color3.fromRGB(170, 180, 196)
+	inventarioPets.Font = UiTheme.Corpo
+	inventarioPets.TextXAlignment = Enum.TextXAlignment.Left
+	inventarioPets.ZIndex = 3
+	inventarioPets.Parent = cabecalho
+	ajustarTexto(inventarioPets, 11, 15)
+
+	-- Grade rolável: cards de 196x118 com retrato 3D e ações por clique.
 	local lista = Instance.new("ScrollingFrame")
 	lista.Name = "Lista"
-	lista.Size = UDim2.new(1, -20, 1, -116)
-	lista.Position = UDim2.new(0, 10, 0, 34)
+	lista.Size = UDim2.new(1, -24, 1, -170)
+	lista.Position = UDim2.new(0, 12, 0, 60)
 	lista.ScrollBarThickness = 6
-	-- Fundo escuro do tema: evita o cinza-claro padrão do ScrollingFrame.
 	lista.BackgroundColor3 = UiTheme.Cartao
 	lista.BackgroundTransparency = 0.15
 	lista.BorderSizePixel = 0
+	lista.ZIndex = 1
+	-- Canvas automático: a grade cresce com os cards, sem altura calculada à mão.
+	lista.CanvasSize = UDim2.new(0, 0, 0, 0)
+	lista.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	lista.ScrollingDirection = Enum.ScrollingDirection.Y
 	lista.Parent = pets
-	botao(pets, "Melhores", "Equipar Melhores", UDim2.new(0, 10, 1, -76), function()
-		evento:FireServer("Pet", { Acao = "Melhores" })
-	end, UDim2.new(1, -20, 0, 34))
-	botao(pets, "LimparComuns", "Auto-Excluir Comuns", UDim2.new(0, 10, 1, -38), function()
-		evento:FireServer("Pet", { Acao = "LimparComuns" })
-	end, UDim2.new(1, -20, 0, 34))
+	local gradePets = Instance.new("UIGridLayout")
+	gradePets.Name = "Grade"
+	gradePets.CellSize = UDim2.new(0, 196, 0, 118)
+	gradePets.CellPadding = UDim2.new(0, 14, 0, 14)
+	gradePets.SortOrder = Enum.SortOrder.LayoutOrder
+	gradePets.Parent = lista
 
-	-- Gear: tiers e upgrades limitados pelo teto de cada melhoria.
+	-- Rodapé ancorado embaixo: três ações lado a lado.
+	local rodape = Instance.new("Frame")
+	rodape.Name = "Rodape"
+	rodape.Size = UDim2.new(1, -24, 0, 60)
+	rodape.Position = UDim2.new(0, 12, 1, -60)
+	rodape.BackgroundTransparency = 1
+	rodape.ZIndex = 3
+	rodape.Parent = pets
+	botao(rodape, "Melhores", "Equipar Melhores", UDim2.new(0, 0, 0, 10), function()
+		evento:FireServer("Pet", { Acao = "Melhores" })
+	end, UDim2.new(0.3333, -8, 0, 40), UiTheme.Dourado)
+	botao(rodape, "DesequiparTodos", "Desequipar Todos", UDim2.new(0.3333, 4, 0, 10), function()
+		evento:FireServer("Pet", { Acao = "DesequiparTodos" })
+	end, UDim2.new(0.3333, -8, 0, 40))
+	botao(rodape, "ExcluirSelecionados", "Excluir Selecionados", UDim2.new(0.6666, 8, 0, 10), function()
+		local nomes: { string } = {}
+		for chave, marcado in pairs(selecionado) do
+			if marcado then
+				nomes[#nomes + 1] = chave
+			end
+		end
+		if #nomes == 0 then
+			Hud.aviso("Selecione um pet")
+			return
+		end
+		-- Limpa a seleção local: o servidor confirma a exclusão e reenvia o estado.
+		selecionado = {}
+		evento:FireServer("Pet", { Acao = "ExcluirSelecionados", Nomes = nomes })
+	end, UDim2.new(0.3333, -8, 0, 40), Color3.fromRGB(196, 62, 74))
+
+	-- Máquina de Fusão: mesma moldura do painel de pets, aberta pela estação.
+	local fusao = janela("JanelaFusao", UDim2.new(0, 12, 0, 176), 440)
+	rotulo(fusao, "Titulo", "MÁQUINA DE FUSÃO", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
+	local listaFusao = Instance.new("ScrollingFrame")
+	listaFusao.Name = "Lista"
+	listaFusao.Size = UDim2.new(1, -20, 1, -108)
+	listaFusao.Position = UDim2.new(0, 10, 0, 34)
+	listaFusao.ScrollBarThickness = 6
+	-- Mesmo fundo escuro da lista de pets: consistência entre os dois painéis.
+	listaFusao.BackgroundColor3 = UiTheme.Cartao
+	listaFusao.BackgroundTransparency = 0.15
+	listaFusao.BorderSizePixel = 0
+	listaFusao.Parent = fusao
+	-- Rodapé fixo: explica a regra sem ocupar espaço da lista rolável.
+	local dicaFusao = rotulo(
+		fusao,
+		"Dica",
+		"Junte 3 pets iguais no mesmo estágio: o resultado sobe para Dourado e depois Etéreo.",
+		UDim2.new(0, 10, 1, -66),
+		nil,
+		13
+	)
+	dicaFusao.Size = UDim2.new(1, -20, 0, 56)
+	dicaFusao.TextWrapped = true
+	dicaFusao.TextYAlignment = Enum.TextYAlignment.Top
+
+	-- Gear: só é acessível pela Bancada de Gear no mapa (AbrirBancada).
 	local gear = janela("JanelaGear", UDim2.new(1, -372, 0, 176), 360)
 	rotulo(gear, "Atual", "Atual: Tier 1", UDim2.new(0, 10, 0, 8), UiTheme.Ciano, 16)
 	rotulo(gear, "Proximo", "Próximo: Tier 2", UDim2.new(0, 10, 0, 38), nil, 14)
@@ -461,28 +1081,180 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end, UDim2.new(1, -20, 0, 34))
 	end
 
-	-- Loja: ovos, runas e rebirth.
-	local loja = janela("JanelaLoja", UDim2.new(0.5, -180, 0.2, 0), 370)
-	rotulo(loja, "TituloOvos", "OVOS", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
-	for i, chave in ipairs({ "Pedra", "Cristalino", "Cosmico" }) do
-		-- Nome e preço vêm do GameConfig: o jogador precisa saber o custo.
-		local ovo = Config.Ovos[chave]
-		local nome = if ovo and ovo.Nome then ovo.Nome else chave
-		local preco = if ovo and ovo.Preco then ovo.Preco else 0
-		local texto = nome .. " · " .. UiTheme.numero(preco) .. " g"
-		botao(loja, "Ovo_" .. chave, texto, UDim2.new(0, 10, 0, 34 + (i - 1) * 38), function()
-			evento:FireServer("ComprarOvo", chave)
-		end, UDim2.new(1, -20, 0, 34))
+	-- Loja: runas e Game Passes. Ovos e Rebirth vivem nas estações do mapa.
+	local loja = janela("JanelaLoja", UDim2.new(0.5, -180, 0.5, -225), 450)
+	-- Faixa de título própria: y = 10 e 24 px de altura, nunca sob o topo.
+	local tituloRunas = rotulo(loja, "TituloRunas", "RUNAS COM GEMAS", UDim2.new(0, 14, 0, 10), UiTheme.Ciano, 16)
+	tituloRunas.Size = UDim2.new(1, -64, 0, 24)
+	-- X do cabeçalho inteiro dentro da moldura (não encosta na borda direita).
+	local fecharLoja = loja:FindFirstChild("Fechar")
+	if fecharLoja and fecharLoja:IsA("TextButton") then
+		fecharLoja.Position = UDim2.new(1, -40, 0, 8)
+		fecharLoja.Size = UDim2.new(0, 32, 0, 32)
 	end
-	rotulo(loja, "TituloRunas", "RUNAS COM GEMAS", UDim2.new(0, 10, 0, 156), UiTheme.Ciano, 16)
 	for i, chave in ipairs({ "Magnetica", "Sorte", "Velocidade" }) do
-		botao(loja, "Runa_" .. chave, "Comprar " .. chave, UDim2.new(0, 10, 0, 184 + (i - 1) * 38), function()
-			evento:FireServer("Runa", chave)
-		end, UDim2.new(1, -20, 0, 34))
+		local runa = botao(
+			loja,
+			"Runa_" .. chave,
+			"Comprar " .. chave,
+			-- Conteúdo começa em y = 44: abaixo da faixa do título.
+			UDim2.new(0, 10, 0, 44 + (i - 1) * 38),
+			function()
+				evento:FireServer("Runa", chave)
+			end,
+			UDim2.new(1, -20, 0, 34)
+		)
+		-- Rótulo fixo: "Comprar Velocidade" cabe sem encostar nas bordas.
+		runa.TextScaled = false
+		runa.TextSize = 20
+		runa.TextWrapped = false
+		runa.TextTruncate = Enum.TextTruncate.AtEnd
+		local limiteRuna = runa:FindFirstChildOfClass("UITextSizeConstraint")
+		if limiteRuna then
+			limiteRuna:Destroy()
+		end
+		local padRuna = Instance.new("UIPadding")
+		padRuna.PaddingLeft = UDim.new(0, 8)
+		padRuna.PaddingRight = UDim.new(0, 8)
+		padRuna.Parent = runa
 	end
-	botao(loja, "BtRebirth", "REBIRTH (Nv.8 + 25k)", UDim2.new(0, 10, 0, 306), function()
+
+	-- Game Passes: título desce para y = 162 (as runas agora vão até y = 154).
+	rotulo(loja, "TituloPasses", "GAME PASSES", UDim2.new(0, 10, 0, 162), UiTheme.Dourado, 16)
+	local grade = Instance.new("ScrollingFrame")
+	grade.Name = "GradePasses"
+	-- Abaixo do título (162 + 26): nenhum card nasce sob "GAME PASSES".
+	grade.Size = UDim2.new(1, -20, 0, 244)
+	grade.Position = UDim2.new(0, 10, 0, 196)
+	grade.BackgroundColor3 = UiTheme.Cartao
+	grade.BackgroundTransparency = 0.05
+	grade.BorderSizePixel = 0
+	grade.ScrollBarThickness = 6
+	-- Canvas: cards de 74 + 10 de espaço + 8 de respiro no topo.
+	grade.CanvasSize = UDim2.new(0, 0, 0, #MonetizationConfig.GamePasses * 84 + 8)
+	grade.AutomaticCanvasSize = Enum.AutomaticSize.None
+	grade.ScrollingDirection = Enum.ScrollingDirection.Y
+	local padGrade = Instance.new("UIPadding")
+	padGrade.PaddingTop = UDim.new(0, 8)
+	padGrade.Parent = grade
+	grade.Parent = loja
+	local gradeLayout = Instance.new("UIGridLayout")
+	gradeLayout.Name = "Grade"
+	gradeLayout.CellSize = UDim2.new(0, 320, 0, 74)
+	gradeLayout.CellPadding = UDim2.new(0, 10, 0, 10)
+	gradeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	gradeLayout.Parent = grade
+	for i, pass in ipairs(MonetizationConfig.GamePasses) do
+		local cartao = Instance.new("Frame")
+		cartao.Name = "Pass_" .. pass.Chave
+		cartao.Size = UDim2.new(0, 320, 0, 74)
+		cartao.BackgroundColor3 = Color3.fromRGB(38, 46, 62)
+		cartao.BorderSizePixel = 0
+		cartao.LayoutOrder = i
+		cartao.ZIndex = 2
+		cartao.Parent = grade
+		local cantoCartao = Instance.new("UICorner")
+		cantoCartao.CornerRadius = UDim.new(0, 8)
+		cantoCartao.Parent = cartao
+		local bordaCartao = Instance.new("UIStroke")
+		bordaCartao.Color = UiTheme.Dourado
+		-- Passe em destaque tem o filete cheio; os demais ficam discretos.
+		bordaCartao.Thickness = if pass.Destaque then 2 else 1.5
+		bordaCartao.Transparency = if pass.Destaque then 0 else 0.35
+		bordaCartao.Parent = cartao
+		-- Nome truncável: nunca invade o preço nem o selo de estado.
+		local nomePass = Instance.new("TextLabel")
+		nomePass.Name = "Nome"
+		nomePass.Size = UDim2.new(1, -176, 0, 20)
+		nomePass.Position = UDim2.new(0, 10, 0, 4)
+		nomePass.BackgroundTransparency = 1
+		nomePass.Text = pass.Nome
+		nomePass.TextColor3 = UiTheme.Dourado
+		nomePass.TextSize = 16
+		nomePass.Font = UiTheme.Corpo
+		nomePass.TextXAlignment = Enum.TextXAlignment.Left
+		nomePass.TextTruncate = Enum.TextTruncate.AtEnd
+		nomePass.ZIndex = 3
+		nomePass.Parent = cartao
+		-- Preço sempre visível, inclusive depois de adquirir o passe.
+		local preco = Instance.new("TextLabel")
+		preco.Name = "Preco"
+		preco.Size = UDim2.new(0, 78, 0, 20)
+		preco.Position = UDim2.new(1, -172, 0, 4)
+		preco.BackgroundTransparency = 1
+		-- ID fictício ainda mostra um preço de catálogo em vez de vazio.
+		preco.Text = if pass.GamePassId > 0 then "R$ " .. string.format("%d,00", pass.Preco) else "R$ 9,99"
+		preco.TextColor3 = UiTheme.Dourado
+		preco.TextSize = 15
+		preco.Font = Enum.Font.GothamBold
+		preco.TextXAlignment = Enum.TextXAlignment.Right
+		preco.ZIndex = 3
+		preco.Parent = cartao
+		-- Selo fixo à direita: ADQUIRIDO entra sem empurrar nome nem preço.
+		local status = Instance.new("TextLabel")
+		status.Name = "Status"
+		status.Size = UDim2.new(0, 84, 0, 20)
+		status.Position = UDim2.new(1, -92, 0, 4)
+		status.BackgroundTransparency = 1
+		status.Text = ""
+		status.TextColor3 = UiTheme.Verde
+		status.TextSize = 13
+		status.Font = Enum.Font.GothamBold
+		status.TextXAlignment = Enum.TextXAlignment.Right
+		status.ZIndex = 3
+		status.Parent = cartao
+		-- Descrição começa abaixo do título, sem colar nas letras do nome.
+		local descPass = Instance.new("TextLabel")
+		descPass.Name = "Descricao"
+		descPass.Size = UDim2.new(1, -20, 0, 34)
+		descPass.Position = UDim2.new(0, 10, 0, 24)
+		descPass.BackgroundTransparency = 1
+		descPass.Text = pass.Descricao
+		-- Branco 0.85: legível sobre o card escuro sem competir com o nome.
+		descPass.TextColor3 = Color3.fromRGB(217, 217, 217)
+		descPass.TextSize = 12
+		descPass.Font = UiTheme.Corpo
+		descPass.TextXAlignment = Enum.TextXAlignment.Left
+		descPass.TextYAlignment = Enum.TextYAlignment.Top
+		-- Duas linhas: a descrição quebra sozinha em vez de vazar o card.
+		descPass.TextWrapped = true
+		descPass.ZIndex = 3
+		descPass.Parent = cartao
+		-- Botão invisível por cima: o card inteiro responde ao clique.
+		local comprar = Instance.new("TextButton")
+		comprar.Name = "Comprar"
+		comprar.Size = UDim2.new(1, 0, 1, 0)
+		comprar.BackgroundTransparency = 1
+		comprar.Text = ""
+		comprar.ZIndex = 4
+		comprar.Parent = cartao
+		comprar.MouseButton1Click:Connect(function()
+			if pass.GamePassId > 0 then
+				monetCmd:FireServer("Comprar", pass.Chave)
+			else
+				Hud.aviso("Passe " .. pass.Nome .. " ainda sem ID - em breve")
+			end
+		end)
+	end
+
+	-- Altar de Rebirth: aberto só pela estação no mapa (AbrirRebirth).
+	local rebirth = janela("JanelaRebirth", UDim2.new(0, 12, 0.5, 0), 260)
+	rotulo(rebirth, "Titulo", "ALTAR DE REBIRTH", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
+	rotulo(rebirth, "AtualRebirth", "Rebirths atuais: 0", UDim2.new(0, 10, 0, 40), UiTheme.Ciano, 16)
+	rotulo(rebirth, "Requisito", "Custo do próximo: 25.000 de Ouro", UDim2.new(0, 10, 0, 74), nil, 14)
+	rotulo(rebirth, "Bonus", "+35% de Ouro e XP para sempre · +10 Gemas", UDim2.new(0, 10, 0, 104), UiTheme.Verde, 14)
+	local avisoRebirth = rotulo(
+		rebirth,
+		"AvisoRebirth",
+		"Seu nível volta ao 1; pets, runas e passes permanecem.",
+		UDim2.new(0, 10, 0, 134),
+		nil,
+		12
+	)
+	avisoRebirth.TextWrapped = true
+	botao(rebirth, "BtRebirth", "REALIZAR REBIRTH", UDim2.new(0, 10, 0, 176), function()
 		evento:FireServer("Rebirth")
-	end, UDim2.new(1, -20, 0, 44), UiTheme.Roxo)
+	end, UDim2.new(1, -20, 0, 46), UiTheme.Roxo)
 
 	-- Missões com progresso e resgate.
 	local missoes = janela("JanelaMissoes", UDim2.new(0, 12, 0.5, 0), 240)
@@ -493,19 +1265,33 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end, UDim2.new(1, -20, 0, 30), UiTheme.Verde)
 	end
 
-	-- Presentes por tempo online.
-	local presentes = janela("JanelaPresentes", UDim2.new(1, -372, 0.5, 0), 240)
-	for i = 1, 6 do
-		botao(
-			presentes,
-			"Presente" .. i,
-			"Presente " .. i .. " (" .. i .. " min)",
-			UDim2.new(0, 10, 0, 6 + (i - 1) * 38),
-			function()
-				evento:FireServer("Presente", i)
-			end,
-			UDim2.new(1, -20, 0, 32)
-		)
+	-- Presentes por tempo online: cards com recompensa exata e cronômetro vivo.
+	local presentes = janela("JanelaPresentes", UDim2.new(0.5, 0, 0.5, 0), 240)
+	presentes.Size = UDim2.fromScale(0.52, 0.56)
+	presentes.AnchorPoint = Vector2.new(0.5, 0.5)
+	presentes.Position = UDim2.new(0.5, 0, 0.5, 0)
+	local tituloPresentes =
+		rotulo(presentes, "TituloPresentes", "PRESENTES DE SESSÃO", UDim2.new(0, 14, 0, 10), UiTheme.Dourado, 16)
+	tituloPresentes.Size = UDim2.new(1, -64, 0, 24)
+	local listaPresentes = Instance.new("ScrollingFrame")
+	listaPresentes.Name = "Lista"
+	listaPresentes.Size = UDim2.new(1, -20, 1, -56)
+	listaPresentes.Position = UDim2.new(0, 10, 0, 44)
+	listaPresentes.BackgroundTransparency = 1
+	listaPresentes.BorderSizePixel = 0
+	listaPresentes.ScrollBarThickness = 4
+	-- Canvas fixo: cards de 70 px + 8 de espaço; os seis ficam alcançáveis.
+	listaPresentes.CanvasSize = UDim2.new(0, 0, 0, #Config.Presentes * 78)
+	listaPresentes.AutomaticCanvasSize = Enum.AutomaticSize.None
+	listaPresentes.ScrollingDirection = Enum.ScrollingDirection.Y
+	listaPresentes.Parent = presentes
+	local pilhaPresentes = Instance.new("UIListLayout")
+	pilhaPresentes.Padding = UDim.new(0, 8)
+	pilhaPresentes.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	pilhaPresentes.SortOrder = Enum.SortOrder.LayoutOrder
+	pilhaPresentes.Parent = listaPresentes
+	for i, info in ipairs(Config.Presentes) do
+		criarCartaoPresente(listaPresentes, i, info)
 	end
 
 	-- Códigos promocionais.
@@ -527,56 +1313,84 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 	end, UDim2.new(1, -20, 0, 40), UiTheme.Dourado)
 
-	-- Loja Robux: grade dos 11 passes.
-	local robux = janela("JanelaRobux", UDim2.new(0.5, -240, 0.15, 0), 440)
-	for i, pass in ipairs(MonetizationConfig.GamePasses) do
-		local col = (i - 1) % 2
-		local lin = math.floor((i - 1) / 2)
-		local cartao = botao(
-			robux,
-			"Pass_" .. pass.Chave,
-			pass.Nome .. " - " .. pass.Preco .. " R$",
-			UDim2.new(0, 10 + col * 174, 0, 10 + lin * 70),
-			function()
-				if pass.GamePassId > 0 then
-					monetCmd:FireServer("Comprar", pass.Chave)
-				else
-					Hud.aviso("Passe " .. pass.Nome .. " ainda sem ID - em breve")
-				end
-			end,
-			UDim2.new(0, 166, 0, 62),
-			if pass.Destaque then UiTheme.Dourado else nil
-		)
-		-- Card estreito (166 px) num par de colunas: piso 16 evita o nome vazar.
-		ajustarTexto(cartao, 16, 24)
-		if pass.Badge then
-			cartao.Text = pass.Nome .. " ★ " .. pass.Preco .. " R$"
-		end
-	end
-
 	-- ESC fecha qualquer modal aberto e limpa o estado atual.
 	UserInputService.InputBegan:Connect(function(input)
 		if input.KeyCode == Enum.KeyCode.Escape then
-			for _, n in ipairs({
-				"Pets",
-				"Gear",
-				"Loja",
-				"Missoes",
-				"Presentes",
-				"Codigos",
-				"Robux",
-			}) do
-				local j = gui:FindFirstChild("Janela" .. n)
-				if j then
-					(j :: GuiObject).Visible = false
-				end
-			end
-			janelaAtual = ""
+			-- Estado central: esconde janelas e o escurecimento de uma vez.
+			Hud.alternar("")
 		end
 	end)
 
+	-- Camadas explícitas (ZIndexBehavior Global): HUD (2) < escurecimento (5)
+	-- < janela (10) < conteúdo (11+). O X é o último a receber clique.
+	local function subirConteudo(d: Instance)
+		if d:IsA("ScrollingFrame") and d.BackgroundTransparency > 0.05 then
+			d.BackgroundTransparency = 0.05
+		end
+		if d:IsA("GuiObject") and d.ZIndex < 11 then
+			d.ZIndex = 11
+		end
+	end
+	-- Estático: +10 preserva a ordem relativa (texto acima do Fundo do botão).
+	local function deslocarConteudo(d: Instance)
+		if d:IsA("ScrollingFrame") and d.BackgroundTransparency > 0.05 then
+			d.BackgroundTransparency = 0.05
+		end
+		if d:IsA("GuiObject") then
+			d.ZIndex = math.max(11, d.ZIndex + 10)
+		end
+	end
+	-- HUD (topo, lateral e barra de ações) fica em 2: sob o escurecimento (5).
+	for _, nomePainel in ipairs({ "BarraTopo", "Lateral", "Botoes" }) do
+		local p = gui:FindFirstChild(nomePainel)
+		if p and p:IsA("Frame") then
+			p.ZIndex = 2
+			for _, d in ipairs(p:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					-- Clamp 2..4: filho acima do painel, nunca acima do escurecimento.
+					d.ZIndex = math.clamp(d.ZIndex, 2, 4)
+				end
+			end
+		end
+	end
+	for _, nomeJanela in ipairs({
+		"JanelaPets",
+		"JanelaFusao",
+		"JanelaGear",
+		"JanelaRebirth",
+		"JanelaLoja",
+		"JanelaMissoes",
+		"JanelaPresentes",
+		"JanelaCodigos",
+	}) do
+		local j = gui:FindFirstChild(nomeJanela)
+		if j and j:IsA("Frame") then
+			-- Janela opaca: o HUD de trás não atravessa mais o painel.
+			j.ZIndex = 10
+			j.BackgroundTransparency = 0
+			j.BackgroundColor3 = UiTheme.Fundo
+			for _, d in ipairs(j:GetDescendants()) do
+				deslocarConteudo(d)
+			end
+			-- Conteúdo criado depois (cards de pets, presentes) sobe junto.
+			j.DescendantAdded:Connect(subirConteudo)
+			local fechar = j:FindFirstChild("Fechar")
+			if fechar and fechar:IsA("GuiObject") then
+				fechar.ZIndex = 12
+			end
+		end
+	end
+
 	-- Último passo: nenhum texto fica sem contorno.
 	aplicarContornos(gui)
+
+	-- Cronômetro dos presentes: 1 Hz, desenha apenas com a janela aberta.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			atualizarPresentes()
+		end
+	end)
 end
 
 -- Recebe o estado de monetização do servidor.
@@ -590,18 +1404,19 @@ function Hud.monetizacao(d: { [string]: any })
 	if botaoVenda and botaoVenda:IsA("TextButton") then
 		botaoVenda.Text = passesOwned.MestreForja and "Vender Agora" or "🔒 Vender 10 R$"
 	end
-	local janelaRobux = gui:FindFirstChild("JanelaRobux")
-	if janelaRobux then
+	local loja = gui:FindFirstChild("JanelaLoja")
+	local grade = loja and loja:FindFirstChild("GradePasses")
+	if grade then
 		for _, pass in ipairs(MonetizationConfig.GamePasses) do
-			local cartao = janelaRobux:FindFirstChild("Pass_" .. pass.Chave)
-			if cartao and cartao:IsA("TextButton") and passesOwned[pass.Chave] then
-				cartao.Text = "ADQUIRIDO ✔ " .. pass.Nome
-				-- O fundo do botão agora é o Frame "Fundo": repinta ele, não o botão.
-				local fundo = cartao:FindFirstChild("Fundo")
-				if fundo and fundo:IsA("Frame") then
-					fundo.BackgroundColor3 = UiTheme.Verde
-					-- Sem refazer o gradiente, a base escura antiga apagaria o verde.
-					gradiente(fundo, UiTheme.Verde)
+			local cartao = grade:FindFirstChild("Pass_" .. pass.Chave)
+			if cartao and cartao:IsA("Frame") then
+				local dono = passesOwned[pass.Chave] == true
+				-- Fundo levemente esverdeado: preço e descrição continuam legíveis.
+				cartao.BackgroundColor3 = if dono then Color3.fromRGB(34, 62, 50) else Color3.fromRGB(38, 46, 62)
+				-- Selo separado: o nome e o preço nunca são substituídos.
+				local status = cartao:FindFirstChild("Status")
+				if status and status:IsA("TextLabel") then
+					status.Text = if dono then "ADQUIRIDO" else ""
 				end
 			end
 		end
@@ -612,17 +1427,27 @@ function Hud.alternar(nome: string)
 	janelaAtual = if janelaAtual == nome then "" else nome
 	for _, n in ipairs({
 		"JanelaPets",
+		"JanelaFusao",
 		"JanelaGear",
+		"JanelaRebirth",
 		"JanelaLoja",
 		"JanelaMissoes",
 		"JanelaPresentes",
 		"JanelaCodigos",
-		"JanelaRobux",
 	}) do
 		local alvo = gui:FindFirstChild(n)
 		if alvo and alvo:IsA("Frame") then
 			alvo.Visible = n == "Janela" .. janelaAtual
 		end
+	end
+	-- Escurecimento só existe enquanto houver janela aberta.
+	local dim = gui:FindFirstChild("Escurecimento")
+	if dim and dim:IsA("Frame") then
+		dim.Visible = janelaAtual ~= ""
+	end
+	-- Abriu Presentes: desenha na hora em vez de esperar o próximo segundo.
+	if janelaAtual == "Presentes" then
+		atualizarPresentes()
 	end
 end
 
@@ -660,8 +1485,16 @@ local function guiarForja()
 end
 
 function Hud.aviso(texto: string)
-	local a = gui:FindFirstChild("Aviso") :: TextLabel
+	local a = gui and gui:FindFirstChild("Aviso")
+	if not (a and a:IsA("TextLabel")) then
+		return
+	end
+	-- Sem mensagem, sem caixa: texto vazio nunca deixa o fundo do toast à vista.
 	a.Text = texto
+	a.Visible = string.match(texto, "%S") ~= nil
+	if not a.Visible then
+		return
+	end
 	-- Minúsculo: a mensagem do servidor pode variar em maiúsculas.
 	local minusculo = string.lower(texto)
 	if string.find(minusculo, "mochila", 1, true) and string.find(minusculo, "cheia", 1, true) then
@@ -670,6 +1503,7 @@ function Hud.aviso(texto: string)
 	task.delay(3, function()
 		if a.Text == texto then
 			a.Text = ""
+			a.Visible = false
 		end
 	end)
 end
@@ -730,6 +1564,8 @@ end
 
 -- Atualiza números, listas, missões e opções de fusão.
 function Hud.atualizar(d: { [string]: any })
+	-- Guarda o último estado: o cronômetro dos presentes lê daqui a cada segundo.
+	estadoAtual = d
 	-- Filhos do painel são acessados por nome: cast único para any.
 	local topo = gui:FindFirstChild("BarraTopo") :: any
 	topo.Nivel.Text = "Nv." .. d.Nivel .. " - " .. d.Patente
@@ -776,72 +1612,142 @@ function Hud.atualizar(d: { [string]: any })
 		end
 	end
 
-	-- Lista de pets dentro da janela: também resolvida por nome.
+	-- Grade de pets: cards reutilizados por chave (evita recriar ViewportFrames).
 	local janelaPets = gui:FindFirstChild("JanelaPets") :: any
 	local lista = janelaPets.Lista :: ScrollingFrame
-	-- Preserva o aviso de estado vazio; apenas os botões são recriados.
 	local vazio = lista:FindFirstChild("Vazio")
+	local chaves: { string } = {}
+	for chave in pairs(d.InventarioPets) do
+		chaves[#chaves + 1] = chave
+	end
+	table.sort(chaves)
+
+	-- Conta cópias equipadas por chave: pets repetidos são permitidos.
+	local equipadasPorChave: { [string]: number } = {}
+	for _, c in ipairs(d.PetsEquipados) do
+		equipadasPorChave[c] = (equipadasPorChave[c] or 0) + 1
+	end
+
+	-- Remove cards que sumiram do inventário.
 	for _, filho in ipairs(lista:GetChildren()) do
-		if filho ~= vazio then
-			filho:Destroy()
+		if filho:IsA("Frame") and string.sub(filho.Name, 1, 4) == "Pet_" then
+			local chave = string.sub(filho.Name, 5)
+			if not d.InventarioPets[chave] then
+				selecionado[chave] = nil
+				filho:Destroy()
+			end
 		end
 	end
-	local y = 0
+
 	local total = 0
-	for chave, qtd in pairs(d.InventarioPets) do
-		total += 1
-		local eq = false
-		for _, c in ipairs(d.PetsEquipados) do
-			if c == chave then
-				eq = true
+	local totalCopias = 0
+	for i, chave in ipairs(chaves) do
+		local qtd: number = d.InventarioPets[chave] or 0
+		if qtd > 0 then
+			total += 1
+			totalCopias += qtd
+			local existente = lista:FindFirstChild("Pet_" .. chave)
+			local cartao: Frame
+			if existente and existente:IsA("Frame") then
+				cartao = existente
+			else
+				cartao = criarCartaoPet(lista, chave)
 			end
-		end
-		-- Multiplicador do card: pet x estágio, como o servidor calcula.
-		local nomePet, estagioPet = Economy.SepararChave(chave)
-		local defPet = Economy.Pet(nomePet)
-		local multPet = if defPet
-			then Economy.MultiplicadorPet(defPet) * Economy.MultiplicadorEstagio(estagioPet)
-			else 1
-		local cartaoPet = botao(
-			lista,
-			"Pet_" .. chave,
-			(eq and "[EQUIPADO] " or "[EQUIPAR] ") .. chave .. " x" .. qtd .. " · x" .. string.format("%.1f", multPet),
-			UDim2.new(0, 0, 0, y),
-			function()
-				evento:FireServer("Pet", { Acao = "Equipar", Nome = chave })
-			end
-		)
-		-- A lista recorta o excedente: piso 16 preserva o nome do pet inteiro.
-		ajustarTexto(cartaoPet, 16, 24)
-		y += 34
-		if qtd >= 3 and not string.find(chave, "|Etereo") then
-			local proximo = string.find(chave, "|Dourado") and "Etereo" or "Dourado"
-			botao(lista, "Fusao_" .. chave, "FUNDIR 3 -> " .. proximo, UDim2.new(0, 0, 0, y), function()
-				evento:FireServer("Fusao", chave)
-			end)
-			y += 34
+			cartao.LayoutOrder = i
+			atualizarCartaoPet(cartao, chave, qtd, equipadasPorChave[chave] or 0, selecionado[chave] == true)
 		end
 	end
-	lista.CanvasSize = UDim2.new(0, 0, 0, y)
+
+	-- Cabeçalho: equipados contra o total de slots e tamanho do inventário.
+	local equipadosLabel = janelaPets.Cabecalho and janelaPets.Cabecalho.Equipados
+	if equipadosLabel and equipadosLabel:IsA("TextLabel") then
+		equipadosLabel.Text = "Equipados: " .. #d.PetsEquipados .. " / " .. (d.Slots or 0)
+	end
+	local inventarioLabel = janelaPets.Cabecalho and janelaPets.Cabecalho.Inventario
+	if inventarioLabel and inventarioLabel:IsA("TextLabel") then
+		inventarioLabel.Text = "Inventário: " .. totalCopias .. (if totalCopias == 1 then " pet" else " pets")
+	end
 
 	-- Estado vazio: sem pets, mostra uma dica centralizada em vez de área cinza.
 	if total == 0 then
 		if not vazio then
 			local dica = Instance.new("TextLabel")
 			dica.Name = "Vazio"
+			-- A grade dita o tamanho; o texto escala dentro da célula.
+			dica.Size = UDim2.new(0, 196, 0, 118)
+			dica.BackgroundTransparency = 1
+			dica.Text = "Nenhum pet ainda — choque um ovo no mapa"
+			-- Texto claro para ficar legível sobre o fundo escuro da lista.
+			dica.TextColor3 = Color3.fromRGB(205, 216, 232)
+			dica.Font = UiTheme.Corpo
+			dica.TextWrapped = true
+			dica.ZIndex = 3
+			dica.Parent = lista
+			ajustarTexto(dica, 11, 15)
+		end
+	elseif vazio then
+		vazio:Destroy()
+	end
+
+	-- Máquina de Fusão: janela própria, alimentada pelo mesmo inventário.
+	local janelaFusao = gui:FindFirstChild("JanelaFusao") :: any
+	local listaFusao = janelaFusao.Lista :: ScrollingFrame
+	local vazioFusao = listaFusao:FindFirstChild("Vazio")
+	for _, filho in ipairs(listaFusao:GetChildren()) do
+		if filho ~= vazioFusao then
+			filho:Destroy()
+		end
+	end
+	local yFusao = 0
+	local fundiveis = 0
+	for chave, qtd in pairs(d.InventarioPets) do
+		-- Só pares completos e ainda evoluíveis: etéreo é o topo da cadeia.
+		if qtd >= 3 and not string.find(chave, "|Etereo") then
+			fundiveis += 1
+			local proximo = string.find(chave, "|Dourado") and "Etereo" or "Dourado"
+			local linhaFusao = botao(
+				listaFusao,
+				"Fusao_" .. chave,
+				"FUNDIR 3 -> " .. proximo .. " · " .. chave .. " x" .. qtd,
+				UDim2.new(0, 0, 0, yFusao),
+				function()
+					evento:FireServer("Fusao", chave)
+				end
+			)
+			ajustarTexto(linhaFusao, 15, 22)
+			yFusao += 34
+		end
+	end
+	listaFusao.CanvasSize = UDim2.new(0, 0, 0, yFusao)
+	if fundiveis == 0 then
+		if not vazioFusao then
+			local dica = Instance.new("TextLabel")
+			dica.Name = "Vazio"
 			dica.Size = UDim2.new(1, 0, 0, 64)
 			dica.Position = UDim2.new(0, 0, 0, 8)
 			dica.BackgroundTransparency = 1
-			dica.Text = "Nenhum pet ainda — compre um ovo na Loja"
-			-- Texto claro para ficar legível sobre o fundo escuro da lista.
+			dica.Text = "Sem 3 pets iguais por enquanto — choque mais ovos"
 			dica.TextColor3 = Color3.fromRGB(205, 216, 232)
 			dica.TextSize = 15
 			dica.Font = UiTheme.Corpo
 			dica.TextWrapped = true
-			dica.Parent = lista
+			dica.Parent = listaFusao
 		end
-	elseif vazio then
-		vazio:Destroy()
+	elseif vazioFusao then
+		vazioFusao:Destroy()
+	end
+
+	-- Altar: custo e bônus acompanham o número de rebirths atual.
+	local janelaRebirth = gui:FindFirstChild("JanelaRebirth")
+	if janelaRebirth then
+		local atual = janelaRebirth:FindFirstChild("AtualRebirth")
+		if atual and atual:IsA("TextLabel") then
+			atual.Text = "Rebirths atuais: " .. d.Rebirths
+		end
+		local requisito = janelaRebirth:FindFirstChild("Requisito")
+		if requisito and requisito:IsA("TextLabel") then
+			requisito.Text = "Custo do próximo: " .. UiTheme.numero(Economy.CustoRebirth(d.Rebirths)) .. " de Ouro"
+		end
 	end
 
 	-- Missões e presentes: rótulos buscados por nome dentro do painel.
@@ -855,12 +1761,8 @@ function Hud.atualizar(d: { [string]: any })
 		missoes["Missao" .. i].Text = nome .. " - " .. math.min(m.Progresso, meta) .. "/" .. meta
 	end
 
-	local presentes = gui:FindFirstChild("JanelaPresentes") :: any
-	for i = 1, 6 do
-		local ja = d.GiftsColetados[i] == true
-		presentes["Presente" .. i].Text = ja and ("Presente " .. i .. " [COLETADO]")
-			or ("Presente " .. i .. " (libera no tempo)")
-	end
+	-- Presentes: o estado alimenta o cronômetro de 1 Hz das cards.
+	atualizarPresentes()
 end
 
 return Hud

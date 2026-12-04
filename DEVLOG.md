@@ -555,3 +555,100 @@ Capturas: `.opencode/screenshots/tour/{master_map_blueprint,fase5_z1,fase5_forja
 - `BillboardGui` com `Size` em offset **não** encolhe com a distância, mas `MaxDistance` culla: 48 studs
   escondia a placa da forja em plano aberto.
 - Portal de zona fica no meio da ponte (`(0,7,90)`), então qualquer foto frontal da ponte enquadra o arco.
+
+## Entrega 10 — Reconstrução em 5 fases: portais físicos, estações, pets e HUD (04/12/2026)
+
+Nove frentes em uma entrega: física de pets, cópias iguais, cooldown, Etéreo restrito, Tool 3D por tier,
+meteoro nas 3 zonas, ilhas +60%, estações completas e HUD separado das estações físicas.
+Handoff: `docs/handoffs/2026-12-04-reconstrucao-5-fases.md`.
+
+### Fase 1 — gameplay quebrado
+
+| Item | Antes | Depois |
+|---|---|---|
+| Pet cai no void | `CFrame:Lerp` sem `Anchored`; gravidade vencia entre heartbeats | `Anchored = true` + `Raycast` de 24 studs para achar o solo (`alturaDoChao`), `RaycastParams` excluindo pets e o dono |
+| Equipar 3 cópias iguais | `petCorpos[chave]` sobrescrevia o slot e `Equipar` virava toggle | `petCorpos[userId]` é **lista**; `Equipar` conta ocorrências e só remove quando todas já estão equipadas |
+| Spam de extração | cooldown existia, mas sem teto de combo nem bônus de ferramenta | piso de 15% no combo, `-15%` com o Extrator e `0,50 → 0,38 s` por tier |
+| Etéreo global | `+50%` em qualquer cristal | exige `zonaCristal == 2` **e** `Nivel >= 5` |
+| Extrator sem modelo | Tool de cilindro único | `ModelFactory.ferramenta(1..5)` com `Handle`, `Beam` `Feixe` e `Particulas` pulsando 0,2 s por golpe |
+| Meteoro só na Z1 | `math.random(-70, 70)` | sorteia a zona, raio 28–55 do centro, recompensa ×1/1,5/2 |
+
+### Fase 2 — planta das ilhas expandidas
+
+- Ilhas de **190 studs** (raio 95) com centros em `0 / 224 / 448` — a 180 as plataformas se sobrepunham.
+- `Blueprint` com **64 pontos**: `Forja`, `Bancada`, `Fusao`, `Altar`, `Ovo` e `NucleoFusao` em **todas** as
+  3 zonas, 12/10/12 cristais, 7 casas, 4 obeliscos na Z3, pontes em `z=112` e `z=336`.
+- `master_map_blueprint.png` redesenhada **do módulo** (`docs/handoffs/mapa-blueprint.luau`), enquadramento
+  `Z −110..560`: `[PLANTA OK] 64 pontos · Validar = true · Conflitos = nenhum`, menor par 19,28.
+- Pavilhão físico de Game Passes **removido**; casas todas dentro de `r ≤ 88,8` (nenhuma na borda).
+
+### Fase 3 — mundo 3D
+
+- **Portais sem teleporte:** `BarreiraPortal_1/2` com véu `VeioPortal1/2` (`ForceField`, `CanCollide = true`) e
+  títulos `PORTAL\n<zona>` em 320×96 acima do arco. `PhysicsService` cria `Jogador<id>` e `BarreiraP<i>`;
+  ao cumprir nível/ouro/rebirth, o servidor marca o par como **não colidível** e reaplica em `CharacterAdded`.
+  A `BarreiraVIP` usa o mesmo modelo com `BarreiraVIPGrupo` e o passe `ImperadorVIP`.
+- **Estações no chão:** bancada e fusão com base em `y = 1` e centro em `y = 2`; nenhum pedestal elevado.
+- **Casas por bioma:** `rustico` (enxaimel + terracota), `arcano` (pedra rúnica + telhado cônico turquesa),
+  `cosmico` (obsidiana + lajes douradas + pináculo) — telhado sempre acima do topo real das paredes.
+- **Sala VIP:** `santuarioVIP()` octogonal Ø34 com 8 colunas, vitrais `Glass`, 3 anéis de cúpula e pedestal
+  central; VIP em `(50,50)` (em `(58,58)` o terraço passaria do raio 95). `areaProtegida` de 26 studs.
+- **Cristal do Rei:** núcleo `Glass` roxo saturado (`150,60,220`, transp. 0,35, reflectância 0,15), coroa
+  `Neon` dourada e anel `Metal`; pedestal interno removido (o santuário já tem o seu).
+- **Fim do liminal space:** 14 montanhas no horizonte (raio 900–1.420), 6 colunas de luz, mar de nuvens em
+  `y = −140` + camadas em `−60`/`−220` + anel de horizonte, e `PoeiraEtérea` (2000×1×2000 em `y = 60`).
+
+### Fase 4 — HUD
+
+- **Removido:** botão `FRENESI`, `BtGear` e `BtRobux`; seção de Ovos e `BtRebirth` da Loja.
+- **Janelas por estação:** `JanelaFusao` e `JanelaRebirth` próprias (`AbrirFusao`/`AbrirRebirth` do servidor);
+  `Evoluir` continua só na Bancada.
+- **Loja:** runas + **11 Game Passes** em cards com título, preço em R$ e `pass.Descricao` completa.
+- **Pets:** painel `0,68 × 0,72` em 3 faixas (cabeçalho com `Equipados X / Slots`, grade 196×118 com
+  `ViewportFrame` de câmera própria e `⚡ xN`, rodapé com `Equipar Melhores` / `Desequipar Todos` /
+  `Excluir Selecionados`).
+- **Presentes:** card com recompensa exata (`+250 Ouro`, `+1 Gema`), cronômetro `mm:ss` a 1 Hz lendo
+  `TempoSessao` e botão verde `RESGATAR!` quando libera.
+
+### Fase 4b — correções da auditoria visual do HUD
+
+Quatro rodadas de foto (`docs/qa/2026-12-04-fase10-*.md`) acharam defeitos que só aparecem em jogo:
+
+| Defeito | Causa | Correção |
+|---|---|---|
+| HUD de trás desenhava **por cima** das janelas | `ScreenGui.ZIndexBehavior = Sibling`: `ZIndex` não compara entre pais diferentes | `ZIndexBehavior = Global` + escurecimento (`ZIndex 5`), janela `10`, conteúdo `11`, fechar `12` |
+| `ViewportFrame` do pet = quadrado branco | bounding box calculado antes do `Parent` (modelo ainda em `(0,0,0)`) | `task.defer` após o `Parent`, câmera `FOV 30` de frente para os olhos, `Ambient`/`LightDirection` no quadro |
+| Nome do pet e `xN` sobrepostos; nome truncado | retrato de 92 px comia a coluna de texto | retrato `72×72`, nome em `x = 80` com 2 linhas, `xN` fixo de 30 px |
+| Presentes: 2 indicadores, timer `00:00` + `BLOQUEADO`, lista cortada | estado duplicado e container fixo | estado único por `restante`; `ScrollingFrame` com `CanvasSize` por card |
+| Loja: preço escondido por `ADQUIRIDO`, card sob o cabeçalho, header cortado | card trocava o preço pelo selo; sem padding | preço `R$` sempre + selo à direita; `UIPadding` de 8; header em `y = 10` |
+| Toast vazio (caixa escura) e toast sobre a barra de nível | `Visible` fixo em `true` | `Visible` derivado do texto; toast em `y = 96` |
+| 6 pets com rótulos empilhados no mundo | `BillboardGui` por pet no mesmo ponto | rótulo removido do mundo — nome/estágio/`xN` vivem no card do menu |
+
+### Bateria de QA (`docs/qa/2026-12-04-gate3-final.md`)
+
+```text
+T1 pets: 3 cópias → 3 Models, Anchored=true, Y 4,34/4,19/3,96
+T2 cooldown: Vida 9 → 9 → 9 → 9 (4 cliques) → 8 após 0,7 s
+T3 Tool: 5 BaseParts, 0 ancoradas; tiers 3/6/5/7/4 peças, Handle == PrimaryPart
+T4 portal: CollisionGroupsAreCollidable(Jogador, BarreiraP1) = false · HRP z=111,18 (sem warp)
+T5 meteoro: Zona=3 · dist 32,31 do centro
+verify.ps1: selene 0/0 · stylua ok · luau-lsp 0/0 · rojo build ok
+```
+
+Capturas: `.opencode/screenshots/tour/{master_map_blueprint,fase10_z1b,fase10_z2,fase10_z3,fase10_portal3,fase10_vip2,fase10_pets5,fase10_presentes3,fase10_loja5,fase10_hud4}.png`.
+Laudo consolidado: `docs/qa/2026-12-04-entrega10-visual.md` (rodadas em `docs/qa/2026-12-04-fase10-*.md`).
+
+### Lições
+
+- `CanCollide` é **global**: barreira liberável por jogador só existe com par de `CollisionGroup`
+  (`Jogador<id>` × `BarreiraP<i>`), reaplicado em cada `CharacterAdded`.
+- `ZIndexBehavior.Sibling` só ordena **irmãos do mesmo pai**; janela sobre HUD exige `Global`.
+- `ViewportFrame`: a câmera só enquadra de verdade **depois** que o modelo entra no quadro (`task.defer`);
+  antes disso o bounding box é `(0,0,0)` e o resultado é um quadrado branco.
+- `mundo()` devolve o **topo do chão** (`y = 1`); peça de 2 studs centrada em `y = 1` fica meio enterrada.
+- `Glass` sem `Reflectance` lê como bloco fosco — o Cristal do Rei só ficou cristal com reflexo + cor saturada.
+- `BillboardGui` de 520 studs com `TextSize = 44` fica um retângulo vazio: `TextScaled` + `UITextSizeConstraint`
+  é o único jeito de preencher sem cortar.
+- `MinTextSize` alto **impede** o `TextScaled` de encolher e corta o título — mínimo 8–10.
+- `screen_capture` do MCP entrega a imagem só para o agente; evidência de repositório exige `shot.ps1`.
+- `AetherTeste` precisa de `irPara`/`extrair`/`pet`: `execute_luau` roda em VM isolada e não aciona `Touched`.

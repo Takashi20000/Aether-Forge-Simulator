@@ -13,7 +13,7 @@
 | `Vender` | — | — | carga > 0, jogador vivo |
 | `EvoluirGear` | — | — | tier < 5, ouro suficiente |
 | `ComprarOvo` | `string` (`Pedra`/`Cristalino`/`Cosmico`) | — | ovo existe, ouro suficiente, slots livres |
-| `Pet` | `{ Acao = "Equipar" \| "Melhores" \| "LimparComuns", Nome?: string }` | — | posse do pet, limite de slots |
+| `Pet` | `{ Acao = "Equipar" \| "Melhores" \| "Limpar" \| "LimparComuns" \| "DesequiparTodos" \| "ExcluirSelecionados", Nome?: string, Nomes?: { string } }` | — | posse do pet, limite de slots; `Equipar` aceita **cópias iguais** até o total possuído |
 | `Fusao` | `string` (`Nome\|Estagio`) | — | 3 unidades, estágio válido |
 | `Rebirth` | — | — | nível ≥ 8, ouro ≥ 25.000 |
 | `Runa` | `string` (`Magnetica`/`Sorte`/`Velocidade`) | — | gemas suficientes, não possui |
@@ -33,10 +33,23 @@
 |---|---|---|
 | `Estado` | tabela de dados públicos | sincroniza HUD |
 | `Aviso` | `string` | toast/notificação |
-| `AbrirBancada` | `true` | abre loja de gear |
-| `AbrirFusao` | `true` | abre fusão de pets |
-| `AbrirRebirth` | `true` | abre altar |
+| `AbrirBancada` | `true` | abre a janela de Gear (Bancada física) |
+| `AbrirFusao` | `true` | abre a janela de Fusão (máquina física) |
+| `AbrirRebirth` | `true` | abre a janela de Rebirth (altar físico) |
 | `Anuncio` | `string` | anúncio global (`FireAllClients`) |
+
+Payload de `Estado` (campos consumidos pelo cliente):
+
+| Campo | Tipo | Uso |
+|---|---|---|
+| `Ouro`, `Fragmentos`, `Gemas`, `Nivel`, `XP`, `XpNecessario`, `Patente` | `number`/`string` | topo do HUD |
+| `GearTier`, `GearNome` | `number`/`string` | janela de Gear |
+| `Rebirths`, `Runas`, `Upgrades` | `number`/`table` | estado de progressão |
+| `InventarioPets`, `PetsEquipados` | `{[string]: number}` / `{string}` | menu de Pets (aceita repetidos) |
+| `Slots`, `Capacidade` | `number` | limites de pets e de fragmentos |
+| `Missoes`, `GiftsColetados`, `CodigosResgatados` | `table` | menus |
+| `TempoSessao` | `number` | segundos desde o login; cronômetro dos presentes |
+| `MultOuro`, `MultXp`, `Combo`, `EmMemoria` | `number`/`boolean` | indicadores |
 
 ## 3. `AetherFx` — servidor → cliente (efeitos)
 
@@ -69,13 +82,32 @@ Efeito nunca altera estado de jogo.
 | `acao` | `carga` | Efeito |
 |---|---|---|
 | `seed` | tabela com `Ouro`, `Nivel`, `XP`, `Gemas`, `Fragmentos`, `Rebirths`, `GearTier`, `Upgrades`, `InventarioPets` | aplica apenas chaves conhecidas no estado vivo do chamador e sincroniza |
-| `estado` | - | devolve `Ouro`, `Nivel`, `Upgrades`, `InventarioPets`, `WalkSpeed`... |
+| `estado` | - | devolve `Ouro`, `Nivel`, `XP`, `Gemas`, `Fragmentos`, `Rebirths`, `GearTier`, `Upgrades`, `InventarioPets`, `PetsEquipados`, `TempoSessao`, `WalkSpeed` |
+| `pet` | `{ Acao, Nome?, Nomes? }` | chama o **mesmo** `acaoPet` do cliente e devolve `#PetsEquipados` |
+| `irPara` | `{ X, Y?, Z }` | move o `HumanoidRootPart` do chamador, devolve `boolean` |
+| `extrair` | - | extrai o cristal a ≤30 studs e devolve `{ Vida, Nome, Zona }` ou `nil` |
+| `meteoro` | - | aplica 1 golpe no meteoro ativo e devolve o HP restante |
 
 Motivo: `execute_luau` do MCP roda em VM isolada, entao `require(DataManager)` nao altera o servidor vivo. Sem esta API, T4B/T6/T7 nao sao determinísticos.
 
+## Portais (sem teleporte)
+
+Portais **não** usam `RemoteEvent` nem warp de `CFrame`. Cada ponte tem uma barreira física
+(`BarreiraPortal_1` em `z=112`, `BarreiraPortal_2` em `z=336`) cujo véu (`VeioPortal1/2`)
+carrega `NivelRequerido`, `OuroRequerido`, `RebirthRequerido`, `Zona` e `Portal`.
+
+- O véu nasce `CanCollide = true` no grupo `BarreiraP<i>`; cada personagem entra no grupo `Jogador<userId>`.
+- Ao tocar o véu com os requisitos cumpridos, o servidor marca o par `(Jogador<id>, BarreiraP<i>)`
+  como não colidível (`PhysicsService:CollisionGroupSetCollidable(..., false)`) e mantém a liberação
+  em `CharacterAdded` — o jogador atravessa a pé, **ida e volta**, e só ele é liberado.
+- Sem requisito, o `Touched` apenas notifica; nunca move o jogador.
+- A `BarreiraVIP` segue o mesmo modelo com o grupo `BarreiraVIPGrupo` e o passe `ImperadorVIP`.
+
 ## Rate limit
 
-Toda ação tem cooldown por jogador. Extração usa `Gear.Cooldown`; portais usam 3 s; compras usam debounce por ação. Nunca confie em `os.clock()` do cliente.
+Toda ação tem cooldown por jogador. Extração: `Gear.Cooldown` (0,50 s no tier 1 → 0,38 s no tier 5),
+reduzido por combo (teto `Combo.ReducaoMaxima = 0,15`), pelo Extrator Etéreo (−15%) e pela runa
+`Velocidade`. Compras usam debounce por ação. Nunca confie em `os.clock()` do cliente.
 
 ## Checklist de mudança
 

@@ -64,11 +64,15 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 
 | Zona | Nível | Ouro | Rebirth | Centro | Multiplicador | Cristais | Forja |
 |---|---:|---:|---:|---|---:|---:|---|
-| Clareira Inicial | 1 | 0 | 0 | `(0,0,0)` | 1 | 6 | x1,0 |
-| Vale Esmeralda | 5 | 2.500 | 0 | `(0,0,180)` | 4 | 8 | x1,1 |
-| Núcleo Abissal | 15 | 50.000 | 1 | `(0,0,360)` | 15 | 10 | x1,25 |
+| Clareira Inicial | 1 | 0 | 0 | `(0,0,0)` | 1 | 12 | x1,0 |
+| Vale Esmeralda | 5 | 2.500 | 0 | `(0,0,224)` | 4 | 10 | x1,1 |
+| Núcleo Abissal | 15 | 50.000 | 1 | `(0,0,448)` | 15 | 12 | x1,25 |
 
-- **Requisito de entrada** checado no portal (nível **e** ouro **e** rebirth); faltando qualquer um, o jogador volta ao spawn da Z1.
+- Ilhas de **190 studs** (`RaioIlha`), separadas por pontes de **14×34** em `z=112` e `z=336`.
+- **Requisito de entrada** checado na barreira física do portal (nível **e** ouro **e** rebirth). Sem os três,
+  a barreira continua colidindo e o jogador recebe aviso — **não há teleporte**; cumprindo, o véu deixa de
+  colidir só para aquele jogador e a ponte fica livre nos dois sentidos (ver `RemoteEvents.md`).
+- Cada ilha tem Forja, Bancada de Gear, Máquina de Fusão, Altar de Rebirth e o Ovo da sua raridade.
 - **Teleporte de chegada** em `Centro + (16,4,0)`: ao lado da forja central, nunca em cima dela.
 - **Forja por zona:** `Forja` (x1,0), `ForjaZ2` (x1,1), `ForjaZ3` (x1,25). O bônus incide só sobre a venda de fragmentos, multiplicando o `MultOuro`.
 
@@ -99,8 +103,8 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 
 | Sistema | Regra |
 |---|---|
-| Meteoro | a cada 180 s; alerta de 3 s, queda no círculo de raio 9, rocha de 6–8 studs com 3.000 HP; ao quebrar: `5×Poder×5` fragmentos (clamp na mochila), 2 gemas, 15% de pet e buff **x2 por 60 s** |
-| Frenesi Etéreo | botão no HUD: **x2** por 15 s, recarga de 120 s por jogador; empilha com o buff do meteoro (x4 no pico) |
+| Meteoro | a cada 180 s; sorteia uma das **3 zonas** (raio 55 do centro), alerta de 3 s, rocha de 6–8 studs com 3.000 HP; ao quebrar: `5×Poder×5` fragmentos (clamp na mochila), 2 gemas × `MultiplicadorZona` (1 / 1,5 / 2), 15% de pet e buff **x2 por 60 s** |
+| Frenesi Etéreo | **sem botão no HUD** (removido na Entrega 10); o bônus x2 de 15 s com recarga de 120 s continua no servidor, empilhando com o buff do meteoro (x4 no pico) |
 | Missões | 3 diárias: extrair 30, vender 1.000, chocar 2 ovos |
 | Presentes | 60 s a 1.200 s, ouro + gemas crescentes |
 | Códigos | `FORJA2026`, `GEMAS5`, `LANCAMENTO` — resgate único |

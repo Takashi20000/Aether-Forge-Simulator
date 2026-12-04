@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local PhysicsService = game:GetService("PhysicsService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("GameConfig"))
@@ -11,6 +12,7 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local Builder = require(script.Parent.WorldBuilder)
 local DataManager = require(script.Parent.DataManager)
 local Monetization = require(script.Parent.MonetizationServer)
+local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 
 -- O código é a fonte da verdade: reconstrói sempre para não herdar mapa salvo antigo.
 Builder.build()
@@ -34,8 +36,8 @@ AetherFx.Parent = ReplicatedStorage
 
 local dadosJogador: { [number]: DataManager.Dados } = {}
 local cooldowns: { [number]: number } = {}
-local ultimoPortal: { [number]: number } = {}
-local petCorpos: { [number]: { [string]: Part } } = {}
+-- Lista por índice: permite várias cópias do mesmo pet equipadas.
+local petCorpos: { [number]: { BasePart } } = {}
 local combos: { [number]: { [number]: number } } = {}
 local sessaoInicio: { [number]: number } = {}
 local contribuidores: { [number]: boolean } = {}
@@ -45,6 +47,8 @@ local buffMeteoro: { [number]: number } = {}
 local FRENESI = { Duracao = 15, Multiplicador = 2, Cooldown = 120 }
 local frenesiAtivo: { [number]: number } = {}
 local frenesiCooldown: { [number]: number } = {}
+-- Extrator na mão: 15% mais rápido, além do +50% de rendimento.
+local VELOCIDADE_EXTRATOR = 0.15
 
 local function notificar(jogador: Player, acao: string, carga: any)
 	AetherNotify:FireClient(jogador, acao, carga)
@@ -101,42 +105,59 @@ local function darFerramenta(jogador: Player, tier: number)
 		item:Destroy()
 	end
 
-	local gear = Config.Gear[tier]
+	local modelo = ModelFactory.ferramenta(math.clamp(tier, 1, #Config.Gear))
+	local handle = modelo:FindFirstChild("Handle")
+	if not (handle and handle:IsA("BasePart")) then
+		modelo:Destroy()
+		return
+	end
 	local tool = Instance.new("Tool")
 	tool.Name = "Extrator Etéreo"
 	tool.RequiresHandle = true
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(1, 1.5 + tier * 0.3, 1)
-	handle.Shape = Enum.PartType.Cylinder
-	handle.Color = gear.Cor
-	handle.Material = if tier >= 2 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-	handle.CanCollide = false
+	tool.CanBeDropped = false
+	-- O Handle precisa ser filho direto da Tool e não pode estar ancorado.
+	handle.Anchored = false
 	handle.Parent = tool
-	if tier >= 3 then
-		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Parent = gear.Cor, 14, 3, handle
+	for _, peca in ipairs(modelo:GetChildren()) do
+		if peca:IsA("BasePart") then
+			peca.Anchored = false
+			peca.Parent = tool
+			local solda = Instance.new("WeldConstraint")
+			solda.Part0, solda.Part1 = handle, peca
+			solda.Parent = peca
+		end
 	end
-	if tier >= 4 then
-		local p = Instance.new("ParticleEmitter")
-		p.Color, p.Rate, p.Lifetime, p.Speed, p.Size, p.Parent =
-			ColorSequence.new(gear.Cor),
-			25,
-			NumberRange.new(0.6, 1.2),
-			NumberRange.new(2, 4),
-			NumberSequence.new(0.5),
-			handle
-	end
-	if tier >= 5 then
-		local orbe = Instance.new("Part")
-		orbe.Shape, orbe.Size, orbe.Color, orbe.Material, orbe.Position, orbe.Parent =
-			Enum.PartType.Ball,
-			Vector3.new(0.8, 0.8, 0.8),
-			Color3.new(1, 1, 1),
-			Enum.Material.Neon,
-			Vector3.new(1.4, 0, 0),
-			handle
-	end
+	modelo:Destroy()
+	-- Feixe e partículas assinatura: ligados por 0,2 s a cada golpe.
+	local alvoGear = Config.Gear[math.clamp(tier, 1, #Config.Gear)]
+	local inicioBeam = Instance.new("Attachment")
+	inicioBeam.Name = "PontaInicio"
+	inicioBeam.Position = Vector3.new(-0.8, 0, 0)
+	inicioBeam.Parent = handle
+	local fimBeam = Instance.new("Attachment")
+	fimBeam.Name = "PontaFim"
+	fimBeam.Position = Vector3.new(0.8, 0, 0)
+	fimBeam.Parent = handle
+	local feixe = Instance.new("Beam")
+	feixe.Name = "Feixe"
+	feixe.Attachment0 = inicioBeam
+	feixe.Attachment1 = fimBeam
+	feixe.Width0, feixe.Width1 = 0.35, 0.35
+	feixe.LightEmission = 1
+	feixe.Color = ColorSequence.new(alvoGear.Cor)
+	feixe.Enabled = false
+	feixe.Parent = handle
+	local particulas = Instance.new("ParticleEmitter")
+	particulas.Name = "Particulas"
+	particulas.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	particulas.Rate = 40
+	particulas.Lifetime = NumberRange.new(0.4)
+	particulas.Speed = NumberRange.new(5)
+	particulas.Size = NumberSequence.new(0.35)
+	particulas.LightEmission = 1
+	particulas.Color = ColorSequence.new(alvoGear.Cor)
+	particulas.Enabled = false
+	particulas.Parent = handle
 	tool.Parent = backpack
 end
 
@@ -212,6 +233,8 @@ local function sincronizar(jogador: Player)
 		PetsEquipados = d.PetsEquipados,
 		Missoes = d.Missoes,
 		GiftsColetados = d.GiftsColetados,
+		-- Cronômetro de sessão: a UI deriva quanto falta para cada presente.
+		TempoSessao = os.time() - (sessaoInicio[jogador.UserId] or os.time()),
 		CodigosResgatados = d.CodigosResgatados,
 		Capacidade = capacidade(jogador, d),
 		Slots = slots(jogador, d),
@@ -247,6 +270,8 @@ local function criarPetModelo(jogador: Player, chave: string)
 	corpo.CanTouch = false
 	corpo.CanQuery = false
 	corpo.Massless = true
+	-- Ancorado: a física não derruba o pet entre dois Heartbeats.
+	corpo.Anchored = true
 	corpo.Parent = modelo
 	modelo.PrimaryPart = corpo
 	for _, x in ipairs({ -0.55, 0.55 }) do
@@ -262,59 +287,39 @@ local function criarPetModelo(jogador: Player, chave: string)
 		olho.CanTouch = false
 		olho.CanQuery = false
 		olho.Massless = true
+		olho.Anchored = true
 	end
 	if estagio ~= "Normal" then
 		local p = Instance.new("ParticleEmitter")
 		p.Color, p.Rate, p.Lifetime, p.Speed, p.Size, p.Parent =
 			ColorSequence.new(cor), 30, NumberRange.new(0.5, 1.2), NumberRange.new(2, 5), NumberSequence.new(0.4), corpo
 	end
-	local bg = Instance.new("BillboardGui")
-	-- Size em studs (scale) para o rótulo não crescer com a distância.
-	bg.Size = UDim2.fromScale(6, 1.4)
-	-- 1,6 stud acima da bounding box (topo do corpo em Size.Y/2).
-	bg.StudsOffsetWorldSpace = Vector3.new(0, corpo.Size.Y / 2 + 1.6, 0)
-	bg.AlwaysOnTop = false
-	bg.LightInfluence = 0.2
-	bg.MaxDistance = 38
-	local multPet = Economy.MultiplicadorPet(def) * Economy.MultiplicadorEstagio(estagio)
-	local label = Instance.new("TextLabel")
-	label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent =
-		UDim2.new(1, 0, 1, 0),
-		1,
-		nome .. " [" .. estagio .. "] x" .. string.format("%.1f", multPet),
-		cor,
-		true,
-		Enum.Font.GothamBold,
-		0.4,
-		bg
-	bg.Parent = corpo
+	-- Opção A: sem BillboardGui no pet do mundo. Nome/estágio/multiplicador
+	-- já aparecem no card da janela de Pets; rótulos empilhados ficavam ilegíveis.
 	modelo.Parent = petsFolder
 	if not petCorpos[jogador.UserId] then
 		petCorpos[jogador.UserId] = {}
 	end
-	petCorpos[jogador.UserId][chave] = corpo
+	table.insert(petCorpos[jogador.UserId] :: { BasePart }, corpo)
 end
 
-local function removerPetModelo(jogador: Player, chave: string)
+-- Destrói todos os modelos de pet do jogador (o Heartbeat reconstrói a posição).
+local function limparPets(jogador: Player)
 	local corpos = petCorpos[jogador.UserId]
 	if not corpos then
 		return
 	end
-	local corpo = corpos[chave]
-	if corpo then
-		-- Parent pode ser nil se o modelo já saiu do jogo.
+	for _, corpo in ipairs(corpos) do
 		local pai = corpo.Parent
 		if pai then
 			pai:Destroy()
 		end
-		corpos[chave] = nil
 	end
+	petCorpos[jogador.UserId] = nil
 end
 
 local function reconstruirPets(jogador: Player)
-	for chave, _ in pairs(petCorpos[jogador.UserId] or {}) do
-		removerPetModelo(jogador, chave)
-	end
+	limparPets(jogador)
 	for _, chave in ipairs(dadosJogador[jogador.UserId].PetsEquipados) do
 		criarPetModelo(jogador, chave)
 	end
@@ -369,6 +374,33 @@ local function estilhacos(jogador: Player, pos: Vector3, combo: number)
 	som:Play()
 	task.delay(1, function()
 		som:Destroy()
+	end)
+end
+
+-- Pisca o feixe e as partículas do Extrator por 0,2 s a cada golpe.
+local function pulsarExtrator(jogador: Player)
+	local char = jogador.Character
+	local tool = char and char:FindFirstChildOfClass("Tool")
+	if not tool or tool.Name ~= "Extrator Etéreo" then
+		return
+	end
+	local feixe = tool:FindFirstChild("Feixe", true)
+	local particulas = tool:FindFirstChild("Particulas", true)
+	local f: Beam? = if feixe and feixe:IsA("Beam") then feixe else nil
+	local p: ParticleEmitter? = if particulas and particulas:IsA("ParticleEmitter") then particulas else nil
+	if f then
+		f.Enabled = true
+	end
+	if p then
+		p.Enabled = true
+	end
+	task.delay(0.2, function()
+		if f and f.Parent then
+			f.Enabled = false
+		end
+		if p and p.Parent then
+			p.Enabled = false
+		end
 	end)
 end
 
@@ -472,6 +504,7 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 		alcance = Monetization.raioIma(jogador)
 	end
 	-- Extrator Etéreo na mão: alcance 24, +50% fragmentos e +15% de crítico.
+	local zonaCristal = cristal:GetAttribute("Zona") :: number?
 	local segurandoExtrator = false
 	if jogador.Character then
 		for _, item in ipairs(jogador.Character:GetChildren()) do
@@ -484,8 +517,12 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	if segurandoExtrator then
 		alcance = math.max(alcance, Config.Extrator.Raio)
 	end
-	local bonusFrag = if segurandoExtrator then Config.Extrator.BonusFragmentos else 0
-	local bonusCrit = if segurandoExtrator then Config.Extrator.BonusCritico else 0
+	-- Modo etéreo: só nos cristais da Zona 2 e com a zona já liberada (Nv.5).
+	local noEtereo = segurandoExtrator
+		and zonaCristal == Config.Extrator.ZonaBonus
+		and d.Nivel >= Config.Zonas[Config.Extrator.ZonaBonus].Nivel
+	local bonusFrag = if noEtereo then Config.Extrator.BonusFragmentos else 0
+	local bonusCrit = if noEtereo then Config.Extrator.BonusCritico else 0
 	if string.sub(cristal.Name, 1, 11) == "CristalReal" and not Monetization.possui(jogador, "ImperadorVIP") then
 		return
 	end
@@ -503,9 +540,14 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	atual[2] = os.clock()
 	combos[jogador.UserId] = atual
 
-	local cooldown = gear.Cooldown * (1 - (atual[1] - 1) * Config.Combo.ReducaoPorCombo)
+	-- Teto de 15%: o cooldown nunca cai abaixo do tier atual por causa do combo.
+	local desconto = math.min((atual[1] - 1) * Config.Combo.ReducaoPorCombo, Config.Combo.ReducaoMaxima)
+	local cooldown = gear.Cooldown * (1 - desconto)
 	if d.Runas.Velocidade then
 		cooldown *= (1 - Config.Runas.Velocidade.Bonus)
+	end
+	if segurandoExtrator then
+		cooldown *= (1 - VELOCIDADE_EXTRATOR)
 	end
 	if agoraCooldown(jogador, cooldown) then
 		return
@@ -516,8 +558,7 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	local critico = (not automatico and noRitmo == true and noAlvo)
 		or math.random() < (Config.Critico.Chance + Monetization.criticoBonus(jogador) + bonusCrit)
 
-	local zi = cristal:GetAttribute("Zona") :: number?
-	local mult = zi and Config.Zonas[zi] and Config.Zonas[zi].Multiplicador or 1
+	local mult = if zonaCristal then (Config.Zonas[zonaCristal] and Config.Zonas[zonaCristal].Multiplicador) or 1 else 1
 	if string.sub(cristal.Name, 1, 11) == "CristalReal" then
 		mult = 3
 	end
@@ -532,6 +573,9 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 		buffMult *= FRENESI.Multiplicador
 	end
 	local poder = gear.Poder * Monetization.poderMult(jogador) * buffMult
+	if segurandoExtrator then
+		poder *= 1 + (d.GearTier - 1) * Config.Extrator.PoderPorTier
+	end
 	local quantidade = math.floor(
 		poder
 			* mult
@@ -561,6 +605,7 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	adicionarXP(jogador, quantidade * Config.XpPorFragmento)
 	atualizarMissoes(jogador, "Extrair", 1)
 	estilhacos(jogador, cristal.Position, atual[1])
+	pulsarExtrator(jogador)
 	AetherFx:FireClient(jogador, critico and "Critico" or "FloatText", {
 		Texto = (critico and "CRITICO +" or "+") .. quantidade .. (critico and "!" or " Fragmentos"),
 		Posicao = cristal.Position,
@@ -654,23 +699,56 @@ local function acaoPet(jogador: Player, carga: any)
 	end
 	if carga.Acao == "Equipar" and type(carga.Nome) == "string" then
 		local chave = carga.Nome
-		if (d.InventarioPets[chave] or 0) <= 0 then
+		local possui = d.InventarioPets[chave] or 0
+		if possui <= 0 then
 			return
 		end
+		-- Cópias iguais são permitidas: só bloqueia quando todas já estão equipadas.
+		local equipadas = 0
+		local indice = nil
 		for i, atual in ipairs(d.PetsEquipados) do
 			if atual == chave then
-				table.remove(d.PetsEquipados, i)
-				removerPetModelo(jogador, chave)
-				sincronizar(jogador)
-				return
+				equipadas += 1
+				indice = i
 			end
+		end
+		if equipadas >= possui and indice then
+			table.remove(d.PetsEquipados, indice)
+			reconstruirPets(jogador)
+			notificar(jogador, "Aviso", "Pet desequipado")
+			sincronizar(jogador)
+			return
 		end
 		if #d.PetsEquipados >= slots(jogador, d) then
 			notificar(jogador, "Aviso", "Slots cheios!")
 			return
 		end
 		table.insert(d.PetsEquipados, chave)
-		criarPetModelo(jogador, chave)
+		reconstruirPets(jogador)
+		notificar(jogador, "Aviso", chave .. " equipado (" .. (equipadas + 1) .. "/" .. possui .. ")")
+	elseif carga.Acao == "DesequiparTodos" then
+		-- Desequipa tudo de uma vez: um modelo por pet é reconstruído depois.
+		d.PetsEquipados = {}
+		limparPets(jogador)
+		notificar(jogador, "Aviso", "Todos os pets foram desequipados")
+	elseif carga.Acao == "ExcluirSelecionados" and type(carga.Nomes) == "table" then
+		local removidos = 0
+		for _, chave in ipairs(carga.Nomes) do
+			if type(chave) == "string" and (d.InventarioPets[chave] or 0) > 0 then
+				d.InventarioPets[chave] = nil
+				removidos += 1
+			end
+		end
+		-- Pet equipado que foi excluído também sai dos slots.
+		local restantes = {}
+		for _, chave in ipairs(d.PetsEquipados) do
+			if (d.InventarioPets[chave] or 0) > 0 then
+				table.insert(restantes, chave)
+			end
+		end
+		d.PetsEquipados = restantes
+		reconstruirPets(jogador)
+		notificar(jogador, "Aviso", removidos .. " pet(s) excluído(s)")
 	elseif carga.Acao == "Melhores" then
 		local lista = {}
 		for chave, qtd in pairs(d.InventarioPets) do
@@ -736,12 +814,15 @@ local function fundirPet(jogador: Player, chave: string)
 	end
 	local novaChave = Economy.ChavePet(nome, proximo)
 	d.InventarioPets[novaChave] = (d.InventarioPets[novaChave] or 0) + 1
+	local trocou = false
 	for i, equipado in ipairs(d.PetsEquipados) do
 		if equipado == chave then
 			d.PetsEquipados[i] = novaChave
-			removerPetModelo(jogador, chave)
-			criarPetModelo(jogador, novaChave)
+			trocou = true
 		end
+	end
+	if trocou then
+		reconstruirPets(jogador)
 	end
 	AetherFx:FireClient(jogador, "Evolucao", nome .. " -> " .. proximo)
 	notificar(jogador, "Aviso", "Fusao concluida: " .. proximo)
@@ -871,16 +952,18 @@ local function danificarMeteoro(jogador: Player, dano: number)
 		texto.Text = "METEORO ETÉREO  " .. math.ceil(math.max(0, hp)) .. " / " .. Config.Meteoro.Vida
 	end
 	if hp <= 0 then
+		local zonaM = (m:GetAttribute("Zona") :: number?) or 1
+		local multZona = Config.Meteoro.MultiplicadorZona[zonaM] or 1
 		for userId, _ in pairs(contribuidores) do
 			local alvo = Players:GetPlayerByUserId(userId)
 			local dados = dadosJogador[userId]
 			if alvo and dados then
 				local poderGear = Config.Gear[dados.GearTier].Poder
-				local ganho = math.floor(Config.Meteoro.BonusFragmentos * poderGear * 5)
+				local ganho = math.floor(Config.Meteoro.BonusFragmentos * poderGear * 5 * multZona)
 				local livre = capacidade(alvo, dados) - dados.Fragmentos
 				local recebido = math.max(0, math.min(ganho, livre))
 				dados.Fragmentos += recebido
-				dados.Gemas += Config.Meteoro.Gemas
+				dados.Gemas += math.floor(Config.Meteoro.Gemas * multZona)
 				buffMeteoro[userId] = os.clock() + Config.Meteoro.BuffDuracao
 				if math.random() < Config.Meteoro.ChancePet then
 					local chave = Economy.ChavePet(Config.PetExclusivo.Nome)
@@ -916,8 +999,14 @@ local function spawnMeteor()
 	if meteorAtual then
 		return
 	end
+	-- Sorteia uma das 3 ilhas e um ponto terrestre livre dentro dela.
+	local indiceZona = math.random(1, #Config.Zonas)
+	local zonaSorteada = Config.Zonas[indiceZona]
+	local anguloQueda = math.random() * math.pi * 2
+	local distancia = math.random(28, Config.Meteoro.RaioZona)
+	local centro = zonaSorteada.Centro
+		+ Vector3.new(math.cos(anguloQueda) * distancia, 0, math.sin(anguloQueda) * distancia)
 	-- Círculo de alerta no chão, 3 s antes da queda.
-	local centro = Vector3.new(math.random(-70, 70), 0, math.random(-70, 70))
 	local raio = Config.Meteoro.RaioQueda
 	local alerta = Instance.new("Part")
 	alerta.Name = "AlertaMeteoro"
@@ -951,6 +1040,7 @@ local function spawnMeteor()
 	m.Anchored = true
 	m.CanCollide = false
 	m:SetAttribute("HP", Config.Meteoro.Vida)
+	m:SetAttribute("Zona", indiceZona)
 	m.Parent = workspace
 	meteorAtual = m
 	-- Brasa interna: luz curta e fumaça, sem tingir a rocha inteira de amarelo.
@@ -1173,26 +1263,38 @@ for _, nomeForja in ipairs({ "Forja", "ForjaZ2", "ForjaZ3" }) do
 		end)
 	end
 end
-local estacaoBancada = estacoes:FindFirstChild("BancadaGear")
-local ppBancada = estacaoBancada and estacaoBancada:FindFirstChildOfClass("ProximityPrompt")
-if ppBancada then
-	ppBancada.Triggered:Connect(function(j)
-		notificar(j, "AbrirBancada", true)
-	end)
+-- Uma bancada por zona: todas abrem a mesma janela de Gear.
+for _, nome in ipairs({ "BancadaGear", "BancadaGearZ2", "BancadaGearZ3" }) do
+	local estacao = estacoes:FindFirstChild(nome)
+	local alvo: BasePart? = if estacao and estacao:IsA("BasePart") then estacao else nil
+	local pp = alvo and alvo:FindFirstChildOfClass("ProximityPrompt")
+	if pp then
+		pp.Triggered:Connect(function(j)
+			notificar(j, "AbrirBancada", true)
+		end)
+	end
 end
-local estacaoFusao = estacoes:FindFirstChild("MaquinaFusao")
-local ppFusao = estacaoFusao and estacaoFusao:FindFirstChildOfClass("ProximityPrompt")
-if ppFusao then
-	ppFusao.Triggered:Connect(function(j)
-		notificar(j, "AbrirFusao", true)
-	end)
+-- Uma máquina de fusão por zona.
+for _, nome in ipairs({ "MaquinaFusao", "MaquinaFusaoZ2", "MaquinaFusaoZ3" }) do
+	local estacao = estacoes:FindFirstChild(nome)
+	local alvo: BasePart? = if estacao and estacao:IsA("BasePart") then estacao else nil
+	local pp = alvo and alvo:FindFirstChildOfClass("ProximityPrompt")
+	if pp then
+		pp.Triggered:Connect(function(j)
+			notificar(j, "AbrirFusao", true)
+		end)
+	end
 end
-local estacaoAltar = estacoes:FindFirstChild("AltarRebirth")
-local ppAltar = estacaoAltar and estacaoAltar:FindFirstChildOfClass("ProximityPrompt")
-if ppAltar then
-	ppAltar.Triggered:Connect(function(j)
-		notificar(j, "AbrirRebirth", true)
-	end)
+-- Um altar de rebirth por zona.
+for _, nome in ipairs({ "AltarRebirth", "AltarZ2", "AltarZ3" }) do
+	local estacao = estacoes:FindFirstChild(nome)
+	local alvo: BasePart? = if estacao and estacao:IsA("BasePart") then estacao else nil
+	local pp = alvo and alvo:FindFirstChildOfClass("ProximityPrompt")
+	if pp then
+		pp.Triggered:Connect(function(j)
+			notificar(j, "AbrirRebirth", true)
+		end)
+	end
 end
 local estacaoBau = estacoes:FindFirstChild("BauVIP")
 local ppBau = estacaoBau and estacaoBau:FindFirstChildOfClass("ProximityPrompt")
@@ -1211,11 +1313,32 @@ if ppBau then
 	end)
 end
 
-local barreira = estacoes:FindFirstChild("BarreiraVIP")
--- Só conecta Touched se a barreira for mesmo uma BasePart.
-local barreiraParte: BasePart? = if barreira and barreira:IsA("BasePart") then barreira else nil
-if barreiraParte then
-	barreiraParte.Touched:Connect(function(outro)
+-- Grupos de colisão: cada jogador ganha um grupo; cada véu de portal ganha outro.
+-- Liberar = marcar o par (jogador, véu) como NÃO colidível — só para aquele jogador.
+local gruposProntos: { [string]: boolean } = {}
+local function garantirGrupo(nome: string)
+	if gruposProntos[nome] then
+		return
+	end
+	-- RegisterCollisionGroup erra se o grupo já existir (ex.: hot reload).
+	pcall(function()
+		PhysicsService:RegisterCollisionGroup(nome)
+	end)
+	gruposProntos[nome] = true
+end
+
+local portaisLiberados: { [number]: { [number]: boolean } } = {}
+
+local function grupoJogador(userId: number): string
+	return "Jogador" .. userId
+end
+
+-- Barreira VIP: peça única; quem tem o passe não colide com ela.
+local barreiraVIP = estacoes:FindFirstChild("BarreiraVIP")
+if barreiraVIP and barreiraVIP:IsA("BasePart") then
+	garantirGrupo("BarreiraVIPGrupo")
+	barreiraVIP.CollisionGroup = "BarreiraVIPGrupo"
+	barreiraVIP.Touched:Connect(function(outro)
 		local humanoide = outro.Parent and outro.Parent:FindFirstChildOfClass("Humanoid")
 		if not humanoide then
 			return
@@ -1224,11 +1347,11 @@ if barreiraParte then
 		if not j then
 			return
 		end
-		if not Monetization.possui(j, "ImperadorVIP") then
-			local hrp = j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if hrp then
-				hrp.CFrame = CFrame.new(Config.Zonas[1].Centro + Vector3.new(0, 4, -28))
-			end
+		if Monetization.possui(j, "ImperadorVIP") then
+			-- Libera o par (este jogador × barreira) e mantém liberado no respawn.
+			garantirGrupo(grupoJogador(j.UserId))
+			PhysicsService:CollisionGroupSetCollidable(grupoJogador(j.UserId), "BarreiraVIPGrupo", false)
+		else
 			notificar(j, "Aviso", "Sala VIP: requer Imperador VIP")
 		end
 	end)
@@ -1266,61 +1389,122 @@ if pisoResgate and pisoResgate:IsA("BasePart") then
 	end)
 end
 
--- Portais com bloqueio por nível.
-for _, portal in ipairs(estacoes:GetChildren()) do
-	if portal:IsA("BasePart") and string.sub(portal.Name, 1, 6) == "Portal" then
-		portal.Touched:Connect(function(outro)
+-- Aplica o grupo do jogador em todas as peças do personagem.
+local function aplicarGrupo(jogador: Player)
+	local char = jogador.Character
+	if not char then
+		return
+	end
+	local nome = grupoJogador(jogador.UserId)
+	garantirGrupo(nome)
+	for _, peca in ipairs(char:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			peca.CollisionGroup = nome
+		end
+	end
+end
+
+-- Abre o véu só para este jogador e reaplica se ele morrer.
+local function liberarPortal(jogador: Player, indice: number, zonaDestino: number)
+	local grupos = portaisLiberados[jogador.UserId] or {}
+	if grupos[indice] then
+		return
+	end
+	grupos[indice] = true
+	portaisLiberados[jogador.UserId] = grupos
+	aplicarGrupo(jogador)
+	local nomePortal = "BarreiraP" .. indice
+	garantirGrupo(nomePortal)
+	PhysicsService:CollisionGroupSetCollidable(grupoJogador(jogador.UserId), nomePortal, false)
+	notificar(jogador, "Aviso", "Portal liberado: " .. Config.Zonas[zonaDestino].Nome .. "!")
+end
+
+-- Registra cada véu e valida requisitos no toque; liberação física, sem teleporte.
+for i, info in ipairs(Config.Portais) do
+	local barreiraPortal = estacoes:FindFirstChild("BarreiraPortal_" .. i)
+	local veio: BasePart? = nil
+	if barreiraPortal then
+		local filho = barreiraPortal:FindFirstChild("VeioPortal" .. i)
+		if filho and filho:IsA("BasePart") then
+			veio = filho
+		end
+	end
+	if veio then
+		local nomeGrupo = "BarreiraP" .. i
+		garantirGrupo(nomeGrupo)
+		veio.CollisionGroup = nomeGrupo
+		local zonaDestino = info.Zona
+		local nivel = info.Nivel
+		local ouro = info.Ouro
+		local rebirthReq = info.Rebirth
+		veio.Touched:Connect(function(outro)
 			local humanoide = outro.Parent and outro.Parent:FindFirstChildOfClass("Humanoid")
 			if not humanoide then
 				return
 			end
 			local j = Players:GetPlayerFromCharacter(humanoide.Parent)
 			local d = j and dadosJogador[j.UserId]
-			if not d or not j then
+			if not j or not d then
 				return
 			end
-			if os.clock() - (ultimoPortal[j.UserId] or 0) < 3 then
+			-- Já liberado: nada a fazer, a passagem é livre.
+			if portaisLiberados[j.UserId] and portaisLiberados[j.UserId][i] then
 				return
 			end
-			ultimoPortal[j.UserId] = os.clock()
-			local hrp = j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if not hrp then
-				return
-			end
-			local req = portal:GetAttribute("NivelRequerido") :: number?
-			local reqOuro = portal:GetAttribute("OuroRequerido") :: number?
-			local reqRebirth = portal:GetAttribute("RebirthRequerido") :: number?
 			local falta: string? = nil
-			if req and d.Nivel < req then
-				falta = "Nivel " .. req
-			elseif reqOuro and reqOuro > 0 and d.Ouro < reqOuro then
-				falta = reqOuro .. " ouro"
-			elseif reqRebirth and reqRebirth > 0 and d.Rebirths < reqRebirth then
-				falta = reqRebirth .. " rebirth"
+			if d.Nivel < nivel then
+				falta = "Nível " .. nivel
+			elseif ouro > 0 and d.Ouro < ouro then
+				falta = ouro .. " ouro"
+			elseif rebirthReq > 0 and d.Rebirths < rebirthReq then
+				falta = rebirthReq .. " rebirth"
 			end
 			if falta then
-				hrp.CFrame = CFrame.new(Config.Zonas[1].Centro + Vector3.new(0, 4, -28))
-				notificar(j, "Aviso", "Requer " .. falta .. "!")
-			else
-				local zi = portal:GetAttribute("Zona") :: number?
-				local z = zi and Config.Zonas[zi]
-				if z then
-					-- Chega ao lado da forja central, nunca em cima dela.
-					hrp.CFrame = CFrame.new(z.Centro + Vector3.new(16, 4, 0))
-					notificar(j, "Aviso", "Bem-vindo a " .. z.Nome .. "!")
-				end
+				notificar(j, "Aviso", "Portal bloqueado: requer " .. falta)
+				return
 			end
+			liberarPortal(j, i, zonaDestino)
 		end)
 	end
+end
+
+-- Reaplica o grupo e reativa portais já liberados em cada spawn.
+local function aposPersonagem(jogador: Player)
+	aplicarGrupo(jogador)
+	local grupos = portaisLiberados[jogador.UserId]
+	if grupos then
+		for indice, _ in pairs(grupos) do
+			garantirGrupo("BarreiraP" .. indice)
+			PhysicsService:CollisionGroupSetCollidable(grupoJogador(jogador.UserId), "BarreiraP" .. indice, false)
+		end
+	end
+	-- Reabre a sala VIP para quem já tem o passe.
+	if Monetization.possui(jogador, "ImperadorVIP") then
+		garantirGrupo("BarreiraVIPGrupo")
+		PhysicsService:CollisionGroupSetCollidable(grupoJogador(jogador.UserId), "BarreiraVIPGrupo", false)
+	end
+end
+
+-- Altura do chão sob uma posição: raycast curto para o pet não afundar nem voar.
+local function alturaDoChao(pos: Vector3, filtro: RaycastParams?): number
+	local params = filtro or RaycastParams.new()
+	local origem = pos + Vector3.new(0, 8, 0)
+	local resultado = workspace:Raycast(origem, Vector3.new(0, -24, 0), params)
+	if resultado then
+		return resultado.Position.Y
+	end
+	return pos.Y
 end
 
 -- Animação contínua: pets em arco, núcleo de fusão e meteoro girando.
 local anguloMundo = 0
 RunService.Heartbeat:Connect(function(dt)
 	anguloMundo += dt
-	local nucleo = estacoes:FindFirstChild("NucleoFusao")
-	if nucleo and nucleo:IsA("BasePart") then
-		nucleo.Rotation = Vector3.new(0, anguloMundo * 60, 0)
+	for _, nome in ipairs({ "NucleoFusao", "NucleoFusaoZ2", "NucleoFusaoZ3" }) do
+		local nucleo = estacoes:FindFirstChild(nome)
+		if nucleo and nucleo:IsA("BasePart") then
+			nucleo.Rotation = Vector3.new(0, anguloMundo * 60, 0)
+		end
 	end
 	if meteorAtual then
 		meteorAtual.Rotation = Vector3.new(anguloMundo * 20, anguloMundo * 35, 0)
@@ -1329,16 +1513,28 @@ RunService.Heartbeat:Connect(function(dt)
 		local j = Players:GetPlayerByUserId(userId)
 		local hrp = j and j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if hrp then
-			local total = 0
-			for _, _ in pairs(corpos) do
-				total += 1
+			local total = #corpos
+			-- Um filtro por jogador: o raycast ignora todos os pets e o próprio personagem.
+			local filtro = RaycastParams.new()
+			filtro.FilterType = Enum.RaycastFilterType.Exclude
+			local ignorar: { Instance } = { petsFolder }
+			local char = j.Character
+			if char then
+				table.insert(ignorar, char)
 			end
+			filtro.FilterDescendantsInstances = ignorar
 			local i = 0
-			for _, corpo in pairs(corpos) do
+			for _, corpo in ipairs(corpos) do
 				i += 1
 				local x = (i - 1) * 2.6 - (total - 1) * 1.3
-				corpo.CFrame =
-					corpo.CFrame:Lerp(hrp.CFrame * CFrame.new(x, 3 + math.sin(anguloMundo * 2 + i) * 0.4, -4), 0.12)
+				local alvo = hrp.CFrame * CFrame.new(x, 0, -4)
+				-- Base do pet no chão encontrado + 1,6 (raio do corpo) + flutuação curta.
+				local chao = alturaDoChao(alvo.Position, filtro)
+				local flutuacao = 1.6 + math.sin(anguloMundo * 2 + i) * 0.25
+				local destino = CFrame.new(Vector3.new(alvo.Position.X, chao + flutuacao, alvo.Position.Z))
+				-- Mantém a orientação do jogador, sem herdar o pitch do pulo.
+				destino = destino * CFrame.Angles(0, math.atan2(-hrp.CFrame.LookVector.X, -hrp.CFrame.LookVector.Z), 0)
+				corpo.CFrame = corpo.CFrame:Lerp(destino, 0.12)
 			end
 		end
 	end
@@ -1458,6 +1654,14 @@ Players.PlayerAdded:Connect(function(jogador)
 		end
 	end)
 
+	-- Colisão de portal: aplica grupo e reativa portais liberados em cada spawn.
+	jogador.CharacterAdded:Connect(function()
+		aposPersonagem(jogador)
+	end)
+	if jogador.Character then
+		aposPersonagem(jogador)
+	end
+
 	jogador.CharacterAdded:Connect(function(personagem)
 		local hrp = personagem:WaitForChild("HumanoidRootPart") :: BasePart
 		local bg = Instance.new("BillboardGui")
@@ -1496,13 +1700,12 @@ Players.PlayerRemoving:Connect(function(jogador)
 	if d then
 		DataManager.salvar(jogador.UserId, d)
 	end
-	for chave, _ in pairs(petCorpos[jogador.UserId] or {}) do
-		removerPetModelo(jogador, chave)
-	end
+	limparPets(jogador)
 	dadosJogador[jogador.UserId] = nil
 	petCorpos[jogador.UserId] = nil
 	combos[jogador.UserId] = nil
 	contribuidores[jogador.UserId] = nil
+	portaisLiberados[jogador.UserId] = nil
 end)
 
 task.spawn(function()
@@ -1615,6 +1818,44 @@ if RunService:IsStudio() then
 			danificarMeteoro(jogador, 1)
 			local m = meteorAtual
 			return if m then m:GetAttribute("HP") else nil
+		elseif acao == "pet" and type(carga) == "table" then
+			-- Espelho do comando do cliente: o QA valida a regra real, não uma cópia.
+			acaoPet(jogador, carga)
+			return #d.PetsEquipados
+		elseif acao == "irPara" and type(carga) == "table" then
+			local c = carga :: { X: number?, Y: number?, Z: number? }
+			local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not hrp or not c.X or not c.Z then
+				return false
+			end
+			hrp.CFrame = CFrame.new(c.X, c.Y or 5, c.Z)
+			return true
+		elseif acao == "extrair" then
+			-- Extrai o cristal mais próximo (respeita alcance, cooldown e zona).
+			local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not hrp then
+				return nil
+			end
+			local alvo: BasePart? = nil
+			local menor = 30
+			for _, c in ipairs(cristaisFolder:GetChildren()) do
+				local parte = parteDoCristal(c)
+				if parte then
+					local dist = (hrp.Position - parte.Position).Magnitude
+					if dist < menor then
+						alvo, menor = parte, dist
+					end
+				end
+			end
+			if not alvo then
+				return nil
+			end
+			extrair(jogador, alvo, false)
+			return {
+				Vida = alvo:GetAttribute("Vida"),
+				Nome = alvo.Name,
+				Zona = alvo:GetAttribute("Zona"),
+			}
 		elseif acao == "estado" then
 			local humanoide = jogador.Character and jogador.Character:FindFirstChildOfClass("Humanoid")
 			return {
@@ -1627,6 +1868,9 @@ if RunService:IsStudio() then
 				GearTier = d.GearTier,
 				Upgrades = d.Upgrades,
 				InventarioPets = d.InventarioPets,
+				PetsEquipados = d.PetsEquipados,
+				-- Cronômetro de sessão, mesma conta usada pela UI.
+				TempoSessao = os.time() - (sessaoInicio[jogador.UserId] or os.time()),
 				WalkSpeed = if humanoide then humanoide.WalkSpeed else 0,
 			}
 		end

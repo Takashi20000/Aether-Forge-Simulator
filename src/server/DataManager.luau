@@ -124,7 +124,8 @@ local function normalizar(raw: any): Dados
 		for _, nome in ipairs(raw.PetsEquipados) do
 			if type(nome) == "string" and #dados.PetsEquipados < Config.MAX_EQUIPPED_SLOTS_COM_PASS then
 				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
-				if not table.find(dados.PetsEquipados, chave) then
+				-- Cópias iguais são válidas: o limite é o total de slots equipados.
+				if #dados.PetsEquipados < Config.MAX_EQUIPPED_SLOTS_COM_PASS then
 					table.insert(dados.PetsEquipados, chave)
 				end
 			end

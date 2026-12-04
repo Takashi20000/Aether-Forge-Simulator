@@ -34,9 +34,9 @@ AetherNotify.OnClientEvent:Connect(function(acao, carga)
 	elseif acao == "AbrirBancada" then
 		Hud.alternar("Gear")
 	elseif acao == "AbrirFusao" then
-		Hud.alternar("Pets")
+		Hud.alternar("Fusao")
 	elseif acao == "AbrirRebirth" then
-		Hud.alternar("Loja")
+		Hud.alternar("Rebirth")
 	end
 end)
 

@@ -46,45 +46,49 @@ local Config = {
 			Centro = Vector3.new(0, 0, 0),
 			Cor = Color3.fromRGB(90, 180, 120),
 			Multiplicador = 1,
-			Cristais = 6,
+			Cristais = 12,
 		},
 		{
 			Nome = "Vale Esmeralda",
 			Nivel = 5,
 			Ouro = 2500,
 			Rebirth = 0,
-			Centro = Vector3.new(0, 0, 180),
+			Centro = Vector3.new(0, 0, 224),
 			Cor = Color3.fromRGB(60, 220, 160),
 			Multiplicador = 4,
-			Cristais = 8,
+			Cristais = 10,
 		},
 		{
 			Nome = "Nucleo Abissal",
 			Nivel = 15,
 			Ouro = 50000,
 			Rebirth = 1,
-			Centro = Vector3.new(0, 0, 360),
+			Centro = Vector3.new(0, 0, 448),
 			Cor = Color3.fromRGB(150, 70, 220),
 			Multiplicador = 15,
-			Cristais = 10,
+			Cristais = 12,
 		},
 	},
 
+	-- Lado da plataforma de cada ilha (190 studs = +60% de área sobre 150).
+	RaioIlha = 190,
+
 	Portais = {
-		{ Nome = "Portal do Vale", Nivel = 5, Ouro = 2500, Rebirth = 0, Posicao = Vector3.new(0, 7, 90), Zona = 2 },
-		{ Nome = "Portal Abissal", Nivel = 15, Ouro = 50000, Rebirth = 1, Posicao = Vector3.new(0, 7, 270), Zona = 3 },
+		{ Nome = "Portal do Vale", Nivel = 5, Ouro = 2500, Rebirth = 0, Posicao = Vector3.new(0, 7, 112), Zona = 2 },
+		{ Nome = "Portal Abissal", Nivel = 15, Ouro = 50000, Rebirth = 1, Posicao = Vector3.new(0, 7, 336), Zona = 3 },
 	},
 
+	-- Cooldowns caem suavemente por tier (0.50 -> 0.38).
 	Gear = {
-		{ Nome = "Extrator Enferrujado", Custo = 0, Poder = 1, Cooldown = 0.6, Cor = Color3.fromRGB(140, 120, 100) },
-		{ Nome = "Broca de Quartzo", Custo = 150, Poder = 3, Cooldown = 0.5, Cor = Color3.fromRGB(80, 230, 255) },
-		{ Nome = "Lanca de Plasma", Custo = 800, Poder = 8, Cooldown = 0.4, Cor = Color3.fromRGB(255, 130, 50) },
-		{ Nome = "Manopla Estelar", Custo = 3500, Poder = 20, Cooldown = 0.3, Cor = Color3.fromRGB(190, 90, 255) },
+		{ Nome = "Extrator Enferrujado", Custo = 0, Poder = 1, Cooldown = 0.50, Cor = Color3.fromRGB(140, 120, 100) },
+		{ Nome = "Broca de Quartzo", Custo = 150, Poder = 3, Cooldown = 0.47, Cor = Color3.fromRGB(80, 230, 255) },
+		{ Nome = "Lanca de Plasma", Custo = 800, Poder = 8, Cooldown = 0.44, Cor = Color3.fromRGB(255, 130, 50) },
+		{ Nome = "Manopla Estelar", Custo = 3500, Poder = 20, Cooldown = 0.41, Cor = Color3.fromRGB(190, 90, 255) },
 		{
 			Nome = "Nucleo Singularidade",
 			Custo = 15000,
 			Poder = 55,
-			Cooldown = 0.2,
+			Cooldown = 0.38,
 			Cor = Color3.fromRGB(255, 215, 80),
 		},
 	},
@@ -147,11 +151,11 @@ local Config = {
 
 	CristalVida = 10,
 	CristalRegen = 12,
-	AlcanceExtracao = 18,
+	AlcanceExtracao = 13,
 
 	-- Game feel: crítico, ponto fraco pulsante e combo.
 	Critico = { Chance = 0.2, Multiplicador = 3, PeriodoPontoFraco = 1.2, Tolerancia = 0.22 },
-	Combo = { Maximo = 10, Janela = 3, ReducaoPorCombo = 0.05 },
+	Combo = { Maximo = 10, Janela = 3, ReducaoPorCombo = 0.05, ReducaoMaxima = 0.15 },
 
 	-- Fusão de pets: três iguais viram um do estágio seguinte.
 	Fusao = {
@@ -192,14 +196,20 @@ local Config = {
 		BuffMultiplicador = 2,
 		BuffDuracao = 60,
 		ChancePet = 0.15,
+		-- Escala de recompensa do meteoro por zona (zona 1, 2, 3).
+		RaioZona = 55,
+		MultiplicadorZona = { 1, 1.5, 2 },
 	},
 
 	-- Ferramenta de extração (Extrator Etéreo).
 	Extrator = {
-		Raio = 24,
-		Cooldown = 0.6,
+		Raio = 13,
+		Cooldown = 0.50,
 		BonusFragmentos = 0.5,
 		BonusCritico = 0.15,
+		-- Bônus só vale nos cristais da Zona 2 (modo etéreo desbloqueado ao chegar lá).
+		ZonaBonus = 2,
+		PoderPorTier = 0.15,
 	},
 
 	-- Missões, presentes e códigos.
