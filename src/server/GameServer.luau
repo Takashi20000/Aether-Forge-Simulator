@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local PhysicsService = game:GetService("PhysicsService")
+local HttpService = game:GetService("HttpService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("GameConfig"))
@@ -12,6 +13,7 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local Builder = require(script.Parent.WorldBuilder)
 local DataManager = require(script.Parent.DataManager)
 local RebirthService = require(script.Parent.core.RebirthService)
+local BoostService = require(script.Parent.core.BoostService)
 local Monetization = require(script.Parent.MonetizationServer)
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
@@ -48,6 +50,8 @@ local buffMeteoro: { [number]: number } = {}
 -- Frenesi Etéreo: x2 por 15 s, recarga de 120 s por jogador.
 local FRENESI = { Duracao = 15, Multiplicador = 2, Cooldown = 120 }
 local frenesiAtivo: { [number]: number } = {}
+-- Cooldown de abertura de ovos (memoria de servidor; nao vai para o save).
+local ultimaAbertura: { [number]: number } = {}
 local frenesiCooldown: { [number]: number } = {}
 -- Extrator na mão: 15% mais rápido, além do +50% de rendimento.
 local VELOCIDADE_EXTRATOR = 0.15
@@ -71,6 +75,46 @@ end
 -- Slots equipados: mesma regra da config, sem duplicar numeros.
 local function slots(jogador: Player, d: DataManager.Dados): number
 	return Economy.SlotsEquipados(d, Monetization.slotsBonus(jogador))
+end
+
+local function chavesEquipadas(d: DataManager.Dados): { string }
+	local chaves: { string } = {}
+	for _, id in ipairs(d.PetsEquipados) do
+		local pet = d.Pets[id]
+		if pet then
+			table.insert(chaves, Economy.ChaveDePet(pet))
+		end
+	end
+	return chaves
+end
+
+local function contarInventario(d: DataManager.Dados): { [string]: number }
+	return Economy.ContarPorChave(d.Pets)
+end
+
+local function DarPet(d: DataManager.Dados, nome: string, estagio: string?): string
+	local id = HttpService:GenerateGUID(false)
+	d.Pets[id] = { Nome = nome, Estagio = estagio or "Normal" }
+	return id
+end
+
+local function idEquipado(d: DataManager.Dados, id: string): boolean
+	for _, atual in ipairs(d.PetsEquipados) do
+		if atual == id then
+			return true
+		end
+	end
+	return false
+end
+
+local function desequiparId(d: DataManager.Dados, id: string): boolean
+	for i, atual in ipairs(d.PetsEquipados) do
+		if atual == id then
+			table.remove(d.PetsEquipados, i)
+			return true
+		end
+	end
+	return false
 end
 
 -- Velocidade = perfil (PlayerStats) + bônus do passe PassoVeloz, presa ao teto.
@@ -231,7 +275,7 @@ local function sincronizar(jogador: Player)
 			gemas.Value = d.Gemas
 		end
 	end
-	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, d.PetsEquipados, d.Rebirths)
+	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, chavesEquipadas(d), d.Rebirths)
 	multOuro *= Monetization.multOuro(jogador)
 	multXp *= Monetization.multXP(jogador)
 	local combo = combos[jogador.UserId]
@@ -248,8 +292,9 @@ local function sincronizar(jogador: Player)
 		Rebirths = d.Rebirths,
 		Runas = d.Runas,
 		Upgrades = d.Upgrades,
-		InventarioPets = d.InventarioPets,
-		PetsEquipados = d.PetsEquipados,
+		InventarioPets = contarInventario(d),
+		PetsEquipados = chavesEquipadas(d),
+		Pets = d.Pets,
 		Missoes = d.Missoes,
 		GiftsColetados = d.GiftsColetados,
 		-- Cronômetro de sessão: a UI deriva quanto falta para cada presente.
@@ -263,6 +308,9 @@ local function sincronizar(jogador: Player)
 		MultXp = multXp,
 		Passes = {},
 		Combo = combo and combo[1] or 0,
+		-- Boosts: inventário de frascos e buffs ativos (a UI conta o tempo).
+		BoostInventory = d.BoostInventory,
+		ActiveBoosts = d.ActiveBoosts,
 		EmMemoria = DataManager.estaEmMemoria(),
 	})
 end
@@ -341,8 +389,15 @@ end
 
 local function reconstruirPets(jogador: Player)
 	limparPets(jogador)
-	for _, chave in ipairs(dadosJogador[jogador.UserId].PetsEquipados) do
-		criarPetModelo(jogador, chave)
+	local d = dadosJogador[jogador.UserId]
+	if not d then
+		return
+	end
+	for _, id in ipairs(d.PetsEquipados) do
+		local pet = d.Pets[id]
+		if pet then
+			criarPetModelo(jogador, Economy.ChaveDePet(pet))
+		end
 	end
 end
 
@@ -778,14 +833,22 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	end
 	-- Extrator na mão: alcance ampliado e bônus de rendimento/crítico.
 	local zonaCristal = parte:GetAttribute("Zona") :: number?
-	local segurandoExtrator = false
+	-- Trava estrita: sem o Extrator do tier correto na mao nao ha mineracao.
+	local ferramenta: Tool? = nil
 	if jogador.Character then
-		for _, item in ipairs(jogador.Character:GetChildren()) do
-			if ehFerramenta(item) then
-				segurandoExtrator = true
-				break
-			end
-		end
+		ferramenta = jogador.Character:FindFirstChildOfClass("Tool") :: Tool?
+	end
+	local tierNaMao = if ferramenta then ferramenta:GetAttribute("Tier") :: number? else nil
+	local segurandoExtrator = ferramenta ~= nil
+		and ferramenta:GetAttribute("AetherTool") == true
+		and tierNaMao == d.GearTier
+	if not segurandoExtrator then
+		notificar(jogador, "Aviso", "⛏️ Equipe o seu Extrator na mão para minerar cristais!")
+		AetherFx:FireClient(jogador, "Alerta", {
+			Texto = "⛏️ Equipe o seu Extrator na mão para minerar cristais!",
+			Motivo = "SemExtrator",
+		})
+		return
 	end
 	if segurandoExtrator then
 		alcance = math.max(alcance, Config.Extrator.Raio)
@@ -822,7 +885,8 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	if segurandoExtrator then
 		cooldown *= (1 - VELOCIDADE_EXTRATOR)
 	end
-	cooldown = math.max(0.55, cooldown)
+	-- Boost de Velocidade reduz o intervalo; piso de 0,55 s continua soberano.
+	cooldown = math.max(0.55, cooldown / (1 + BoostService.BonusVelocidade(d)))
 	if agoraCooldown(jogador, cooldown) then
 		return
 	end
@@ -856,11 +920,12 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 		buffMult *= FRENESI.Multiplicador
 	end
 
-	local dano = gear.Dano * Monetization.poderMult(jogador) * buffMult
+	local danoBase = gear.Dano * Monetization.poderMult(jogador) * buffMult
 	if critico then
-		dano *= Config.Critico.Multiplicador
+		danoBase *= Config.Critico.Multiplicador
 	end
-	dano = math.max(1, math.floor(dano))
+	-- Boost de Dano multiplica o golpe final; crítico e escala seguem intactos.
+	local dano = math.max(1, math.floor(danoBase * (1 + BoostService.BonusDano(d))))
 	local novoHP = math.max(0, vida - dano)
 
 	-- Nada de fragmentos por golpe: só dano, barra e encolhimento.
@@ -942,6 +1007,13 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 			modelo:SetAttribute("EscalaAtual", escala)
 			modelo:ScaleTo(escala)
 		end
+		-- Respawn em ponto novo da mesma zona; o Cristal Real fica no santuário VIP.
+		if string.sub(parte.Name, 1, 11) ~= "CristalReal" then
+			local novaPosicao = Builder.posicaoAleatoriaCristal(zona)
+			if novaPosicao and modelo then
+				ModelFactory.assentar(modelo, novaPosicao, math.rad(math.random() * 360))
+			end
+		end
 		for _, p in ipairs(partesDoCristal(parte)) do
 			local baseTr = p:GetAttribute("TransparenciaBase")
 			p.Transparency = if type(baseTr) == "number" then baseTr else p.Transparency
@@ -962,13 +1034,14 @@ local function vender(jogador: Player, forja: BasePart?)
 		notificar(jogador, "Aviso", "Mochila vazia!")
 		return
 	end
-	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, d.PetsEquipados, d.Rebirths)
+	local multOuro, multXp = Economy.Multiplicadores(d.Nivel, chavesEquipadas(d), d.Rebirths)
 	-- Bônus da forja da zona: Z2 +10%, Z3 +25%.
 	local multZona = 1
 	if forja then
 		multZona = (forja:GetAttribute("MultiplicadorVenda") :: number?) or 1
 	end
-	local ganho = math.floor(frag * multOuro * multZona)
+	-- Boost de Ouro só na venda: fragmentos e XP seguem a regra antiga.
+	local ganho = math.floor(frag * multOuro * multZona * (1 + BoostService.BonusOuro(d)))
 	d.Ouro += ganho
 	d.Fragmentos = 0
 	adicionarXP(jogador, math.floor(frag * multXp * Config.XpBonusForja))
@@ -1003,35 +1076,62 @@ local function evoluirGear(jogador: Player)
 	sincronizar(jogador)
 end
 
-local function comprarOvo(jogador: Player, chave: string)
+-- Abertura de ovo autoritativa: 1x normal, 3x so com o passe e 3 vagas.
+local function comprarOvo(jogador: Player, chave: string, count: number?)
+	local n = if count == 3 then 3 else 1
 	local d = dadosJogador[jogador.UserId]
 	local ovo = Config.Ovos[chave]
 	if not d or not ovo then
 		return
 	end
-	if d.Ouro < ovo.Preco then
-		notificar(jogador, "Aviso", "Faltam " .. (ovo.Preco - d.Ouro) .. " ouro")
+	-- Cooldown antes de cobrar: o cliente nao dita o ritmo.
+	local agora = os.clock()
+	local espera = if n == 3 then 3.0 else 2.4
+	local ultima = ultimaAbertura[jogador.UserId] or 0
+	if agora - ultima < espera then
+		notificar(jogador, "Aviso", "Aguarde a abertura terminar")
 		return
 	end
-	-- Blindagem: soma o inventario inteiro antes de cobrar qualquer coisa.
+	if n == 3 and not Monetization.possui(jogador, "TriploOvoAuto") then
+		notificar(jogador, "Aviso", "Requer Game Pass Ovo Triplo & Auto")
+		return
+	end
+	local custo = ovo.Preco * n
+	if d.Ouro < custo then
+		notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro")
+		return
+	end
+	-- Blindagem: conta as instancias e exige as vagas do lote inteiro.
 	local totalPets = 0
-	for _, qtd in pairs(d.InventarioPets) do
-		totalPets += qtd
+	for _ in pairs(d.Pets) do
+		totalPets += 1
 	end
-	if totalPets >= capacidadePets(jogador, d) then
-		notificar(jogador, "Aviso", "Inventario cheio - compre mais vagas")
+	if capacidadePets(jogador, d) - totalPets < n then
+		notificar(
+			jogador,
+			"Aviso",
+			if n == 3 then "Precisa de 3 vagas livres" else "Inventario cheio - compre mais vagas"
+		)
 		return
 	end
-	d.Ouro -= ovo.Preco
-	local pet = Economy.RolarPet(chave, d.Runas.Sorte == true or Monetization.sorteDivina(jogador))
-	if not pet then
-		return
+	-- Validacoes concluidas: so agora grava o cooldown e cobra.
+	ultimaAbertura[jogador.UserId] = agora
+	d.Ouro -= custo
+	local nomes: { string } = {}
+	for _ = 1, n do
+		local pet = Economy.RolarPet(chave, d.Runas.Sorte == true or Monetization.sorteDivina(jogador))
+		if pet then
+			DarPet(d, pet.Nome, "Normal")
+			atualizarMissoes(jogador, "Ovos", 1)
+			AetherFx:FireClient(jogador, "Eclosao", { Nome = pet.Nome, Raridade = pet.Raridade })
+			table.insert(nomes, pet.Nome .. " (" .. pet.Raridade .. ")")
+		end
 	end
-	local chavePet = Economy.ChavePet(pet.Nome)
-	d.InventarioPets[chavePet] = (d.InventarioPets[chavePet] or 0) + 1
-	atualizarMissoes(jogador, "Ovos", 1)
-	AetherFx:FireClient(jogador, "Eclosao", { Nome = pet.Nome, Raridade = pet.Raridade })
-	notificar(jogador, "Aviso", "Ganhou: " .. pet.Nome .. " (" .. pet.Raridade .. ")")
+	if n == 3 then
+		notificar(jogador, "Aviso", "3 pets: " .. table.concat(nomes, ", "))
+	else
+		notificar(jogador, "Aviso", "Ganhou: " .. (nomes[1] or "?"))
+	end
 	sincronizar(jogador)
 end
 
@@ -1040,23 +1140,15 @@ local function acaoPet(jogador: Player, carga: any)
 	if not d or type(carga) ~= "table" then
 		return
 	end
-	if carga.Acao == "Equipar" and type(carga.Nome) == "string" then
-		local chave = carga.Nome
-		local possui = d.InventarioPets[chave] or 0
-		if possui <= 0 then
+	if carga.Acao == "Equipar" and type(carga.Id) == "string" then
+		local id = carga.Id
+		local pet = d.Pets[id]
+		if not pet then
 			return
 		end
-		-- Cópias iguais são permitidas: só bloqueia quando todas já estão equipadas.
-		local equipadas = 0
-		local indice = nil
-		for i, atual in ipairs(d.PetsEquipados) do
-			if atual == chave then
-				equipadas += 1
-				indice = i
-			end
-		end
-		if equipadas >= possui and indice then
-			table.remove(d.PetsEquipados, indice)
+		-- Segundo clique no mesmo pet desequipa (comportamento clássico).
+		if idEquipado(d, id) then
+			desequiparId(d, id)
 			reconstruirPets(jogador)
 			notificar(jogador, "Aviso", "Pet desequipado")
 			sincronizar(jogador)
@@ -1066,45 +1158,71 @@ local function acaoPet(jogador: Player, carga: any)
 			notificar(jogador, "Aviso", "Slots cheios!")
 			return
 		end
-		table.insert(d.PetsEquipados, chave)
+		table.insert(d.PetsEquipados, id)
 		reconstruirPets(jogador)
-		notificar(jogador, "Aviso", chave .. " equipado (" .. (equipadas + 1) .. "/" .. possui .. ")")
+		notificar(jogador, "Aviso", pet.Nome .. " equipado")
+	elseif carga.Acao == "Equipar" and type(carga.Nome) == "string" then
+		-- Compatibilidade: chave antiga "Nome|Estagio" escolhe uma instância livre.
+		local alvo: string? = nil
+		for id, pet in pairs(d.Pets) do
+			if Economy.ChaveDePet(pet) == carga.Nome and not idEquipado(d, id) then
+				alvo = id
+				break
+			end
+		end
+		if not alvo then
+			-- Todas as cópias já equipadas: clique desequipa uma delas.
+			for id, pet in pairs(d.Pets) do
+				if Economy.ChaveDePet(pet) == carga.Nome and idEquipado(d, id) then
+					desequiparId(d, id)
+					reconstruirPets(jogador)
+					notificar(jogador, "Aviso", "Pet desequipado")
+					sincronizar(jogador)
+					return
+				end
+			end
+			return
+		end
+		if #d.PetsEquipados >= slots(jogador, d) then
+			notificar(jogador, "Aviso", "Slots cheios!")
+			return
+		end
+		table.insert(d.PetsEquipados, alvo)
+		reconstruirPets(jogador)
+		notificar(jogador, "Aviso", "Pet equipado")
 	elseif carga.Acao == "DesequiparTodos" then
 		-- Desequipa tudo de uma vez: um modelo por pet é reconstruído depois.
 		d.PetsEquipados = {}
 		limparPets(jogador)
 		notificar(jogador, "Aviso", "Todos os pets foram desequipados")
 	elseif carga.Acao == "ExcluirSelecionados" and type(carga.Nomes) == "table" then
+		-- Apaga só instâncias livres das chaves pedidas; equipadas ficam.
 		local removidos = 0
 		for _, chave in ipairs(carga.Nomes) do
-			if type(chave) == "string" and (d.InventarioPets[chave] or 0) > 0 then
-				d.InventarioPets[chave] = nil
-				removidos += 1
+			if type(chave) == "string" then
+				for id, pet in pairs(d.Pets) do
+					if Economy.ChaveDePet(pet) == chave and not idEquipado(d, id) then
+						d.Pets[id] = nil
+						removidos += 1
+					end
+				end
 			end
 		end
-		-- Pet equipado que foi excluído também sai dos slots.
-		local restantes = {}
-		for _, chave in ipairs(d.PetsEquipados) do
-			if (d.InventarioPets[chave] or 0) > 0 then
-				table.insert(restantes, chave)
-			end
-		end
-		d.PetsEquipados = restantes
+		d.PetsEquipados = Economy.IdsValidos(d.Pets, d.PetsEquipados)
 		reconstruirPets(jogador)
 		notificar(jogador, "Aviso", removidos .. " pet(s) excluído(s)")
 	elseif carga.Acao == "Melhores" then
-		local lista = {}
-		for chave, qtd in pairs(d.InventarioPets) do
-			if qtd > 0 then
-				local nome, estagio = Economy.SepararChave(chave)
-				local pet = Economy.Pet(nome)
-				table.insert(
-					lista,
-					{ Chave = chave, Forca = (pet and pet.Ouro or 1) * Economy.MultiplicadorEstagio(estagio) }
-				)
-			end
+		-- Ranking por força do pet; empate resolvido pelo id (determinístico).
+		local lista: { { Id: string, Forca: number } } = {}
+		for id, pet in pairs(d.Pets) do
+			local def = Economy.Pet(pet.Nome)
+			local forca = (def and def.Ouro or 1) * Economy.MultiplicadorEstagio(pet.Estagio)
+			table.insert(lista, { Id = id, Forca = forca })
 		end
 		table.sort(lista, function(a, b)
+			if a.Forca == b.Forca then
+				return a.Id < b.Id
+			end
 			return a.Forca > b.Forca
 		end)
 		d.PetsEquipados = {}
@@ -1112,24 +1230,42 @@ local function acaoPet(jogador: Player, carga: any)
 			if #d.PetsEquipados >= slots(jogador, d) then
 				break
 			end
-			table.insert(d.PetsEquipados, item.Chave)
+			table.insert(d.PetsEquipados, item.Id)
 		end
 		reconstruirPets(jogador)
 	elseif carga.Acao == "Limpar" or carga.Acao == "LimparComuns" then
-		local vistos: { [string]: boolean } = {}
-		for chave, qtd in pairs(d.InventarioPets) do
-			local nome = Economy.SepararChave(chave)
-			if carga.Acao == "LimparComuns" then
-				local pet = Economy.Pet(nome)
-				if pet and pet.Raridade == "Comum" and qtd > 1 then
-					d.InventarioPets[chave] = 1
-				end
-			elseif vistos[chave] then
-				d.InventarioPets[chave] = nil
+		-- Agrupa por chave e preserva um (o equipado, senão o primeiro).
+		local grupos: { [string]: { string } } = {}
+		for id, pet in pairs(d.Pets) do
+			local chave = Economy.ChaveDePet(pet)
+			local lista = grupos[chave]
+			if lista then
+				table.insert(lista, id)
 			else
-				vistos[chave] = true
+				grupos[chave] = { id }
 			end
 		end
+		for chave, ids in pairs(grupos) do
+			local def = Economy.Pet((Economy.SepararChave(chave)))
+			local limparGrupo = carga.Acao == "Limpar" or (def ~= nil and def.Raridade == "Comum")
+			if limparGrupo then
+				local manter: string? = nil
+				for _, id in ipairs(ids) do
+					if idEquipado(d, id) then
+						manter = id
+						break
+					end
+				end
+				manter = manter or ids[1]
+				for _, id in ipairs(ids) do
+					if id ~= manter then
+						d.Pets[id] = nil
+					end
+				end
+			end
+		end
+		d.PetsEquipados = Economy.IdsValidos(d.Pets, d.PetsEquipados)
+		reconstruirPets(jogador)
 		notificar(jogador, "Aviso", "Inventario limpo")
 	end
 	sincronizar(jogador)
@@ -1140,46 +1276,51 @@ local function fundirPet(jogador: Player, chave: string)
 	if not d then
 		return
 	end
-	-- Nunca aceita chave que o jogador não possui; conta exatamente o inventário.
-	local qtd = if type(chave) == "string" then d.InventarioPets[chave] or 0 else 0
-	if qtd < Config.Fusao.Necessario then
-		notificar(jogador, "Aviso", "Precisa de " .. Config.Fusao.Necessario .. " pets iguais")
+	if type(chave) ~= "string" then
 		return
 	end
 	local nome, estagio = Economy.SepararChave(chave)
 	local proximo = Economy.ProximoEstagio(estagio)
+	-- Separa as instâncias da chave em livres e equipadas.
+	local livres: { string } = {}
+	local equipados: { string } = {}
+	for id, pet in pairs(d.Pets) do
+		if Economy.ChaveDePet(pet) == chave then
+			if idEquipado(d, id) then
+				table.insert(equipados, id)
+			else
+				table.insert(livres, id)
+			end
+		end
+	end
+	if #livres + #equipados < Config.Fusao.Necessario then
+		notificar(jogador, "Aviso", "Precisa de " .. Config.Fusao.Necessario .. " pets iguais")
+		return
+	end
 	if not proximo then
 		notificar(jogador, "Aviso", "Pet ja e Etereo")
 		return
 	end
-	-- Consome exatamente 3 e adiciona 1 do estágio seguinte.
-	local restante = qtd - Config.Fusao.Necessario
-	if restante > 0 then
-		d.InventarioPets[chave] = restante
-	else
-		d.InventarioPets[chave] = nil
-	end
-	local novaChave = Economy.ChavePet(nome, proximo)
-	d.InventarioPets[novaChave] = (d.InventarioPets[novaChave] or 0) + 1
-	-- Reequilibra os equipados: sem cópias fantasma da chave consumida.
-	local equipadas = 0
-	for _, equipado in ipairs(d.PetsEquipados) do
-		if equipado == chave then
-			equipadas += 1
+	-- Ordem determinística antes de consumir.
+	table.sort(livres)
+	table.sort(equipados)
+	local consumir: { string } = {}
+	for _, id in ipairs(livres) do
+		if #consumir < Config.Fusao.Necessario then
+			table.insert(consumir, id)
 		end
 	end
-	local excesso = equipadas - restante
-	if excesso > 0 then
-		local manter: { string } = {}
-		for _, equipado in ipairs(d.PetsEquipados) do
-			if equipado == chave and excesso > 0 then
-				excesso -= 1
-			else
-				table.insert(manter, equipado)
-			end
-		end
-		d.PetsEquipados = manter
+	-- Faltando livres, consome equipados a partir do fim da lista.
+	local i = #equipados
+	while #consumir < Config.Fusao.Necessario and i >= 1 do
+		table.insert(consumir, equipados[i])
+		i -= 1
 	end
+	for _, id in ipairs(consumir) do
+		d.Pets[id] = nil
+		desequiparId(d, id)
+	end
+	DarPet(d, nome, proximo)
 	reconstruirPets(jogador)
 	AetherFx:FireClient(jogador, "Evolucao", nome .. " -> " .. proximo)
 	notificar(jogador, "Aviso", "Fusao concluida: " .. proximo)
@@ -1332,8 +1473,7 @@ local function danificarMeteoro(jogador: Player, dano: number)
 				dados.Gemas += math.floor(Config.Meteoro.Gemas * multZona)
 				buffMeteoro[userId] = os.clock() + Config.Meteoro.BuffDuracao
 				if math.random() < Config.Meteoro.ChancePet then
-					local chave = Economy.ChavePet(Config.PetExclusivo.Nome)
-					dados.InventarioPets[chave] = (dados.InventarioPets[chave] or 0) + 1
+					DarPet(dados, Config.PetExclusivo.Nome, "Normal")
 					notificar(alvo, "Aviso", "Pet exclusivo: Fragmento Estelar!")
 				end
 				notificar(
@@ -1558,8 +1698,13 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		vender(jogador)
 	elseif acao == "EvoluirGear" then
 		evoluirGear(jogador)
-	elseif acao == "ComprarOvo" and type(carga) == "string" then
-		comprarOvo(jogador, carga)
+	elseif acao == "ComprarOvo" then
+		-- Aceita a chave antiga (1x) e a tabela nova com Count opcional.
+		if type(carga) == "string" then
+			comprarOvo(jogador, carga)
+		elseif type(carga) == "table" and type(carga.Ovo) == "string" then
+			comprarOvo(jogador, carga.Ovo, carga.Count)
+		end
 	elseif acao == "Pet" then
 		acaoPet(jogador, carga)
 	elseif acao == "Fusao" and type(carga) == "string" then
@@ -1580,6 +1725,19 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		spawnMeteor()
 	elseif acao == "Frenesi" then
 		ativarFrenesi(jogador)
+	elseif acao == "BuyBoostPotion" and type(carga) == "string" then
+		local ok, msg = BoostService.Comprar(dadosJogador[jogador.UserId], carga)
+		notificar(jogador, "Aviso", msg)
+		if ok then
+			sincronizar(jogador)
+		end
+	elseif acao == "ActivateBoostPotion" and type(carga) == "string" then
+		local ok, msg = BoostService.Ativar(dadosJogador[jogador.UserId], carga)
+		notificar(jogador, "Aviso", msg)
+		if ok then
+			DataManager.AplicarStats(jogador)
+			sincronizar(jogador)
+		end
 	end
 end)
 
@@ -1755,7 +1913,7 @@ for _, chave in ipairs({ "Pedra", "Cristalino", "Cosmico" }) do
 	local pp = alvo and alvo:FindFirstChildOfClass("ProximityPrompt")
 	if pp then
 		pp.Triggered:Connect(function(j)
-			comprarOvo(j, chave)
+			notificar(j, "AbrirOvo", chave)
 		end)
 	end
 end
@@ -1950,30 +2108,11 @@ Monetization.registrar("VenderAgora", function(jogador)
 end)
 
 Monetization.registrar("Abrir3x", function(jogador, carga)
-	if not Monetization.possui(jogador, "TriploOvoAuto") or type(carga) ~= "string" then
+	if type(carga) ~= "string" then
 		return
 	end
-	local ovo = Config.Ovos[carga]
-	local d = dadosJogador[jogador.UserId]
-	if not ovo or not d then
-		return
-	end
-	local custo = ovo.Preco * 3
-	if d.Ouro < custo then
-		notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro")
-		return
-	end
-	d.Ouro -= custo
-	for _ = 1, 3 do
-		local pet = Economy.RolarPet(carga, d.Runas.Sorte == true or Monetization.sorteDivina(jogador))
-		if pet then
-			local chave = Economy.ChavePet(pet.Nome)
-			d.InventarioPets[chave] = (d.InventarioPets[chave] or 0) + 1
-			atualizarMissoes(jogador, "Ovos", 1)
-		end
-	end
-	AetherFx:FireClient(jogador, "Eclosao", { Nome = "3 pets!", Raridade = "Triplo" })
-	sincronizar(jogador)
+	-- Sem logica duplicada: o passe e as vagas sao checados dentro de comprarOvo.
+	comprarOvo(jogador, carga, 3)
 end)
 
 Monetization.registrar("BauVIP", function(jogador)
@@ -2139,18 +2278,35 @@ if RunService:IsStudio() then
 			d.Upgrades.SlotPet = limitar("SlotPet", d.Upgrades.SlotPet)
 		end,
 		InventarioPets = function(d, v)
+			-- Formato legado {["Nome|Estagio"]=qtd}: expande cada unidade.
 			if type(v) ~= "table" then
 				return
 			end
-			-- Reconstrói o inventário validando chave e quantidade.
 			local t = v :: { [any]: any }
-			local novo: { [string]: number } = {}
 			for chave, valor in pairs(t) do
 				if type(chave) == "string" and type(valor) == "number" then
-					novo[chave] = valor
+					local nome, estagio = Economy.SepararChave(chave)
+					for _ = 1, math.max(0, math.floor(valor)) do
+						DarPet(d, nome, estagio)
+					end
 				end
 			end
-			d.InventarioPets = novo
+		end,
+		Pets = function(d, v)
+			-- Formato novo {[id]={Nome,Estagio}}: normaliza ids e estágios.
+			if type(v) ~= "table" then
+				return
+			end
+			local t = v :: { [any]: any }
+			for id, pet in pairs(t) do
+				if type(id) == "string" and type(pet) == "table" then
+					local info = pet :: { [any]: any }
+					if type(info.Nome) == "string" then
+						local estagio = if type(info.Estagio) == "string" then info.Estagio else "Normal"
+						d.Pets[id] = { Nome = info.Nome, Estagio = estagio }
+					end
+				end
+			end
 		end,
 	}
 
@@ -2163,12 +2319,31 @@ if RunService:IsStudio() then
 			return nil
 		end
 		if acao == "seed" and type(carga) == "table" then
+			-- Limpeza opcional de pets e boosts antes do seed.
+			if carga.LimparPets == true then
+				d.Pets = {}
+				d.PetsEquipados = {}
+			end
+			if carga.LimparBoosts == true then
+				d.BoostInventory = {}
+				d.ActiveBoosts = {}
+			end
+			-- Seed de Game Passes usa a mesma regra do servidor de monetização.
+			if type(carga.Passes) == "table" then
+				for chave, ligado in pairs(carga.Passes) do
+					if type(chave) == "string" and type(ligado) == "boolean" then
+						Monetization.ativar(jogador, chave, ligado)
+					end
+				end
+			end
 			for chave, valor in pairs(carga) do
 				local setor = Setores[chave]
 				if setor then
 					setor(d, valor)
 				end
 			end
+			-- Ids órfãos nunca sobrevivem ao seed.
+			d.PetsEquipados = Economy.IdsValidos(d.Pets, d.PetsEquipados)
 			-- Seed de tier exige reconstruir a Tool; adia até o Backpack existir.
 			if type(carga.GearTier) == "number" then
 				task.defer(function()
@@ -2190,7 +2365,8 @@ if RunService:IsStudio() then
 		elseif acao == "pet" and type(carga) == "table" then
 			-- Espelho do comando do cliente: o QA valida a regra real, não uma cópia.
 			acaoPet(jogador, carga)
-			return #d.PetsEquipados
+			-- Devolve contagem e ids para provar que são slots distintos.
+			return { Equipados = #d.PetsEquipados, Ids = d.PetsEquipados }
 		elseif acao == "irPara" and type(carga) == "table" then
 			local c = carga :: { X: number?, Y: number?, Z: number? }
 			local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -2230,6 +2406,14 @@ if RunService:IsStudio() then
 				HP = alvo:GetAttribute("Vida"),
 				RequiredTier = alvo:GetAttribute("RequiredTier"),
 			}
+		elseif acao == "ovo" and type(carga) == "table" then
+			-- Gancho de QA: mesma funcao do cliente, sem copia de regra.
+			local c = carga :: { Ovo: string?, Count: number? }
+			if type(c.Ovo) ~= "string" then
+				return nil
+			end
+			comprarOvo(jogador, c.Ovo, c.Count)
+			return { Pets = contarInventario(d), Ouro = d.Ouro }
 		elseif acao == "cristais" then
 			-- Amostra de 5 cristais por zona para o QA conferir atributos.
 			local lista: { { [string]: any } } = {}
@@ -2275,9 +2459,48 @@ if RunService:IsStudio() then
 			return { Gemas = d.Gemas, LastVipChestClaim = d.LastVipChestClaim }
 		elseif acao == "fundir" and type(carga) == "string" then
 			fundirPet(jogador, carga)
-			return d.InventarioPets[carga] or 0
+			return contarInventario(d)[carga] or 0
+		elseif acao == "comprarBoost" and type(carga) == "string" then
+			-- Compra real de poção: QA confere gemas e inventário.
+			local ok, msg = BoostService.Comprar(d, carga)
+			return { Ok = ok, Msg = msg, Gemas = d.Gemas }
+		elseif acao == "ativarBoost" and type(carga) == "string" then
+			-- Ativação real: mesmas regras do RemoteEvent, sem cópia de lógica.
+			local ok, msg = BoostService.Ativar(d, carga)
+			if ok then
+				DataManager.AplicarStats(jogador)
+				sincronizar(jogador)
+			end
+			return { Ok = ok, Msg = msg, ActiveBoosts = d.ActiveBoosts }
+		elseif acao == "boosts" then
+			-- Limpa expirados antes de fotografar inventário e bônus.
+			BoostService.Normalizar(d)
+			return {
+				Inventario = d.BoostInventory,
+				Ativos = d.ActiveBoosts,
+				Bonus = {
+					Dano = BoostService.BonusDano(d),
+					Ouro = BoostService.BonusOuro(d),
+					Velocidade = BoostService.BonusVelocidade(d),
+				},
+			}
+		elseif acao == "passe" and type(carga) == "table" then
+			-- Liga/desliga um Game Pass simulado (só funciona no Studio).
+			local c = carga :: { Chave: string?, Ligado: boolean? }
+			if type(c.Chave) ~= "string" then
+				return false
+			end
+			Monetization.ativar(jogador, c.Chave, c.Ligado == true)
+			return Monetization.possui(jogador, c.Chave)
 		elseif acao == "estado" then
 			local humanoide = jogador.Character and jogador.Character:FindFirstChildOfClass("Humanoid")
+			-- Multiplicadores e contagem de pets medidos na hora.
+			local equipadas = chavesEquipadas(d)
+			local multOuro, multXp = Economy.Multiplicadores(d.Nivel, equipadas, d.Rebirths)
+			local totalPets = 0
+			for _ in pairs(d.Pets) do
+				totalPets += 1
+			end
 			return {
 				Ouro = d.Ouro,
 				Nivel = d.Nivel,
@@ -2287,8 +2510,22 @@ if RunService:IsStudio() then
 				Rebirths = d.Rebirths,
 				GearTier = d.GearTier,
 				Upgrades = d.Upgrades,
-				InventarioPets = d.InventarioPets,
-				PetsEquipados = d.PetsEquipados,
+				InventarioPets = contarInventario(d),
+				PetsEquipados = equipadas,
+				Pets = d.Pets,
+				-- Dados extras para auditoria do QA.
+				Schema = d.Schema,
+				PetsTotal = totalPets,
+				PetsEquipadosIds = d.PetsEquipados,
+				BoostInventory = d.BoostInventory,
+				ActiveBoosts = d.ActiveBoosts,
+				MultOuro = multOuro,
+				MultXp = multXp,
+				Bonus = {
+					Dano = BoostService.BonusDano(d),
+					Ouro = BoostService.BonusOuro(d),
+					Velocidade = BoostService.BonusVelocidade(d),
+				},
 				-- Cronômetro de sessão, mesma conta usada pela UI.
 				TempoSessao = os.time() - (sessaoInicio[jogador.UserId] or os.time()),
 				-- Timestamp do próximo baú VIP e runas para o QA medir.

@@ -43,6 +43,7 @@ public class AetherFullScreen {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint flags);
     // Foco real: SetForegroundWindow sozinho é ignorado quando o processo está em background.
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -160,6 +161,13 @@ if (-not $proc) { Write-Output "ERRO: RobloxStudioBeta nao encontrado"; exit 1 }
 $janela = Get-MaiorJanelaStudio -PidAlvo ([uint32]$proc.Id)
 if ($janela -eq [IntPtr]::Zero) { $janela = $proc.MainWindowHandle }
 if ($janela -eq [IntPtr]::Zero) { Write-Output "ERRO: janela do Studio nao localizada"; exit 1 }
+
+# Minimizada: GetWindowRect devolve a faixa de ~160x28 do título. Restaura
+# antes de medir; sem isso a captura grava só os botões da janela.
+if ([AetherFullScreen]::IsIconic($janela)) {
+    [AetherFullScreen]::ShowWindow($janela, 9) | Out-Null  # SW_RESTORE
+    Start-Sleep -Milliseconds 700
+}
 
 $estavaMaximizada = [AetherFullScreen]::IsZoomed($janela)
 $rectOriginal = New-Object AetherFullScreen+RECT

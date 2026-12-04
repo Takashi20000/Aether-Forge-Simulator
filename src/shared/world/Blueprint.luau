@@ -1,5 +1,5 @@
 --!strict
--- Blueprint V2: fonte unica de verdade do layout do Aether Forge.
+-- Blueprint V3: fonte unica de verdade do layout do Aether Forge.
 -- Tres ilhas com silhuetas distintas (circular, hexagonal e octogonal).
 -- Anexo VIP octogonal ao sul da Z1, ligado por um colo de 12 studs.
 -- Escala metrica: 1 stud ~ 0,28 m; todas as distancias abaixo estao em studs.
@@ -11,6 +11,8 @@ export type Ponto = {
 	X: number,
 	Z: number,
 	Rot: number?,
+	-- Raio do disco ocupado no chao (jazidas). Ausente = ponto sem area.
+	Raio: number?,
 }
 
 export type Ilha = {
@@ -39,21 +41,26 @@ export type Limite = { X: number, Z: number, Largura: number, Profundidade: numb
 
 -- Distancia minima entre estacoes da mesma zona (regra dura da V2).
 local DistanciaMinima = 28
--- Demais pares: cristal x estacao, casa x estacao, jazida x cristal etc.
+-- Demais pares: casa x estacao, jazida x estacao, ponte x casa etc.
 local DistanciaOutros = 18
 -- Margem anti-arredondamento de cos/sin (17,9999 nao pode falhar 18).
 local MARGEM = 1e-3
 
-local RaioIlha = 95
-local RaioEstacao = 66
-local RaioCristal = 34
-local RaioJazida = 54
+-- Raio da ilha: 95 * 1,4 = 133 (mesmo fator das casas/meteoros/satelites).
+local RaioIlha = 133
+-- Estacoes: 66 * 1,4 = 92, mantendo o arco civico original.
+local RaioEstacao = 92
+-- Jazidas: cinturao unico a 55 do centro de cada ilha.
+local RaioJazida = 55
+-- Disco de cada jazida: os cristais nascem dentro deste raio (Fase 3B).
+local JazidaRaio = 20
 local PonteLargura = 14
 local PonteComprimento = 34
 -- Cabeceiras reais das pontes: Z fixo, vao central com |X| <= 10.
-local PontesZ = { 112, 336 }
+-- Vaos de 34 entre 133..167 (Z1/Z2) e 433..467 (Z2/Z3).
+local PontesZ = { 150, 450 }
 
--- Muralha um pouco fora do piso (95): encosta na borda sem comer o caminhavel.
+-- Muralha um pouco fora do piso (133): encosta na borda sem comer o caminhavel.
 local Borda = RaioIlha + 4
 local PassoBarreira = 10
 local EspessuraBarreira = 2.5
@@ -61,11 +68,11 @@ local EspessuraBarreira = 2.5
 -- Centros das zonas: espelham GameConfig.Zonas, sem require (modulo folha).
 local CentroZona: { [number]: Vector3 } = {
 	[1] = Vector3.new(0, 0, 0),
-	[2] = Vector3.new(0, 0, 224),
-	[3] = Vector3.new(0, 0, 448),
+	[2] = Vector3.new(0, 0, 300),
+	[3] = Vector3.new(0, 0, 600),
 }
 
--- Silhuetas: raio 95 em todas; o numero de lados muda a leitura de longe.
+-- Silhuetas: raio 133 em todas; o numero de lados muda a leitura de longe.
 local Ilhas: { [number]: Ilha } = {
 	[1] = {
 		Nome = "Clareira Inicial",
@@ -77,38 +84,38 @@ local Ilhas: { [number]: Ilha } = {
 	},
 	[2] = {
 		Nome = "Vale Esmeralda",
-		Centro = { X = 0, Z = 224 },
+		Centro = { X = 0, Z = 300 },
 		Forma = "hexagonal",
 		Raio = RaioIlha,
 		Lados = 6,
-		-- Vertice no norte e no sul: as duas pontes nascem exatamente no raio 95.
+		-- Vertice no norte e no sul: as duas pontes nascem exatamente no raio 133.
 		AnguloInicial = 90,
 	},
 	[3] = {
 		Nome = "Nucleo Abissal",
-		Centro = { X = 0, Z = 448 },
+		Centro = { X = 0, Z = 600 },
 		Forma = "octogonal",
 		Raio = RaioIlha,
 		Lados = 8,
-		-- Vertices nos eixos: a boca sul (ponte 2) tambem cai no raio 95.
+		-- Vertices nos eixos: a boca sul (ponte 2) tambem cai no raio 133.
 		AnguloInicial = 0,
 	},
 }
 
--- Anexo VIP: octogono proprio, fora do raio 95 da Z1, ligado por um colo.
--- O centro ficou em Z = -124 (o -112 encostava dentro da ilha).
+-- Anexo VIP: octogono proprio, fora do raio 133 da Z1, ligado por um colo.
+-- Centro em Z = -162: borda norte -136, 3 studs fora da borda sul da Z1 (-133).
 local AnexoVIP: AnexoVip = {
 	Nome = "SalaVIP",
-	Centro = { X = 0, Z = -124 },
+	Centro = { X = 0, Z = -162 },
 	Forma = "octogonal",
 	Raio = 26,
 	Lados = 8,
 	-- Faces norte/sul planas: o colo encaixa numa aresta, nao num bico.
 	AnguloInicial = 22.5,
-	Colo = { Largura = 12, Comprimento = 24, Centro = { X = 0, Z = -97.5 } },
+	Colo = { Largura = 12, Comprimento = 24, Centro = { X = 0, Z = -134.5 } },
 }
 
--- Arco civico por zona: 5 estacoes em raio 66, viradas para a praca.
+-- Arco civico por zona: 5 estacoes em raio 92, viradas para a praca.
 local ArcCivico: { [number]: ArcoCivico } = {
 	[1] = { Raio = RaioEstacao, AnguloInicial = 160, AnguloFinal = 300 },
 	[2] = { Raio = RaioEstacao, AnguloInicial = 130, AnguloFinal = 270 },
@@ -166,80 +173,76 @@ for zona = 1, 3 do
 end
 
 -- VIP no centro do anexo, de frente para a ilha (norte).
-table.insert(Pontos, { Nome = "SalaVIP", Tipo = "vip", X = 0, Z = -124, Rot = 180 })
+table.insert(Pontos, { Nome = "SalaVIP", Tipo = "vip", X = 0, Z = -162, Rot = 180 })
 
--- Casas recuadas: todas dentro do raio 95 (conferencia no fim do arquivo).
-table.insert(Pontos, { Nome = "Casa1", Tipo = "casa", X = -62, Z = -58, Rot = 30 })
-table.insert(Pontos, { Nome = "Casa2", Tipo = "casa", X = 64, Z = -60, Rot = -30 })
-table.insert(Pontos, { Nome = "Casa3", Tipo = "casa", X = -66, Z = 58, Rot = -120 })
-table.insert(Pontos, { Nome = "Casa4", Tipo = "casa", X = -70, Z = 268, Rot = 60 })
-table.insert(Pontos, { Nome = "Casa5", Tipo = "casa", X = 72, Z = 268, Rot = -60 })
-table.insert(Pontos, { Nome = "Casa6", Tipo = "casa", X = -72, Z = 500, Rot = 120 })
-table.insert(Pontos, { Nome = "Casa7", Tipo = "casa", X = 70, Z = 498, Rot = -120 })
+-- Casas: coordenadas originais * 1,4 e raio final <= 133 (conferencia no rodape).
+table.insert(Pontos, { Nome = "Casa1", Tipo = "casa", X = -86.8, Z = -81.2, Rot = 30 })
+table.insert(Pontos, { Nome = "Casa2", Tipo = "casa", X = 89.6, Z = -84, Rot = -30 })
+table.insert(Pontos, { Nome = "Casa3", Tipo = "casa", X = -92.4, Z = 81.2, Rot = -120 })
+table.insert(Pontos, { Nome = "Casa4", Tipo = "casa", X = -98, Z = 375.2, Rot = 60 })
+table.insert(Pontos, { Nome = "Casa5", Tipo = "casa", X = 100.8, Z = 375.2, Rot = -60 })
+-- Casa6/7: o * 1,4 puro dava 142/138 (fora de 133); recuadas para ~126/123.
+table.insert(Pontos, { Nome = "Casa6", Tipo = "casa", X = -100.8, Z = 676, Rot = 120 })
+table.insert(Pontos, { Nome = "Casa7", Tipo = "casa", X = 98, Z = 674, Rot = -120 })
 
--- Jazidas: cinturao 48..56, uma por zona, no vao angular do anel de cristais.
-local JazidasAngulo: { [number]: number } = { [1] = 20, [2] = 20, [3] = 330 }
+-- Jazidas: 3 discos de raio 20 por ilha, no cinturao 55.
+-- Angulos escolhidos nos vaos do arco civico (>= 17,5 graus de qualquer estacao).
+local JazidasAngulo: { [number]: { number } } = {
+	[1] = { 177.5, 247.5, 317.5 },
+	[2] = { 147.5, 217.5, 287.5 },
+	[3] = { 60, 145, 310 },
+}
 for zona = 1, 3 do
 	local centro = CentroZona[zona]
-	local x, z = polar(centro.X, centro.Z, RaioJazida, JazidasAngulo[zona])
-	table.insert(Pontos, { Nome = "JazidaZ" .. zona, Tipo = "jazida", X = x, Z = z, Rot = JazidasAngulo[zona] })
+	for i, angulo in ipairs(JazidasAngulo[zona]) do
+		local x, z = polar(centro.X, centro.Z, RaioJazida, angulo)
+		table.insert(Pontos, {
+			Nome = "JazidaZ" .. zona .. "_" .. i,
+			Tipo = "jazida",
+			X = x,
+			Z = z,
+			Rot = angulo,
+			Raio = JazidaRaio,
+		})
+	end
 end
 
--- Pontes: vao de 14 x 34 entre as ilhas, Z fixo 112 e 336.
+-- Pontes: vao de 14 x 34 entre as ilhas, Z fixo 150 e 450.
 for i, z in ipairs(PontesZ) do
 	table.insert(Pontos, { Nome = "Ponte" .. i, Tipo = "ponte", X = 0, Z = z })
 end
 
--- Anel de cristais: angulos fixos + raio unico, nunca aleatorio.
-local function anel(prefixo: string, centroZ: number, angulos: { number }, raio: number): { Ponto }
-	local pontos: { Ponto } = {}
-	for i, angulo in ipairs(angulos) do
-		local x, z = polar(0, centroZ, raio, angulo)
-		table.insert(pontos, {
-			Nome = prefixo .. "_" .. i,
-			Tipo = "cristal",
-			X = x,
-			Z = z,
-			Rot = (i * 37) % 360,
-		})
-	end
-	return pontos
-end
-
--- Z1 e Z3 repelem os 12 cristais a cada 30 graus; Z2 gira 15 graus.
-local cristaisZ1 = anel("Cristal_Z1", 0, { 15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345 }, RaioCristal)
-local cristaisZ2 = anel("Cristal_Z2", 224, { 0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330 }, RaioCristal)
-local cristaisZ3 = anel("Cristal_Z3", 448, { 15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345 }, RaioCristal)
-for _, lista in ipairs({ cristaisZ1, cristaisZ2, cristaisZ3 }) do
-	for _, ponto in ipairs(lista) do
-		table.insert(Pontos, ponto)
-	end
-end
-
--- Obeliscos Z3: 4 diagonais recuadas (22,5 graus) no raio 78.
+-- Obeliscos Z3: 4 diagonais recuadas (22,5 graus) no raio 109,2 (78 * 1,4).
 for i, angulo in ipairs({ 22.5, 112.5, 202.5, 292.5 }) do
-	local x, z = polar(0, 448, 78, angulo)
+	local x, z = polar(0, 600, 109.2, angulo)
 	table.insert(Pontos, { Nome = "ObeliscoZ3_" .. i, Tipo = "obelisco", X = x, Z = z, Rot = angulo })
 end
 
--- Meteoros: 3 discos de risco, um por zona, longe de estacao/jazida/cristal.
+-- Meteoros: 3 discos de risco, um por zona, longe de estacao/jazida.
 -- Nao viram Ponto: o builder desenha a marca no chao a partir daqui.
 local Meteoros: { Meteoro } = {
-	{ X = 70, Z = 0, Raio = 20 },
-	{ X = 70, Z = 224, Raio = 20 },
-	{ X = 66, Z = 432, Raio = 20 },
+	{ X = 98, Z = 0, Raio = 20 },
+	{ X = 98, Z = 313.6, Raio = 20 },
+	{ X = 92.4, Z = 604.8, Raio = 20 },
 }
 
--- Ilhas satelites decorativas: fora de 113 de toda ilha/anexo, sem sobrepor.
+-- Ilhas satelites decorativas: fora de 151 de toda ilha/anexo, sem sobrepor.
 local Satelites: { Satelite } = {
-	{ X = -220, Z = 112, Raio = 22, Altura = 60 },
-	{ X = 220, Z = 112, Raio = 24, Altura = 72 },
-	{ X = -240, Z = 336, Raio = 20, Altura = 48 },
-	{ X = 240, Z = 336, Raio = 26, Altura = 84 },
-	{ X = -200, Z = -60, Raio = 18, Altura = 54 },
-	{ X = 200, Z = -60, Raio = 28, Altura = 66 },
-	{ X = 0, Z = 612, Raio = 24, Altura = 90 },
-	{ X = -260, Z = 560, Raio = 22, Altura = 42 },
+	{ X = -308, Z = 156.8, Raio = 22, Altura = 60 },
+	{ X = 308, Z = 156.8, Raio = 24, Altura = 72 },
+	{ X = -336, Z = 470.4, Raio = 20, Altura = 48 },
+	{ X = 336, Z = 470.4, Raio = 26, Altura = 84 },
+	{ X = -280, Z = -84, Raio = 18, Altura = 54 },
+	{ X = 280, Z = -84, Raio = 28, Altura = 66 },
+	{ X = 0, Z = 856.8, Raio = 24, Altura = 90 },
+	{ X = -364, Z = 784, Raio = 22, Altura = 42 },
+}
+
+-- Portais de zona (GameConfig.Portais): moram no meio das pontes 150 e 450.
+-- Nao entram em Pontos (o builder os cria pelo Config); servem de keep-out.
+local Portais: { { X: number, Z: number } } = {
+	{ X = 0, Z = 150 },
+	{ X = 0, Z = 450 },
 }
 
 -- ===== Barreiras anti-void =====
@@ -292,9 +295,9 @@ local function ignorarCabeceira(centroZ: number): (number, number) -> boolean
 		local sul = math.abs(mz - (centroZ - Borda)) < 6
 		if centroZ == 0 then
 			return norte
-		elseif centroZ == 224 then
+		elseif centroZ == 300 then
 			return norte or sul
-		elseif centroZ == 448 then
+		elseif centroZ == 600 then
 			return sul
 		end
 		return false
@@ -400,6 +403,11 @@ local function ehEstacao(p: Ponto): boolean
 	return TIPOS_ESTACAO[p.Tipo] == true
 end
 
+-- Disco ocupado no chao: so a jazida declara raio hoje.
+local function raioDe(p: Ponto): number
+	return p.Raio or 0
+end
+
 -- Pares isentos: cristal x cristal e cristal x obelisco dividem o mesmo anel.
 local function parIgnorado(a: Ponto, b: Ponto): boolean
 	if a.Tipo == "cristal" and b.Tipo == "cristal" then
@@ -414,6 +422,21 @@ local function parIgnorado(a: Ponto, b: Ponto): boolean
 	return false
 end
 
+-- Distancia minima entre dois centros, ja descontando os discos das jazidas.
+-- Jazida x jazida: 40 (20 + 20). Jazida x resto: 18 + 20 = 38.
+local function minimoEntre(a: Ponto, b: Ponto): number
+	if a.Tipo == "jazida" and b.Tipo == "jazida" then
+		return 2 * JazidaRaio
+	end
+	if a.Tipo == "jazida" or b.Tipo == "jazida" then
+		return DistanciaOutros + JazidaRaio
+	end
+	if ehEstacao(a) and ehEstacao(b) then
+		return DistanciaMinima
+	end
+	return DistanciaOutros
+end
+
 -- Lista legivel de tudo que viola a planta: par, meteoro, satelite, cabeca.
 local function Conflitos(): { string }
 	local conflitos: { string } = {}
@@ -424,7 +447,7 @@ local function Conflitos(): { string }
 			local b = Pontos[j]
 			if not parIgnorado(a, b) then
 				local d = distancia(a, b)
-				local minimo = if ehEstacao(a) and ehEstacao(b) then DistanciaMinima else DistanciaOutros
+				local minimo = minimoEntre(a, b)
 				if d < minimo - MARGEM then
 					table.insert(conflitos, string.format("%s x %s: d=%.2f < %d", a.Nome, b.Nome, d, minimo))
 				end
@@ -436,7 +459,7 @@ local function Conflitos(): { string }
 		for _, p in ipairs(Pontos) do
 			local dx = p.X - meteoro.X
 			local dz = p.Z - meteoro.Z
-			if math.sqrt(dx * dx + dz * dz) < meteoro.Raio - MARGEM then
+			if math.sqrt(dx * dx + dz * dz) - raioDe(p) < meteoro.Raio - MARGEM then
 				table.insert(conflitos, string.format("Meteoro%d contem %s", i, p.Nome))
 			end
 		end
@@ -475,14 +498,27 @@ local function Conflitos(): { string }
 		end
 	end
 
+	-- Jazidas: cinturao 55, disco de 20 inteiramente dentro da ilha.
 	for _, p in ipairs(Pontos) do
 		if p.Tipo == "jazida" then
 			local centro = CentroZona[ZonaDe(p)]
 			local dx = p.X - centro.X
 			local dz = p.Z - centro.Z
 			local r = math.sqrt(dx * dx + dz * dz)
-			if r < 48 - MARGEM or r > 56 + MARGEM then
-				table.insert(conflitos, string.format("%s fora do anel 48..56: r=%.1f", p.Nome, r))
+			if math.abs(r - RaioJazida) > MARGEM then
+				table.insert(conflitos, string.format("%s fora do cinturao %.0f: r=%.1f", p.Nome, RaioJazida, r))
+			end
+			if r + raioDe(p) > RaioIlha + MARGEM then
+				table.insert(conflitos, string.format("%s vaza a ilha: r+raio=%.1f", p.Nome, r + raioDe(p)))
+			end
+			-- Portais (centro das pontes): keep-out 18 + raio do disco.
+			for _, portal in ipairs(Portais) do
+				local pdx = p.X - portal.X
+				local pdz = p.Z - portal.Z
+				local pd = math.sqrt(pdx * pdx + pdz * pdz)
+				if pd < DistanciaOutros + raioDe(p) - MARGEM then
+					table.insert(conflitos, string.format("%s x Portal(%.0f): d=%.1f", p.Nome, portal.Z, pd))
+				end
 			end
 		end
 	end
@@ -572,8 +608,9 @@ local function Resumo(): { string }
 	return {
 		string.format("estacoes_separacao_min=%.2f", minimoEstacoes()),
 		string.format("pontos_separacao_min=%.2f (%s)", menorGeral, parGeral),
-		string.format("jazida_raio=%.0f", RaioJazida),
-		string.format("cristais=%d", contarTipo("cristal")),
+		string.format("pontos_total=%d", #Pontos),
+		string.format("jazidas=%d (raio_discurso=%.0f, cinturao=%.0f)", contarTipo("jazida"), JazidaRaio, RaioJazida),
+		string.format("cristais=%d (Fase 3B sorteia dentro das jazidas)", contarTipo("cristal")),
 		string.format("meteoros=%d", #Meteoros),
 		string.format("satelites=%d", #Satelites),
 		string.format("limites=%d", #Limites),
@@ -583,17 +620,17 @@ local function Resumo(): { string }
 end
 
 -- Distancias medidas nesta planta (pares nao isentos, plano XZ):
---   Estacao x estacao: minima 39,69 (Z1 160-195 graus e Z2 130-165, r 66).
---   Menor par geral: 19,70 (FusaoZ3 x ObeliscoZ3_2) - acima de 18.
---   Z1: station230 x Casa1 = 20,95 | jazida x cristal = 20,3.
---   Z2: station165 x Casa4 = 27,6 | station270 x cristal270 = 32,0.
---   Z3: station125 x ObeliscoZ3_2 = 19,70 | station40 x Casa7 = 21,2.
---   Casas: maior raio 88,8 (Casa6, centro Z 448) - dentro de 95.
---   Jazidas: raio 54 em todas as zonas (anel 48..56).
---   Meteoros (r 20): margem minima 21,9 para a JazidaZ3 (nao a contem).
---   Satelites: 8, o mais perto de uma ilha fica a 164 (Z3) e a 210 do VIP.
---   Anexo VIP: centro Z -124, borda util 100 > RaioIlha 95; colo cobre -85,5..-109,5.
---   Cabecceiras 112/336: nenhum ponto em |X| <= 10 e |Z - ponte| < 12.
+--   Estacao x estacao: minima 55,33 (r 92, passo angular de 35 graus).
+--   Menor par geral: 27,79 (FusaoZ3 x ObeliscoZ3_2) - acima de 18.
+--   Jazida x estacao: 42,86 no pior caso (17,5 graus, r 55/92) - acima de 38.
+--   Jazida x jazida: >= 63,0 (70 graus de separacao no cinturao 55) - acima de 40.
+--   Jazidas: 3 por ilha em r 55, angulos 177,5/247,5/317,5 (Z1),
+--            147,5/217,5/287,5 (Z2) e 60/145/310 (Z3) - todas fora do arco civico.
+--   Casas: maior raio 126,2 (Casa6, centro Z 600) - dentro de 133.
+--   Meteoros (r 20): discos em r 98/98,9/92,5, sem conter jazida.
+--   Satelites: 8, o mais perto de uma ilha fica a 257 (Z3) e a 291 do VIP.
+--   Anexo VIP: centro Z -162, borda norte -136 > -133; colo cobre -122,5..-146,5.
+--   Cabecceiras 150/450: nenhum ponto em |X| <= 10 e |Z - ponte| < 12.
 
 local Blueprint = {
 	Pontos = Pontos,
@@ -602,11 +639,15 @@ local Blueprint = {
 	ArcCivico = ArcCivico,
 	Meteoros = Meteoros,
 	Satelites = Satelites,
+	Portais = Portais,
 	Limites = Limites,
 	PontesZ = PontesZ,
 	DistanciaMinima = DistanciaMinima,
 	DistanciaOutros = DistanciaOutros,
 	RaioIlha = RaioIlha,
+	RaioEstacao = RaioEstacao,
+	RaioJazida = RaioJazida,
+	RaioJazidaDisco = JazidaRaio,
 	PonteLargura = PonteLargura,
 	PonteComprimento = PonteComprimento,
 	CentroZona = CentroZona,

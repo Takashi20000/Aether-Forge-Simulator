@@ -39,6 +39,10 @@ Nunca salve scripts soltos na raiz do projeto: isso quebra a sincronização com
 2. Atualize o `DEVLOG.md` se houve mudança funcional ou visual relevante.
 3. Rode `powershell -ExecutionPolicy Bypass -File tools/verificar_handoff.ps1`.
 4. Execute `git add .`, `git commit` com mensagem semântica clara e `git push` se houver `origin`. Deixe a working tree limpa para o próximo agente.
+5. **Regra Permanente de Publicação:** Toda vez que concluir qualquer entrega ou sessão de alterações, **antes de encerrar**, execute obrigatoriamente o **Publish do Place no Roblox** (via MCP `Roblox_Studio` / Studio Publish) para atualizar o jogo publicado automaticamente, além de `git commit` e `git push`. Se o Publish falhar, registre o erro exato em `PROJECT_STATE.md` e não declare a entrega concluída.
+
+> Publish = *File → Publish to Roblox* (ou `Roblox_Studio` publish do place aberto). Publicar é o último ato da sessão,
+> depois do commit: o repositório e o jogo publicado nunca ficam em versões diferentes por esquecimento.
 
  Pontes para outros agentes: `CLAUDE.md`, `GEMINI.md`, `.agent/rules/continuidade.md`, `.github/copilot-instructions.md` e `.cursorrules` apontam todas para este arquivo e para `PROJECT_STATE.md`.
 

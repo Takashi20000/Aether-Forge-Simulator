@@ -1,10 +1,12 @@
 --!strict
 -- Persistência do Aether Forge: DataStore com fallback em memória.
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local PlayerStats = require(ReplicatedStorage.Shared.config.PlayerStats)
+local BoostService = require(script.Parent.core.BoostService)
 
 export type Dados = {
 	Ouro: number,
@@ -15,13 +17,17 @@ export type Dados = {
 	Gemas: number,
 	Rebirths: number,
 	Upgrades: { Mochila: number, Velocidade: number, SlotPet: number, Inventario: number },
-	InventarioPets: { [string]: number },
+	-- Pets por instância: id único (GUID) -> dados exibíveis.
+	Pets: { [string]: { Nome: string, Estagio: string } },
 	PetsEquipados: { string },
+	Schema: string,
 	Runas: { [string]: boolean },
 	CodigosResgatados: { [string]: boolean },
 	Missoes: { { Tipo: number, Progresso: number } },
 	GiftsColetados: { [number]: boolean },
 	LastVipChestClaim: number,
+	BoostInventory: { [string]: number },
+	ActiveBoosts: { [string]: { Multiplier: number, ExpiresAt: number } },
 }
 
 local DataManager = {}
@@ -72,14 +78,86 @@ local function novo(): Dados
 		Gemas = 0,
 		Rebirths = 0,
 		Upgrades = { Mochila = 0, Velocidade = 0, SlotPet = 0, Inventario = 0 },
-		InventarioPets = {},
+		Pets = {},
 		PetsEquipados = {},
+		Schema = "v2_S1",
 		Runas = runasPadrao(),
 		CodigosResgatados = {},
 		Missoes = missoes,
 		GiftsColetados = {},
 		LastVipChestClaim = 0,
+		BoostInventory = {},
+		ActiveBoosts = {},
 	}
+end
+
+-- Teto absoluto de instâncias (inclui bônus de passe).
+local MAX_PETS = Config.MAX_PET_INVENTORY_COM_PASS
+
+local function novoId(): string
+	return HttpService:GenerateGUID(false)
+end
+
+-- Save novo: valida instâncias e remove ids órfãos dos equipados.
+local function lerPetsNovos(raw: any, dados: Dados)
+	if type(raw.Pets) ~= "table" then
+		return
+	end
+	for id, pet in pairs(raw.Pets) do
+		if type(id) == "string" and type(pet) == "table" and type(pet.Nome) == "string" then
+			local estagio = if type(pet.Estagio) == "string" then pet.Estagio else "Normal"
+			dados.Pets[id] = { Nome = pet.Nome, Estagio = estagio }
+		end
+	end
+	local ids: { string } = {}
+	if type(raw.PetsEquipados) == "table" then
+		for _, id in ipairs(raw.PetsEquipados) do
+			if type(id) == "string" and #ids < MAX_PETS then
+				table.insert(ids, id)
+			end
+		end
+	end
+	dados.PetsEquipados = Economy.IdsValidos(dados.Pets, ids)
+end
+
+-- Migração única: cada unidade da contagem antiga vira uma instância com id.
+local function migrarPetsLegado(raw: any, dados: Dados)
+	local porChave: { [string]: { string } } = {}
+	local total = 0
+	if type(raw.InventarioPets) == "table" then
+		for nome, quantidade in pairs(raw.InventarioPets) do
+			if type(nome) == "string" and type(quantidade) == "number" then
+				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
+				local nomePet, estagio = Economy.SepararChave(chave)
+				local qtd = math.floor(Economy.SanitizeNumber(quantidade, MAX_PETS))
+				porChave[chave] = porChave[chave] or {}
+				for _ = 1, qtd do
+					if total >= MAX_PETS then
+						break
+					end
+					local id = novoId()
+					dados.Pets[id] = { Nome = nomePet, Estagio = estagio }
+					table.insert(porChave[chave], id)
+					total += 1
+				end
+			end
+		end
+	end
+	-- Equipados antigos eram chaves: cada entrada consome uma instância livre.
+	if type(raw.PetsEquipados) == "table" then
+		for _, nome in ipairs(raw.PetsEquipados) do
+			if type(nome) == "string" and #dados.PetsEquipados < Config.MAX_EQUIPPED_SLOTS_COM_PASS then
+				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
+				local lista = porChave[chave]
+				if lista and #lista > 0 then
+					local id = table.remove(lista, 1)
+					if id then
+						table.insert(dados.PetsEquipados, id)
+					end
+				end
+			end
+		end
+	end
 end
 
 -- Sanitização: nunca confie no formato que vem do DataStore.
@@ -125,28 +203,11 @@ local function normalizar(raw: any): Dados
 			end
 		end
 	end
-	-- Migra chaves antigas (sem estágio) para "Nome|Normal".
-	if type(raw.InventarioPets) == "table" then
-		for nome, quantidade in pairs(raw.InventarioPets) do
-			if type(nome) == "string" and type(quantidade) == "number" then
-				local qtd = math.floor(Economy.SanitizeNumber(quantidade, Config.MAX_PET_INVENTORY_COM_PASS))
-				if qtd > 0 then
-					local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
-					dados.InventarioPets[chave] = qtd
-				end
-			end
-		end
-	end
-	if type(raw.PetsEquipados) == "table" then
-		for _, nome in ipairs(raw.PetsEquipados) do
-			if type(nome) == "string" and #dados.PetsEquipados < Config.MAX_EQUIPPED_SLOTS_COM_PASS then
-				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
-				-- Cópias iguais são válidas: o limite é o total de slots equipados.
-				if #dados.PetsEquipados < Config.MAX_EQUIPPED_SLOTS_COM_PASS then
-					table.insert(dados.PetsEquipados, chave)
-				end
-			end
-		end
+	-- Pets: save novo lê instâncias; save antigo migra a contagem uma única vez.
+	if raw.Schema == "v2_S1" then
+		lerPetsNovos(raw, dados)
+	else
+		migrarPetsLegado(raw, dados)
 	end
 	-- Whitelist de runas: só copia chaves válidas marcadas como true.
 	-- Evita que um save antigo reintroduza a Runa Magnetica removida.
@@ -182,6 +243,11 @@ local function normalizar(raw: any): Dados
 			end
 		end
 	end
+	-- Boosts: cópia bruta aqui; sanitização e expiração ficam no BoostService.
+	local bruto: any = raw
+	dados.BoostInventory = if type(bruto.BoostInventory) == "table" then bruto.BoostInventory else {}
+	dados.ActiveBoosts = if type(bruto.ActiveBoosts) == "table" then bruto.ActiveBoosts else {}
+	BoostService.Normalizar(dados)
 	return dados
 end
 
@@ -220,7 +286,7 @@ function DataManager.AplicarStats(jogador: Player): boolean
 	if not personagem then
 		return false
 	end
-	return PlayerStats.Aplicar(jogador, personagem, dados)
+	return PlayerStats.Aplicar(jogador, personagem, dados, BoostService.BonusVelocidade(dados))
 end
 
 function DataManager.salvar(userId: number, dados: Dados): boolean
@@ -242,19 +308,29 @@ function DataManager.salvar(userId: number, dados: Dados): boolean
 			SlotPet = dados.Upgrades.SlotPet,
 			Inventario = dados.Upgrades.Inventario,
 		},
-		InventarioPets = {},
+		Pets = {},
 		PetsEquipados = {},
+		Schema = dados.Schema,
+		BoostInventory = {},
+		ActiveBoosts = {},
 		Runas = {},
 		CodigosResgatados = {},
 		Missoes = {},
 		GiftsColetados = {},
 		LastVipChestClaim = dados.LastVipChestClaim,
 	}
-	for nome, quantidade in pairs(dados.InventarioPets) do
-		copia.InventarioPets[nome] = quantidade
+	-- Cópia profunda: swap/rollback nunca compartilha as instâncias.
+	for id, pet in pairs(dados.Pets) do
+		copia.Pets[id] = { Nome = pet.Nome, Estagio = pet.Estagio }
 	end
-	for i, nome in ipairs(dados.PetsEquipados) do
-		copia.PetsEquipados[i] = nome
+	for i, id in ipairs(dados.PetsEquipados) do
+		copia.PetsEquipados[i] = id
+	end
+	for id, quantidade in pairs(dados.BoostInventory) do
+		copia.BoostInventory[id] = quantidade
+	end
+	for tipo, boost in pairs(dados.ActiveBoosts) do
+		copia.ActiveBoosts[tipo] = { Multiplier = boost.Multiplier, ExpiresAt = boost.ExpiresAt }
 	end
 	for chave, valor in pairs(dados.Runas) do
 		copia.Runas[chave] = valor

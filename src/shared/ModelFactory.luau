@@ -83,14 +83,28 @@ end
 -- Assenta o modelo com o fundo do bounding box em `pos` (rotação só em Y).
 -- Corrige o afundamento: o pivô raramente coincide com a base geométrica.
 function ModelFactory.assentar(modelo: Model, pos: Vector3, rotY: number?): Model
-	local cf, tamanho = modelo:GetBoundingBox()
-	local centroBase = Vector3.new(cf.Position.X, cf.Position.Y - tamanho.Y / 2, cf.Position.Z)
-	modelo:PivotTo(modelo:GetPivot() + (pos - centroBase))
-	-- Rotação opcional em torno do eixo vertical do novo centro XZ.
+	local cf = modelo:GetBoundingBox()
+	-- GetBoundingBox herda a rotação do PrimaryPart: em cilindros o eixo Y da caixa
+	-- troca com X (santuário: 36,1 em vez de 17,8 → modelo subia 9,2 studs).
+	-- Por isso medimos a base em Y pela AABB world-aligned de cada peça.
+	local minY = math.huge
+	for _, peca in ipairs(modelo:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			local _, _, _, _, _, _, r10, r11, r12 = peca.CFrame:GetComponents()
+			local meia = peca.Size / 2
+			local meiaY = math.abs(r10) * meia.X + math.abs(r11) * meia.Y + math.abs(r12) * meia.Z
+			minY = math.min(minY, peca.Position.Y - meiaY)
+		end
+	end
+	if minY == math.huge then
+		minY = cf.Position.Y
+	end
+	modelo:PivotTo(modelo:GetPivot() + (pos - Vector3.new(cf.Position.X, minY, cf.Position.Z)))
 	if rotY and rotY ~= 0 then
-		local novo = modelo:GetBoundingBox()
-		local centro = novo.Position
-		modelo:PivotTo(CFrame.new(centro) * CFrame.Angles(0, rotY, 0) * CFrame.new(-centro) * modelo:GetPivot())
+		-- Gira no eixo vertical MUNDO passando pelo pivô: o pivô pode estar
+		-- rotacionado (PrimaryPart cilíndrico), e aí seu Y local não é vertical.
+		local pivo = modelo:GetPivot()
+		modelo:PivotTo(CFrame.new(pivo.Position) * CFrame.Angles(0, rotY, 0) * (pivo - pivo.Position))
 	end
 	return modelo
 end
@@ -1131,9 +1145,9 @@ function ModelFactory.cristalRei(): Model
 		Vector3.new(2.6, 7, 2.6),
 		roxoRei,
 		Enum.Material.Glass,
-		0.35 -- vidro translúcido: lê como cristal, não como lâmpada
+		0.25 -- vidro translúcido: lê como cristal, não como lâmpada
 	)
-	nucleo.Reflectance = 0.15 -- reflexo mínimo: mata o visual de monólito fosco
+	nucleo.Reflectance = 0.2 -- reflexo contido: tira o aspecto de peça roxa chapada
 	nucleo.Parent = m
 	-- Seis pontas inclinadas para fora, como uma coroa.
 	for i = 1, 6 do
@@ -2222,8 +2236,8 @@ function ModelFactory.extratorEtereo(): Model
 	return m
 end
 
--- Santuário VIP octogonal (Ø ≈ 34): mármore e ouro, entrada frontal de 8 studs
--- entre as colunas de 247,5° e 292,5° (nenhum pilar no caminho). Piso em y = 0.
+-- Santuário VIP octogonal (raio 17): mármore e ouro, porta frontal 9 × 8 (-Z),
+-- paredes fechadas do piso (0,8) ao teto (11,4), cúpula escalonada. Base em y = 0.
 function ModelFactory.santuarioVIP(): Model
 	local m = novoModelo("SantuarioVIP")
 	local marmore = Color3.fromRGB(236, 232, 224)
@@ -2232,94 +2246,169 @@ function ModelFactory.santuarioVIP(): Model
 	local vitral = Color3.fromRGB(255, 216, 130)
 	local tapete = Color3.fromRGB(126, 36, 44)
 
-	-- Piso: cilindro de 20 lados em mármore; base geométrica exatamente em y = 0.
-	local piso = cilindro("Piso", Vector3.new(0, 0.4, 0), 0.8, 34, marmore, Enum.Material.Marble)
-	piso.Parent = m
-	-- Anel dourado no piso: reforça a leitura octogonal sem criar degrau.
-	local anelPiso = cilindro("AnelPiso", Vector3.new(0, 0.84, 0), 0.08, 30, ouro, Enum.Material.Metal)
-	decorativo(anelPiso)
-	anelPiso.Parent = m
+	-- Métrica do octógono: circunraio 17, lado ≈13,0, apótema ≈15,7.
+	local raio = 17
+	local lados = 8
+	local anguloInicial = 22.5
+	local apotema = raio * math.cos(math.pi / lados)
+	local lado = 2 * raio * math.sin(math.pi / lados)
 
-	-- Tapete central com 8 studs de largura: alinhado à entrada frontal (-Z).
-	local carpet = parte("Tapete", Vector3.new(0, 0.86, -7.5), Vector3.new(8, 0.1, 17), tapete, Enum.Material.Fabric)
+	-- Piso octogonal de mármore: reutiliza pisoPoligonal e reparenta as peças.
+	local modeloPiso, mioloPiso = ModelFactory.pisoPoligonal(
+		"Piso",
+		Vector3.new(0, 0, 0),
+		raio,
+		lados,
+		anguloInicial,
+		marmore,
+		Enum.Material.Marble,
+		0.8,
+		0.8
+	)
+	for _, peca in ipairs(modeloPiso:GetChildren()) do
+		peca.Parent = m
+	end
+	modeloPiso:Destroy()
+	mioloPiso.Name = "Piso"
+
+	-- Tapete central 8 × 17: 0,02 acima do piso para não brigar por z.
+	local carpet = parte("Tapete", Vector3.new(0, 0.86, -7.0), Vector3.new(8, 0.08, 17), tapete, Enum.Material.Fabric)
 	decorativo(carpet)
 	carpet.Parent = m
 
-	-- Oito colunas nos vértices externos (raio 15,4): fustes colidem, bases não.
-	local raioColuna = 15.4
-	for i = 1, 8 do
-		local angulo = math.rad(22.5 + (i - 1) * 45)
-		local x = math.cos(angulo) * raioColuna
-		local z = math.sin(angulo) * raioColuna
-		local sapata = cilindro("Sapata" .. i, Vector3.new(x, 1.15, z), 0.7, 3.6, marmoreSombra, Enum.Material.Marble)
-		decorativo(sapata)
-		sapata.Parent = m
-		local fuste = cilindro("Coluna" .. i, Vector3.new(x, 6.0, z), 9, 2.6, marmore, Enum.Material.Marble)
-		fuste.Parent = m
-		local capitel = cilindro("Capitel" .. i, Vector3.new(x, 10.95, z), 0.9, 3.2, ouro, Enum.Material.Metal)
-		capitel.Parent = m
+	-- Limiar dourado no vão da porta (z = -apótema), 0,02 acima do piso.
+	local limiar = parte("Limiar", Vector3.new(0, 0.86, -apotema), Vector3.new(9, 0.08, 1.0), ouro, Enum.Material.Metal)
+	decorativo(limiar)
+	limiar.Parent = m
+
+	-- Oito paredes nos lados do octógono: do topo do piso (0,8) até 11,4.
+	local alturaParede = 10.6
+	local yParede = 0.8 + alturaParede / 2
+	for i = 0, lados - 1 do
+		local meio = math.rad(45 + i * 45)
+		local dir = Vector3.new(math.cos(meio), 0, math.sin(meio))
+		local rot = CFrame.Angles(0, math.pi / 2 - meio, 0)
+		if i == 5 then
+			-- Face frontal (-Z): vão de porta 9 × 8 (0,8 → 8,8) + lintel até 11,4.
+			local base = dir * apotema
+			local tang = Vector3.new(-math.sin(meio), 0, math.cos(meio))
+			for s = -1, 1, 2 do
+				local nomePainel = if s < 0 then "ParedeFrontalA" else "ParedeFrontalB"
+				local pos = base + tang * (5.5 * s) + Vector3.new(0, yParede, 0)
+				local painel = parte(nomePainel, pos, Vector3.new(2, alturaParede, 0.5), marmore, Enum.Material.Marble)
+				painel.CFrame = CFrame.new(pos) * rot
+				painel.CanCollide = true
+				painel.CanQuery = true
+				painel.Parent = m
+			end
+			local posLintel = base + Vector3.new(0, 8.8 + 2.6 / 2, 0)
+			local lintel = parte("Lintel", posLintel, Vector3.new(9, 2.6, 0.5), marmore, Enum.Material.Marble)
+			lintel.CFrame = CFrame.new(posLintel) * rot
+			lintel.CanCollide = true
+			lintel.CanQuery = true
+			lintel.Parent = m
+		else
+			local pos = dir * apotema + Vector3.new(0, yParede, 0)
+			local parede =
+				parte("Parede" .. (i + 1), pos, Vector3.new(lado, alturaParede, 0.5), marmore, Enum.Material.Marble)
+			parede.CFrame = CFrame.new(pos) * rot
+			parede.CanCollide = true
+			parede.CanQuery = true
+			parede.Parent = m
+		end
 	end
 
-	-- Vitrais entre colunas; o vão da frente (i = 7, 270°) fica aberto.
-	for i = 1, 8 do
-		if i ~= 7 then
-			local angulo = math.rad((i - 1) * 45)
-			local x = math.cos(angulo) * 15.2
-			local z = math.sin(angulo) * 15.2
-			local painel = parte(
-				"Vitral" .. i,
-				Vector3.new(x, 6.0, z),
-				Vector3.new(11.2, 8.4, 0.35),
-				vitral,
-				Enum.Material.Glass,
-				0.45
-			)
-			-- Gira a largura para a tangente do octógono.
-			painel.CFrame = CFrame.new(painel.Position) * CFrame.Angles(0, math.pi / 2 - angulo, 0)
-			-- Vitral é parede: bloqueia o jogador, mas fica fora de raycast e toque.
-			painel.CanCollide = true
-			painel.CanTouch = false
-			painel.CanQuery = false
+	-- Âncora do vão frontal: o WorldBuilder lê para pôr a barreira VIP.
+	local ancoraPorta = parte(
+		"AncoraPorta",
+		Vector3.new(0, 4.4, -apotema),
+		Vector3.new(9, 8, 0.2),
+		Color3.new(1, 1, 1),
+		Enum.Material.SmoothPlastic,
+		1
+	)
+	ancoraPorta.CanCollide = false
+	ancoraPorta.CanTouch = false
+	ancoraPorta.CanQuery = false
+	ancoraPorta.Parent = m
+
+	-- Vitrais decorativos encostados nas paredes (7 lados; a frente é a porta).
+	for i = 0, lados - 1 do
+		if i ~= 5 then
+			local meio = math.rad(45 + i * 45)
+			local dir = Vector3.new(math.cos(meio), 0, math.sin(meio))
+			local pos = dir * (apotema - 0.4) + Vector3.new(0, 6.0, 0)
+			local painel = parte("Vitral" .. (i + 1), pos, Vector3.new(8, 7, 0.15), vitral, Enum.Material.Glass, 0.45)
+			painel.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.pi / 2 - meio, 0)
+			decorativo(painel)
 			painel.Parent = m
 		end
 	end
 
-	-- Teto abobadado: três anéis de mármore escalonados sobre as colunas (y = 11,4).
+	-- Oito colunas nos vértices (raio 17,6): sapata, fuste colidível e capitel.
+	local raioColuna = 17.6
+	for i = 0, lados - 1 do
+		local angulo = math.rad(22.5 + i * 45)
+		local x = math.cos(angulo) * raioColuna
+		local z = math.sin(angulo) * raioColuna
+		local sapata =
+			cilindro("Sapata" .. (i + 1), Vector3.new(x, 1.2, z), 0.8, 3.6, marmoreSombra, Enum.Material.Marble)
+		decorativo(sapata)
+		sapata.Parent = m
+		local fuste = cilindro("Coluna" .. (i + 1), Vector3.new(x, 6.1, z), 9.0, 2.6, marmore, Enum.Material.Marble)
+		fuste.CanCollide = true
+		fuste.CanQuery = true
+		fuste.Parent = m
+		local capitel = cilindro("Capitel" .. (i + 1), Vector3.new(x, 11.0, z), 0.8, 3.2, ouro, Enum.Material.Metal)
+		decorativo(capitel)
+		capitel.Parent = m
+	end
+
+	-- Laje octogonal fechada: mesma planta do piso, topo em 12,0 (base 11,4).
+	local modeloLaje, mioloLaje = ModelFactory.pisoPoligonal(
+		"TetoLaje",
+		Vector3.new(0, 0, 0),
+		raio,
+		lados,
+		anguloInicial,
+		marmoreSombra,
+		Enum.Material.Marble,
+		0.6,
+		12.0
+	)
+	for _, peca in ipairs(modeloLaje:GetChildren()) do
+		peca.Parent = m
+	end
+	modeloLaje:Destroy()
+	mioloLaje.Name = "TetoCentro"
+
+	-- Cúpula escalonada: cada anel começa 0,05 acima do topo do anterior.
 	local aneis = {
-		{ y = 11.9, altura = 1.0, diametro = 34 },
-		{ y = 12.9, altura = 1.0, diametro = 26 },
-		{ y = 13.9, altura = 1.0, diametro = 18 },
+		{ base = 12.05, altura = 1.0, diametro = 30 },
+		{ base = 13.10, altura = 1.0, diametro = 22 },
+		{ base = 14.15, altura = 1.0, diametro = 14 },
+		{ base = 15.20, altura = 1.0, diametro = 8 },
 	}
 	for i, a in ipairs(aneis) do
+		local centroY = a.base + a.altura / 2
 		local anel =
-			cilindro("AnelTeto" .. i, Vector3.new(0, a.y, 0), a.altura, a.diametro, marmoreSombra, Enum.Material.Marble)
-		anel.Parent = m
-	end
-	-- Cúpula dourada em quatro anéis decrescentes + pináculo neon.
-	local cupula = {
-		{ y = 15.0, altura = 1.2, diametro = 15.0 },
-		{ y = 16.1, altura = 1.0, diametro = 10.5 },
-		{ y = 17.0, altura = 0.8, diametro = 6.4 },
-		{ y = 17.7, altura = 0.6, diametro = 3.2 },
-	}
-	for i, a in ipairs(cupula) do
-		local anel = cilindro("Cupula" .. i, Vector3.new(0, a.y, 0), a.altura, a.diametro, ouro, Enum.Material.Metal)
+			cilindro("Cupula" .. i, Vector3.new(0, centroY, 0), a.altura, a.diametro, ouro, Enum.Material.Metal)
 		anel.Parent = m
 	end
 	local pinaculo =
-		esfera("Pinaculo", Vector3.new(0, 18.5, 0), Vector3.new(1.6, 1.6, 1.6), ouro, Enum.Material.Neon, 0.05)
+		esfera("Pinaculo", Vector3.new(0, 17.0, 0), Vector3.new(1.6, 1.6, 1.6), ouro, Enum.Material.Neon, 0.05)
 	decorativo(pinaculo)
 	pinaculo.Parent = m
-	luz(pinaculo, Color3.fromRGB(255, 226, 160), 12, 0.5) -- Range 14→12, Brightness 0,8→0,5
+	luz(pinaculo, Color3.fromRGB(255, 226, 160), 12, 0.5)
 
-	-- Pedestal central vazio: topo em y = 2,0, onde o WorldBuilder assenta o cristalRei.
+	-- Pedestal central: topo em y = 2,0, onde o WorldBuilder assenta o cristalRei.
 	local pedestalBase = cilindro("PedestalBase", Vector3.new(0, 1.3, 0), 1.0, 6.4, marmoreSombra, Enum.Material.Marble)
 	pedestalBase.Parent = m
 	local pedestalTopo = cilindro("PedestalTopo", Vector3.new(0, 1.8, 0), 0.4, 5.2, ouro, Enum.Material.Metal)
 	pedestalTopo.Parent = m
-	luz(pedestalTopo, Color3.fromRGB(255, 224, 160), 12, 0.55) -- Range 14→12, Brightness 0,9→0,55
+	luz(pedestalTopo, Color3.fromRGB(255, 224, 160), 12, 0.55)
 
-	-- Âncora invisível para o cristal: centro do piso na altura do pedestal.
+	-- Âncora invisível do cristal: mesma posição/altura de antes.
 	local ancora = parte(
 		"AncoraCristal",
 		Vector3.new(0, 2.0, 0),
@@ -2333,13 +2422,8 @@ function ModelFactory.santuarioVIP(): Model
 	ancora.CanQuery = false
 	ancora.Parent = m
 
-	-- Limiar dourado marcando o vão frontal de 8 studs.
-	local limiar = parte("Limiar", Vector3.new(0, 0.88, -16.6), Vector3.new(8, 0.12, 0.8), ouro, Enum.Material.Metal)
-	decorativo(limiar)
-	limiar.Parent = m
-
-	m.PrimaryPart = piso
-	-- Pivô no centro do piso: PivotTo(pos) assenta o santuário em y = 0.
+	m.PrimaryPart = mioloPiso
+	-- Pivô na base central: PivotTo(pos) assenta o santuário em y = 0.
 	m.WorldPivot = CFrame.new(0, 0, 0)
 	return m
 end

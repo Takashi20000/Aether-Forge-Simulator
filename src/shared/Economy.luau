@@ -80,6 +80,40 @@ function Economy.SepararChave(chave: string): (string, string)
 	return nome, estagio or "Normal"
 end
 
+-- Instância de pet no save v2_S1: identidade estável + dados exibíveis.
+export type PetInstancia = {
+	Nome: string,
+	Estagio: string,
+}
+
+-- Chave legada "Nome|Estagio" derivada de uma instância.
+function Economy.ChaveDePet(pet: PetInstancia): string
+	return pet.Nome .. "|" .. pet.Estagio
+end
+
+-- Contagem por chave: alimenta a UI antiga enquanto ela ainda existir.
+function Economy.ContarPorChave(Pets: { [string]: PetInstancia }): { [string]: number }
+	local contagem: { [string]: number } = {}
+	for _, pet in pairs(Pets) do
+		local chave = Economy.ChaveDePet(pet)
+		contagem[chave] = (contagem[chave] or 0) + 1
+	end
+	return contagem
+end
+
+-- Descarta ids órfãos e repetidos: equipar pet inexistente nunca é válido.
+function Economy.IdsValidos(Pets: { [string]: PetInstancia }, PetsEquipados: { string }): { string }
+	local vistos: { [string]: boolean } = {}
+	local validos: { string } = {}
+	for _, id in ipairs(PetsEquipados) do
+		if type(id) == "string" and Pets[id] ~= nil and not vistos[id] then
+			vistos[id] = true
+			table.insert(validos, id)
+		end
+	end
+	return validos
+end
+
 function Economy.MultiplicadorEstagio(estagio: string): number
 	return Config.Fusao.Multiplicadores[estagio] or 1
 end

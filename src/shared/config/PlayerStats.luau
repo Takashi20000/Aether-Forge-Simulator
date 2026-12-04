@@ -5,8 +5,8 @@ local Config = require(ReplicatedStorage.Shared.GameConfig)
 
 local PlayerStats = {}
 
--- Velocidade = base + upgrades * ganho por nivel, presa ao teto absoluto.
-function PlayerStats.WalkSpeed(dados: any): number
+-- Velocidade = base + upgrades * ganho por nivel; boost entra por último e respeita o teto.
+function PlayerStats.WalkSpeed(dados: any, bonusVelocidade: number?): number
 	local nivel: number = 0
 	if dados and type(dados.Upgrades) == "table" then
 		local valor = dados.Upgrades.Velocidade
@@ -15,16 +15,16 @@ function PlayerStats.WalkSpeed(dados: any): number
 		end
 	end
 	local bruto = Config.WalkSpeedBase + nivel * Config.WalkSpeedPorNivel
-	return math.clamp(bruto, 0, Config.Velocidade.Absoluto)
+	return math.clamp(bruto * (1 + (bonusVelocidade or 0)), 0, Config.Velocidade.Absoluto)
 end
 
 -- Aplica WalkSpeed no Humanoid; sem Humanoid apenas devolve false.
-function PlayerStats.Aplicar(_jogador: Player, personagem: Model, dados: any): boolean
+function PlayerStats.Aplicar(_jogador: Player, personagem: Model, dados: any, bonusVelocidade: number?): boolean
 	local humanoid = personagem:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return false
 	end
-	humanoid.WalkSpeed = PlayerStats.WalkSpeed(dados)
+	humanoid.WalkSpeed = PlayerStats.WalkSpeed(dados, bonusVelocidade)
 	return true
 end
 

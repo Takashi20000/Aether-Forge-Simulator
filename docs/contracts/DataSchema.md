@@ -14,8 +14,11 @@
 | `Gemas` | `number` | `0` | ≥ 0 |
 | `Rebirths` | `number` | `0` | 0–30 (`Config.Rebirth.MaxRebirths`) |
 | `Upgrades` | `{ Mochila, Inventario, Velocidade, SlotPet }` | `0,0,0,0` | Mochila 0–20 · Inventario 0–15 · Velocidade 0–10 · SlotPet 0–3 |
-| `InventarioPets` | `{ [string]: number }` | `{}` | chave `Nome\|Estagio` |
-| `PetsEquipados` | `{ string }` | `{}` | máx. 6 (8 com Game Pass); **cópias iguais permitidas**, o limite é o total de slots |
+| `Pets` | `{ [InstanceId]: { Nome, Estagio } }` | `{}` | `InstanceId` = GUID (`HttpService:GenerateGUID(false)`); máx. 100 (200 com Game Pass) |
+| `PetsEquipados` | `{ string }` | `{}` | **ids** de `Pets` (nunca nomes); máx. 6 (8 com Game Pass); cópias iguais permitidas |
+| `Schema` | `string` | `"v2_S1"` | carimbo de migração; `normalizar` migra `InventarioPets` uma única vez |
+| `BoostInventory` | `{ [boostId]: number }` | `{}` | id de `BoostConfig.Itens`; inteiro 0–99 |
+| `ActiveBoosts` | `{ [tipo]: { Multiplier, ExpiresAt } }` | `{}` | tipo Dano/Ouro/Velocidade; `ExpiresAt` Unix, teto de **7.200 s** por tipo |
 | `Runas` | `{ [string]: boolean }` | todas `false` | **somente** chaves de `GameConfig.Runas` (whitelist no load) |
 | `LastVipChestClaim` | `number` | `0` | timestamp Unix do último Baú VIP; recarga de **10.800 s** |
 | `CodigosResgatados` | `{ [string]: boolean }` | `{}` | — |

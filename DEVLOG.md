@@ -738,3 +738,85 @@ redimensionar derrubava o Full Screen do Studio e a foto saía com docks (foi a 
 - Recompensa por golpe em cristal com HP é impossível de balancear: só a quebra paga.
 - Placa `BillboardGui` muito próxima do prompt nativo gera texto sobreposto — a barra do cristal subiu para
   3,6 studs acima do centro.
+
+## Entrega 12 — Pets por UUID, poções, ovos com cooldown e Sala VIP (04/12/2026)
+
+Pacote de 5 fases sobre a V2. Handoff: `docs/handoffs/2026-12-04-entrega12-pets-pocoes-ovos-vip.md`;
+balanço: `docs/balance/boosts.md`; laudos: `docs/qa/2026-12-04-{gate1-v4,gate2,gate3,hud-final,f5-bancada}.md`.
+
+### Fase 1 — dados, poções e ovos
+
+| Item | Antes | Agora |
+|---|---|---|
+| `PetsEquipados` | nomes; cópias iguais confundiam o save | **ids UUID** de `Pets` (cópias permitidas); migração única para `Schema = "v2_S1"` |
+| Multiplicador de pets | produto dos multiplicadores | **aditivo** `1 + Σ(Mult−1)`, cap 2,50 |
+| Poções | não existiam | 6 frascos (Dano/Ouro/Velocidade × 15/30 min) a **7/20, 5/14, 4/10 gemas**; `BoostInventory` + `ActiveBoosts {Multiplier, ExpiresAt}` |
+| Empilhamento | — | substituição por tier; teto 7.200 s; frasco mais fraco não renova nem gasta gema |
+| Ovos | abertura instantânea | **2,4 s** no 1x e **3,0 s** no 3x, validado por `LastEggHatchTime`; `ComprarOvo {Ovo, Count}` |
+| Extrator | golpe por qualquer Tool | exige `Tool` com `AetherTool == true` e `Tier == GearTier` |
+| Game Passes | IDs fictícios | **11 `GamePassId` reais** em `MonetizationConfig` |
+
+### Fase 2 — gameplay de ovos
+
+- `EggHatchController`: fila de revelação (1x e 3x), alerta visual e destaque do slot 1.
+- `AutoHatchController`: auto-hatch contínuo quando o passe `TriploOvoAuto` está ativo.
+- "Vender Agora" passou a converter os pets selecionados de verdade, com confirmação no servidor.
+- `AvisoExtrator` lembra que o golpe precisa da Tool na mão.
+
+### Fase 3 — ilhas +40% e Sala VIP
+
+- Raio **95 → 133** (+40%), centros `Z = 0 / 300 / 600`, portais em `150 / 450`.
+- **3 jazidas por ilha** com cristais aleatórios: 35 cristais (34 `Cristal_Z*` + `CristalReal`) e 9 jazidas.
+- Pontes nos vãos `124 / 176 / 424 / 476`; `ModelFactory.assentar` passou a medir a base real por **AABB
+  mundial** e girar no eixo Y do mundo (o `PrimaryPart` cilíndrico tombava a peça).
+- Sala VIP sem frestas: barreira `Transparency 0,20`, porta só para `ImperadorVIP`, `BauVIP` é um **proxy
+  invisível** com prompt e o visual é `BauDecor` assentado no piso (base 2,80); `NucleoRei` 0,25/0,20;
+  capitéis flush; Cristal Real base 4,06 e santuário 2,00.
+
+### Fase 4 — HUD e menus
+
+- Modais centralizados e redimensionados: Gear `0,68×0,72`, Rebirth `0,64×0,68`, Loja `0,76×0,80`;
+  auto-close a **16 studs** em Gear/Fusão/Rebirth.
+- Pets no HUD do ovo com 1x / 3x / Auto; Presentes em `UIGridLayout` 2×3 (440×300) sem buraco;
+  Códigos ricos (380×196) com dica, campo e rodapé; passes em **verde esmeralda `(36,130,86)`**.
+- Loja/Inventário de Poções com 6 frascos, selos de timer a 1 Hz e "SEUS FRASCOS".
+- **Loja de passes:** 11 cards em 2 colunas. A 6ª linha não cabia na dobra em 1351×694 (62+6 → 408 px numa
+  área de ~367 px); célula **56 + padding 4** deixou 6×60 = 360 px e a linha inteira visível (folga 2,8 px).
+  Preço e selo separados ("2 R$   ADQUIRIDO").
+- `CellPadding` corrigido de `UDim2` inválido; billboard do baú VIP com `AlwaysOnTop` e offset 4,6.
+
+### Fase 5 — QA
+
+```text
+Bancada T1 Tool AetherTool Tier=1 no Backpack
+Bancada T2 ProximityPrompt real (hold 0,45 s) → JanelaGear.Visible = true
+Bancada T3 +20 studs → JanelaGear.Visible = false
+Bancada T4 Health=0 → CharacterAdded → 1 Tool Tier=1 (sem duplicata)
+HUD      repouso: 40 GuiObjects, 0 infratores PlayerList/Hotbar → [HUD OK]
+Loja     cards=11 · LINHA6 bottom=561,6 vs scroll=564,4 → DENTRO · [HUD OK]
+verify   selene 0/0 · stylua ok · luau-lsp 0/0 · rojo sourcemap/build ok → 5/5
+```
+
+Fotos: `.opencode/screenshots/tour/{fase2_modal,fase2_anim1x,fase2_anim3x,fase2_revelacao1x,fase3_mapa,
+fase3_jazida,fase3_forja,fase3_vip,fase4_pocoes,fase4_presentes,fase4_codigos,fase4_rebirth,fase4_loja}.png`.
+
+### Captura e Publish
+
+- `capturar_studio.ps1` agora dá `SW_RESTORE` em janela minimizada: `GetWindowRect` de janela minimizada
+  devolve só a faixa de ~160×28 do título, e era isso que virava "captura vazia".
+- Subagentes sem acesso a `docs/handoffs/` usam o wrapper `tools/ci/shot.ps1`.
+- **Publish não executado:** o MCP desta sessão expõe só `execute_luau`, `console`, `tree`, `play` e
+  `screenshot`; não há ferramenta de publish nem API Luau. O place `109182943303424` segue na versão anterior
+  até o operador rodar `File → Publish to Roblox`.
+
+### Lições
+
+- Janela minimizada mente no `GetWindowRect`; capture só depois de `SW_RESTORE` e confira a variação de cor.
+- `StreamingEnabled` carrega ao redor do **personagem**, não da câmera: foto aérea exige teleportar o HRP para
+  o centro do mapa e esperar ~3 s antes de mover a câmera.
+- `execute_luau` reseta `CameraType` a cada chamada; câmera de QA precisa de `BindToRenderStep` reaplicando
+  `CFrame`/`FOV` por frame e um token para desligar.
+- Duas sessões de QA no mesmo Studio disputam a câmera (`QACamAlvo`/`BindToRenderStep`) e uma sobrescreve a
+  foto da outra — **uma sessão por place**.
+- Altura útil de `ScrollingFrame` ≠ altura do painel (367 vs 413 px): medir no Play antes de dimensionar cards.
+- `Hud.alternar` via `require` externo cria uma 2ª instância com `gui = nil`; QA abre janelas pelos frames reais.

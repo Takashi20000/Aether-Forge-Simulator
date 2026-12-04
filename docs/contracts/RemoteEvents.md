@@ -9,11 +9,11 @@
 
 | `acao` | `carga` | `extra` | Validação no servidor |
 |---|---|---|---|
-| `Extrair` | `Instance` (BasePart do cristal) | `boolean` (crítico) | distância ≤ `AlcanceExtracao`, cristal vivo, cooldown ≥ 0,55 s, **extrator com tier suficiente** (`RequiredTier`) |
+| `Extrair` | `Instance` (BasePart do cristal) | `boolean` (crítico) | distância ≤ `AlcanceExtracao`, cristal vivo, cooldown ≥ 0,55 s, **Extrator na mão** (`Tool` com `AetherTool` e `Tier == GearTier`) e tier ≥ `RequiredTier`; sem a Tool o golpe é rejeitado e o cliente recebe `AetherFx "Alerta"` (`Motivo = "SemExtrator"`) |
 | `Vender` | — | — | carga > 0, jogador vivo |
 | `EvoluirGear` | — | — | tier < 5, **nível e ouro** do próximo tier |
-| `ComprarOvo` | `string` (`Pedra`/`Cristalino`/`Cosmico`) | — | ovo existe, ouro suficiente, slots livres |
-| `Pet` | `{ Acao = "Equipar" \| "Melhores" \| "Limpar" \| "LimparComuns" \| "DesequiparTodos" \| "ExcluirSelecionados", Nome?: string, Nomes?: { string } }` | — | posse do pet, limite de slots; `Equipar` aceita **cópias iguais** até o total possuído |
+| `ComprarOvo` | `string` (`Pedra`/`Cristalino`/`Cosmico`) **ou** `{ Ovo = string, Count = 1 \| 3 }` | — | ovo existe; cooldown **2,4 s** (1x) / **3,0 s** (3x) por jogador; `Count = 3` exige Game Pass `TriploOvoAuto`, ouro ×3 e **3 vagas livres** |
+| `Pet` | `{ Acao = "Equipar" \| "Melhores" \| "Limpar" \| "LimparComuns" \| "DesequiparTodos" \| "ExcluirSelecionados", Id?: string, Nome?: string, Nomes?: { string } }` | — | posse do pet, limite de slots; `Equipar` aceita **`Id` (UUID)** e, por compatibilidade, `Nome` (chave); `Nomes` é lido como chave legada |
 | `Fusao` | `string` (`Nome\|Estagio`) | — | 3 unidades, estágio válido |
 | `Rebirth` | — | — | `Nivel >= 10 + rebirths*5` e `Ouro >= floor(10000*2.6^rebirths)` |
 | `Runa` | `string` (`Sorte`/`Velocidade`) | — | gemas suficientes, não possui (a `Magnetica` foi removida) |
@@ -22,6 +22,8 @@
 | `Missao` | `number` (índice) | — | missão completa, não resgatada |
 | `Upgrade` | `string` (`Mochila`/`Velocidade`/`SlotPet`) | — | nível < 20, ouro suficiente |
 | `DispararMeteoro` | — | — | (debug/evento interno) |
+| `BuyBoostPotion` | `string` (`dano_15`…`vel_30`) | — | id válido, gemas ≥ preço; desconta e soma 1 frasco |
+| `ActivateBoostPotion` | `string` (id) | — | 1 frasco no inventário; tier ≥ ativo (senão bloqueia sem consumir) |
 
 **Regra:** ação desconhecida ou payload de tipo errado é ignorada silenciosamente (sem erro no Output).
 
@@ -36,6 +38,7 @@
 | `AbrirBancada` | `true` | abre a janela de Gear (Bancada física) |
 | `AbrirFusao` | `true` | abre a janela de Fusão (máquina física) |
 | `AbrirRebirth` | `true` | abre a janela de Rebirth (altar físico) |
+| `AbrirOvo` | `string` (`Pedra`/`Cristalino`/`Cosmico`) | abre o modal do ovo (`EggHatchController`); a abertura real vem de `ComprarOvo` |
 | `Anuncio` | `string` | anúncio global (`FireAllClients`) |
 
 Payload de `Estado` (campos consumidos pelo cliente):
@@ -46,7 +49,9 @@ Payload de `Estado` (campos consumidos pelo cliente):
 | `GearTier`, `GearNome` | `number`/`string` | janela de Gear |
 | `Rebirths`, `Runas`, `Upgrades` | `number`/`table` | estado de progressão |
 | `VipProntoEm` | `number` (timestamp Unix) | contagem do Baú VIP (`LastVipChestClaim + 10800`) |
-| `InventarioPets`, `PetsEquipados` | `{[string]: number}` / `{string}` | menu de Pets (aceita repetidos) |
+| `Pets` | `{ [InstanceId]: { Nome, Estagio } }` | inventário por instância (fonte da verdade) |
+| `PetsEquipados` | `{string}` | **ids** de `Pets`, na ordem dos slots |
+| `InventarioPets` | `{[string]: number}` | **derivado** (chave `Nome\|Estagio` → quantidade); compatibilidade do HUD |
 | `Slots`, `Capacidade` | `number` | limites de pets e de fragmentos |
 | `Missoes`, `GiftsColetados`, `CodigosResgatados` | `table` | menus |
 | `TempoSessao` | `number` | segundos desde o login; cronômetro dos presentes |

@@ -114,6 +114,25 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 - Soma = 1,00 em todos.
 - Runa da Sorte **dobra o peso** de raridades não-comuns, normalizando pelo total.
 - **1 ovo por zona:** Pedra (Z1), Cristalino (Z2), Cósmico (Z3). O acesso segue o requisito da zona, então o ovo de Z3 só é alcançável com 1 rebirth.
+- **Cooldown autoritativo:** 2,4 s por abertura simples e 3,0 s por abertura tripla (`LastEggHatchTime`), válido no servidor.
+- **`TriploOvoAuto`:** abre 3 ovos de uma vez (preço ×3, exige o Game Pass e **3 vagas livres** no inventário) e habilita o Auto-Hatch no cliente.
+
+## Boosts (Poções)
+
+Comprados com **Gemas**, guardados em `BoostInventory` e ativados sob demanda. Números fechados em
+`docs/balance/boosts.md`.
+
+| id | Tipo | Bônus | Duração | Gemas |
+|---|---|---|---:|---:|
+| `dano_15` / `dano_30` | Dano | +50% / +100% | 15 / 30 min | 7 / 20 |
+| `ouro_15` / `ouro_30` | Ouro (Forja) | +50% / +100% | 15 / 30 min | 5 / 14 |
+| `vel_15` / `vel_30` | Velocidade | +25% / +50% | 15 / 30 min | 4 / 10 |
+
+- **Empilhamento:** mesmo tipo usa o **maior multiplicador**; frasco mais fraco é bloqueado sem consumir gema.
+- **Teto:** `ExpiresAt = min(agora + duração, agora + 7.200 s)` por tipo.
+- **Fórmulas:** dano `floor(base × (1 + bônus))` · ouro `floor(base × (1 + bônus))` ·
+  `WalkSpeed = clamp(base × (1 + bônus), 16, 44)` · cooldown `max(0,55; base / (1 + bônus))`.
+- O bônus entra **por último**, sobre a base já multiplicada por pets/rebirth/VIP; expirado = 0.
 
 ## Fusão
 

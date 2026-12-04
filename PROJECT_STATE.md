@@ -1,88 +1,94 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
-- **Status da Sessão:** `PRONTO_PARA_HANDOFF`
+- **Status da Sessão:** `AGUARDANDO_PUBLISH`
 - **Último Agente:** `01-orquestrador` (delegou `03`, `04`, `06`, `07`, `08`)
 - **Data/Hora (BRT):** `2026-12-04`
-- **Branch / Último Commit:** `main` (commit desta entrega)
-- **Foco Atual:** Entrega 11 fechada — V2 em 5 fases: cristais com HP/escala/encolhimento, extratores com dano
-  e trava de raridade, Rebirth progressivo, fusão 3→1, planta baixa V2 (3 silhuetas + anexo VIP + satélites),
-  santuário monumental de Rebirth e pop-ups de alerta. Próximo passo é publicar o place e preencher os `GamePassId`.
+- **Branch / Último Commit:** `main` (commit da Entrega 12)
+- **Foco Atual:** Entrega 12 fechada em código e QA — pets por UUID, poções/boosts, ovos com cooldown e
+  `TriploOvoAuto`, extrator na mão, HUD/menus, ilhas +40% e Sala VIP. Falta apenas o **Publish manual**:
+  o MCP desta sessão não expõe ferramenta de publish.
 
 ## 1. Última Sessão & Handoff
 
-Entrega 11 — V2 em 5 fases.
-Handoff: `docs/handoffs/2026-12-04-v2-5-fases.md`. Balanço: `docs/balance/cristais-extratores.md`.
+Entrega 12 — pacote de 5 fases.
+Handoff: `docs/handoffs/2026-12-04-entrega12-pets-pocoes-ovos-vip.md`. Balanço: `docs/balance/boosts.md`.
 
-1. **Fase 1 (dados/progressão):** `PlayerStats` aplicado no load/`CharacterAdded`/upgrade/rebirth; Baú VIP
-   10.800 s + 15 gemas com `LastVipChestClaim`; Runa Magnética removida; Loja em gemas e `"%d R$"`;
-   Rebirth `Nivel=10+R*5` / `floor(10000*2.6^R)` / `+0,50x` aditivo / `10+R*5` gemas; fusão 3→1 (1,65 e 2,50).
-2. **Fase 2 (cristais/extratores):** HP por zona×raridade×escala, recompensa só na quebra, encolhimento até
-   0,25, respawn 12 s, barra com tier, cooldown 0,90→0,55 autoritativo e trava de raridade com pop-up.
-3. **Fase 3 (planta/mapa):** silhuetas 24/6/8 lados, anexo VIP octogonal ao sul da Z1, arco cívico de 5
-   estações (mín. 39,69 studs), 3 jazidas, 3 marcas de meteoro, 8 satélites e `Limites` anti-void.
-4. **Fase 4 (santuário):** 3 degraus, 4 pilares, obelisco flutuante, 2 anéis girando, Beam e `PlacaRebirth`
-   dinâmica nos três altares (`Hud.atualizarPlacaRebirth`).
-5. **Fase 5 (alertas):** `AlertPopupController` no topo-centro (`y=154`), funil único para `Hud.aviso`,
-   `AetherNotify "Aviso"` e `AetherFx "Alerta"`; correção `Texto` > `Motivo`.
-6. **Infra de captura:** `tools/capturar_studio.ps1` não mexe mais na janela em 16:9/F11 (maximizar derrubava
-   o Full Screen e gerava `AVISO-studio-sem-F11`).
+1. **Fase 1 (dados/economia):** `PetsEquipados` só por UUID; multiplicadores `1 + Σ(Mult−1)` (cap 2,50);
+   poções persistidas em `BoostInventory`/`ActiveBoosts` com `ExpiresAt` e remotes `BuyBoostPotion` /
+   `ActivateBoostPotion`; ovos com cooldown 2,4 s (1x) e 3,0 s (3x) via `LastEggHatchTime`;
+   `ComprarOvo {Ovo, Count}` aceita 1/3; golpe exige `Tool` com `AetherTool` e `Tier == GearTier`;
+   11 `GamePassId` reais no repo. `Schema = "v2_S1"` na chave `AetherForge_v2`.
+2. **Fase 2 (gameplay):** `EggHatchController` (revelação 1x/3x), `AutoHatchController` (`TriploOvoAuto`),
+   "Vender Agora" funcional, alerta visual + destaque do slot 1 e `AvisoExtrator`.
+3. **Fase 3 (mapa/VIP):** ilhas com raio 95→133 (+40%), centros Z=0/300/600 e portais 150/450; 3 jazidas por
+   ilha (35 cristais: 34 `Cristal_Z*` + `CristalReal`, 9 jazidas); Sala VIP sem frestas com porta só VIP,
+   baú proxy invisível + `BauDecor` no piso (base 2,80), barreira 0,20 e `NucleoRei` 0,25/0,20.
+4. **Fase 4 (HUD):** modais centralizados (Gear 0,68×0,72 · Rebirth 0,64×0,68 · Loja 0,76×0,80), auto-close
+   a 16 studs, Pets no HUD do ovo + 1x/3x/Auto, Presentes em `UIGridLayout` 2×3 (440×300), Códigos ricos
+   (380×196), passes em verde esmeralda `(36,130,86)`, Loja/Inventário de Poções com selos de timer.
+   Loja compactada para célula 56 + padding 4: 6ª linha inteira (360 px em 367 px de scroll).
+5. **Fase 5 (QA):** Bancada 3/3 + `CharacterAdded` (T1 Tool `Tier=1`; T2 prompt abre; T3 auto-close;
+   T4 respawn sem duplicata); `[HUD OK]` (40 GuiObjects, 0 infratores PlayerList/Hotbar);
+   `verify.ps1` 5/5; laudos em `docs/qa/2026-12-04-*.md`; 4 fotos do mapa e 5 do HUD em
+   `.opencode/screenshots/tour/`.
 
 ## 2. Estado Atual dos Sistemas
 
-- `src/shared/GameConfig.luau` — `Cristais` (BaseHP 90/300/1400, shards 5/45/380, mult 1/1,8/3/4,5,
-  `RequiredTier`), `Gear` (dano 8/18/42/100/240, cooldown 0,90→0,55, níveis 1/3/5/10/15), `VIP`,
-  `Rebirth`, `Fusao` — `[OK]`.
-- `src/shared/Economy.luau` — `RolarEscala`, `MaxHP`, `RecompensaFragmentos`, `Extrator`, `PodeQuebrar`,
-  `RequisitosRebirth`, `RecompensasRebirth`, `FormatarRobux` — `[OK]`.
-- `src/shared/config/PlayerStats.luau` + alias `src/shared/types/PlayerStats.luau` — `WalkSpeed` — `[OK]`.
+- `src/shared/GameConfig.luau` — `Cristais`, `Gear` (dano 8/18/42/100/240, cooldown 0,90→0,55), `Ovos`
+  (2,4 s / 3,0 s no 3x), `VIP`, `Rebirth`, `Fusao` — `[OK]`.
+- `src/shared/Economy.luau` — `RolarEscala`, `MaxHP`, `RecompensaFragmentos`, multiplicadores aditivos,
+  `Extrator` (piso 0,55), `PodeQuebrar`, `RequisitosRebirth`, `FormatarRobux` — `[OK]`.
+- `src/shared/config/BoostConfig.luau` — 6 frascos (7/20, 5/14, 4/10 gemas), `Ordem`, `TetoSegundos`
+  7.200, `CapBonus` 2,50 — `[OK]`.
+- `src/server/core/BoostService.luau` — compra, ativação, normalização e substituição por tier — `[OK]`.
+- `src/shared/config/PlayerStats.luau` + alias `src/shared/types/PlayerStats.luau` — `WalkSpeed` com poções — `[OK]`.
+- `src/server/DataManager.luau` — `v2_S1`, `BoostInventory`, `ActiveBoosts`, `LastEggHatchTime`,
+  `LastVipChestClaim`, whitelist de runas, `AplicarStats` — `[OK]`.
 - `src/server/core/RebirthService.luau` — `Requisitos`/`PodeExecutar`/`Executar` — `[OK]`.
-- `src/shared/world/Blueprint.luau` — V2 com `Ilhas`, `AnexoVIP`, `ArcCivico`, `Meteoros`, `Satelites`,
-  `Limites`, `Resumo()`; `Validar() = true` (69 pontos, menor par 19,70) — `[OK]`.
-- `src/shared/ModelFactory.luau` — `pisoPoligonal`, `ilhaSatelite`, `jazida`, `santuarioRebirth`, ferramentas
-  por tier — `[OK]`.
-- `src/server/WorldBuilder.luau` — pisos/limites poligonais, deck cívico, aproches, véu 13×16,4, satélites,
-  marcas de meteoro, jazidas, santuário na Z1 e placas Z2/Z3 — `[OK]`.
-- `src/server/GameServer.luau` — cristais com HP, gear autoritativo, Baú VIP, rebirth, fusão, hooks
-  `AetherTeste` (`cristais`, `gear`, `evoluir`, `fundir`, `vip`, `seed`) — `[OK]`.
-- `src/server/DataManager.luau` — `LastVipChestClaim`, whitelist de runas, `AplicarStats` — `[OK]`.
-- `src/client/Hud.luau` — Rebirth/Fusão/Gear/Loja/Baú VIP, `atualizarPlacaRebirth`, `aviso` delegado — `[OK]`.
+- `src/shared/world/Blueprint.luau` — ilhas raio 133, centros Z=0/300/600, portais 150/450, `Validar() = true` — `[OK]`.
+- `src/shared/ModelFactory.luau` — `assentar` por AABB mundial, `NucleoRei` 0,25/0,20, santuário, jazidas,
+  ferramentas por tier — `[OK]`.
+- `src/server/WorldBuilder.luau` — 3 ilhas, pontes 124/176/424/476, 3 jazidas/ilha, Sala VIP (barreira 0,20,
+  baú proxy + decor na base 2,80, Cristal Real base 4,06), estações e altares — `[OK]`.
+- `src/server/GameServer.luau` — `darFerramenta` no `CharacterAdded`, cristais com HP, gear autoritativo,
+  ovos com `count`, boosts, Baú VIP, rebirth, fusão, hooks `AetherTeste` — `[OK]`.
+- `src/client/gameplay/EggHatchController.luau` — fila de revelação 1x/3x + alerta — `[OK]`.
+- `src/client/gameplay/AutoHatchController.luau` — auto-hatch do passe `TriploOvoAuto` — `[OK]`.
+- `src/client/Hud.luau` — Poções, Presentes, Códigos, Rebirth, Loja compacta, passes esmeralda, auto-close,
+  billboard do baú VIP — `[OK]`.
 - `src/client/ui/AlertPopupController.luau` — banner topo-centro — `[OK]`.
-- Contratos: `docs/contracts/{RemoteEvents,DataSchema,GameLoop,Assets,MCP}.md` — atualizados para a V2 `[OK]`.
-- Gates: `selene 0/0`, `stylua ok`, `luau-lsp 0/0`, `rojo build ok` — `[OK]` (5/5).
-- QA: `docs/qa/2026-12-04-{fase11,gate1-confirmacao,fase20,fase3-final}.md` `[OK]`.
-- Tour: `.opencode/screenshots/tour/{fase31_planta,fase32_z1,fase41_altar,fase21_cristal,fase22_gear,fase51_alerta}.png`.
+- Contratos: `docs/contracts/{RemoteEvents,DataSchema,GameLoop,Assets,MCP}.md` — `v2_S1` e remotes novos `[OK]`.
+- Gates: `selene 0/0` · `stylua ok` · `luau-lsp 0/0` · `rojo sourcemap ok` · `rojo build ok` — `[OK]` (5/5).
+- QA: `docs/qa/2026-12-04-{gate1-v4,gate2,gate3,hud-final,f5-bancada}.md` `[OK]`.
+- Handoff: `docs/handoffs/2026-12-04-entrega12-pets-pocoes-ovos-vip.md` `[OK]`.
 
 ## 3. Pendências Técnicas & Configurações Manuais
 
-- `GamePassId` ainda fictícios — colar IDs reais do Creator Dashboard (11 passes).
+- **Publish bloqueado (P0):** o MCP `Roblox_Studio` desta sessão expõe apenas `execute_luau`, `console`,
+  `tree`, `play` e `screenshot` — não há ferramenta de publish nem API Luau equivalente. O place
+  `109182943303424` **não foi publicado**; exige `File → Publish to Roblox` no Studio. Repo e jogo
+  publicado estão divergentes até esse passo.
+- Conferir no Creator Dashboard os 11 `GamePassId` (já preenchidos em `MonetizationConfig`) antes de divulgar
+  a Loja: 2/5/8/10/25/45/65/95/160/300/500 R$.
 - Ativar *Studio Access to API Services* para DataStore real (hoje fallback em memória).
-- Publicar o place e reconectar o Rojo para sincronizar a Entrega 11.
 - Remover o asset `rbxassetid://203785492` do place (6 avisos de `ContentId`; não vem de `src/`).
-- Fotos do tour saíram em `janela-16x9` (1687×949, 16:9) com docks; o operador cancelou a exigência de F11
-  nesta rodada. O script foi corrigido para não derrubar o F11, mas a próxima rodada deve ser feita com o Studio
-  em Full Screen para gerar evidência sem docks.
-- `JanelaGear` abre pelo prompt da bancada: validado em Play (`JanelaGear.Visible` false → true com
-  `InputHoldBegin` a 7,35 studs). A automação é instável — em 2 de 3 rodadas o `hold` não pegou (ordem
-  `seed` → respawn do personagem). Confirmar manualmente antes de publicar.
-- `JanelaGear` com 500 px, botões de melhoria de 34 px (vão 2) e rótulos curtos: as 4 melhorias cabem
-  (4×34+3×2 = 142 px) e nenhum nível passa do teto. A base encosta em y=676 de um viewport de 694.
-- `BarraCristal` subiu para 6,2 studs e 4,8×1,5: o prompt `[E]` não cobre mais `Tier`/`HP` (validado em foto).
-- `AetherTeste.seed` não zera `XP` acima do teto antigo nem `PetsEquipados` (QA: chamar `pet
-  {Acao="DesequipadosTodos"}` antes de contar).
+- Fotos do tour em `janela-16x9` (1687×949), não F11 — o operador cancelou a exigência nesta rodada.
+  O script foi corrigido para **restaurar janela minimizada** (`SW_RESTORE`) e não tocar na janela em F11.
+- Subagentes sem acesso a `docs/handoffs/` usam o wrapper `tools/ci/shot.ps1` (repassa ao script original).
+- `AetherTeste.seed` não zera `XP` acima do teto antigo nem `PetsEquipados` (chamar
+  `pet {Acao="DesequipadosTodos"}` antes de contar).
 - `PhysicsService:RegisterCollisionGroup` falha em hot reload; o `pcall` engole e o portal fica bloqueado até
   reconectar.
 - `08` não enxerga `.opencode/` via glob (diretório oculto); usar `Read` com caminho absoluto.
-- **Arte (P1):** satélites leem como discos escuros com cone (silhueta de "disco voador"); montanhas do
-  horizonte ainda pequenas; pet é esfera lisa.
+- **Arte (P1):** satélites leem como discos escuros com cone; montanhas do horizonte pequenas; pet é esfera lisa.
 
 ## 4. Fila de Próximos Passos (Backlog Priorizado)
 
-1. `[P0]` Publicar o place e conferir o Output sem erro de módulo.
-2. `[P0]` Preencher os 11 `GamePassId` e ativar *Studio Access to API Services*.
-3. `[P1]` Refazer o tour visual com o Studio em F11 (o script já não derruba o modo) — as fotos desta entrega
-   saíram em `janela-16x9` (16:9) com docks porque o operador cancelou a exigência de F11 na rodada final.
+1. `[P0]` **Publicar o place manualmente** (`File → Publish to Roblox`) e conferir o Output sem erro de módulo.
+2. `[P0]` Validar os 11 `GamePassId` no Creator Dashboard e ativar *Studio Access to API Services*.
+3. `[P1]` Refazer o tour visual com o Studio em F11 (o script já não derruba o modo).
 4. `[P1]` Testes unitários de `Economy` (`tests/unit/Economy.spec.luau`) — `03`.
-5. `[P1]` Dar corpo aos satélites (rocha + vegetação em vez de disco/cogumelo) — `06`.
+5. `[P1]` Dar corpo aos satélites (rocha + vegetação em vez de disco) — `06`.
 6. `[P1]` Revisar encaixe das lajes das pontes e a folga de 3–4 studs entre piso e muralha — `06`.
 7. `[P2]` RNG por servidor e pity de ovos em `Economy.RolarPet`.
 8. `[P2]` Integrar os FBX (`ForjaCentral`, `AetherPickaxe`, `RunicAnvil`) como `MeshPart`.
@@ -95,4 +101,4 @@ Handoff: `docs/handoffs/2026-12-04-v2-5-fases.md`. Balanço: `docs/balance/crist
 lune 0.8.9 e wally 0.3.2. Os binários vivem em `%USERPROFILE%\.rokit\bin` e **não** estão no PATH herdado pelos
 subagentes — use `tools/ci/{types,lint,verify}.ps1`.
 
-O Studio foi deixado em **Edit** (Play encerrado, place não salvo) ao fim da Entrega 11.
+O Studio foi deixado em **Edit** (Play encerrado, place não salvo/publicado) ao fim da Entrega 12.

@@ -56,7 +56,7 @@ local Config = {
 			Nivel = 5,
 			Ouro = 2500,
 			Rebirth = 0,
-			Centro = Vector3.new(0, 0, 224),
+			Centro = Vector3.new(0, 0, 300),
 			Cor = Color3.fromRGB(60, 220, 160),
 			Multiplicador = 4,
 			Cristais = 10,
@@ -66,7 +66,7 @@ local Config = {
 			Nivel = 15,
 			Ouro = 50000,
 			Rebirth = 1,
-			Centro = Vector3.new(0, 0, 448),
+			Centro = Vector3.new(0, 0, 600),
 			Cor = Color3.fromRGB(150, 70, 220),
 			Multiplicador = 15,
 			Cristais = 12,
@@ -77,8 +77,8 @@ local Config = {
 	RaioIlha = 190,
 
 	Portais = {
-		{ Nome = "Portal do Vale", Nivel = 5, Ouro = 2500, Rebirth = 0, Posicao = Vector3.new(0, 7, 112), Zona = 2 },
-		{ Nome = "Portal Abissal", Nivel = 15, Ouro = 50000, Rebirth = 1, Posicao = Vector3.new(0, 7, 336), Zona = 3 },
+		{ Nome = "Portal do Vale", Nivel = 5, Ouro = 2500, Rebirth = 0, Posicao = Vector3.new(0, 7, 150), Zona = 2 },
+		{ Nome = "Portal Abissal", Nivel = 15, Ouro = 50000, Rebirth = 1, Posicao = Vector3.new(0, 7, 450), Zona = 3 },
 	},
 
 	-- Cristais com HP real: recompensa única na quebra (Fase 2).

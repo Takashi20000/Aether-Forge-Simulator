@@ -23,6 +23,63 @@ end
 
 local Builder = {}
 
+-- Cache do build: posições aceitas e jazidas por zona alimentam o respawn (3B1).
+local posicoesCristais: { Vector3 } = {}
+local posicoesIniciais: { [number]: { Vector3 } } = { [1] = {}, [2] = {}, [3] = {} }
+local jazidasPorZona: { [number]: { any } } = { [1] = {}, [2] = {}, [3] = {} }
+
+-- Anel 6..16 studs: a raiz do raio mantém a área uniforme (sem aglomerar no centro).
+local function raioAnel(rng: Random): number
+	local u = rng:NextNumber()
+	return math.sqrt(36 + u * (256 - 36))
+end
+
+-- Estrutura = todo ponto do Blueprint fora de jazida/cristal/meteoro (keep-out 18,5).
+local function estruturaProxima(pos: Vector3): boolean
+	for _, p in ipairs(Blueprint.Pontos) do
+		if p.Tipo ~= "jazida" and p.Tipo ~= "cristal" and p.Tipo ~= "meteoro" then
+			local dx = pos.X - p.X
+			local dz = pos.Z - p.Z
+			if math.sqrt(dx * dx + dz * dz) < 18.5 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Dois clusters a menos de 9,5 studs se sobrepõem: o candidato é recusado.
+local function longeDeCristais(pos: Vector3, lista: { Vector3 }): boolean
+	for _, c in ipairs(lista) do
+		local dx = pos.X - c.X
+		local dz = pos.Z - c.Z
+		if math.sqrt(dx * dx + dz * dz) < 9.5 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Chão sob o ponto: raio vertical de 60 studs, sem cristais nem jazidas no filtro.
+local function chaoEm(x: number, z: number, pastaCristais: Instance?, pastaJazidas: Instance?): number?
+	local filtro = RaycastParams.new()
+	filtro.FilterType = Enum.RaycastFilterType.Exclude
+	filtro.IgnoreWater = true
+	local ignorar: { Instance } = {}
+	if pastaCristais then
+		table.insert(ignorar, pastaCristais)
+	end
+	if pastaJazidas then
+		table.insert(ignorar, pastaJazidas)
+	end
+	filtro.FilterDescendantsInstances = ignorar
+	local hit = workspace:Raycast(Vector3.new(x, 40, z), Vector3.new(0, -60, 0), filtro)
+	if hit and hit.Instance:IsA("BasePart") and hit.Position.Y >= -1 and hit.Position.Y <= 8 then
+		return hit.Position.Y
+	end
+	return nil
+end
+
 local function parte(
 	parent: Instance,
 	nome: string,
@@ -483,28 +540,7 @@ function Builder.build(): Folder
 		end
 	end
 
-	-- Cristais: um por ponto do Blueprint, cor e atributos pela zona mais próxima.
-	for _, p in ipairs(Blueprint.Pontos) do
-		if p.Tipo == "cristal" then
-			local i = Blueprint.ZonaDe(p)
-			local zona = Config.Zonas[i]
-			local cluster = ModelFactory.cristal(zona.Cor:Lerp(Color3.new(1, 1, 1), 0.05), 1)
-			cluster.Name = p.Nome
-			-- Assenta pela base: o pivô do cluster fica acima do chão.
-			ModelFactory.assentar(cluster, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
-			local cristal = cluster:FindFirstChild("Nucleo") :: Part
-			cristal.Name = p.Nome
-			cristal:SetAttribute("Vida", Config.CristalVida)
-			cristal:SetAttribute("MaxVida", Config.CristalVida)
-			cristal:SetAttribute("Zona", i)
-			local clique = Instance.new("ClickDetector")
-			-- Extrator Etéreo alcança o raio configurado.
-			clique.MaxActivationDistance = Config.Extrator.Raio
-			clique.Parent = cristal
-			prompt(cristal, "Extrair Fragmentos", Config.Extrator.Raio)
-			cluster.Parent = cristais
-		end
-	end
+	-- Cristais: sorteados nas jazidas logo abaixo (Fase 3B1), não mais por ponto fixo.
 
 	-- Obeliscos só na Zona 3 (marco cósmico), vindos do Blueprint.
 	for _, p in ipairs(Blueprint.Pontos) do
@@ -576,6 +612,12 @@ function Builder.build(): Folder
 	local jazidas = Instance.new("Folder")
 	jazidas.Name = "Jazidas"
 	jazidas.Parent = root
+	-- Rebuild limpa os caches do sorteio (idempotência do build).
+	table.clear(posicoesCristais)
+	for i = 1, 3 do
+		table.clear(posicoesIniciais[i])
+		table.clear(jazidasPorZona[i])
+	end
 	for _, p in ipairs(Blueprint.Pontos) do
 		if p.Tipo == "jazida" then
 			local deposito = ModelFactory.jazida(Config.Zonas[Blueprint.ZonaDe(p)].Cor)
@@ -583,6 +625,67 @@ function Builder.build(): Folder
 			-- Base das pedras em y = 1 (topo do chão), girada pelo Rot do ponto.
 			ModelFactory.assentar(deposito, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
 			deposito.Parent = jazidas
+			-- Guarda o centro para o sorteio dos cristais e o respawn.
+			table.insert(jazidasPorZona[Blueprint.ZonaDe(p)], p)
+		end
+	end
+
+	-- Cristais aleatórios (3B1): Config.Zonas[i].Cristais divididos nas 3 jazidas.
+	-- Anel 6..16 dentro do disco da jazida (raio 20), longe de estrutura e vizinho.
+	local rng = Random.new()
+	for i = 1, 3 do
+		local zona = Config.Zonas[i]
+		local jazidasDaZona = jazidasPorZona[i]
+		local quantidade = zona.Cristais
+		-- 12 vira 4/4/4 e 10 vira 4/3/3: as primeiras jazidas absorvem o resto.
+		local porJazida = math.floor(quantidade / 3)
+		local resto = quantidade - porJazida * 3
+		local n = 0
+		for j, jazida in ipairs(jazidasDaZona) do
+			local alvo = porJazida + (if j <= resto then 1 else 0)
+			for _ = 1, alvo do
+				n += 1
+				local pos: Vector3? = nil
+				for _ = 1, 40 do
+					local angulo = rng:NextNumber() * math.pi * 2
+					local r = raioAnel(rng)
+					local x = jazida.X + math.cos(angulo) * r
+					local z = jazida.Z + math.sin(angulo) * r
+					local plano = Vector3.new(x, 0, z)
+					if not estruturaProxima(plano) and longeDeCristais(plano, posicoesCristais) then
+						local y = chaoEm(x, z, cristais, jazidas)
+						if y then
+							pos = Vector3.new(x, y, z)
+							break
+						end
+					end
+				end
+				-- Fallback: anel 9 sem keep-out; a ilha garante chão sob a jazida.
+				if not pos then
+					local angulo = rng:NextNumber() * math.pi * 2
+					local x = jazida.X + math.cos(angulo) * 9
+					local z = jazida.Z + math.sin(angulo) * 9
+					pos = Vector3.new(x, chaoEm(x, z, cristais, jazidas) or 1, z)
+				end
+				local destino = pos :: Vector3
+				local nome = "Cristal_Z" .. i .. "_" .. n
+				local cluster = ModelFactory.cristal(zona.Cor:Lerp(Color3.new(1, 1, 1), 0.05), 1)
+				cluster.Name = nome
+				ModelFactory.assentar(cluster, destino, rng:NextNumber() * math.pi * 2)
+				local nucleo = cluster:FindFirstChild("Nucleo") :: Part
+				nucleo.Name = nome
+				nucleo:SetAttribute("Vida", Config.CristalVida)
+				nucleo:SetAttribute("MaxVida", Config.CristalVida)
+				nucleo:SetAttribute("Zona", i)
+				local clique = Instance.new("ClickDetector")
+				-- Extrator Etéreo alcança o raio configurado.
+				clique.MaxActivationDistance = Config.Extrator.Raio
+				clique.Parent = nucleo
+				prompt(nucleo, "Extrair Fragmentos", Config.Extrator.Raio)
+				cluster.Parent = cristais
+				table.insert(posicoesCristais, destino)
+				table.insert(posicoesIniciais[i], destino)
+			end
 		end
 	end
 
@@ -599,26 +702,22 @@ function Builder.build(): Folder
 		end
 	end
 
-	-- Aproches das pontes: 4 lajes de pedra cobrem as fendas das bocas hex/oct.
-	-- Topo em y = 1 (centro y = -2, espessura 6); podem invadir o piso poligonal.
-	local aproches = {
-		{ nome = "AprochePonte1N", X = 0, Z = 86 },
-		{ nome = "AprochePonte1S", X = 0, Z = 138 },
-		{ nome = "AprochePonte2N", X = 0, Z = 310 },
-		{ nome = "AprochePonte2S", X = 0, Z = 362 },
-	}
-	for _, info in ipairs(aproches) do
-		local laje = parte(
-			root,
-			info.nome,
-			Vector3.new(info.X, -2, info.Z),
-			Vector3.new(14, 6, 17),
-			Color3.fromRGB(120, 118, 112),
-			Enum.Material.Cobblestone
-		)
-		laje.CanCollide = true
-		laje.CanQuery = true
-		laje.Anchored = true
+	-- Lajes das pontes: laje N em Z-26 e S em Z+26, topo em 1,01 (centro -1,99).
+	-- 1,01 evita z-fight com o piso da ilha e cobre as fendas das bocas hex/oct.
+	for i, z in ipairs(Blueprint.PontesZ) do
+		for _, lado in ipairs({ { sufixo = "N", dz = -26 }, { sufixo = "S", dz = 26 } }) do
+			local laje = parte(
+				root,
+				"AprochePonte" .. i .. lado.sufixo,
+				Vector3.new(0, -1.99, z + lado.dz),
+				Vector3.new(14, 6, 17),
+				Color3.fromRGB(120, 118, 112),
+				Enum.Material.Cobblestone
+			)
+			laje.CanCollide = true
+			laje.CanQuery = true
+			laje.Anchored = true
+		end
 	end
 
 	-- Deck cívico: faixa de pedra sob as 5 estações, derivada do arco do Blueprint.
@@ -660,6 +759,7 @@ function Builder.build(): Folder
 		{ nome = "ForjaZ3", mult = 1.25, pos = mundo("ForjaZ3") },
 	}
 	for _, info in ipairs(forjas) do
+		local p = ponto(info.nome)
 		local forja = parte(
 			estacoes,
 			info.nome,
@@ -678,7 +778,8 @@ function Builder.build(): Folder
 			Enum.Material.Slate
 		)
 		local decor = ModelFactory.forjaDecor()
-		decorar(estacoes, decor, forja.Position + Vector3.new(0, 1, 0))
+		-- Bigorna no +Z local = frente de uso: yaw do Blueprint (Rot = Angulo + 180).
+		decorar(estacoes, decor, forja.Position + Vector3.new(0, 1, 0), math.rad(p.Rot or 0))
 		-- Topo real do modelo + 3,5 studs: a placa nunca entra na chaminé.
 		local alturaForja = forja.Size.Y * 0.5 + decor:GetExtentsSize().Y + 3.5
 		local bonus = math.floor((info.mult - 1) * 100 + 0.5)
@@ -730,9 +831,11 @@ function Builder.build(): Folder
 	local chaves = { "Pedra", "Cristalino", "Cosmico" }
 	for i, chave in ipairs(chaves) do
 		local ovo = Config.Ovos[chave]
+		local p = ponto("Ovo" .. chave)
 		local modeloOvo = ModelFactory.ovo(ovo.Cor, chave)
 		-- Casca do ovo ficava enterrada: assenta pela base do box, não pelo pedestal.
-		ModelFactory.assentar(modeloOvo, posicoesOvos[i])
+		-- Yaw explícito pelo Rot do Blueprint: o modelo é simétrico, mas a regra é única.
+		ModelFactory.assentar(modeloOvo, posicoesOvos[i], math.rad(p.Rot or 0))
 		modeloOvo.Parent = estacoes
 		local pedestal = modeloOvo:FindFirstChild("Pedestal") :: Part
 		local chances = {}
@@ -845,11 +948,11 @@ function Builder.build(): Folder
 			peca:SetAttribute("Zona", 1)
 		end
 	end
-	-- Colo 12 x 24: topo em y = 1 liga a aresta da Z1 à face norte do anexo.
+	-- Colo 12 x 24: topo em y = 1,02 liga a aresta da Z1 à face norte do anexo.
 	local colo = parte(
 		estacoes,
 		"ColoVIP",
-		Vector3.new(anexo.Colo.Centro.X, -2, anexo.Colo.Centro.Z),
+		Vector3.new(anexo.Colo.Centro.X, -1.98, anexo.Colo.Centro.Z),
 		Vector3.new(anexo.Colo.Largura, 6, anexo.Colo.Comprimento),
 		Color3.fromRGB(232, 228, 220),
 		Enum.Material.Marble
@@ -895,35 +998,54 @@ function Builder.build(): Folder
 	cliqueReal.Parent = nucleoRei
 	prompt(nucleoRei, "Extrair Cristal Real", Config.Extrator.Raio)
 
-	-- Baú VIP ao lado do pedestal.
+	-- Baú VIP ao lado do pedestal. Piso do santuário tem topo local 0,8; assentado
+	-- em y = 2 → piso world em 2,8. Centro em 3,8 = baú de 2 de altura apoiado nele.
 	local bau = parte(
 		estacoes,
 		"BauVIP",
-		Vector3.new(vip.X - 6, 2.5, vip.Z - 9),
+		Vector3.new(vip.X - 6, 3.8, vip.Z - 9),
 		Vector3.new(5, 2, 5),
 		Color3.fromRGB(92, 60, 36),
 		Enum.Material.WoodPlanks
 	)
+	-- Proxy invisível de interação; o visual é o baú decorado no piso.
+	bau.Transparency = 1
 	prompt(bau, "Abrir Baú VIP", 13)
 	local bauDecor = ModelFactory.bauDecor()
-	decorar(estacoes, bauDecor, bau.Position + Vector3.new(0, 1, 0))
+	decorar(estacoes, bauDecor, Vector3.new(bau.Position.X, 2.8, bau.Position.Z))
+	-- Sem colisão/raycast no visual: o prompt mora no proxy e não pode ser ocluído.
+	for _, peca in ipairs(bauDecor:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			peca.CanCollide = false
+			peca.CanTouch = false
+			peca.CanQuery = false
+		end
+	end
 
-	-- Barreira de entrada do santuário: abertura norte, virada para a ilha.
+	-- Barreira de entrada do santuário: vão frontal de 9 de largura (0,8 → 8,8).
 	-- O GameServer usa o Touched da peça para teleportar quem não é Imperador VIP.
-	-- Rot 180 do ponto SalaVIP: -sin/-cos leva a barreira ao lado norte (+Z),
-	-- exatamente sobre o colo (Z = -97,5), fora da parede do anexo.
-	local anguloEntrada = math.rad(vipPonto.Rot or 0)
-	local direcaoEntrada = Vector3.new(-math.sin(anguloEntrada), 0, -math.cos(anguloEntrada))
+	-- A âncora do modelo é a fonte da verdade: nada de recalcular ângulo/raio aqui.
+	local ancoraPorta = santuario:FindFirstChild("AncoraPorta")
 	local barreira = parte(
 		estacoes,
 		"BarreiraVIP",
-		Vector3.new(vip.X, 4, vip.Z) + direcaoEntrada * 26.5,
-		Vector3.new(9, 6, 0.6),
+		Vector3.new(vip.X, 4, vip.Z),
+		Vector3.new(9, 8.4, 0.6),
 		Color3.fromRGB(255, 215, 110),
 		Enum.Material.ForceField,
-		0.5
+		0.2
 	)
-	barreira.CFrame = CFrame.new(barreira.Position) * CFrame.Angles(0, anguloEntrada, 0)
+	if ancoraPorta and ancoraPorta:IsA("BasePart") then
+		-- 0,4 acima do centro da âncora (y local 4,4): cobre 0,8–8,8 sem fresta no topo.
+		barreira.CFrame = ancoraPorta.CFrame * CFrame.new(0, 0.4, 0)
+		barreira.Size = Vector3.new(9, 8.4, 0.6)
+	else
+		-- Fallback antigo: santuário sem âncora, barreira 26,5 studs à frente.
+		local anguloEntrada = math.rad(vipPonto.Rot or 0)
+		local direcaoEntrada = Vector3.new(-math.sin(anguloEntrada), 0, -math.cos(anguloEntrada))
+		barreira.CFrame = CFrame.new(Vector3.new(vip.X, 4, vip.Z) + direcaoEntrada * 26.5)
+			* CFrame.Angles(0, anguloEntrada, 0)
+	end
 	-- Parede real: o GameServer libera por grupo de colisão para quem é Imperador VIP.
 	barreira.CanCollide = true
 	barreira.CanTouch = true
@@ -936,12 +1058,12 @@ function Builder.build(): Folder
 	for i, info in ipairs(Config.Portais) do
 		local corDestino = if info.Zona == 2 then Color3.fromRGB(60, 230, 220) else Color3.fromRGB(170, 90, 255)
 
-		-- Sapata: topo em y = 1 (mesma altura do deck da ponte) e 23 de largura
-		-- para cobrir os pilares do arco, que ficam em ±8.
+		-- Sapata: topo em y = 1,02 (deck da ponte em 1,0): 2 centésimos matam o z-fight.
+		-- 23 de largura para cobrir os pilares do arco, que ficam em ±8.
 		parte(
 			estacoes,
 			"PortalSapata_" .. i,
-			Vector3.new(info.Posicao.X, 0.4, info.Posicao.Z),
+			Vector3.new(info.Posicao.X, 0.42, info.Posicao.Z),
 			Vector3.new(23, 1.2, 10),
 			Color3.fromRGB(70, 74, 88),
 			Enum.Material.Slate
@@ -1245,6 +1367,47 @@ function Builder.build(): Folder
 	end
 
 	return root
+end
+
+-- Respawn de cristal (3B1): anel novo em qualquer jazida da zona, mesmo filtro.
+function Builder.posicaoAleatoriaCristal(zona: number): Vector3?
+	local jazidasDaZona = jazidasPorZona[zona]
+	if not jazidasDaZona or #jazidasDaZona == 0 then
+		return nil
+	end
+	local raiz = workspace:FindFirstChild("AetherForge")
+	local pastaCristais = if raiz then raiz:FindFirstChild("Cristais") else nil
+	local pastaJazidas = if raiz then raiz:FindFirstChild("Jazidas") else nil
+	-- Posições vivas do workspace: o respawn não cai sobre um cluster existente.
+	local existentes: { Vector3 } = {}
+	if pastaCristais then
+		for _, modelo in ipairs(pastaCristais:GetChildren()) do
+			if modelo:IsA("Model") then
+				local cf = modelo:GetBoundingBox()
+				table.insert(existentes, Vector3.new(cf.Position.X, 0, cf.Position.Z))
+			end
+		end
+	end
+	local rng = Random.new()
+	for _ = 1, 24 do
+		local jazida = jazidasDaZona[rng:NextInteger(1, #jazidasDaZona)]
+		local angulo = rng:NextNumber() * math.pi * 2
+		local r = raioAnel(rng)
+		local x = jazida.X + math.cos(angulo) * r
+		local z = jazida.Z + math.sin(angulo) * r
+		if longeDeCristais(Vector3.new(x, 0, z), existentes) then
+			local y = chaoEm(x, z, pastaCristais, pastaJazidas)
+			if y then
+				return Vector3.new(x, y, z)
+			end
+		end
+	end
+	-- Falhou: devolve uma posição aceita no build daquela zona.
+	local iniciais = posicoesIniciais[zona]
+	if iniciais and #iniciais > 0 then
+		return iniciais[rng:NextInteger(1, #iniciais)]
+	end
+	return nil
 end
 
 return Builder
