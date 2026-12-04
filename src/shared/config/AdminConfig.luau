@@ -27,8 +27,9 @@ export type Aba = {
 
 -- Identidade fixa: o OP é a âncora de recuperação e nunca sai da whitelist.
 local OP = 186553542
-local Admins = { 890676801 }
-local WhitelistPadrao = { 186553542, 890676801 }
+-- Admins fixos do projeto: entram na whitelist na leitura, mas não ganham OP.
+local Admins = { 890676801, 1855967753 }
+local WhitelistPadrao = { 186553542, 890676801, 1855967753 }
 
 -- Tetos usados pelo AdminService e pelos campos da UI.
 local Limites = {

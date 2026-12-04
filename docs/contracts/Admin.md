@@ -8,11 +8,12 @@
 | Papel | UserId | Poderes |
 |---|---:|---|
 | **OP** | `186553542` (Takashi) | todos os comandos **e** adicionar/remover UserIds da whitelist |
-| **Admin** | `890676801` (Limaum) | todos os comandos, **sem** gerenciar a whitelist |
+| **Admin** | `890676801` (Limaum) · `1855967753` | todos os comandos, **sem** gerenciar a whitelist |
 | Comum | — | nenhuma UI, nenhum remote de admin, whitelist nunca enviada |
 
-- `AdminWhitelist_v1` (DataStore separado) guarda a lista; falha de API → fallback em memória com os dois
-  IDs. O OP é **sempre** reinserido no load e não pode ser removido.
+- `AdminWhitelist_v1` (DataStore separado) guarda a lista; falha de API → fallback em memória com os três
+  IDs. O OP é **sempre** reinserido no load e não pode ser removido; os `Admins` fixos também são
+  reinseridos se um save antigo não os tiver (sem receber OP).
 - Mutação de whitelist exige `EhOP(autor)`; `Adicionar`/`Remover` validam inteiro > 0 e o teto de 20.
 - `AdminEstado` só é enviado a quem está na whitelist. `AetherTeste.adminCheck` (Studio) devolve
   `{ Admin, OP, Lista }` apenas para diagnóstico.
@@ -52,4 +53,4 @@
 2. Só o OP muda a whitelist; o OP nunca sai da lista.
 3. Nenhum comando confia em valor do cliente sem clamp/whitelist de campo.
 4. `dar`/`pet` passam pelo `DataManager` e persistem como qualquer progresso normal.
-5. Falha do DataStore não derruba o servidor: fallback mantém OP + Admin.
+5. Falha do DataStore não derruba o servidor: fallback mantém OP + Admins fixos.

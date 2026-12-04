@@ -1,10 +1,10 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `PRONTO_PARA_HANDOFF`
-- **Último Agente:** `01-orquestrador` (delegou `02`, `03`, `04`, `06`, `07`, `08`)
+- **Último Agente:** `01-orquestrador` (delegou `08` na rodada de diagnóstico)
 - **Data/Hora (BRT):** `2026-12-04`
-- **Branch / Último Commit:** `main` (commit da Entrega 13)
-- **Foco Atual:** Entrega 13 fechada — 18 correções/sistemas: desbloqueio permanente de áreas e requisitos ocultos, Sala VIP assentada/amarela com placa, cristal ancorado ao encolher, meteoro com recompensas exatas, Missões Principais por capítulo + Diárias, BigNum `K`–`Dc`, Painel de Admin com whitelist OP, remodelagem 3D (Forja/Bancada/3 Ovos), placas legíveis, ilhas renomeadas e tradução 100% PT-BR. Place **publicado manualmente** pelo operador via `File → Publish to Roblox`.
+- **Branch / Último Commit:** `main` (commit da Entrega 13 + rodada de diagnóstico)
+- **Foco Atual:** Entrega 13 fechada e **rodada de diagnóstico 16:9 concluída (7/7)**; diretriz de captura agora é widescreen `16:9` sem `F11`, `1855967753` entrou como Admin (sem OP). Place **publicado manualmente** pelo operador via `File → Publish to Roblox` na Entrega 13; esta rodada **não** publica.
 
 ## 1. Última Sessão & Handoff
 
@@ -15,7 +15,7 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
 
 1. **Fase 1:** `UnlockedZones` persistente em `v2_S1` (nunca re-bloqueia), `OuroGanho` acumulado,
    `QuestConfig`/`QuestService` (3 capítulos × 5 missões de 5 Gemas + pool de 8 diárias), `BigNum` com
-   sufixos `K…Dc`, `AdminService`/`AdminConfig` (OP `186553542`, Admin `890676801`, store
+   sufixos `K…Dc`, `AdminService`/`AdminConfig` (OP `186553542`, Admins `890676801` e `1855967753`, store
    `AdminWhitelist_v1`), `AetherTeste` (`zonas`, `liberarZona`, `missoes`, `questSeed`, `adminCheck`,
    `meteoro`, `cristalBase`), remotes `ResgatarMissao`/`AdminComando`/`VIPComprado`.
 2. **Fase 2:** `GroundY` + `fixarBaseCristal` ancoram o cristal ao escalar (delta medido 0,000);
@@ -29,6 +29,16 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
    18 pontos auditados, `[HUD OK]` (503 GuiObjects, 0 infratores); 4/6 fotos 16:9 lidas;
    QA **APROVADO com ressalvas**; Publish manual confirmado pelo operador.
 
+### Rodada de diagnóstico 16:9 (04/12/2026)
+
+- Diretriz de captura atualizada para **widescreen 16:9 sem `F11`** em `AGENTS.md` §6 e
+  `tools/capturar_studio.ps1`; wrappers aceitam `-Pasta` (padrão `tour`; diagnóstico em `diagnostico`).
+- `1855967753` entrou como **Admin** (sem OP); `186553542` segue OP e `890676801` Admin.
+- 7 prints em `.opencode/screenshots/diagnostico/` (1687×949): `01_sala_vip`, `02_hud_admin`,
+  `03_zona1_panoramica`, `04_cristal_encolhido_e_ovo_hud`, `05_animacao_ovo`,
+  `06_estacoes_z1_placas`, `07_portal_z2_horizonte_huds`.
+- Laudo: `docs/qa/2026-12-04-captura-diagnostico.md`. `[HUD OK]`; sem Publish nesta etapa.
+
 ## 2. Estado Atual dos Sistemas
 
 - `src/server/DataManager.luau` — `UnlockedZones`, `OuroGanho`, `Missoes` (tabela com `Diarias`) — `[OK]`.
@@ -37,7 +47,8 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
 - `src/shared/math/BigNum.luau` + `Economy.Formatar` — `K/M/B/T/Qu/Qn/Sx/Sp/Oc/N/Dc`, delegação pura sem
   clamp de `LimiteGlobal` — `[OK]` (`12500→12,5K`, `1250000→1,25M`, `1e33→1Dc`).
 - `src/shared/config/AdminConfig.luau` + `src/server/core/AdminService.luau` — whitelist persistida, OP
-  sozinho muta a lista, 13 comandos validados no servidor — `[OK]`.
+  `186553542` sozinho muta a lista, Admins fixos `890676801`/`1855967753` reinseridos no load (sem OP),
+  13 comandos validados no servidor — `[OK]`.
 - `src/server/GameServer.luau` — boot com varredura `Players:GetPlayers()`, hooks de missões, VIP, zonas,
   meteoro com mensagem exata, `fixarBaseCristal` e `AetherTeste` estendido — `[OK]`.
 - `src/client/gameplay/{PortalController,AdminController,AdminBootstrap.client}.luau` — oculta requisitos,
@@ -55,8 +66,8 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
 - **Publish:** MCP `Roblox_Studio` expõe só `execute_luau`, `console`, `tree`, `play`, `screenshot`.
   O operador confirmou `File → Publish to Roblox` nesta versão; se o Rojo reconnectar com a árvore antiga,
   republish.
-- **Fotos pendentes:** `fase4_ovos` e `fase4_forja_bancada` não foram obtidas — a câmera do MCP voltou à
-  3ª pessoa e o orçamento do agente acabou. Os modelos existem e estão assentados (medido no Play).
+- **Tour antigo:** `fase4_ovos` e `fase4_forja_bancada` seguem ausentes do tour; as vistas equivalentes
+  estão no diagnóstico (`04_cristal_encolhido_e_ovo_hud`, `06_estacoes_z1_placas`).
 - **Scrim:** abrir modais por `Visible=true` direto não liga o `Escurecimento` (o fluxo real passa por
   `Hud.alternar`); validar com clique real.
 - **Cosmético:** barra de progresso de missão passa sob o selo `RESGATADO`; placa `👑 ÁREA VIP` com fonte
@@ -68,14 +79,15 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
   provado com `HasVIP=false` forçado.
 - DataStore em memória no Studio (*Studio Access to API Services* desligado). Avisos não reprovantes:
   `rbxassetid://203785492` (6×), versão do plugin Assistant, fila do DataStore.
-- Capturas em **janela 16:9** (1687×949) — o operador liberou a ressalva do F11 nesta rodada.
+- Capturas em **widescreen 16:9** (1687×949) **sem exigir F11**; `tools/capturar_studio.ps1` e os wrappers
+  aceitam `-Pasta` (padrão `tour`, diagnóstico em `diagnostico`).
 
 ## 4. Fila de Próximos Passos (Backlog Priorizado)
 
-1. `[P1]` Capturar `fase4_ovos` e `fase4_forja_bancada` com token de câmera estável.
+1. `[P1]` Diagnóstico 7/7 entregue; opcional refazer o tour `fase4_*` com as mesmas câmeras.
 2. `[P1]` Ajustes cosméticos: barra de progresso da missão, fonte da placa VIP, segmentos do véu, coluna de Rebirth.
 3. `[P1]` Ativar *Studio Access to API Services* e remover `rbxassetid://203785492`.
-4. `[P1]` Refazer o tour com F11 (sem docks) quando o operador liberar.
+4. `[P1]` Manter as capturas em **16:9** (sem F11); usar `-Pasta diagnostico` para evidências de diagnóstico.
 5. `[P2]` Testes unitários de `Economy`/`BigNum` (`tests/unit/`).
 6. `[P2]` RNG por servidor e pity de ovos; integrar FBX; `ViewportFrame` na Fusão.
 

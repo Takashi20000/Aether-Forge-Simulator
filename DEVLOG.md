@@ -882,3 +882,16 @@ Publish         manual confirmado pelo operador (MCP não expõe tool)
   (`tools/ci/rojo_resync.ps1`). Um sync parcial pode manter `GameServer`/`ModelFactory` antigos no Studio.
 - Scrim de modal não pode depender de uma string de estado: some da visibilidade real das `Janela*`.
 - `Hud.alternar` via `require` externo cria uma 2ª instância com `gui = nil`; QA abre janelas pelos frames reais.
+
+## Diretriz de captura 16:9 e Admin 1855967753 (04/12/2026)
+
+- `AGENTS.md` §6 passou a exigir **widescreen 16:9** e não mais `F11`; `tools/capturar_studio.ps1`
+  (e os wrappers `tools/ci/shot.ps1` / `docs/handoffs/shot.ps1`) aceitam `-Pasta` e gravam em
+  `.opencode/screenshots/<pasta>/<nome>.png` — `diagnostico/` para esta rodada.
+- `AdminConfig`/`AdminService`: `1855967753` entra como **Admin** (sem OP); a whitelist persistida
+  reinsere os Admins fixos se o save antigo não os tiver.
+- 7 prints de diagnóstico em 16:9 em `.opencode/screenshots/diagnostico/` (sem Publish nesta etapa):
+  `01_sala_vip`, `02_hud_admin`, `03_zona1_panoramica`, `04_cristal_encolhido_e_ovo_hud`,
+  `05_animacao_ovo`, `06_estacoes_z1_placas`, `07_portal_z2_horizonte_huds` (1687×949).
+- Laudo `docs/qa/2026-12-04-captura-diagnostico.md`: `[HUD OK]`; ressalvas de composição em 02 (aba/fundo
+  cinza e lista de IDs não renderizada), 04 (cristal no terço esquerdo) e 06 (estações dispersas).

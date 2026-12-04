@@ -99,6 +99,19 @@ local function garantirOP(): boolean
 	return true
 end
 
+-- Admins fixos do projeto: se o save antigo não os tiver, entram na leitura.
+-- Não recebem OP: continuam sem poder mutar a whitelist.
+local function garantirAdmins(): boolean
+	local mudou = false
+	for _, id in ipairs(AdminConfig.Admins) do
+		if not contem(id) then
+			table.insert(whitelist, id)
+			mudou = true
+		end
+	end
+	return mudou
+end
+
 local function persistir(): boolean
 	if emMemoria or not Store then
 		return false
@@ -142,6 +155,9 @@ function AdminService.Iniciar()
 		whitelist = sanitizar(AdminConfig.WhitelistPadrao)
 	end
 	if garantirOP() then
+		precisaSalvar = true
+	end
+	if garantirAdmins() then
 		precisaSalvar = true
 	end
 	if precisaSalvar and not emMemoria then

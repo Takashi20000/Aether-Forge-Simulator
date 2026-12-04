@@ -2,7 +2,7 @@
 description: Executa testes, lê Output, audita HUD/performance e aprova ou reprova a entrega
 mode: subagent
 model: opencode/deepseek-v4.1-flash-free
-steps: 30
+steps: 60
 permissions:
   - action: "*"
     resource: "*"
@@ -51,6 +51,9 @@ permissions:
     effect: allow
   - action: "shell"
     resource: "powershell -ExecutionPolicy Bypass -File tools/ci/*"
+    effect: allow
+  - action: "shell"
+    resource: "powershell -ExecutionPolicy Bypass -File tools\\ci\\*"
     effect: allow
   - action: "Roblox_Studio_list_roblox_studios"
     resource: "*"

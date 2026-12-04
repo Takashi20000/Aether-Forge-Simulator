@@ -1,27 +1,29 @@
-# Captura de tela do Roblox Studio em tela cheia.
+# Captura de tela do Roblox Studio em widescreen 16:9 (sem exigir F11).
 #
-# Regra do projeto (AGENTS.md §6): nenhuma evidência visual vale se a viewport
-# estiver espremida por docks/ribbon. O script:
+# Regra do projeto (AGENTS.md §6): a evidência visual é sempre 16:9 e a viewport
+# não pode estar espremida por docks/ribbon. O script:
 #   1. escolhe a MAIOR janela do RobloxStudioBeta (o splash do plugin tem 350x60);
-#   2. detecta se a janela já cobre o monitor inteiro (F11 ligado pelo operador);
-#   3. só maximiza/tenta F11 quando NÃO está em tela cheia — maximizar derruba o
-#      Full Screen do Studio, então nunca tocamos na janela em F11;
+#   2. mede a proporção atual; se já estiver em 16:9 (tolerância 3,5%) não toca
+#      na janela (foco/resize podem derrubar o Full Screen do operador);
+#   3. fora de 16:9, redimensiona a janela para 16:9 dentro da área útil;
 #   4. captura com PrintWindow(PW_RENDERFULLCONTENT), repetindo enquanto a
 #      imagem sair chapada (o viewport fica branco por alguns segundos no Play);
-#   5. grava .opencode/screenshots/tour/<nome>.png e .../latest.png;
-#   6. restaura apenas o que mudou (F11 se ligamos, janela se maximizamos).
+#   5. grava .opencode/screenshots/<Pasta>/<nome>.png e .../latest.png;
+#   6. restaura apenas o que mudou (tamanho anterior da janela).
 #
 # Parâmetros:
 #   -Nome        nome do arquivo (default "shot")
 #   -Tentativas  quantas capturas tentar até a imagem ter variação (default 12)
+#   -Pasta       subpasta em .opencode/screenshots (default "tour"; use
+#                "diagnostico" para os prints de diagnóstico)
 #
-# Pré-requisito operacional: o Studio deve estar em **Full Screen (F11)** antes da
-# rodada. Em F11 o script não toca na janela; fora dele, redimensiona para 16:9,
-# captura e restaura o tamanho anterior. O rodapé informa `fullscreen` ou `janela-16x9`.
+# Pré-requisito operacional: nenhum. O F11 deixou de ser exigido em 2026-12-04;
+# em tela cheia o script apenas detecta e captura, fora dela ajusta para 16:9.
 
 param(
     [string]$Nome = "shot",
     [int]$Tentativas = 12,
+    [string]$Pasta = "tour",
     [switch]$TentarFullscreen
 )
 
@@ -224,11 +226,17 @@ try {
     if ($largura -le 0 -or $altura -le 0) { Write-Output "ERRO: janela sem dimensao"; exit 1 }
 
     $destino = Join-Path (Get-Location) ".opencode\screenshots"
-    $tour = Join-Path $destino "tour"
+    # Subpasta sanitizada: evita path traversal e mantém `tour` como padrão.
+    $subpasta = if ([string]::IsNullOrWhiteSpace($Pasta)) { "tour" } else { $Pasta.Trim() }
+    if ($subpasta -match "\.\.") {
+        Write-Output "ERRO: pasta de saida invalida"
+        exit 1
+    }
+    $saida = Join-Path $destino $subpasta
     New-Item -ItemType Directory -Force -Path $destino | Out-Null
-    New-Item -ItemType Directory -Force -Path $tour | Out-Null
+    New-Item -ItemType Directory -Force -Path $saida | Out-Null
 
-    $arquivo = Join-Path $tour "$Nome.png"
+    $arquivo = Join-Path $saida "$Nome.png"
     $variancia = 0
     for ($i = 1; $i -le $Tentativas; $i++) {
         $bmp = New-Object System.Drawing.Bitmap $largura, $altura
@@ -273,5 +281,5 @@ finally {
 }
 
 if (-not $capturou) { Write-Output "ERRO: captura nao concluida"; exit 1 }
-$modo = if ($emTelaCheia) { "fullscreen" } else { "janela-16x9" }
+$modo = if ($emTelaCheia) { "fullscreen" } else { "widescreen-16x9" }
 Write-Output "SHOT_OK $arquivo ($largura x $altura, var $variancia, $modo)"
