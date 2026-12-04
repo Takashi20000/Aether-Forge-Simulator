@@ -19,7 +19,10 @@
 | `Runa` | `string` (`Sorte`/`Velocidade`) | — | gemas suficientes, não possui (a `Magnetica` foi removida) |
 | `Codigo` | `string` | — | código existe, não resgatado |
 | `Presente` | `number` (índice) | — | índice válido, tempo decorrido |
-| `Missao` | `number` (índice) | — | missão completa, não resgatada |
+| `Missao` | `number` (índice) | — | **legado**; o cliente novo usa `ResgatarMissao` |
+| `ResgatarMissao` | `string` (`id` da missão) | — | missão existe, capítulo liberado, progresso ≥ meta, ainda não resgatada; paga 5 Gemas (ou a poção da diária) |
+| `VIPComprado` | — | — | revalida `UserOwnsGamePassAsync` do `ImperadorVIP` e atualiza `HasVIP` |
+| `AdminComando` | `string` (comando) | `table` (args) | **`AdminService.PodeAdmin(jogador)` em toda chamada**; comandos validados no servidor |
 | `Upgrade` | `string` (`Mochila`/`Velocidade`/`SlotPet`) | — | nível < 20, ouro suficiente |
 | `DispararMeteoro` | — | — | (debug/evento interno) |
 | `BuyBoostPotion` | `string` (`dano_15`…`vel_30`) | — | id válido, gemas ≥ preço; desconta e soma 1 frasco |
@@ -39,6 +42,12 @@
 | `AbrirFusao` | `true` | abre a janela de Fusão (máquina física) |
 | `AbrirRebirth` | `true` | abre a janela de Rebirth (altar físico) |
 | `AbrirOvo` | `string` (`Pedra`/`Cristalino`/`Cosmico`) | abre o modal do ovo (`EggHatchController`); a abertura real vem de `ComprarOvo` |
+| `Missoes` | tabela `QuestService.Estado` | progresso dos capítulos + diárias; reenviado a cada mudança |
+| `Zonas` | `{ [1]=true, [2]=bool, [3]=bool }` | áreas permanentemente liberadas; o cliente oculta os requisitos |
+| `VIPComprar` | `true` | jogador sem `ImperadorVIP` tocou na barreira; o cliente abre o prompt do passe |
+| `VIPAtivo` | `boolean` | `HasVIP` replicado para o cliente |
+| `AdminEstado` | `{ EhAdmin, EhOP, Whitelist }` | só enviado a quem está na whitelist; jogador comum nunca recebe |
+| `AdminResultado` | `{ ok: boolean, mensagem: string }` | resposta de um comando de admin |
 | `Anuncio` | `string` | anúncio global (`FireAllClients`) |
 
 Payload de `Estado` (campos consumidos pelo cliente):
@@ -53,7 +62,9 @@ Payload de `Estado` (campos consumidos pelo cliente):
 | `PetsEquipados` | `{string}` | **ids** de `Pets`, na ordem dos slots |
 | `InventarioPets` | `{[string]: number}` | **derivado** (chave `Nome\|Estagio` → quantidade); compatibilidade do HUD |
 | `Slots`, `Capacidade` | `number` | limites de pets e de fragmentos |
-| `Missoes`, `GiftsColetados`, `CodigosResgatados` | `table` | menus |
+| `Missoes`, `GiftsColetados`, `CodigosResgatados` | `table` | menus; `Missoes` segue `QuestService.Estado` (capítulos + diárias) |
+| `Zonas` | `{ [1]=true, [2]=bool, [3]=bool }` | áreas permanentemente liberadas |
+| `VIP` | `boolean` | atalho de `HasVIP` para o HUD |
 | `TempoSessao` | `number` | segundos desde o login; cronômetro dos presentes |
 | `MultOuro`, `MultXp`, `Combo`, `EmMemoria` | `number`/`boolean` | indicadores |
 
@@ -99,6 +110,11 @@ Efeito nunca altera estado de jogo.
 | `vip` | - | chama o resgate do Baú VIP e devolve `{ Gemas, LastVipChestClaim }` |
 | `fundir` | `string` (chave do pet) | chama `fundirPet` e devolve a quantidade restante (0 se zerou) |
 | `meteoro` | - | aplica 1 golpe no meteoro ativo e devolve o HP restante |
+| `zonas` | - | devolve `UnlockedZones` do chamador |
+| `missoes` | - | devolve `QuestService.Estado` do chamador |
+| `resgatarMissao` | `string` (id) | chama `QuestService.Resgatar` e devolve `{ ok, mensagem }` |
+| `vipEstado` | - | devolve `{ HasVIP, Colide }` |
+| `adminCheck` | `number` (UserId) | devolve `{ Admin, OP, Lista }` — somente Studio, para QA da whitelist |
 
 Motivo: `execute_luau` do MCP roda em VM isolada, entao `require(DataManager)` nao altera o servidor vivo. Sem esta API, T4B/T6/T7 nao sao determinísticos.
 
@@ -109,11 +125,13 @@ Portais **não** usam `RemoteEvent` nem warp de `CFrame`. Cada ponte tem uma bar
 carrega `NivelRequerido`, `OuroRequerido`, `RebirthRequerido`, `Zona` e `Portal`.
 
 - O véu nasce `CanCollide = true` no grupo `BarreiraP<i>`; cada personagem entra no grupo `Jogador<userId>`.
-- Ao tocar o véu com os requisitos cumpridos, o servidor marca o par `(Jogador<id>, BarreiraP<i>)`
-  como não colidível (`PhysicsService:CollisionGroupSetCollidable(..., false)`) e mantém a liberação
-  em `CharacterAdded` — o jogador atravessa a pé, **ida e volta**, e só ele é liberado.
+- Ao tocar o véu com os requisitos cumpridos, o servidor grava `UnlockedZones[zona] = true` (permanente),
+  marca o par `(Jogador<id>, BarreiraP<i>)` como não colidível e mantém a liberação em `CharacterAdded`.
+  Gastar ouro, dar rebirth ou relogar **não** re-bloqueia; o cliente recebe `Zonas` e oculta os requisitos.
 - Sem requisito, o `Touched` apenas notifica; nunca move o jogador.
-- A `BarreiraVIP` segue o mesmo modelo com o grupo `BarreiraVIPGrupo` e o passe `ImperadorVIP`.
+- A `BarreiraVIP` é **amarela translúcida** (`255,210,45`, `Transparency 0,45`, `Neon`) e usa o grupo
+  `BarreiraVIPGrupo` com o passe `ImperadorVIP`: quem tem o passe atravessa; quem não tem continua colidindo
+  e recebe `VIPComprar` para abrir `PromptGamePassPurchase`.
 
 ## Rate limit
 

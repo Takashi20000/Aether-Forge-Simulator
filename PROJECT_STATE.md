@@ -1,104 +1,89 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
-- **Status da Sessão:** `AGUARDANDO_PUBLISH`
-- **Último Agente:** `01-orquestrador` (delegou `03`, `04`, `06`, `07`, `08`)
+- **Status da Sessão:** `PRONTO_PARA_HANDOFF`
+- **Último Agente:** `01-orquestrador` (delegou `02`, `03`, `04`, `06`, `07`, `08`)
 - **Data/Hora (BRT):** `2026-12-04`
-- **Branch / Último Commit:** `main` (commit da Entrega 12)
-- **Foco Atual:** Entrega 12 fechada em código e QA — pets por UUID, poções/boosts, ovos com cooldown e
-  `TriploOvoAuto`, extrator na mão, HUD/menus, ilhas +40% e Sala VIP. Falta apenas o **Publish manual**:
-  o MCP desta sessão não expõe ferramenta de publish.
+- **Branch / Último Commit:** `main` (commit da Entrega 13)
+- **Foco Atual:** Entrega 13 fechada — 18 correções/sistemas: desbloqueio permanente de áreas e requisitos ocultos, Sala VIP assentada/amarela com placa, cristal ancorado ao encolher, meteoro com recompensas exatas, Missões Principais por capítulo + Diárias, BigNum `K`–`Dc`, Painel de Admin com whitelist OP, remodelagem 3D (Forja/Bancada/3 Ovos), placas legíveis, ilhas renomeadas e tradução 100% PT-BR. Place **publicado manualmente** pelo operador via `File → Publish to Roblox`.
 
 ## 1. Última Sessão & Handoff
 
-Entrega 12 — pacote de 5 fases.
-Handoff: `docs/handoffs/2026-12-04-entrega12-pets-pocoes-ovos-vip.md`. Balanço: `docs/balance/boosts.md`.
+Entrega 13 — 4 fases sequenciais (máx. 3 subagentes paralelos, arquivos disjuntos).
+Handoff: `docs/handoffs/2026-12-04-entrega13-missoes-admin-vip.md`.
+Balanços: `docs/gdd/{missoes,admin}.md`, `docs/balance/economia-abreviada.md`.
+Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.md`.
 
-1. **Fase 1 (dados/economia):** `PetsEquipados` só por UUID; multiplicadores `1 + Σ(Mult−1)` (cap 2,50);
-   poções persistidas em `BoostInventory`/`ActiveBoosts` com `ExpiresAt` e remotes `BuyBoostPotion` /
-   `ActivateBoostPotion`; ovos com cooldown 2,4 s (1x) e 3,0 s (3x) via `LastEggHatchTime`;
-   `ComprarOvo {Ovo, Count}` aceita 1/3; golpe exige `Tool` com `AetherTool` e `Tier == GearTier`;
-   11 `GamePassId` reais no repo. `Schema = "v2_S1"` na chave `AetherForge_v2`.
-2. **Fase 2 (gameplay):** `EggHatchController` (revelação 1x/3x), `AutoHatchController` (`TriploOvoAuto`),
-   "Vender Agora" funcional, alerta visual + destaque do slot 1 e `AvisoExtrator`.
-3. **Fase 3 (mapa/VIP):** ilhas com raio 95→133 (+40%), centros Z=0/300/600 e portais 150/450; 3 jazidas por
-   ilha (35 cristais: 34 `Cristal_Z*` + `CristalReal`, 9 jazidas); Sala VIP sem frestas com porta só VIP,
-   baú proxy invisível + `BauDecor` no piso (base 2,80), barreira 0,20 e `NucleoRei` 0,25/0,20.
-4. **Fase 4 (HUD):** modais centralizados (Gear 0,68×0,72 · Rebirth 0,64×0,68 · Loja 0,76×0,80), auto-close
-   a 16 studs, Pets no HUD do ovo + 1x/3x/Auto, Presentes em `UIGridLayout` 2×3 (440×300), Códigos ricos
-   (380×196), passes em verde esmeralda `(36,130,86)`, Loja/Inventário de Poções com selos de timer.
-   Loja compactada para célula 56 + padding 4: 6ª linha inteira (360 px em 367 px de scroll).
-5. **Fase 5 (QA):** Bancada 3/3 + `CharacterAdded` (T1 Tool `Tier=1`; T2 prompt abre; T3 auto-close;
-   T4 respawn sem duplicata); `[HUD OK]` (40 GuiObjects, 0 infratores PlayerList/Hotbar);
-   `verify.ps1` 5/5; laudos em `docs/qa/2026-12-04-*.md`; 4 fotos do mapa e 5 do HUD em
-   `.opencode/screenshots/tour/`.
+1. **Fase 1:** `UnlockedZones` persistente em `v2_S1` (nunca re-bloqueia), `OuroGanho` acumulado,
+   `QuestConfig`/`QuestService` (3 capítulos × 5 missões de 5 Gemas + pool de 8 diárias), `BigNum` com
+   sufixos `K…Dc`, `AdminService`/`AdminConfig` (OP `186553542`, Admin `890676801`, store
+   `AdminWhitelist_v1`), `AetherTeste` (`zonas`, `liberarZona`, `missoes`, `questSeed`, `adminCheck`,
+   `meteoro`, `cristalBase`), remotes `ResgatarMissao`/`AdminComando`/`VIPComprado`.
+2. **Fase 2:** `GroundY` + `fixarBaseCristal` ancoram o cristal ao escalar (delta medido 0,000);
+   Sala VIP assentada no octógono, barreira amarela `RGB(255,210,45)`/0,45/`Neon`, anel sólido e
+   barreiras perimetrais; bases de pedra removidas da Bancada/Fusão; altar unificado em 0,65 nas 3 zonas;
+   véus 13,8×16,6 + `PortalLintel_i`; nova Forja (76 peças), Bancada (43) e 3 Ovos (54/65/89).
+3. **Fase 3:** `BillboardGui` 9×2,8 com `TextScaled`/`UIStroke` nas estações, prompts e ovos;
+   `👑 ÁREA VIP`, ilhas (`ZONA 1 · Clareira da Forja`, `ZONA 2 · Vale Cristalino`,
+   `ZONA 3 · Cidadela Cósmica`), `>>` no altar/Hud, abas de Missões e Admin, tradução/acentos.
+4. **Fase 4:** `verify.ps1` **5/5** (selene 0/0, stylua ok, luau-lsp 0/0, sourcemap + build);
+   18 pontos auditados, `[HUD OK]` (503 GuiObjects, 0 infratores); 4/6 fotos 16:9 lidas;
+   QA **APROVADO com ressalvas**; Publish manual confirmado pelo operador.
 
 ## 2. Estado Atual dos Sistemas
 
-- `src/shared/GameConfig.luau` — `Cristais`, `Gear` (dano 8/18/42/100/240, cooldown 0,90→0,55), `Ovos`
-  (2,4 s / 3,0 s no 3x), `VIP`, `Rebirth`, `Fusao` — `[OK]`.
-- `src/shared/Economy.luau` — `RolarEscala`, `MaxHP`, `RecompensaFragmentos`, multiplicadores aditivos,
-  `Extrator` (piso 0,55), `PodeQuebrar`, `RequisitosRebirth`, `FormatarRobux` — `[OK]`.
-- `src/shared/config/BoostConfig.luau` — 6 frascos (7/20, 5/14, 4/10 gemas), `Ordem`, `TetoSegundos`
-  7.200, `CapBonus` 2,50 — `[OK]`.
-- `src/server/core/BoostService.luau` — compra, ativação, normalização e substituição por tier — `[OK]`.
-- `src/shared/config/PlayerStats.luau` + alias `src/shared/types/PlayerStats.luau` — `WalkSpeed` com poções — `[OK]`.
-- `src/server/DataManager.luau` — `v2_S1`, `BoostInventory`, `ActiveBoosts`, `LastEggHatchTime`,
-  `LastVipChestClaim`, whitelist de runas, `AplicarStats` — `[OK]`.
-- `src/server/core/RebirthService.luau` — `Requisitos`/`PodeExecutar`/`Executar` — `[OK]`.
-- `src/shared/world/Blueprint.luau` — ilhas raio 133, centros Z=0/300/600, portais 150/450, `Validar() = true` — `[OK]`.
-- `src/shared/ModelFactory.luau` — `assentar` por AABB mundial, `NucleoRei` 0,25/0,20, santuário, jazidas,
-  ferramentas por tier — `[OK]`.
-- `src/server/WorldBuilder.luau` — 3 ilhas, pontes 124/176/424/476, 3 jazidas/ilha, Sala VIP (barreira 0,20,
-  baú proxy + decor na base 2,80, Cristal Real base 4,06), estações e altares — `[OK]`.
-- `src/server/GameServer.luau` — `darFerramenta` no `CharacterAdded`, cristais com HP, gear autoritativo,
-  ovos com `count`, boosts, Baú VIP, rebirth, fusão, hooks `AetherTeste` — `[OK]`.
-- `src/client/gameplay/EggHatchController.luau` — fila de revelação 1x/3x + alerta — `[OK]`.
-- `src/client/gameplay/AutoHatchController.luau` — auto-hatch do passe `TriploOvoAuto` — `[OK]`.
-- `src/client/Hud.luau` — Poções, Presentes, Códigos, Rebirth, Loja compacta, passes esmeralda, auto-close,
-  billboard do baú VIP — `[OK]`.
-- `src/client/ui/AlertPopupController.luau` — banner topo-centro — `[OK]`.
-- Contratos: `docs/contracts/{RemoteEvents,DataSchema,GameLoop,Assets,MCP}.md` — `v2_S1` e remotes novos `[OK]`.
-- Gates: `selene 0/0` · `stylua ok` · `luau-lsp 0/0` · `rojo sourcemap ok` · `rojo build ok` — `[OK]` (5/5).
-- QA: `docs/qa/2026-12-04-{gate1-v4,gate2,gate3,hud-final,f5-bancada}.md` `[OK]`.
-- Handoff: `docs/handoffs/2026-12-04-entrega12-pets-pocoes-ovos-vip.md` `[OK]`.
+- `src/server/DataManager.luau` — `UnlockedZones`, `OuroGanho`, `Missoes` (tabela com `Diarias`) — `[OK]`.
+- `src/shared/config/QuestConfig.luau` + `src/server/core/QuestService.luau` — 15 missões principais e
+  8 diárias, gating 5/5 + zona, resgate idempotente — `[OK]`.
+- `src/shared/math/BigNum.luau` + `Economy.Formatar` — `K/M/B/T/Qu/Qn/Sx/Sp/Oc/N/Dc`, delegação pura sem
+  clamp de `LimiteGlobal` — `[OK]` (`12500→12,5K`, `1250000→1,25M`, `1e33→1Dc`).
+- `src/shared/config/AdminConfig.luau` + `src/server/core/AdminService.luau` — whitelist persistida, OP
+  sozinho muta a lista, 13 comandos validados no servidor — `[OK]`.
+- `src/server/GameServer.luau` — boot com varredura `Players:GetPlayers()`, hooks de missões, VIP, zonas,
+  meteoro com mensagem exata, `fixarBaseCristal` e `AetherTeste` estendido — `[OK]`.
+- `src/client/gameplay/{PortalController,AdminController,AdminBootstrap.client}.luau` — oculta requisitos,
+  prompt de Game Pass, fly/noclip por atributo — `[OK]`.
+- `src/client/Hud.luau` — Missões (2 abas), Admin (4 abas, whitelist só OP), `Escurecimento` desligado no
+  repouso e quando nenhum modal está visível, `ocultarRebirth`, `>>`, acentos — `[OK]`.
+- `src/server/WorldBuilder.luau` + `src/shared/ModelFactory.luau` — VIP/altar/portais/estações/ovos
+  remodelados, placas 9×2,8, nomes das ilhas — `[OK]`.
+- Contratos: `docs/contracts/{DataSchema,GameLoop,RemoteEvents,Admin}.md` — atualizados `[OK]`.
+- Gates: `selene 0/0` · `stylua ok` · `luau-lsp 0/0` · `rojo sourcemap/build ok` — `[OK]` (5/5).
+- Publish: place `109182943303424` publicado manualmente pelo operador (MCP não expõe tool) — `[OK]`.
 
-## 3. Pendências Técnicas & Configurações Manuais
+## 3. Ressalvas & Configurações Manuais
 
-- **Publish bloqueado (P0):** o MCP `Roblox_Studio` desta sessão expõe apenas `execute_luau`, `console`,
-  `tree`, `play` e `screenshot` — não há ferramenta de publish nem API Luau equivalente. O place
-  `109182943303424` **não foi publicado**; exige `File → Publish to Roblox` no Studio. Repo e jogo
-  publicado estão divergentes até esse passo.
-- Conferir no Creator Dashboard os 11 `GamePassId` (já preenchidos em `MonetizationConfig`) antes de divulgar
-  a Loja: 2/5/8/10/25/45/65/95/160/300/500 R$.
-- Ativar *Studio Access to API Services* para DataStore real (hoje fallback em memória).
-- Remover o asset `rbxassetid://203785492` do place (6 avisos de `ContentId`; não vem de `src/`).
-- Fotos do tour em `janela-16x9` (1687×949), não F11 — o operador cancelou a exigência nesta rodada.
-  O script foi corrigido para **restaurar janela minimizada** (`SW_RESTORE`) e não tocar na janela em F11.
-- Subagentes sem acesso a `docs/handoffs/` usam o wrapper `tools/ci/shot.ps1` (repassa ao script original).
-- `AetherTeste.seed` não zera `XP` acima do teto antigo nem `PetsEquipados` (chamar
-  `pet {Acao="DesequipadosTodos"}` antes de contar).
-- `PhysicsService:RegisterCollisionGroup` falha em hot reload; o `pcall` engole e o portal fica bloqueado até
-  reconectar.
-- `08` não enxerga `.opencode/` via glob (diretório oculto); usar `Read` com caminho absoluto.
-- **Arte (P1):** satélites leem como discos escuros com cone; montanhas do horizonte pequenas; pet é esfera lisa.
+- **Publish:** MCP `Roblox_Studio` expõe só `execute_luau`, `console`, `tree`, `play`, `screenshot`.
+  O operador confirmou `File → Publish to Roblox` nesta versão; se o Rojo reconnectar com a árvore antiga,
+  republish.
+- **Fotos pendentes:** `fase4_ovos` e `fase4_forja_bancada` não foram obtidas — a câmera do MCP voltou à
+  3ª pessoa e o orçamento do agente acabou. Os modelos existem e estão assentados (medido no Play).
+- **Scrim:** abrir modais por `Visible=true` direto não liga o `Escurecimento` (o fluxo real passa por
+  `Hud.alternar`); validar com clique real.
+- **Cosmético:** barra de progresso de missão passa sob o selo `RESGATADO`; placa `👑 ÁREA VIP` com fonte
+  pequena; frestas verticais entre segmentos do véu do portal; modal Admin cobre a coluna de Rebirth.
+- **Rojo:** WebSocket cai intermitentemente com `400 ... forcibly closed`; o operador reconectou o plugin.
+  `tools/ci/rojo_resync.ps1` reinicia o serve; `tools/ci/format.ps1` formata `src/`.
+- **`AetherTeste.cristalBase`** devolve `nil` quando não há cristal a ≤30 studs; a base foi medida direto
+  (`PivoY − ExtY/2 = GroundY`). `AetherTeste.vip` não existe; a conta do operador é VIP e o prompt foi
+  provado com `HasVIP=false` forçado.
+- DataStore em memória no Studio (*Studio Access to API Services* desligado). Avisos não reprovantes:
+  `rbxassetid://203785492` (6×), versão do plugin Assistant, fila do DataStore.
+- Capturas em **janela 16:9** (1687×949) — o operador liberou a ressalva do F11 nesta rodada.
 
 ## 4. Fila de Próximos Passos (Backlog Priorizado)
 
-1. `[P0]` **Publicar o place manualmente** (`File → Publish to Roblox`) e conferir o Output sem erro de módulo.
-2. `[P0]` Validar os 11 `GamePassId` no Creator Dashboard e ativar *Studio Access to API Services*.
-3. `[P1]` Refazer o tour visual com o Studio em F11 (o script já não derruba o modo).
-4. `[P1]` Testes unitários de `Economy` (`tests/unit/Economy.spec.luau`) — `03`.
-5. `[P1]` Dar corpo aos satélites (rocha + vegetação em vez de disco) — `06`.
-6. `[P1]` Revisar encaixe das lajes das pontes e a folga de 3–4 studs entre piso e muralha — `06`.
-7. `[P2]` RNG por servidor e pity de ovos em `Economy.RolarPet`.
-8. `[P2]` Integrar os FBX (`ForjaCentral`, `AetherPickaxe`, `RunicAnvil`) como `MeshPart`.
-9. `[P2]` `ViewportFrame` 3D também na janela de Fusão.
+1. `[P1]` Capturar `fase4_ovos` e `fase4_forja_bancada` com token de câmera estável.
+2. `[P1]` Ajustes cosméticos: barra de progresso da missão, fonte da placa VIP, segmentos do véu, coluna de Rebirth.
+3. `[P1]` Ativar *Studio Access to API Services* e remover `rbxassetid://203785492`.
+4. `[P1]` Refazer o tour com F11 (sem docks) quando o operador liberar.
+5. `[P2]` Testes unitários de `Economy`/`BigNum` (`tests/unit/`).
+6. `[P2]` RNG por servidor e pity de ovos; integrar FBX; `ViewportFrame` na Fusão.
 
 ## 5. Ambiente & Ferramentas Conectadas
 
-`rojo serve` (porta 34872), plugin `RojoManagedPlugin.rbxm`, MCP `Roblox_Studio` e `blender` configurados em
-`mcp.servers` (V2) e **negados por padrão**. Rokit com rojo 7.7.1, selene 0.28.0, stylua 2.6.0, luau-lsp 1.70.1,
-lune 0.8.9 e wally 0.3.2. Os binários vivem em `%USERPROFILE%\.rokit\bin` e **não** estão no PATH herdado pelos
-subagentes — use `tools/ci/{types,lint,verify}.ps1`.
+`rojo serve` (porta 34872), plugin `RojoManagedPlugin.rbxm`, MCP `Roblox_Studio` e `blender` configurados e
+**negados por padrão**; agentes com allowlist usam MCP. Rokit: rojo 7.7.1, selene 0.28.0, stylua 2.6.0,
+luau-lsp 1.70.1. Binários em `%USERPROFILE%\.rokit\bin`, fora do PATH dos subagentes — use
+`tools/ci/{types,lint,verify,format,rojo_resync,shot}.ps1`.
 
-O Studio foi deixado em **Edit** (Play encerrado, place não salvo/publicado) ao fim da Entrega 12.
+Studio deixado em **Edit**, place **publicado** na versão desta entrega.

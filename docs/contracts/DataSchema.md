@@ -17,17 +17,40 @@
 | `Pets` | `{ [InstanceId]: { Nome, Estagio } }` | `{}` | `InstanceId` = GUID (`HttpService:GenerateGUID(false)`); máx. 100 (200 com Game Pass) |
 | `PetsEquipados` | `{ string }` | `{}` | **ids** de `Pets` (nunca nomes); máx. 6 (8 com Game Pass); cópias iguais permitidas |
 | `Schema` | `string` | `"v2_S1"` | carimbo de migração; `normalizar` migra `InventarioPets` uma única vez |
+| `UnlockedZones` | `{ [1..3]: boolean }` | `{ [1] = true }` | desbloqueio **permanente** de área; `[1]` sempre `true`; nunca é resetado por gasto, rebirth ou relogin |
+| `OuroGanho` | `number` | `0` | ouro **acumulado histórico** (não cai ao gastar); alimenta as missões `OuroGanho` |
 | `BoostInventory` | `{ [boostId]: number }` | `{}` | id de `BoostConfig.Itens`; inteiro 0–99 |
 | `ActiveBoosts` | `{ [tipo]: { Multiplier, ExpiresAt } }` | `{}` | tipo Dano/Ouro/Velocidade; `ExpiresAt` Unix, teto de **7.200 s** por tipo |
 | `Runas` | `{ [string]: boolean }` | todas `false` | **somente** chaves de `GameConfig.Runas` (whitelist no load) |
 | `LastVipChestClaim` | `number` | `0` | timestamp Unix do último Baú VIP; recarga de **10.800 s** |
 | `CodigosResgatados` | `{ [string]: boolean }` | `{}` | — |
-| `Missoes` | `{ { Tipo: number, Progresso: number } }` | 3 missões zeradas | 3 |
+| `Missoes` | `{ Capitulo, Resgatadas, Progresso, Diarias }` | capítulo 1, tudo zerado | ver abaixo |
 | `GiftsColetados` | `{ [number]: boolean }` | `{}` | — |
 
 > Todos os limites acima são lidos de `GameConfig.luau` — o `DataManager` não hardcoda números.
 > `normalizar()` descarta valores `NaN`/`inf`/negativos via `Economy.SanitizeNumber`.
 > `Runas` é copiado por **whitelist**: chave fora de `Config.Runas` (ex.: a antiga `Magnetica`) é descartada.
+
+## Estrutura de `Missoes`
+
+```lua
+Missoes = {
+    Capitulo = 1,              -- capítulo atual (1..3)
+    Resgatadas = { [id] = true },   -- missões principais já pagas
+    Progresso = { [id] = number },  -- contadores por missão (OuroGanho/Nivel usam valor absoluto)
+    Diarias = {
+        Dia = 0,               -- os.time() // 86400 da última geração
+        Ids = {},              -- 4 ids sorteados do pool
+        Progresso = {},
+        Resgatadas = {},
+    },
+}
+```
+
+- Capítulo N só libera com **5/5 resgatadas** do capítulo N−1 **e** `UnlockedZones[RequerZona]`.
+- Diárias renovam quando `Dia` muda; progresso/resgates zeram juntos.
+- O array antigo de 3 missões é descartado no load (sem erro); `Progresso` é o contador que
+  `AbrirOvo`/`Fusao`/`CristalRaro`/`Pocao`/`Presente` incrementam.
 
 ## Chave de pet
 

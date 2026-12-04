@@ -152,11 +152,16 @@ local function criarInterface()
 
 	local fundo = Instance.new("Frame")
 	fundo.Name = "Fundo"
+	-- Dimmer full-screen: enquadrado na viewport e escondido no repouso.
+	fundo.AnchorPoint = Vector2.new(0, 0)
+	fundo.Position = UDim2.fromScale(0, 0)
 	fundo.Size = UDim2.fromScale(1, 1)
 	fundo.BackgroundColor3 = Color3.new(0, 0, 0)
 	fundo.BackgroundTransparency = 0.35
 	fundo.BorderSizePixel = 0
+	fundo.Visible = false
 	fundo.Parent = gui
+	ui.fundo = fundo
 
 	local painel = Instance.new("Frame")
 	painel.Name = "Painel"
@@ -696,6 +701,10 @@ local function fecharModal()
 	chaveAtual = nil
 	limparPalco()
 	atualizarBotaoAuto()
+	-- Repouso: o dimmer some junto com o modal (não conta como HUD).
+	if ui.fundo then
+		ui.fundo.Visible = false
+	end
 	if ui.gui then
 		ui.gui.Enabled = false
 	end
@@ -715,6 +724,10 @@ local function abrirModal(chave: string)
 	limparPalco()
 	limparCards()
 
+	-- Sessão ativa: o dimmer aparece e cobre a viewport inteira.
+	if ui.fundo then
+		ui.fundo.Visible = true
+	end
 	ui.titulo.Text = ovo.Nome
 	ui.titulo.TextColor3 = ovo.Cor
 	ui.preco.Text = "Preço unitário: " .. UiTheme.numero(ovo.Preco) .. " ouro"

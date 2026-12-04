@@ -153,9 +153,26 @@ Multiplicadores **do base da raridade**: `1,0 / 1,65 / 2,50` (não é ×2 do est
 |---|---|
 | Meteoro | a cada 180 s; sorteia uma das **3 zonas** (raio 55 do centro), alerta de 3 s, rocha de 6–8 studs com 3.000 HP; ao quebrar: `5×Poder×5` fragmentos (clamp na mochila), 2 gemas × `MultiplicadorZona` (1 / 1,5 / 2), 15% de pet e buff **x2 por 60 s** |
 | Frenesi Etéreo | **sem botão no HUD** (removido na Entrega 10); o bônus x2 de 15 s com recarga de 120 s continua no servidor, empilhando com o buff do meteoro (x4 no pico) |
-| Missões | 3 diárias: extrair 30, vender 1.000, chocar 2 ovos |
+| Missões | **Principais** em 3 capítulos de 5 (5 Gemas cada), capítulo N exige 5/5 do N−1 + zona; **Diárias** 4 sorteadas do pool de 8, reset por `os.time()//86400` |
 | Presentes | 60 s a 1.200 s, ouro + gemas crescentes |
 | Códigos | `FORJA2026`, `GEMAS5`, `LANCAMENTO` — resgate único |
+
+## Formatação numérica (BigNum)
+
+Toda abreviação visível passa por `src/shared/math/BigNum.luau` (via `Economy.Formatar`):
+
+| Sufixo | Valor | Sufixo | Valor |
+|---|---:|---|---:|
+| `K` | 10³ | `Sx` | 10²¹ |
+| `M` | 10⁶ | `Sp` | 10²⁴ |
+| `B` | 10⁹ | `Oc` | 10²⁷ |
+| `T` | 10¹² | `N` | 10³⁰ |
+| `Qu` | 10¹⁵ | `Dc` | 10³³ |
+| `Qn` | 10¹⁸ | | |
+
+Regras: `<1.000` inteiro; **2 casas** quando a mantissa é `<10` (`1,25M`); **1 casa** entre `10` e `99`
+(`12,5K`); **0 casas** a partir de `100` (`125K`); zeros à direita removidos; truncar (nunca arredondar);
+vírgula decimal pt-BR; `NaN`/`inf`/negativo → `0`; teto `Dc`.
 
 ## Invariantes (o QA valida)
 
@@ -174,4 +191,5 @@ Multiplicadores **do base da raridade**: `1,0 / 1,65 / 2,50` (não é ×2 do est
 
 - `Economy.RolarPet` cria um `Random.new()` por chamada; o ideal é um RNG por servidor ou por jogador.
 - Não existe pity ainda; a Runa da Sorte é o único mitigador.
-- Números ainda são `number`; BigNum entra quando a moeda passar de ~1e15.
+- Números continuam `number` (double); `BigNum` formata até `Dc`, mas a aritmética acima de `1e15`
+  ainda perde precisão — migrar para inteiros de 128 bits só se a economia passar desse patamar.

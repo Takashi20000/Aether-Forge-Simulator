@@ -820,3 +820,65 @@ fase3_jazida,fase3_forja,fase3_vip,fase4_pocoes,fase4_presentes,fase4_codigos,fa
   foto da outra — **uma sessão por place**.
 - Altura útil de `ScrollingFrame` ≠ altura do painel (367 vs 413 px): medir no Play antes de dimensionar cards.
 - `Hud.alternar` via `require` externo cria uma 2ª instância com `gui = nil`; QA abre janelas pelos frames reais.
+
+## Entrega 13 — Missões, Admin, VIP e remodelagem 3D (04/12/2026)
+
+18 correções em 4 fases. Handoff: `docs/handoffs/2026-12-04-entrega13-missoes-admin-vip.md`;
+design: `docs/gdd/{missoes,admin}.md`, `docs/balance/economia-abreviada.md`;
+laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.md`.
+
+### Fase 1 — dados, missões, admin e economia
+
+- `UnlockedZones` (`v2_S1`) torna o desbloqueio permanente: gasto/rebirth/relogin não volta a travar;
+  `OuroGanho` guarda o acumulado histórico para missões.
+- `QuestConfig`/`QuestService`: 3 capítulos de 5 missões (5 Gemas cada), cap. N só abre com 5/5 do N−1
+  **e** a zona; 8 diárias sorteadas 4 por dia (`os.time()//86400`). `Missoes` deixou de ser array.
+- `AdminService`: whitelist em `AdminWhitelist_v1` com fallback permanente; OP `186553542` sozinho
+  adiciona/remove IDs; `890676801` é Admin; 13 comandos (fly/noclip/teleporte/dar/pet/meteoro/frenesi/
+  cristais/anúncio/whitelist) validados no servidor.
+- **BigNum:** `Economy.Formatar` clamava em `LimiteGlobal = 1e6` antes de delegar — por isso `1e33`
+  virava `1M`. Agora a delegação é pura: `12500→12,5K`, `1250000→1,25M`, `1e33→1Dc`.
+- Meteoro com `spawnMeteor`/`danificarMeteoro`; o hook de teste espera a queda antes de golpear.
+  A mensagem passou de "recompensas distribuídas" para `"☄️ Meteoro quebrado! Você recebeu: +8K Ouro, +4 Gemas, +800 XP e +400 Fragmentos"`.
+
+### Fase 2 — física e modelos
+
+- `GroundY` gravado no spawn + `fixarBaseCristal`: `PivotTo(CFrame.new(x, groundY + ext.Y/2, z) * rot)`
+  após cada `ScaleTo` e no respawn. Base medida: `PivoY − ExtY/2 = 1,00 = GroundY` (delta 0,000).
+- Sala VIP assentada no octógono, barreira amarela `RGB(255,210,45)`/0,45/`Neon`, anel com colisão e
+  7 paredes invisíveis perimetrais; `BauVIP` proxy no piso.
+- Bases de pedra removidas da Bancada/Fusão; altar unificado `santuarioRebirth(cor)` em 0,65 nas 3 zonas;
+  véus 13,8×16,6 + `PortalLintel_i` sem colisão fechando o vão superior.
+- Nova Forja (76 peças: base rúnica, fornalha, bigorna, fole, chaminé), Bancada (43 peças) e 3 Ovos
+  únicos (Pedra 54, Cristalino 65, Cósmico 89 — facetados, anéis e coroa).
+
+### Fase 3 — placas e HUD
+
+- `BillboardGui` 9×2,8 com `TextScaled`, `UITextSizeConstraint` e `UIStroke` em estações e ovos;
+  `👑 ÁREA VIP`, títulos explícitos (`ZONA 3 · Cidadela Cósmica`) e `>>` no altar/Hud.
+- Modal de Missões com 2 abas (barra, resgate, cadeado) e painel Admin com 4 abas (whitelist só OP).
+- `Escurecimento` passou a derivar do estado real das janelas: some no boot e ao fechar o último modal.
+
+### Fase 4 — QA
+
+```text
+verify.ps1      selene 0/0 · stylua ok · luau-lsp 0/0 · sourcemap/build ok → 5/5
+HUD             [HUD OK] 503 GuiObjects, 1351×694, 0 infratores
+Zonas           persistem no respawn; subtítulos = "ÁREA LIBERADA"
+Cristal         BaseChao 1,00 = GroundY 1,00 antes e depois de 3 golpes
+Meteoro         2700→0, mensagem "Você recebeu" (sem "distribuídas")
+BigNum          12,5K · 1,25M · 1Dc
+Admin           OP/Admin/comum 186553542/890676801/1; UI OP-only
+Fotos           4/6 lidas em 16:9 (VIP, Missões, Admin, Portal/Altar)
+Publish         manual confirmado pelo operador (MCP não expõe tool)
+```
+
+### Lições
+
+- `Players.PlayerAdded` não cobre o jogador já presente no Play/Rojo: varra `Players:GetPlayers()` no boot.
+- `start_stop_play` responde antes da troca de estado; `get_studio_state` só vira `Play` após ~4 s.
+- `Economy.Formatar` nunca deve clampar antes de formatar: o clamp destruiu a escala `Dc`.
+- Rojo WebSocket cai com `400 ... forcibly closed`; reconexão manual do plugin+serve
+  (`tools/ci/rojo_resync.ps1`). Um sync parcial pode manter `GameServer`/`ModelFactory` antigos no Studio.
+- Scrim de modal não pode depender de uma string de estado: some da visibilidade real das `Janela*`.
+- `Hud.alternar` via `require` externo cria uma 2ª instância com `gui = nil`; QA abre janelas pelos frames reais.

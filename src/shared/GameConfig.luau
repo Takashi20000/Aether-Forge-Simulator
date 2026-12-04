@@ -62,7 +62,7 @@ local Config = {
 			Cristais = 10,
 		},
 		{
-			Nome = "Nucleo Abissal",
+			Nome = "Núcleo Abissal",
 			Nivel = 15,
 			Ouro = 50000,
 			Rebirth = 1,

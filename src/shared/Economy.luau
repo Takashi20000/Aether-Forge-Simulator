@@ -1,6 +1,7 @@
 --!strict
 -- Regras puras de economia: usadas por servidor e cliente sem duplicar cálculo.
 local Config = require(script.Parent.GameConfig)
+local BigNum = require(script.Parent.math.BigNum)
 
 local Economy = {}
 
@@ -32,10 +33,16 @@ function Economy.SanitizeNumber(value: number, maxCap: number?): number
 	return math.clamp(value, 0, maxCap or Config.LimiteGlobal)
 end
 
--- Preço em Robux sempre inteiro: sem centavos nem vírgula decimal.
+-- Formatação compacta central: delega para o BigNum (1,5K, 2,3M).
+function Economy.Formatar(valor: number): string
+	-- Só descarta NaN/infinito/negativo; o teto da economia não limita o display.
+	local seguro = if valor ~= valor or valor == math.huge or valor == -math.huge or valor < 0 then 0 else valor
+	return BigNum.Abreviar(seguro)
+end
+
+-- Preço em Robux: mesma abreviação, sem centavos, com sufixo de moeda.
 function Economy.FormatarRobux(valor: number): string
-	local inteiro = math.floor(Economy.SanitizeNumber(valor, Config.LimiteGlobal))
-	return string.format("%d R$", inteiro)
+	return BigNum.Abreviar(math.floor(Economy.SanitizeNumber(valor, Config.LimiteGlobal))) .. " R$"
 end
 
 function Economy.XpNecessario(nivel: number): number

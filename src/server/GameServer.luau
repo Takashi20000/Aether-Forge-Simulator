@@ -1,4 +1,5 @@
 --!strict
+-- Sync Rojo: 2026-12-04 Fase 1 (boot GetPlayers + admin)
 -- Servidor autoritativo do Aether Forge: todas as regras e validações vivem aqui.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,6 +7,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local PhysicsService = game:GetService("PhysicsService")
 local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("GameConfig"))
@@ -15,8 +17,13 @@ local DataManager = require(script.Parent.DataManager)
 local RebirthService = require(script.Parent.core.RebirthService)
 local BoostService = require(script.Parent.core.BoostService)
 local Monetization = require(script.Parent.MonetizationServer)
+local QuestService = require(script.Parent.core.QuestService)
+local AdminService = require(script.Parent.core.AdminService)
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
+
+-- Whitelist de admin carregada uma única vez no boot do servidor.
+AdminService.Iniciar()
 
 -- O código é a fonte da verdade: reconstrói sempre para não herdar mapa salvo antigo.
 Builder.build()
@@ -50,15 +57,43 @@ local buffMeteoro: { [number]: number } = {}
 -- Frenesi Etéreo: x2 por 15 s, recarga de 120 s por jogador.
 local FRENESI = { Duracao = 15, Multiplicador = 2, Cooldown = 120 }
 local frenesiAtivo: { [number]: number } = {}
+-- Frenesi global de admin: multiplicador de ouro por N minutos (não mexe no normal).
+local frenesiAdmin: { Multiplicador: number, Expira: number }? = nil
+
+local function multFrenesiAdmin(): number
+	local f = frenesiAdmin
+	if f and os.clock() < f.Expira then
+		return f.Multiplicador
+	end
+	return 1
+end
 -- Cooldown de abertura de ovos (memoria de servidor; nao vai para o save).
 local ultimaAbertura: { [number]: number } = {}
 local frenesiCooldown: { [number]: number } = {}
 -- Extrator na mão: 15% mais rápido, além do +50% de rendimento.
 local VELOCIDADE_EXTRATOR = 0.15
+-- Preenchida na seção VIP, mas usada pelo AetherEvent e pelo respawn.
+local atualizarVIP: (Player) -> () = function() end
+
+-- Junta recompensas em texto natural: "A, B e C".
+local function listaRecompensas(partes: { string }): string
+	if #partes == 0 then
+		return ""
+	end
+	if #partes == 1 then
+		return partes[1]
+	end
+	return table.concat(partes, ", ", 1, #partes - 1) .. " e " .. partes[#partes]
+end
 
 local function notificar(jogador: Player, acao: string, carga: any)
 	AetherNotify:FireClient(jogador, acao, carga)
 end
+
+-- Missões novas: o serviço reenvia o estado após progresso ou resgate.
+QuestService.DefinirAoAtualizar(function(jogador)
+	notificar(jogador, "Missoes", QuestService.Estado(jogador))
+end)
 
 -- Capacidade da mochila de fragmentos (extracao), com sanitizacao.
 local function capacidade(jogador: Player, d: DataManager.Dados): number
@@ -248,6 +283,7 @@ local function adicionarXP(jogador: Player, quantia: number)
 			atualizarPatente(jogador, jogador.Character)
 		end
 		notificar(jogador, "Nivel", { Nivel = d.Nivel, Patente = Economy.Patente(d.Nivel) })
+		QuestService.Registrar(jogador, "Nivel", nil, 1)
 	end
 end
 
@@ -295,7 +331,7 @@ local function sincronizar(jogador: Player)
 		InventarioPets = contarInventario(d),
 		PetsEquipados = chavesEquipadas(d),
 		Pets = d.Pets,
-		Missoes = d.Missoes,
+		Missoes = QuestService.Estado(jogador),
 		GiftsColetados = d.GiftsColetados,
 		-- Cronômetro de sessão: a UI deriva quanto falta para cada presente.
 		TempoSessao = os.time() - (sessaoInicio[jogador.UserId] or os.time()),
@@ -397,20 +433,6 @@ local function reconstruirPets(jogador: Player)
 		local pet = d.Pets[id]
 		if pet then
 			criarPetModelo(jogador, Economy.ChaveDePet(pet))
-		end
-	end
-end
-
--- Missões: acumula progresso conforme o tipo de ação do jogador.
-local function atualizarMissoes(jogador: Player, tipo: string, quantia: number)
-	local d = dadosJogador[jogador.UserId]
-	if not d then
-		return
-	end
-	for _, m in ipairs(d.Missoes) do
-		local info = Config.Missoes[m.Tipo]
-		if info and info.Tipo == tipo then
-			m.Progresso += quantia
 		end
 	end
 end
@@ -551,6 +573,18 @@ local function partesDoCristal(parte: BasePart): { BasePart }
 	return lista
 end
 
+-- Mantém a base do cristal apoiada no chão após qualquer mudança de escala.
+-- Preserva rotação e X/Z; só recalcula o Y pelo centro da extensão atual.
+local function fixarBaseCristal(modelo: Model)
+	local ext = modelo:GetExtentsSize()
+	local pivo = modelo:GetPivot()
+	local groundY = (modelo:GetAttribute("GroundY") :: number?) or (pivo.Position.Y - ext.Y * 0.5)
+	if not modelo:GetAttribute("GroundY") then
+		modelo:SetAttribute("GroundY", groundY)
+	end
+	modelo:PivotTo(CFrame.new(pivo.X, groundY + ext.Y * 0.5, pivo.Z) * (pivo - pivo.Position))
+end
+
 -- Grava o mesmo dado no Model e na parte clicável.
 local function gravar(parte: BasePart, chave: string, valor: any)
 	parte:SetAttribute(chave, valor)
@@ -679,6 +713,7 @@ local function atualizarVisualCristal(parte: BasePart)
 		local alvo = base * (Config.Cristais.EncolhimentoMinimo + (1 - Config.Cristais.EncolhimentoMinimo) * ratio)
 		modelo:SetAttribute("EscalaAtual", alvo)
 		modelo:ScaleTo(alvo)
+		fixarBaseCristal(modelo)
 	end
 	for _, p in ipairs(partesDoCristal(parte)) do
 		local baseTr = p:GetAttribute("TransparenciaBase")
@@ -718,8 +753,9 @@ local function prepararCristal(parte: BasePart)
 	if modelo then
 		modelo:SetAttribute("EscalaBase", escala)
 		modelo:SetAttribute("EscalaAtual", escala)
-		-- Escala absoluta aplicada uma única vez.
+		-- Escala absoluta aplicada uma única vez, sem flutuar.
 		modelo:ScaleTo(escala)
+		fixarBaseCristal(modelo)
 	end
 	for _, p in ipairs(partesDoCristal(parte)) do
 		p:SetAttribute("TransparenciaBase", p.Transparency)
@@ -966,7 +1002,11 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	local quantidade = math.min(math.floor(base), livre)
 	d.Fragmentos += quantidade
 	adicionarXP(jogador, quantidade * Config.XpPorFragmento)
-	atualizarMissoes(jogador, "Extrair", 1)
+	QuestService.Registrar(jogador, "Extrair", nil, 1)
+	-- Cristais raros ou melhores contam para a diária de raridade.
+	if raridade == "Raro" or raridade == "Epico" or raridade == "Lendario" then
+		QuestService.Registrar(jogador, "CristalRaro", nil, 1)
+	end
 
 	gravar(parte, "Vida", 0)
 	esconderCristal(parte)
@@ -1006,13 +1046,22 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 			modelo:SetAttribute("EscalaBase", escala)
 			modelo:SetAttribute("EscalaAtual", escala)
 			modelo:ScaleTo(escala)
+			-- Respawn também reapoia a base (vale para escala 1).
+			fixarBaseCristal(modelo)
 		end
 		-- Respawn em ponto novo da mesma zona; o Cristal Real fica no santuário VIP.
 		if string.sub(parte.Name, 1, 11) ~= "CristalReal" then
 			local novaPosicao = Builder.posicaoAleatoriaCristal(zona)
 			if novaPosicao and modelo then
 				ModelFactory.assentar(modelo, novaPosicao, math.rad(math.random() * 360))
+				-- Chão antigo não vale mais: recalcula a base no ponto novo.
+				modelo:SetAttribute("GroundY", nil)
+				fixarBaseCristal(modelo)
 			end
+		end
+		-- Respawn: base volta ao GroundY (não herda o Y de quando encolheu).
+		if modelo then
+			fixarBaseCristal(modelo)
 		end
 		for _, p in ipairs(partesDoCristal(parte)) do
 			local baseTr = p:GetAttribute("TransparenciaBase")
@@ -1041,11 +1090,12 @@ local function vender(jogador: Player, forja: BasePart?)
 		multZona = (forja:GetAttribute("MultiplicadorVenda") :: number?) or 1
 	end
 	-- Boost de Ouro só na venda: fragmentos e XP seguem a regra antiga.
-	local ganho = math.floor(frag * multOuro * multZona * (1 + BoostService.BonusOuro(d)))
+	local ganho = math.floor(frag * multOuro * multZona * multFrenesiAdmin() * (1 + BoostService.BonusOuro(d)))
 	d.Ouro += ganho
 	d.Fragmentos = 0
 	adicionarXP(jogador, math.floor(frag * multXp * Config.XpBonusForja))
-	atualizarMissoes(jogador, "Vender", ganho)
+	QuestService.Registrar(jogador, "Vender", nil, frag)
+	QuestService.Registrar(jogador, "OuroGanho", nil, ganho)
 	local posicao = if forja then forja.Position else Vector3.new(0, 0, 0)
 	AetherFx:FireClient(jogador, "FloatText", { Texto = "+" .. ganho .. " Ouro!", Posicao = posicao })
 	notificar(jogador, "Aviso", "Vendido: +" .. ganho .. " ouro")
@@ -1055,24 +1105,24 @@ end
 local function evoluirGear(jogador: Player)
 	local d = dadosJogador[jogador.UserId]
 	if not d or d.GearTier >= #Config.Gear then
-		notificar(jogador, "Aviso", "Gear no maximo!")
+		notificar(jogador, "Aviso", "Gear no máximo!")
 		return
 	end
 	-- Upgrade exige nível e ouro: confere os dois antes de cobrar.
 	local destino = Config.Gear[d.GearTier + 1]
 	if d.Nivel < destino.Nivel then
-		notificar(jogador, "Aviso", "Extrator exige Nivel " .. destino.Nivel)
+		notificar(jogador, "Aviso", "Extrator exige Nível " .. destino.Nivel)
 		return
 	end
 	if d.Ouro < destino.Custo then
-		notificar(jogador, "Aviso", "Faltam " .. (destino.Custo - d.Ouro) .. " ouro")
+		notificar(jogador, "Aviso", "Faltam " .. (destino.Custo - d.Ouro) .. " de ouro")
 		return
 	end
 	d.Ouro -= destino.Custo
 	d.GearTier += 1
 	darFerramenta(jogador, d.GearTier)
 	AetherFx:FireClient(jogador, "Evolucao", Config.Gear[d.GearTier].Nome)
-	notificar(jogador, "Aviso", "Gear agora e " .. Config.Gear[d.GearTier].Nome)
+	notificar(jogador, "Aviso", "Gear agora é " .. Config.Gear[d.GearTier].Nome)
 	sincronizar(jogador)
 end
 
@@ -1098,7 +1148,7 @@ local function comprarOvo(jogador: Player, chave: string, count: number?)
 	end
 	local custo = ovo.Preco * n
 	if d.Ouro < custo then
-		notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro")
+		notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " de ouro")
 		return
 	end
 	-- Blindagem: conta as instancias e exige as vagas do lote inteiro.
@@ -1110,7 +1160,7 @@ local function comprarOvo(jogador: Player, chave: string, count: number?)
 		notificar(
 			jogador,
 			"Aviso",
-			if n == 3 then "Precisa de 3 vagas livres" else "Inventario cheio - compre mais vagas"
+			if n == 3 then "Precisa de 3 vagas livres" else "Inventário cheio — compre mais vagas"
 		)
 		return
 	end
@@ -1122,7 +1172,8 @@ local function comprarOvo(jogador: Player, chave: string, count: number?)
 		local pet = Economy.RolarPet(chave, d.Runas.Sorte == true or Monetization.sorteDivina(jogador))
 		if pet then
 			DarPet(d, pet.Nome, "Normal")
-			atualizarMissoes(jogador, "Ovos", 1)
+			QuestService.Registrar(jogador, "AbrirOvo", chave, 1)
+			QuestService.Registrar(jogador, "AbrirOvoTotal", nil, 1)
 			AetherFx:FireClient(jogador, "Eclosao", { Nome = pet.Nome, Raridade = pet.Raridade })
 			table.insert(nomes, pet.Nome .. " (" .. pet.Raridade .. ")")
 		end
@@ -1266,7 +1317,7 @@ local function acaoPet(jogador: Player, carga: any)
 		end
 		d.PetsEquipados = Economy.IdsValidos(d.Pets, d.PetsEquipados)
 		reconstruirPets(jogador)
-		notificar(jogador, "Aviso", "Inventario limpo")
+		notificar(jogador, "Aviso", "Inventário limpo")
 	end
 	sincronizar(jogador)
 end
@@ -1298,7 +1349,7 @@ local function fundirPet(jogador: Player, chave: string)
 		return
 	end
 	if not proximo then
-		notificar(jogador, "Aviso", "Pet ja e Etereo")
+		notificar(jogador, "Aviso", "Pet já é Etéreo")
 		return
 	end
 	-- Ordem determinística antes de consumir.
@@ -1323,7 +1374,8 @@ local function fundirPet(jogador: Player, chave: string)
 	DarPet(d, nome, proximo)
 	reconstruirPets(jogador)
 	AetherFx:FireClient(jogador, "Evolucao", nome .. " -> " .. proximo)
-	notificar(jogador, "Aviso", "Fusao concluida: " .. proximo)
+	notificar(jogador, "Aviso", "Fusão concluída: " .. proximo)
+	QuestService.Registrar(jogador, "Fusao", nil, 1)
 	sincronizar(jogador)
 end
 
@@ -1340,7 +1392,7 @@ local function rebirth(jogador: Player)
 			local falta = math.max(0, math.floor(req.Ouro - d.Ouro))
 			notificar(jogador, "Aviso", "Faltam " .. falta .. " Ouro")
 		else
-			notificar(jogador, "Aviso", "Rebirth exige Nivel " .. req.Nivel)
+			notificar(jogador, "Aviso", "Rebirth exige Nível " .. req.Nivel)
 		end
 		return
 	end
@@ -1350,6 +1402,7 @@ local function rebirth(jogador: Player)
 	if not ok or not novo then
 		return
 	end
+	QuestService.Registrar(jogador, "Rebirths", nil, 1)
 	darFerramenta(jogador, 1)
 	if jogador.Character then
 		atualizarPatente(jogador, jogador.Character)
@@ -1383,17 +1436,18 @@ local function resgatarCodigo(jogador: Player, codigo: string)
 	local d = dadosJogador[jogador.UserId]
 	local info = Config.Codigos[codigo]
 	if not d or not info then
-		notificar(jogador, "Aviso", "Codigo invalido")
+		notificar(jogador, "Aviso", "Código inválido")
 		return
 	end
 	if d.CodigosResgatados[codigo] then
-		notificar(jogador, "Aviso", "Codigo ja resgatado")
+		notificar(jogador, "Aviso", "Código já resgatado")
 		return
 	end
 	d.CodigosResgatados[codigo] = true
 	d.Ouro += info.Ouro
 	d.Gemas += info.Gemas
-	notificar(jogador, "Aviso", "Codigo resgatado!")
+	QuestService.Registrar(jogador, "OuroGanho", nil, info.Ouro)
+	notificar(jogador, "Aviso", "Código resgatado!")
 	sincronizar(jogador)
 end
 
@@ -1404,37 +1458,29 @@ local function resgatarPresente(jogador: Player, indice: number)
 		return
 	end
 	if d.GiftsColetados[indice] then
-		notificar(jogador, "Aviso", "Presente ja coletado")
+		notificar(jogador, "Aviso", "Presente já coletado")
 		return
 	end
 	if os.time() - (sessaoInicio[jogador.UserId] or os.time()) < info.Tempo then
-		notificar(jogador, "Aviso", "Ainda nao desbloqueado")
+		notificar(jogador, "Aviso", "Ainda não desbloqueado")
 		return
 	end
 	d.GiftsColetados[indice] = true
 	d.Ouro += info.Ouro
 	d.Gemas += info.Gemas
+	QuestService.Registrar(jogador, "Presente", nil, 1)
+	QuestService.Registrar(jogador, "OuroGanho", nil, info.Ouro)
 	notificar(jogador, "Aviso", "Presente " .. indice .. " coletado!")
 	sincronizar(jogador)
 end
 
-local function resgatarMissao(jogador: Player, indice: number)
-	local d = dadosJogador[jogador.UserId]
-	local m = d and d.Missoes[indice]
-	if not m then
-		return
+-- Resgate de missão pelo id novo (capítulo ou diária).
+local function resgatarMissao(jogador: Player, missaoId: string)
+	local ok, msg = QuestService.Resgatar(jogador, missaoId)
+	notificar(jogador, "Aviso", msg)
+	if ok then
+		sincronizar(jogador)
 	end
-	local info = Config.Missoes[m.Tipo]
-	if not info or m.Progresso < info.Meta then
-		notificar(jogador, "Aviso", "Missao incompleta")
-		return
-	end
-	d.Ouro += info.Ouro
-	d.Gemas += info.Gemas
-	m.Tipo = math.random(1, #Config.Missoes)
-	m.Progresso = 0
-	notificar(jogador, "Aviso", "Missao concluida!")
-	sincronizar(jogador)
 end
 
 -- Meteoro colossal com HP compartilhado e recompensas.
@@ -1469,24 +1515,27 @@ local function danificarMeteoro(jogador: Player, dano: number)
 				local ganho = math.floor(Config.Meteoro.BonusFragmentos * poderGear * 5 * multZona)
 				local livre = capacidade(alvo, dados) - dados.Fragmentos
 				local recebido = math.max(0, math.min(ganho, livre))
+				local ouro = math.floor(Config.Meteoro.Ouro * poderGear * multZona)
+				local gemas = math.floor(Config.Meteoro.Gemas * multZona)
+				local xp = math.floor(ganho * Config.XpPorFragmento)
 				dados.Fragmentos += recebido
-				dados.Gemas += math.floor(Config.Meteoro.Gemas * multZona)
+				dados.Gemas += gemas
+				dados.Ouro += ouro
+				adicionarXP(alvo, xp)
+				QuestService.Registrar(alvo, "OuroGanho", nil, ouro)
 				buffMeteoro[userId] = os.clock() + Config.Meteoro.BuffDuracao
 				if math.random() < Config.Meteoro.ChancePet then
 					DarPet(dados, Config.PetExclusivo.Nome, "Normal")
 					notificar(alvo, "Aviso", "Pet exclusivo: Fragmento Estelar!")
 				end
-				notificar(
-					alvo,
-					"Aviso",
-					"+"
-						.. recebido
-						.. " fragmentos e x"
-						.. Config.Meteoro.BuffMultiplicador
-						.. " por "
-						.. Config.Meteoro.BuffDuracao
-						.. "s"
-				)
+				-- Mensagem exata do que foi creditado, com BigNum formatado.
+				local resumo = listaRecompensas({
+					"+" .. Economy.Formatar(ouro) .. " Ouro",
+					"+" .. Economy.Formatar(gemas) .. " Gemas",
+					"+" .. Economy.Formatar(xp) .. " XP",
+					"+" .. Economy.Formatar(recebido) .. " Fragmentos",
+				})
+				notificar(alvo, "Aviso", "☄️ Meteoro quebrado! Você recebeu: " .. resumo)
 				-- Mochila lotada: a recompensa é clampada e o jogador precisa saber.
 				if recebido < ganho then
 					notificar(alvo, "Aviso", "Mochila cheia! Venda na Forja.")
@@ -1495,18 +1544,18 @@ local function danificarMeteoro(jogador: Player, dano: number)
 			end
 		end
 		contribuidores = {}
-		AetherNotify:FireAllClients("Anuncio", "O meteoro se desfez! Recompensas distribuidas.")
+		AetherNotify:FireAllClients("Anuncio", "☄️ O meteoro foi destruído pelos mineradores!")
 		m:Destroy()
 		meteorAtual = nil
 	end
 end
 
-local function spawnMeteor()
+local function spawnMeteor(zonaForcada: number?)
 	if meteorAtual then
 		return
 	end
 	-- Sorteia uma das 3 ilhas e um ponto terrestre livre dentro dela.
-	local indiceZona = math.random(1, #Config.Zonas)
+	local indiceZona = math.clamp(math.floor(zonaForcada or math.random(1, #Config.Zonas)), 1, #Config.Zonas)
 	local zonaSorteada = Config.Zonas[indiceZona]
 	local anguloQueda = math.random() * math.pi * 2
 	local distancia = math.random(28, Config.Meteoro.RaioZona)
@@ -1527,7 +1576,7 @@ local function spawnMeteor()
 	alerta.CanTouch = false
 	alerta.CanQuery = false
 	alerta.Parent = workspace
-	AetherNotify:FireAllClients("Anuncio", "☄️ METEORO A CAMINHO! Saia do círculo vermelho.")
+	AetherNotify:FireAllClients("Anuncio", "☄️ METEORO A CAMINHO! Saia da área de impacto.")
 	task.delay(Config.Meteoro.Alerta, function()
 		if alerta.Parent then
 			alerta:Destroy()
@@ -1652,7 +1701,7 @@ local function ativarFrenesi(jogador: Player)
 	end
 	frenesiCooldown[jogador.UserId] = agora
 	frenesiAtivo[jogador.UserId] = agora + FRENESI.Duracao
-	notificar(jogador, "Aviso", "FRENESI ETEREO! x" .. FRENESI.Multiplicador .. " por " .. FRENESI.Duracao .. "s")
+	notificar(jogador, "Aviso", "FRENESI ETÉREO! x" .. FRENESI.Multiplicador .. " por " .. FRENESI.Duracao .. "s")
 end
 
 -- Upgrade de inventário: desconta só o custo, nunca reescreve o saldo.
@@ -1664,7 +1713,7 @@ local function comprarUpgrade(jogador: Player, chave: string)
 	end
 	local nivel = math.floor(d.Upgrades[chave] or 0)
 	if nivel >= info.MaxLevel then
-		notificar(jogador, "Aviso", "NIVEL MAXIMO")
+		notificar(jogador, "Aviso", "NÍVEL MÁXIMO")
 		return
 	end
 	local custo = Economy.CustoUpgrade(chave, nivel)
@@ -1674,7 +1723,7 @@ local function comprarUpgrade(jogador: Player, chave: string)
 	-- Saldo bruto: o sanitize só entra para barrar NaN/inf/negativo.
 	local saldo = if d.Ouro ~= d.Ouro or d.Ouro < 0 then 0 else d.Ouro
 	if saldo < custo then
-		notificar(jogador, "Aviso", "Faltam " .. (custo - saldo) .. " ouro")
+		notificar(jogador, "Aviso", "Faltam " .. (custo - saldo) .. " de ouro")
 		return
 	end
 	d.Ouro = saldo - custo
@@ -1717,8 +1766,11 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		resgatarCodigo(jogador, carga)
 	elseif acao == "Presente" and type(carga) == "number" then
 		resgatarPresente(jogador, carga)
-	elseif acao == "Missao" and type(carga) == "number" then
+	elseif acao == "ResgatarMissao" and type(carga) == "string" then
 		resgatarMissao(jogador, carga)
+	elseif acao == "VIPComprado" then
+		-- O cliente avisa após a compra; quem decide é o servidor.
+		task.spawn(atualizarVIP, jogador)
 	elseif acao == "Upgrade" and type(carga) == "string" then
 		comprarUpgrade(jogador, carga)
 	elseif acao == "DispararMeteoro" then
@@ -1735,9 +1787,36 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		local ok, msg = BoostService.Ativar(dadosJogador[jogador.UserId], carga)
 		notificar(jogador, "Aviso", msg)
 		if ok then
+			QuestService.Registrar(jogador, "Pocao", nil, 1)
 			DataManager.AplicarStats(jogador)
 			sincronizar(jogador)
 		end
+	elseif acao == "AdminComando" then
+		-- Payload aceito: string + tabela extra, ou tabela {Comando, Args}.
+		local comando: string? = if type(carga) == "string" then carga else nil
+		local argumentos: any = extra
+		if type(carga) == "table" then
+			comando = if type(carga.Comando) == "string" then carga.Comando else nil
+			argumentos = carga.Args
+		end
+		if not comando or comando == "" then
+			notificar(jogador, "AdminResultado", { ok = false, mensagem = "Comando de admin inválido" })
+			return
+		end
+		if not AdminService.PodeAdmin(jogador) then
+			notificar(jogador, "AdminResultado", { ok = false, mensagem = "Sem permissão de admin" })
+			return
+		end
+		local ok, resultado = AdminService.Executar(jogador, comando, argumentos)
+		local mensagem = if type(resultado) == "string"
+			then resultado
+			else (if ok then "Comando executado" else "Falha ao executar")
+		notificar(jogador, "AdminResultado", {
+			ok = ok,
+			mensagem = mensagem,
+			Comando = comando,
+			Dados = if type(resultado) == "table" then resultado else nil,
+		})
 	end
 end)
 
@@ -1881,7 +1960,46 @@ local function grupoJogador(userId: number): string
 	return "Jogador" .. userId
 end
 
--- Barreira VIP: peça única; quem tem o passe não colide com ela.
+-- Barreira VIP: colisão por jogador, decidida pelo servidor.
+local function definirColisaoVIP(jogador: Player, liberar: boolean)
+	local nome = grupoJogador(jogador.UserId)
+	garantirGrupo(nome)
+	garantirGrupo("BarreiraVIPGrupo")
+	PhysicsService:CollisionGroupSetCollidable(nome, "BarreiraVIPGrupo", not liberar)
+end
+
+-- Consulta o passe com pcall e teto de 4 s: API fora do ar não trava o spawn.
+local function consultarVIP(jogador: Player): boolean
+	local pass = MonetizationConfig.PorChave.ImperadorVIP
+	if not pass or pass.GamePassId <= 0 then
+		return false
+	end
+	local pronto, resultado = false, false
+	task.spawn(function()
+		local ok, owned = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(jogador.UserId, pass.GamePassId)
+		end)
+		resultado = ok and owned == true
+		pronto = true
+	end)
+	local inicio = os.clock()
+	while not pronto and os.clock() - inicio < 4 do
+		task.wait(0.1)
+	end
+	return pronto and resultado
+end
+
+-- Atualiza atributo, colisão e HUD; nunca confia no cliente.
+atualizarVIP = function(jogador: Player)
+	local tem = consultarVIP(jogador)
+	if not tem and Monetization.possui(jogador, "ImperadorVIP") then
+		tem = true
+	end
+	jogador:SetAttribute("HasVIP", tem)
+	definirColisaoVIP(jogador, tem)
+	notificar(jogador, "VIPAtivo", tem)
+end
+
 local barreiraVIP = estacoes:FindFirstChild("BarreiraVIP")
 if barreiraVIP and barreiraVIP:IsA("BasePart") then
 	garantirGrupo("BarreiraVIPGrupo")
@@ -1895,12 +2013,12 @@ if barreiraVIP and barreiraVIP:IsA("BasePart") then
 		if not j then
 			return
 		end
-		if Monetization.possui(j, "ImperadorVIP") then
-			-- Libera o par (este jogador × barreira) e mantém liberado no respawn.
-			garantirGrupo(grupoJogador(j.UserId))
-			PhysicsService:CollisionGroupSetCollidable(grupoJogador(j.UserId), "BarreiraVIPGrupo", false)
+		if j:GetAttribute("HasVIP") == true or Monetization.possui(j, "ImperadorVIP") then
+			definirColisaoVIP(j, true)
 		else
-			notificar(j, "Aviso", "Sala VIP: requer Imperador VIP")
+			-- Sem passe: colisão permanece e o cliente abre a compra.
+			definirColisaoVIP(j, false)
+			notificar(j, "VIPComprar", true)
 		end
 	end)
 end
@@ -1952,6 +2070,15 @@ local function aplicarGrupo(jogador: Player)
 	end
 end
 
+-- Estado persistente das zonas para o HUD (sempre lido do save).
+local function notificarZonas(jogador: Player)
+	notificar(jogador, "Zonas", {
+		[1] = true,
+		[2] = DataManager.zonaLiberada(jogador, 2),
+		[3] = DataManager.zonaLiberada(jogador, 3),
+	})
+end
+
 -- Abre o véu só para este jogador e reaplica se ele morrer.
 local function liberarPortal(jogador: Player, indice: number, zonaDestino: number)
 	local grupos = portaisLiberados[jogador.UserId] or {}
@@ -1964,6 +2091,10 @@ local function liberarPortal(jogador: Player, indice: number, zonaDestino: numbe
 	local nomePortal = "BarreiraP" .. indice
 	garantirGrupo(nomePortal)
 	PhysicsService:CollisionGroupSetCollidable(grupoJogador(jogador.UserId), nomePortal, false)
+	-- Zona é permanente: grava no save e registra a missão de liberação.
+	DataManager.marcarZona(jogador, zonaDestino)
+	QuestService.Registrar(jogador, "ZonaLiberada", tostring(zonaDestino), 1)
+	notificarZonas(jogador)
 	notificar(jogador, "Aviso", "Portal liberado: " .. Config.Zonas[zonaDestino].Nome .. "!")
 end
 
@@ -2019,18 +2150,21 @@ end
 -- Reaplica o grupo e reativa portais já liberados em cada spawn.
 local function aposPersonagem(jogador: Player)
 	aplicarGrupo(jogador)
-	local grupos = portaisLiberados[jogador.UserId]
-	if grupos then
-		for indice, _ in pairs(grupos) do
-			garantirGrupo("BarreiraP" .. indice)
-			PhysicsService:CollisionGroupSetCollidable(grupoJogador(jogador.UserId), "BarreiraP" .. indice, false)
+	-- Zonas salvas voltam livres em todo respawn, mesmo após gastar ouro.
+	local grupos = portaisLiberados[jogador.UserId] or {}
+	for indice, info in ipairs(Config.Portais) do
+		if DataManager.zonaLiberada(jogador, info.Zona) then
+			grupos[indice] = true
 		end
 	end
-	-- Reabre a sala VIP para quem já tem o passe.
-	if Monetization.possui(jogador, "ImperadorVIP") then
-		garantirGrupo("BarreiraVIPGrupo")
-		PhysicsService:CollisionGroupSetCollidable(grupoJogador(jogador.UserId), "BarreiraVIPGrupo", false)
+	portaisLiberados[jogador.UserId] = grupos
+	for indice in pairs(grupos) do
+		garantirGrupo("BarreiraP" .. indice)
+		PhysicsService:CollisionGroupSetCollidable(grupoJogador(jogador.UserId), "BarreiraP" .. indice, false)
 	end
+	notificarZonas(jogador)
+	-- VIP: revalida no respawn, sem bloquear o personagem.
+	task.spawn(atualizarVIP, jogador)
 end
 
 -- Altura do chão sob uma posição: raycast curto para o pet não afundar nem voar.
@@ -2119,7 +2253,112 @@ Monetization.registrar("BauVIP", function(jogador)
 	reclamarBauVIP(jogador)
 end)
 
-Players.PlayerAdded:Connect(function(jogador)
+-- Ações de admin registradas no serviço (mundo, buffs, cristais e pets).
+AdminService.RegistrarAcao("meteoro", function(_jogador, carga)
+	if meteorAtual then
+		return false, "Já existe um meteoro ativo"
+	end
+	local zona = tonumber(carga.Zona)
+	spawnMeteor(zona)
+	if zona then
+		return true, "Meteoro disparado na Zona " .. math.clamp(math.floor(zona), 1, 3)
+	end
+	return true, "Meteoro disparado"
+end)
+
+AdminService.RegistrarAcao("frenesi", function(_jogador, carga)
+	-- Sem `number?` vazando: valor bruto cai no padrão x2.
+	local mult: number = tonumber(carga.Multiplicador) or 2
+	if mult ~= 2 and mult ~= 5 then
+		return false, "Multiplicador inválido: use 2 ou 5"
+	end
+	local minutos = math.clamp(math.floor(tonumber(carga.Minutos) or 5), 1, 30)
+	frenesiAdmin = { Multiplicador = mult, Expira = os.clock() + minutos * 60 }
+	AetherNotify:FireAllClients(
+		"Anuncio",
+		"⚡ FRENESI ETÉREO x" .. Economy.Formatar(mult) .. " por " .. minutos .. " min! Ouro das vendas turbinado."
+	)
+	return true, "Frenesi x" .. Economy.Formatar(mult) .. " ativo por " .. minutos .. " min"
+end)
+
+AdminService.RegistrarAcao("cristais", function(_jogador, carga)
+	local acao = tostring(carga.Acao or "")
+	if acao ~= "Quebrar" and acao ~= "Respawnar" then
+		return false, "Ação inválida: use Quebrar ou Respawnar"
+	end
+	local zona = tonumber(carga.Zona)
+	local total = 0
+	for _, c in ipairs(cristaisFolder:GetChildren()) do
+		local parte = parteDoCristal(c)
+		if parte then
+			local zonaCristal = (parte:GetAttribute("Zona") :: number?) or 1
+			if not zona or zonaCristal == math.floor(zona) then
+				total += 1
+				if acao == "Quebrar" then
+					if parte:GetAttribute("MaxHP") == nil then
+						prepararCristal(parte)
+					end
+					gravar(parte, "Vida", 0)
+					esconderCristal(parte)
+				else
+					local maxVida = (parte:GetAttribute("MaxVida") :: number?) or Config.CristalVida
+					gravar(parte, "Vida", maxVida)
+					mostrarCristal(parte)
+					atualizarVisualCristal(parte)
+				end
+			end
+		end
+	end
+	if total == 0 then
+		return false, "Nenhum cristal encontrado nessa zona"
+	end
+	if acao == "Quebrar" then
+		return true, "Cristais quebrados: " .. total
+	end
+	return true, "Cristais respawnados: " .. total
+end)
+
+AdminService.RegistrarAcao("pet", function(jogador, carga)
+	local nome = tostring(carga.Nome or "")
+	local def = Economy.Pet(nome)
+	if not def then
+		return false, "Pet inexistente: confira Config.Pets"
+	end
+	local estagio = tostring(carga.Estagio or "Normal")
+	if estagio ~= "Normal" and estagio ~= "Dourado" and estagio ~= "Etereo" then
+		return false, "Estágio inválido: use Normal, Dourado ou Etereo"
+	end
+	local alvo = jogador
+	if type(carga.Jogador) == "string" and carga.Jogador ~= "" then
+		local procurado = string.lower(carga.Jogador)
+		local achado: Player? = nil
+		for _, j in ipairs(Players:GetPlayers()) do
+			if string.lower(j.Name) == procurado then
+				achado = j
+				break
+			end
+		end
+		if not achado then
+			return false, "Jogador não encontrado"
+		end
+		alvo = achado
+	end
+	local d = dadosJogador[alvo.UserId]
+	if not d then
+		return false, "Dados do alvo ainda não carregados"
+	end
+	DarPet(d, nome, estagio)
+	sincronizar(alvo)
+	return true, "Pet " .. nome .. " (" .. estagio .. ") entregue a " .. alvo.Name
+end)
+
+-- Handler único do join: usado pelo evento e pela varredura inicial.
+local function aoEntrar(jogador: Player)
+	-- Idempotência: se a varredura reencontrar o jogador, nada é duplicado.
+	if dadosJogador[jogador.UserId] ~= nil then
+		return
+	end
+
 	local d = DataManager.carregar(jogador.UserId)
 	dadosJogador[jogador.UserId] = d
 	-- Perfil chegou depois do personagem (bug do join): reaplica a velocidade.
@@ -2131,6 +2370,13 @@ Players.PlayerAdded:Connect(function(jogador)
 	petCorpos[jogador.UserId] = {}
 	sessaoInicio[jogador.UserId] = os.time()
 	Monetization.carregar(jogador)
+	-- Zonas salvas e VIP: entrega o estado e revalida no servidor.
+	notificarZonas(jogador)
+	task.spawn(atualizarVIP, jogador)
+	-- Admin: entrega o estado só para quem tem permissão.
+	if AdminService.PodeAdmin(jogador) then
+		notificar(jogador, "AdminEstado", AdminService.Estado(jogador))
+	end
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -2181,7 +2427,7 @@ Players.PlayerAdded:Connect(function(jogador)
 			rastro.Rate, rastro.Lifetime, rastro.Size, rastro.Parent =
 				20, NumberRange.new(0.3, 0.7), NumberSequence.new(0.3), hrp
 		end
-		if Monetization.possui(jogador, "ImperadorVIP") then
+		if jogador:GetAttribute("HasVIP") == true or Monetization.possui(jogador, "ImperadorVIP") then
 			label.Text = "[VIP] " .. label.Text
 			label.TextColor3 = Color3.fromRGB(255, 215, 80)
 			local aura = Instance.new("ParticleEmitter")
@@ -2193,7 +2439,13 @@ Players.PlayerAdded:Connect(function(jogador)
 		reconstruirPets(jogador)
 	end)
 	sincronizar(jogador)
-end)
+end
+
+Players.PlayerAdded:Connect(aoEntrar)
+-- Jogadores já presentes (Play solo/Rojo) nunca disparam PlayerAdded.
+for _, j in ipairs(Players:GetPlayers()) do
+	task.spawn(aoEntrar, j)
+end
 
 Players.PlayerRemoving:Connect(function(jogador)
 	local d = dadosJogador[jogador.UserId]
@@ -2358,10 +2610,18 @@ if RunService:IsStudio() then
 			sincronizar(jogador)
 			return true
 		elseif acao == "meteoro" then
-			-- Gancho de teste: aplica um golpe e devolve o HP restante.
+			-- Gancho de teste: cria o meteoro se preciso e espera a rocha existir.
+			if not meteorAtual then
+				local bruta: any = (d :: any).Zona
+				spawnMeteor(if type(bruta) == "number" then bruta else nil)
+				task.wait((Config.Meteoro.Alerta or 3) + 0.35)
+			end
+			if not meteorAtual then
+				return nil
+			end
 			danificarMeteoro(jogador, 1)
 			local m = meteorAtual
-			return if m then m:GetAttribute("HP") else nil
+			return if m then m:GetAttribute("HP") else 0
 		elseif acao == "pet" and type(carga) == "table" then
 			-- Espelho do comando do cliente: o QA valida a regra real, não uma cópia.
 			acaoPet(jogador, carga)
@@ -2405,6 +2665,39 @@ if RunService:IsStudio() then
 				Escala = alvo:GetAttribute("Escala"),
 				HP = alvo:GetAttribute("Vida"),
 				RequiredTier = alvo:GetAttribute("RequiredTier"),
+			}
+		elseif acao == "cristalBase" then
+			-- Gancho de QA: prova que a base ficou no chão após escalar.
+			local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not hrp then
+				return nil
+			end
+			local alvo: BasePart? = nil
+			local menor = 30
+			for _, c in ipairs(cristaisFolder:GetChildren()) do
+				local parte = parteDoCristal(c)
+				if parte then
+					local dist = (hrp.Position - parte.Position).Magnitude
+					if dist < menor then
+						alvo, menor = parte, dist
+					end
+				end
+			end
+			if not alvo then
+				return nil
+			end
+			local modelo = modeloDoCristal(alvo)
+			if not modelo then
+				return nil
+			end
+			local ext = modelo:GetExtentsSize()
+			return {
+				Nome = alvo.Name,
+				GroundY = modelo:GetAttribute("GroundY"),
+				ExtY = ext.Y,
+				PivoY = modelo:GetPivot().Position.Y,
+				HP = alvo:GetAttribute("Vida"),
+				Escala = alvo:GetAttribute("Escala"),
 			}
 		elseif acao == "ovo" and type(carga) == "table" then
 			-- Gancho de QA: mesma funcao do cliente, sem copia de regra.
@@ -2532,6 +2825,75 @@ if RunService:IsStudio() then
 				VipProntoEm = (d.LastVipChestClaim or 0) + Config.VIP.INTERVALO,
 				Runas = d.Runas,
 				WalkSpeed = if humanoide then humanoide.WalkSpeed else 0,
+			}
+		elseif acao == "zonas" then
+			-- Mapa persistente de zonas liberadas.
+			return d.UnlockedZones
+		elseif acao == "missoes" then
+			-- Estado completo do QuestService (capítulos + diárias).
+			return QuestService.Estado(jogador)
+		elseif acao == "resgatarMissao" and type(carga) == "string" then
+			resgatarMissao(jogador, carga)
+			return QuestService.Estado(jogador)
+		elseif acao == "liberarZona" and type(carga) == "number" then
+			-- QA: libera a zona no save e abre o véu do portal correspondente.
+			local zona = math.floor(carga)
+			if zona ~= 2 and zona ~= 3 then
+				return nil
+			end
+			DataManager.marcarZona(jogador, zona)
+			for indice, info in ipairs(Config.Portais) do
+				if info.Zona == zona then
+					local grupos = portaisLiberados[jogador.UserId] or {}
+					grupos[indice] = true
+					portaisLiberados[jogador.UserId] = grupos
+					aplicarGrupo(jogador)
+					garantirGrupo("BarreiraP" .. indice)
+					PhysicsService:CollisionGroupSetCollidable(
+						grupoJogador(jogador.UserId),
+						"BarreiraP" .. indice,
+						false
+					)
+				end
+			end
+			notificarZonas(jogador)
+			return {
+				[1] = true,
+				[2] = DataManager.zonaLiberada(jogador, 2),
+				[3] = DataManager.zonaLiberada(jogador, 3),
+			}
+		elseif acao == "questSeed" and type(carga) == "table" then
+			-- QA: registra progresso pela mesma regra usada no jogo.
+			local c = carga :: { Tipo: string?, Alvo: string?, Quantidade: number? }
+			if type(c.Tipo) == "string" then
+				QuestService.Registrar(jogador, c.Tipo, c.Alvo, c.Quantidade)
+			end
+			return QuestService.Estado(jogador)
+		elseif acao == "questReset" then
+			-- QA: zera o capítulo atual para repetir o teste do zero.
+			d.Missoes.Progresso = {}
+			d.Missoes.Resgatadas = {}
+			DataManager.salvar(jogador.UserId, d)
+			sincronizar(jogador)
+			return QuestService.Estado(jogador)
+		elseif acao == "adminCheck" and type(carga) == "table" then
+			-- QA: permissões de um UserId; a lista só sai para admin.
+			local alvoId = tonumber(carga.UserId) or jogador.UserId
+			local chamadorAdmin = AdminService.PodeAdmin(jogador)
+			return {
+				Admin = AdminService.PodeAdmin(alvoId),
+				OP = AdminService.EhOP(alvoId),
+				Lista = if chamadorAdmin then AdminService.Lista() else {},
+			}
+		elseif acao == "vipEstado" then
+			-- Atributo + colisão real da barreira para o QA.
+			local ok, colide = pcall(function()
+				return PhysicsService:CollisionGroupsAreCollidable(grupoJogador(jogador.UserId), "BarreiraVIPGrupo")
+			end)
+			return {
+				HasVIP = jogador:GetAttribute("HasVIP") == true,
+				ColisaoBarreira = ok and colide == true,
+				Passe = Monetization.possui(jogador, "ImperadorVIP"),
 			}
 		end
 		return nil

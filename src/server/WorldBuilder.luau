@@ -5,6 +5,14 @@ local Config = require(game.ReplicatedStorage.Shared.GameConfig)
 local ModelFactory = require(game.ReplicatedStorage.Shared.ModelFactory)
 local Blueprint = require(game.ReplicatedStorage.Shared.world.Blueprint)
 
+-- Títulos de exibição das ilhas: acento e nome bonito, sem depender do config.
+-- (GameConfig/Blueprint ficam com chaves sem acento; a placa mostra isto.)
+local TITULOS_ILHA = {
+	"ZONA 1 · Clareira da Forja",
+	"ZONA 2 · Vale Cristalino",
+	"ZONA 3 · Cidadela Cósmica",
+}
+
 -- Ponto do Blueprint por nome: coordenada única, nunca digitada duas vezes.
 local function ponto(nome: string): any
 	for _, p in ipairs(Blueprint.Pontos) do
@@ -103,68 +111,77 @@ local function parte(
 	return p
 end
 
--- Placa compacta: título + subtítulo, curta distância e sem dominar a tela.
--- Tamanho/distância opcionais: a forja usa escala em studs para caber na tela.
+-- Placa padrão do mundo: 9 x 2,8 studs (escala métrica), texto autoajustado.
+-- TextScaled + UITextSizeConstraint (28/10) mantém a leitura sem estourar a caixa.
+-- O traço é escuro de propósito: separa a placa do céu claro sem lavar o texto.
 local function etiqueta(
 	pai: Instance,
 	titulo: string,
 	subtitulo: string,
 	cor: Color3,
 	altura: number,
-	tamanho: UDim2?,
+	_tamanho: UDim2?,
 	maxDistancia: number?,
 	fonte: number?
 ): BillboardGui
 	local bg = Instance.new("BillboardGui")
 	bg.Name = "Etiqueta"
-	bg.Size = tamanho or UDim2.new(0, 210, 0, 58)
+	bg.Size = UDim2.new(9, 0, 2.8, 0) -- 9 x 2,8 studs em qualquer distância
 	bg.StudsOffsetWorldSpace = Vector3.new(0, altura, 0)
 	bg.AlwaysOnTop = false
-	bg.LightInfluence = 0.25
+	bg.LightInfluence = 0.2
 	bg.MaxDistance = maxDistancia or 38
 	local fundo = Instance.new("Frame")
 	fundo.Size = UDim2.new(1, 0, 1, 0)
-	fundo.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
-	fundo.BackgroundTransparency = 0.18
+	fundo.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+	fundo.BackgroundTransparency = 0.12
 	fundo.Parent = bg
 	local canto = Instance.new("UICorner")
-	canto.CornerRadius = UDim.new(0, 8)
+	canto.CornerRadius = UDim.new(0, 14)
 	canto.Parent = fundo
+	-- Traço escuro (não na cor da zona): contorno limpo em fundo claro de céu.
 	local borda = Instance.new("UIStroke")
-	borda.Color = cor
-	borda.Thickness = 1.5
-	borda.Transparency = 0.15
+	borda.Color = Color3.fromRGB(6, 8, 14)
+	borda.Thickness = 2.5
+	borda.Transparency = 0.05
 	borda.Parent = fundo
 	local tituloLabel = Instance.new("TextLabel")
 	tituloLabel.Name = "Titulo"
-	tituloLabel.Size = UDim2.new(1, -14, 0.58, 0)
-	tituloLabel.Position = UDim2.new(0, 7, 0, 2)
+	tituloLabel.Size = UDim2.new(1, -16, 0.6, 0)
+	tituloLabel.Position = UDim2.new(0, 8, 0, 2)
 	tituloLabel.BackgroundTransparency = 1
-	tituloLabel.Text = titulo
+	-- Separador único do mundo: "—" vira "·" (padrão das placas).
+	tituloLabel.Text = string.gsub(titulo, " — ", " · ")
 	tituloLabel.TextColor3 = cor
 	tituloLabel.TextScaled = true
 	tituloLabel.TextWrapped = false
 	tituloLabel.Font = Enum.Font.GothamBold
 	tituloLabel.TextXAlignment = Enum.TextXAlignment.Center
+	local limiteTitulo = Instance.new("UITextSizeConstraint")
+	limiteTitulo.MaxTextSize = 28
+	limiteTitulo.MinTextSize = 10
+	limiteTitulo.Parent = tituloLabel
 	tituloLabel.Parent = fundo
 	local subLabel = Instance.new("TextLabel")
 	subLabel.Name = "Subtitulo"
-	subLabel.Size = UDim2.new(1, -14, 0.34, 0)
-	subLabel.Position = UDim2.new(0, 7, 0.62, 0)
+	subLabel.Size = UDim2.new(1, -16, 0.32, 0)
+	subLabel.Position = UDim2.new(0, 8, 0.64, 0)
 	subLabel.BackgroundTransparency = 1
 	subLabel.Text = subtitulo
-	subLabel.TextColor3 = Color3.fromRGB(210, 218, 232)
+	subLabel.TextColor3 = Color3.fromRGB(214, 222, 236)
 	subLabel.TextScaled = true
 	subLabel.TextWrapped = false
 	subLabel.Font = Enum.Font.Gotham
 	subLabel.TextXAlignment = Enum.TextXAlignment.Center
+	local limiteSub = Instance.new("UITextSizeConstraint")
+	limiteSub.MaxTextSize = 22
+	limiteSub.MinTextSize = 9
+	limiteSub.Parent = subLabel
 	subLabel.Parent = fundo
-	-- Fonte fixa opcional: o rótulo de zona cresce sem depender do TextScaled.
+	-- Fonte opcional = TETO do TextScaled: o texto nunca estoura a caixa de 9 studs.
 	if fonte then
-		tituloLabel.TextScaled = false
-		tituloLabel.TextSize = fonte
-		subLabel.TextScaled = false
-		subLabel.TextSize = math.max(14, fonte * 0.6)
+		limiteTitulo.MaxTextSize = math.min(fonte, 28)
+		limiteSub.MaxTextSize = math.min(math.max(10, fonte * 0.7), 22)
 	end
 	bg.Parent = pai
 	return bg
@@ -180,9 +197,11 @@ local function placaRebirth(pai: BasePart, altura: number): BillboardGui
 		Color3.fromRGB(205, 155, 255),
 		altura,
 		UDim2.new(0, 340, 0, 96),
-		140
+		70 -- alcance curto: some ao longe e não invade a Sala VIP vizinha
 	)
 	placa.Name = "PlacaRebirth"
+	-- Caixa menor: fica colada à estação e libera o enquadramento da cúpula VIP.
+	placa.Size = UDim2.new(7, 0, 2.2, 0)
 	for _, nome in ipairs({ "Titulo", "Subtitulo" }) do
 		local rotulo = placa:FindFirstChild(nome, true)
 		if rotulo then
@@ -215,6 +234,28 @@ local function decorar(pai: Instance, modelo: Model, posicao: Vector3, rotY: num
 	-- Assenta pela base do bounding box: o pivô dos modelos não é a base.
 	ModelFactory.assentar(modelo, posicao, rotY)
 	modelo.Parent = pai
+	return modelo
+end
+
+-- Snap de assentamento: mede a base real (AABB de cada peça) e cola no piso pedido.
+-- Cilindro girado engana o pivô: aqui a folga é medida, não presumida.
+local function assentarEm(modelo: Model, posicao: Vector3, rotY: number?): Model
+	ModelFactory.assentar(modelo, posicao, rotY)
+	local minY = math.huge
+	for _, peca in ipairs(modelo:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			local _, _, _, _, _, _, r10, r11, r12 = peca.CFrame:GetComponents()
+			local meia = peca.Size / 2
+			local meiaY = math.abs(r10) * meia.X + math.abs(r11) * meia.Y + math.abs(r12) * meia.Z
+			minY = math.min(minY, peca.Position.Y - meiaY)
+		end
+	end
+	if minY < math.huge then
+		local ajuste = posicao.Y - minY
+		if math.abs(ajuste) > 0.001 then
+			modelo:PivotTo(modelo:GetPivot() + Vector3.new(0, ajuste, 0))
+		end
+	end
 	return modelo
 end
 
@@ -430,6 +471,25 @@ function Builder.build(): Folder
 		antigo:Destroy()
 	end
 
+	-- Restos de edição manual: peças escuras soltas acima de y=40 perto da Z1/VIP.
+	-- O build só limpa a pasta AetherForge; sobras no Workspace raiz ficavam no céu.
+	-- Filtro conservador: só BasePart direto no Workspace, opaco, escuro e perto.
+	local alvoZ1 = Config.Zonas[1].Centro
+	local alvoVIP = mundo("SalaVIP")
+	for _, obj in ipairs(workspace:GetChildren()) do
+		if obj:IsA("BasePart") and obj.Position.Y > 40 and obj.Transparency < 0.9 then
+			local brilho = (obj.Color.R + obj.Color.G + obj.Color.B) / 3
+			local plano = Vector3.new(obj.Position.X, 0, obj.Position.Z)
+			local d1 = (plano - Vector3.new(alvoZ1.X, 0, alvoZ1.Z)).Magnitude
+			local d2 = (plano - Vector3.new(alvoVIP.X, 0, alvoVIP.Z)).Magnitude
+			if brilho < 0.35 and (d1 < 140 or d2 < 140) then
+				-- Nome + posição no Output: o QA sabe o que era o bloco escuro.
+				warn("[WorldBuilder] bloco escuro solto removido: " .. obj.Name .. " @ " .. tostring(obj.Position))
+				obj:Destroy()
+			end
+		end
+	end
+
 	local root = Instance.new("Folder")
 	root.Name = "AetherForge"
 	root.Parent = workspace
@@ -516,7 +576,7 @@ function Builder.build(): Folder
 		end
 		etiqueta(
 			chaoCentro,
-			"ZONA " .. i .. " — " .. zona.Nome,
+			TITULOS_ILHA[i] or ("ZONA " .. i),
 			"Nível " .. zona.Nivel .. " | x" .. zona.Multiplicador .. " ouro",
 			Color3.fromRGB(235, 242, 255),
 			30,
@@ -677,6 +737,10 @@ function Builder.build(): Folder
 				nucleo:SetAttribute("Vida", Config.CristalVida)
 				nucleo:SetAttribute("MaxVida", Config.CristalVida)
 				nucleo:SetAttribute("Zona", i)
+				-- GroundY: superfície onde o cluster está apoiado. O 04 usa para
+				-- ancorar o encolhimento sem afundar o cristal no chão.
+				nucleo:SetAttribute("GroundY", destino.Y)
+				cluster:SetAttribute("GroundY", destino.Y)
 				local clique = Instance.new("ClickDetector")
 				-- Extrator Etéreo alcança o raio configurado.
 				clique.MaxActivationDistance = Config.Extrator.Raio
@@ -802,24 +866,29 @@ function Builder.build(): Folder
 		{ sufixo = "Z3", bancada = "BancadaZ3", fusao = "FusaoZ3", altar = "AltarZ3" },
 	}
 
-	-- Bancada de gear: mesa de 2 studs com o fundo no chão (centro y = 2).
+	-- Bancada de gear: sem base de pedra. O decor pousa direto no piso (y = 1) e
+	-- um proxy invisível mantém o contrato do GameServer (BasePart + prompt).
 	for _, info in ipairs(zonasEstacoes) do
 		local p = ponto(info.bancada)
-		local bancada = cilindro(
+		local bancadaDecor = ModelFactory.bancadaDecor()
+		decorar(estacoes, bancadaDecor, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
+		local proxy = parte(
 			estacoes,
 			"BancadaGear" .. info.sufixo,
-			Vector3.new(p.X, 2, p.Z),
-			2,
-			13,
-			Color3.fromRGB(126, 122, 116),
-			Enum.Material.Slate
+			Vector3.new(p.X, 1.5, p.Z),
+			Vector3.new(6, 1, 6),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			1
 		)
-		-- Decor primeiro: a placa mede o topo real do modelo.
-		local bancadaDecor = ModelFactory.bancadaDecor()
-		decorar(estacoes, bancadaDecor, bancada.Position + Vector3.new(0, 1, 0), math.rad(p.Rot or 0))
-		local alturaBancada = bancada.Size.Y * 0.5 + bancadaDecor:GetExtentsSize().Y + 3.5
-		etiqueta(bancada, "BANCADA DE GEAR", "Evoluir e upgrades", Color3.fromRGB(150, 230, 255), alturaBancada)
-		prompt(bancada, "Abrir Bancada", 13)
+		-- A presença física é o próprio decor: o proxy só carrega prompt/placa.
+		proxy.CanCollide = false
+		proxy.CanTouch = false
+		proxy.CanQuery = false
+		-- Topo real do decor + folga: a placa nunca entra na lâmpada.
+		local alturaBancada = bancadaDecor:GetExtentsSize().Y + 3.0
+		etiqueta(proxy, "BANCADA DE GEAR", "Evoluir e upgrades", Color3.fromRGB(150, 230, 255), alturaBancada)
+		prompt(proxy, "Abrir Bancada", 13)
 	end
 
 	-- Pedestais de ovos: um por zona (Pedra Z1, Cristalino Z2, Cosmico Z3).
@@ -857,22 +926,26 @@ function Builder.build(): Folder
 		luz(pedestal, ovo.Cor, 16, 1.0)
 	end
 
-	-- Máquina de fusão: caixa 12 x 2 x 12 com o fundo no chão (centro y = 2).
+	-- Máquina de fusão: decor direto no piso (y = 1), sem bloco de pedra.
 	for _, info in ipairs(zonasEstacoes) do
 		local p = ponto(info.fusao)
-		local fusao = parte(
+		local fusaoDecor = ModelFactory.fusaoDecor()
+		decorar(estacoes, fusaoDecor, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
+		local proxy = parte(
 			estacoes,
 			"MaquinaFusao" .. info.sufixo,
-			Vector3.new(p.X, 2, p.Z),
-			Vector3.new(12, 2, 12),
-			Color3.fromRGB(96, 92, 112),
-			Enum.Material.Slate
+			Vector3.new(p.X, 1.5, p.Z),
+			Vector3.new(6, 1, 6),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			1
 		)
-		local fusaoDecor = ModelFactory.fusaoDecor()
-		decorar(estacoes, fusaoDecor, fusao.Position + Vector3.new(0, 1, 0), math.rad(p.Rot or 0))
-		local alturaFusao = fusao.Size.Y * 0.5 + fusaoDecor:GetExtentsSize().Y + 3.0
-		etiqueta(fusao, "MÁQUINA DE FUSÃO", "3 pets iguais = evolução", Color3.fromRGB(255, 235, 150), alturaFusao)
-		prompt(fusao, "Abrir Fusão", 13)
+		proxy.CanCollide = false
+		proxy.CanTouch = false
+		proxy.CanQuery = false
+		local alturaFusao = fusaoDecor:GetExtentsSize().Y + 3.0
+		etiqueta(proxy, "MÁQUINA DE FUSÃO", "3 pets iguais = evolução", Color3.fromRGB(255, 235, 150), alturaFusao)
+		prompt(proxy, "Abrir Fusão", 13)
 		-- O núcleo vira filho direto de `estacoes`: o GameServer gira por nome.
 		local nucleoFusao = fusaoDecor:FindFirstChild("NucleoFusao")
 		if nucleoFusao and nucleoFusao:IsA("BasePart") then
@@ -881,49 +954,61 @@ function Builder.build(): Folder
 		end
 	end
 
-	-- Altar de rebirth: Z1 recebe o santuário monumental; Z2/Z3 mantêm o altar compacto.
+	-- Altar de rebirth unificado: o MESMO santuário nas 3 zonas, escala global 0,65.
+	-- Z2/Z3 abandonam o altar compacto; só o brilho neon muda de cor por bioma.
 	-- Modelos com atributo GirarRebirth entram na lista do Heartbeat único.
 	local rotacoesRebirth: { { Modelo: Model, BaseCFrame: CFrame, Velocidade: number, Angulo: number } } = {}
-	for _, info in ipairs(zonasEstacoes) do
+	local escalaAltar = 0.65
+	local coresAltar = {
+		Color3.fromRGB(120, 235, 150), -- Z1 verde
+		Color3.fromRGB(70, 225, 210), -- Z2 teal
+		Color3.fromRGB(186, 132, 255), -- Z3 roxo
+	}
+	for zi, info in ipairs(zonasEstacoes) do
 		local p = ponto(info.altar)
 		local nomeAltar = if info.sufixo == "" then "AltarRebirth" else "Altar" .. info.sufixo
-		-- Z1 é a peça central do monumento: base mais larga que os 28 do primeiro degrau.
-		local largura = if info.sufixo == "" then 30 else 16
+		local santuario = ModelFactory.santuarioRebirth(coresAltar[zi])
+		santuario.Name = if info.sufixo == "" then "SantuarioRebirth" else "Santuario" .. info.sufixo
+		-- Escala global: 0,65 encolhe ~35% sem redesenhar a geometria.
+		santuario:ScaleTo(escalaAltar)
+		-- A placa interna sai: o HUD procura a placa no proxy do altar.
+		local placaInterna = santuario:FindFirstChild("PlacaRebirth", true)
+		if placaInterna then
+			placaInterna:Destroy()
+		end
+		assentarEm(santuario, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
+		santuario.Parent = estacoes
+		-- Proxy invisível: o GameServer exige uma BasePart direta em `estacoes`.
+		local alturaProxy = 1 + 3.6 * escalaAltar
 		local altar = parte(
 			estacoes,
 			nomeAltar,
-			Vector3.new(p.X, 2, p.Z),
-			Vector3.new(largura, 2, largura),
-			Color3.fromRGB(96, 90, 116),
-			Enum.Material.Marble
+			Vector3.new(p.X, alturaProxy, p.Z),
+			Vector3.new(6, 1, 6),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			1
 		)
-		if info.sufixo == "" then
-			-- Topo do altar em y = 3: o santuário nasce apoiado ali (base local y = 0).
-			local santuario = ModelFactory.santuarioRebirth()
-			santuario.Name = "SantuarioRebirth"
-			ModelFactory.assentar(santuario, Vector3.new(p.X, 3, p.Z), math.rad(p.Rot or 0))
-			santuario.Parent = estacoes
-			-- Coleta anéis e obelisco: o pivô já vem pronto do ModelFactory.
-			for _, peca in ipairs(santuario:GetDescendants()) do
-				if peca:IsA("Model") then
-					local velocidade = peca:GetAttribute("GirarRebirth")
-					if type(velocidade) == "number" then
-						table.insert(rotacoesRebirth, {
-							Modelo = peca,
-							BaseCFrame = peca:GetPivot(),
-							Velocidade = velocidade,
-							Angulo = 0,
-						})
-					end
+		altar.CanCollide = false
+		altar.CanTouch = false
+		altar.CanQuery = false
+		prompt(altar, "Rebirth", 13)
+		-- Placa acima do obelisco (18,6 local × 0,65): o HUD reescreve os requisitos.
+		placaRebirth(altar, 18.6 * escalaAltar + 2)
+		-- Coleta anéis e obelisco: o pivô já vem pronto do ModelFactory.
+		for _, peca in ipairs(santuario:GetDescendants()) do
+			if peca:IsA("Model") then
+				local velocidade = peca:GetAttribute("GirarRebirth")
+				if type(velocidade) == "number" then
+					table.insert(rotacoesRebirth, {
+						Modelo = peca,
+						BaseCFrame = peca:GetPivot(),
+						Velocidade = velocidade,
+						Angulo = 0,
+					})
 				end
 			end
-		else
-			local altarDecor = ModelFactory.altarDecor()
-			decorar(estacoes, altarDecor, altar.Position + Vector3.new(0, 1, 0), math.rad(p.Rot or 0))
-			-- Placa com valores-base: o HUD reescreve requisitos por jogador.
-			placaRebirth(altar, 14)
 		end
-		prompt(altar, "Rebirth", 13)
 	end
 
 	-- Sala VIP: piso octogonal de mármore + colo de ligação + santuário.
@@ -972,15 +1057,57 @@ function Builder.build(): Folder
 	)
 	terraco.Parent = estacoes
 	terraco:SetAttribute("Zona", 1)
+	-- O disco/anel de pedra que cerca a Sala VIP é piso real: âncora e colisão explícitas.
+	for _, disco in ipairs({ chaoVIP, terraco }) do
+		for _, peca in ipairs(disco:GetDescendants()) do
+			if peca:IsA("BasePart") then
+				peca.Anchored = true
+				peca.CanCollide = true
+				peca.CanQuery = true
+			end
+		end
+	end
+	-- SurfaceY da Sala VIP: topo do terraço (y = 2). O octógono encosta aqui.
+	local surfaceVIP = 2
 	local santuario = ModelFactory.santuarioVIP()
-	-- A base do santuário é y = 0: assenta no topo do terraço (y = 2).
 	-- Rot 180 do ponto SalaVIP: entrada virada para a ilha (norte).
-	ModelFactory.assentar(santuario, Vector3.new(vip.X, 2, vip.Z), math.rad(vipPonto.Rot or 0))
+	assentarEm(santuario, Vector3.new(vip.X, surfaceVIP, vip.Z), math.rad(vipPonto.Rot or 0))
 	santuario.Parent = estacoes
+	-- Piso interno do santuário (topo local 0,8): onde baú e Cristal Real pousam.
+	local surfaceInterna = surfaceVIP + 0.8
+
+	-- Barreiras perimetrais invisíveis da ilha VIP: 7 lados do octógono de raio 26.
+	-- A face norte (90°) fica aberta: é a boca do colo que liga a Z1.
+	local apotemaBordaVIP = 26 * math.cos(math.pi / 8)
+	local ladoBordaVIP = 2 * 26 * math.sin(math.pi / 8) + 0.6
+	for i = 0, 7 do
+		local meio = math.rad(anexo.AnguloInicial + 22.5 + i * 45)
+		if math.abs(meio - math.pi / 2) > 0.01 then
+			local pos = Vector3.new(
+				vip.X + math.cos(meio) * apotemaBordaVIP,
+				surfaceVIP + 6,
+				vip.Z + math.sin(meio) * apotemaBordaVIP
+			)
+			local muralha = parte(
+				estacoes,
+				"MuralhaVIP" .. i,
+				pos,
+				Vector3.new(ladoBordaVIP, 12, 0.8),
+				Color3.new(1, 1, 1),
+				Enum.Material.SmoothPlastic,
+				1
+			)
+			muralha.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.pi / 2 - meio, 0)
+			muralha.Anchored = true
+			muralha.CanCollide = true
+			muralha.CanTouch = false
+			muralha.CanQuery = false
+		end
+	end
 
 	-- Cristal Real: assentado na âncora central do santuário.
 	local ancora = santuario:FindFirstChild("AncoraCristal")
-	local baseCristal = Vector3.new(vip.X, 2, vip.Z)
+	local baseCristal = Vector3.new(vip.X, surfaceInterna, vip.Z)
 	if ancora and ancora:IsA("BasePart") then
 		baseCristal = ancora.Position
 	end
@@ -993,26 +1120,19 @@ function Builder.build(): Folder
 	nucleoRei:SetAttribute("Vida", Config.CristalVida)
 	nucleoRei:SetAttribute("MaxVida", Config.CristalVida)
 	nucleoRei:SetAttribute("Zona", 1)
+	-- Superfície de apoio: o 04 ancora o encolhimento nesta altura.
+	nucleoRei:SetAttribute("GroundY", baseCristal.Y)
+	modeloRei:SetAttribute("GroundY", baseCristal.Y)
 	local cliqueReal = Instance.new("ClickDetector")
 	cliqueReal.MaxActivationDistance = Config.Extrator.Raio
 	cliqueReal.Parent = nucleoRei
 	prompt(nucleoRei, "Extrair Cristal Real", Config.Extrator.Raio)
 
-	-- Baú VIP ao lado do pedestal. Piso do santuário tem topo local 0,8; assentado
-	-- em y = 2 → piso world em 2,8. Centro em 3,8 = baú de 2 de altura apoiado nele.
-	local bau = parte(
-		estacoes,
-		"BauVIP",
-		Vector3.new(vip.X - 6, 3.8, vip.Z - 9),
-		Vector3.new(5, 2, 5),
-		Color3.fromRGB(92, 60, 36),
-		Enum.Material.WoodPlanks
-	)
-	-- Proxy invisível de interação; o visual é o baú decorado no piso.
-	bau.Transparency = 1
-	prompt(bau, "Abrir Baú VIP", 13)
+	-- Baú VIP: visual apoiado no piso interno do santuário (SurfaceY + 0,8).
+	-- O proxy invisível fica na MESMA altura, para o prompt nascer no chão.
+	local bauX, bauZ = vip.X - 6, vip.Z - 9
 	local bauDecor = ModelFactory.bauDecor()
-	decorar(estacoes, bauDecor, Vector3.new(bau.Position.X, 2.8, bau.Position.Z))
+	decorar(estacoes, bauDecor, Vector3.new(bauX, surfaceInterna, bauZ))
 	-- Sem colisão/raycast no visual: o prompt mora no proxy e não pode ser ocluído.
 	for _, peca in ipairs(bauDecor:GetDescendants()) do
 		if peca:IsA("BasePart") then
@@ -1021,20 +1141,108 @@ function Builder.build(): Folder
 			peca.CanQuery = false
 		end
 	end
+	local bau = parte(
+		estacoes,
+		"BauVIP",
+		Vector3.new(bauX, surfaceInterna + 1.2, bauZ),
+		Vector3.new(5, 2.4, 5),
+		Color3.fromRGB(92, 60, 36),
+		Enum.Material.WoodPlanks,
+		1
+	)
+	bau.CanCollide = false
+	bau.CanTouch = false
+	bau.CanQuery = false
+	prompt(bau, "Abrir Baú VIP", 13)
+	-- Placa do baú (9 x 2,8): ancorada no proxy central, 4,2 acima da tampa.
+	etiqueta(bau, "BAÚ VIP", "Recompensa diária do Imperador", Color3.fromRGB(255, 214, 120), 4.2, nil, 60)
 
-	-- Barreira de entrada do santuário: vão frontal de 9 de largura (0,8 → 8,8).
-	-- O GameServer usa o Touched da peça para teleportar quem não é Imperador VIP.
+	-- Placa da Sala VIP: dourada, 11 x 3,2 studs, acima da cúpula/entrada.
+	-- Âncora invisível no topo real do santuário: BasePart dá Adornee estável.
+	local ancoraPlacaVIP = parte(
+		estacoes,
+		"PlacaVIPAncora",
+		Vector3.new(vip.X, surfaceVIP + santuario:GetExtentsSize().Y, vip.Z),
+		Vector3.new(1, 1, 1),
+		Color3.new(1, 1, 1),
+		Enum.Material.SmoothPlastic,
+		1
+	)
+	ancoraPlacaVIP.CanCollide = false
+	ancoraPlacaVIP.CanTouch = false
+	ancoraPlacaVIP.CanQuery = false
+	-- BillboardGui próprio (não usa `etiqueta`): aqui o AlwaysOnTop evita que a
+	-- viga do arco corte o título, e o constraint 34/12 garante leitura do 👑.
+	local placaVIP = Instance.new("BillboardGui")
+	placaVIP.Name = "PlacaVIP"
+	placaVIP.Size = UDim2.new(11, 0, 3.2, 0) -- 11 x 3,2 studs em qualquer distância
+	placaVIP.StudsOffsetWorldSpace = Vector3.new(0, 4.8, 0)
+	placaVIP.AlwaysOnTop = true -- só esta placa: sobe por cima da geometria do arco
+	placaVIP.LightInfluence = 0.2
+	placaVIP.MaxDistance = 220
+	local fundoVIP = Instance.new("Frame")
+	fundoVIP.Size = UDim2.new(1, 0, 1, 0)
+	fundoVIP.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+	fundoVIP.BackgroundTransparency = 0.1
+	fundoVIP.Parent = placaVIP
+	local cantoVIP = Instance.new("UICorner")
+	cantoVIP.CornerRadius = UDim.new(0, 16)
+	cantoVIP.Parent = fundoVIP
+	-- Traço escuro grosso: separa a placa dourada do céu claro.
+	local bordaVIP = Instance.new("UIStroke")
+	bordaVIP.Color = Color3.fromRGB(6, 8, 14)
+	bordaVIP.Thickness = 3
+	bordaVIP.Transparency = 0
+	bordaVIP.Parent = fundoVIP
+	local tituloVIP = Instance.new("TextLabel")
+	tituloVIP.Name = "Titulo"
+	tituloVIP.Size = UDim2.new(1, -20, 0.62, 0)
+	tituloVIP.Position = UDim2.new(0, 10, 0, 3)
+	tituloVIP.BackgroundTransparency = 1
+	tituloVIP.Text = "👑 ÁREA VIP"
+	tituloVIP.TextColor3 = Color3.fromRGB(255, 214, 120)
+	tituloVIP.TextScaled = true
+	tituloVIP.TextWrapped = false
+	tituloVIP.Font = Enum.Font.GothamBold
+	tituloVIP.TextXAlignment = Enum.TextXAlignment.Center
+	local limiteTituloVIP = Instance.new("UITextSizeConstraint")
+	limiteTituloVIP.MinTextSize = 12
+	limiteTituloVIP.MaxTextSize = 34
+	limiteTituloVIP.Parent = tituloVIP
+	tituloVIP.Parent = fundoVIP
+	local subVIP = Instance.new("TextLabel")
+	subVIP.Name = "Subtitulo"
+	subVIP.Size = UDim2.new(1, -20, 0.3, 0)
+	subVIP.Position = UDim2.new(0, 10, 0.66, 0)
+	subVIP.BackgroundTransparency = 1
+	subVIP.Text = "Imperador · acesso exclusivo"
+	subVIP.TextColor3 = Color3.fromRGB(255, 236, 180)
+	subVIP.TextScaled = true
+	subVIP.TextWrapped = false
+	subVIP.Font = Enum.Font.Gotham
+	subVIP.TextXAlignment = Enum.TextXAlignment.Center
+	local limiteSubVIP = Instance.new("UITextSizeConstraint")
+	limiteSubVIP.MinTextSize = 10
+	limiteSubVIP.MaxTextSize = 20
+	limiteSubVIP.Parent = subVIP
+	subVIP.Parent = fundoVIP
+	placaVIP.Parent = ancoraPlacaVIP
+
+	-- Barreira amarela do vão frontal (0,8 → 8,8): neon âmbar translúcido e sólido.
+	-- O GameServer usa Touched + grupo de colisão "BarreiraVIPGrupo" por jogador.
 	-- A âncora do modelo é a fonte da verdade: nada de recalcular ângulo/raio aqui.
 	local ancoraPorta = santuario:FindFirstChild("AncoraPorta")
 	local barreira = parte(
 		estacoes,
 		"BarreiraVIP",
-		Vector3.new(vip.X, 4, vip.Z),
+		Vector3.new(vip.X, surfaceVIP + 4, vip.Z),
 		Vector3.new(9, 8.4, 0.6),
-		Color3.fromRGB(255, 215, 110),
-		Enum.Material.ForceField,
-		0.2
+		Color3.fromRGB(255, 210, 45),
+		Enum.Material.Neon,
+		0.45
 	)
+	barreira.Anchored = true
+	barreira.CanCollide = true
 	if ancoraPorta and ancoraPorta:IsA("BasePart") then
 		-- 0,4 acima do centro da âncora (y local 4,4): cobre 0,8–8,8 sem fresta no topo.
 		barreira.CFrame = ancoraPorta.CFrame * CFrame.new(0, 0.4, 0)
@@ -1043,14 +1251,14 @@ function Builder.build(): Folder
 		-- Fallback antigo: santuário sem âncora, barreira 26,5 studs à frente.
 		local anguloEntrada = math.rad(vipPonto.Rot or 0)
 		local direcaoEntrada = Vector3.new(-math.sin(anguloEntrada), 0, -math.cos(anguloEntrada))
-		barreira.CFrame = CFrame.new(Vector3.new(vip.X, 4, vip.Z) + direcaoEntrada * 26.5)
+		barreira.CFrame = CFrame.new(Vector3.new(vip.X, surfaceVIP + 4, vip.Z) + direcaoEntrada * 26.5)
 			* CFrame.Angles(0, anguloEntrada, 0)
 	end
 	-- Parede real: o GameServer libera por grupo de colisão para quem é Imperador VIP.
-	barreira.CanCollide = true
 	barreira.CanTouch = true
 	barreira.CanQuery = false
-	luz(barreira, Color3.fromRGB(255, 215, 110), 12, 1.0)
+	barreira:SetAttribute("GrupoColisao", "BarreiraVIPGrupo")
+	luz(barreira, Color3.fromRGB(255, 210, 45), 12, 1.0)
 
 	-- Game Passes agora vivem só na Loja do HUD: sem pavilhão nem vitrines no mapa.
 
@@ -1100,9 +1308,29 @@ function Builder.build(): Folder
 		aro2.CanQuery = false
 
 		-- Véu físico: nome, atributos e CanCollide são controlados pelo GameServer.
-		-- 13 x 16,4 preenche o vão interno (pilares em ±8, raio 1,5 → 13) e a
-		-- altura útil até a viga (deck em y = 1, viga ~17,6 → 16,6).
-		local veuPortal = ModelFactory.barreiraPortal(corDestino, 13, 16.4)
+		-- Altura medida na viga REAL do arco (não em número mágico): a face
+		-- inferior é `Position.Y - Size.Y/2` da peça "Viga".
+		local vigaArco = arco:FindFirstChild("Viga", true)
+		local faceInferiorViga = if vigaArco and vigaArco:IsA("BasePart")
+			then vigaArco.Position.Y - vigaArco.Size.Y * 0.5
+			else 17.2 -- fallback: viga local 17,5 (h 2,6) + arco assentado em y = 1
+		local baseVeu = 1 -- piso do portal: o véu é assentado em y = 1
+		-- Abertura interna medida nos pilares REAIS: eixos (±8) menos um raio
+		-- de cada pilar (diâmetro 3,0) → vão de 13,0 studs.
+		local aberturaLargura = 13
+		local pilarEsq = arco:FindFirstChild("Pilar1", true)
+		local pilarDir = arco:FindFirstChild("Pilar2", true)
+		if pilarEsq and pilarDir and pilarEsq:IsA("BasePart") and pilarDir:IsA("BasePart") then
+			aberturaLargura = math.abs(pilarDir.Position.X - pilarEsq.Position.X)
+				- (pilarEsq.Size.X + pilarDir.Size.X) * 0.5
+		end
+		-- Sobreposição de 0,4 por lado: o véu entra no pilar (6,5 → 6,9) sem
+		-- chegar ao eixo nem passar da viga (19 de largura).
+		local sobreposicaoLateral = 0.4
+		local sobreposicaoTopo = 0.4 -- entra 0,4 na viga (17,2..19,8): fresta zero
+		local vaoLargura = aberturaLargura + sobreposicaoLateral * 2
+		local vaoAltura = faceInferiorViga - baseVeu + sobreposicaoTopo
+		local veuPortal = ModelFactory.barreiraPortal(corDestino, vaoLargura, vaoAltura)
 		local veio = veuPortal:FindFirstChild("Veio")
 		if veio and veio:IsA("BasePart") then
 			veio.Name = "VeioPortal" .. i
@@ -1116,6 +1344,22 @@ function Builder.build(): Folder
 		ModelFactory.assentar(veuPortal, Vector3.new(info.Posicao.X, 1, info.Posicao.Z))
 		veuPortal.Name = "BarreiraPortal_" .. i
 		veuPortal.Parent = estacoes
+
+		-- Lintel de preenchimento: peça estática, cor da viga, topo 0,3 dentro da
+		-- viga e fundo 0,7 abaixo da face. Sem colisão extra e sem sombra (a
+		-- sombra da viga era a faixa escura que parecia fresta).
+		local lintel = parte(
+			estacoes,
+			"PortalLintel_" .. i,
+			Vector3.new(info.Posicao.X, faceInferiorViga - 0.2, info.Posicao.Z),
+			Vector3.new(vaoLargura + 0.6, 1.0, 3.0),
+			Color3.fromRGB(78, 82, 96),
+			Enum.Material.Slate
+		)
+		lintel.CanCollide = false
+		lintel.CanTouch = false
+		lintel.CanQuery = false
+		lintel.CastShadow = false
 
 		local alvoPlaca = veuPortal:FindFirstChild("VeioPortal" .. i)
 		local requisitos = "Nível " .. info.Nivel

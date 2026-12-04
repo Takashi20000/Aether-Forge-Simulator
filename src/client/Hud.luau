@@ -12,6 +12,9 @@ local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
+local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
+-- Estado do admin chega pelo AetherNotify; o controller só lê e aplica no cliente.
+local AdminController = require(script.Parent.gameplay.AdminController)
 local monetCmd = ReplicatedStorage:WaitForChild("MonetizationCmd")
 
 local Hud = {}
@@ -331,7 +334,32 @@ local CORES_RARIDADE: { [string]: Color3 } = {
 	Epico = Color3.fromRGB(190, 120, 255),
 	Lendario = Color3.fromRGB(255, 205, 90),
 	Mitico = Color3.fromRGB(255, 120, 200),
+	Cosmico = Color3.fromRGB(255, 245, 210),
 }
+
+-- Nomes exibidos com acento: as chaves do Economy continuam sem acento.
+local NOME_RARIDADE: { [string]: string } = {
+	Comum = "Comum",
+	Raro = "Raro",
+	Epico = "Épico",
+	Lendario = "Lendário",
+	Mitico = "Mítico",
+	Cosmico = "Cósmico",
+	Etereo = "Etéreo",
+}
+local NOME_ESTAGIO: { [string]: string } = {
+	Normal = "Normal",
+	Dourado = "Dourado",
+	Etereo = "Etéreo",
+}
+
+local function nomeRaridade(chave: string): string
+	return NOME_RARIDADE[chave] or chave
+end
+
+local function nomeEstagio(chave: string): string
+	return NOME_ESTAGIO[chave] or chave
+end
 
 local function corDaRaridade(raridade: string): Color3
 	return CORES_RARIDADE[raridade] or CORES_RARIDADE.Comum
@@ -614,7 +642,7 @@ local function atualizarCartaoPet(cartao: Frame, chave: string, qtd: number, equ
 	end
 	local selo = cartao:FindFirstChild("Raridade")
 	if selo and selo:IsA("TextLabel") then
-		selo.Text = raridade .. (if estagio ~= "Normal" then " · " .. estagio else "")
+		selo.Text = nomeRaridade(raridade) .. (if estagio ~= "Normal" then " · " .. nomeEstagio(estagio) else "")
 		selo.TextColor3 = cor
 	end
 	local multLabel = cartao:FindFirstChild("Multiplicador")
@@ -879,7 +907,7 @@ local function atualizarPlacaRebirth(d: any)
 	local liberado = d.Nivel >= req.Nivel and d.Ouro >= req.Ouro
 	local cor = if liberado then UiTheme.Verde else Color3.fromRGB(255, 120, 120)
 	local subtitulo = string.format(
-		"Nível %d / %d · %s ouro\nx%s ➔ x%s",
+		"Nível %d / %d · %s ouro\nx%s >> x%s",
 		d.Nivel,
 		req.Nivel,
 		UiTheme.numero(req.Ouro),
@@ -943,7 +971,7 @@ local function linhaReceita(pai: Instance, y: number, de: string, para: string, 
 	seta.Size = UDim2.new(0, 16, 0, 22)
 	seta.Position = UDim2.new(0, 10 + Config.Fusao.Necessario * 26, 0, y)
 	seta.BackgroundTransparency = 1
-	seta.Text = "➔"
+	seta.Text = ">>"
 	seta.TextColor3 = Color3.fromRGB(210, 220, 235)
 	seta.Font = Enum.Font.GothamBold
 	seta.TextScaled = true
@@ -954,13 +982,133 @@ local function linhaReceita(pai: Instance, y: number, de: string, para: string, 
 	texto.Size = UDim2.new(1, -170, 0, 22)
 	texto.Position = UDim2.new(0, 152, 0, y)
 	texto.BackgroundTransparency = 1
-	texto.Text = string.format("1x %s · ⚡ x%.2f ➔ x%.2f", para, multDe, multPara)
+	texto.Text = string.format("1x %s · ⚡ x%.2f >> x%.2f", nomeEstagio(para), multDe, multPara)
 	texto.TextColor3 = Color3.fromRGB(200, 220, 240)
 	texto.Font = UiTheme.Corpo
 	texto.TextSize = 12
 	texto.TextXAlignment = Enum.TextXAlignment.Left
 	texto.TextTruncate = Enum.TextTruncate.AtEnd
 	texto.Parent = pai
+end
+
+-- Cronômetro da virada diária: o servidor conta dias por os.time() // 86400.
+local function atualizarViraEm()
+	local janelaMissoes = gui and gui:FindFirstChild("JanelaMissoes")
+	local vira = janelaMissoes and janelaMissoes:FindFirstChild("ViraEm")
+	if not (vira and vira:IsA("TextLabel")) then
+		return
+	end
+	local agora = os.time()
+	local resta = ((agora // 86400) + 1) * 86400 - agora
+	vira.Text = string.format("Vira em %02d:%02d:%02d", resta // 3600, (resta % 3600) // 60, resta % 60)
+end
+
+-- Pinta a aba: ativa em dourado/esmeralda e negrito, inativa apagada.
+-- O UIGradient do "Fundo" cobre o BackgroundColor3, então ele é desligado no
+-- estado ativo (sem isso o dourado desaparece dentro do gradiente).
+local function pintarAba(bt: TextButton, ativo: boolean, corAtiva: Color3)
+	local fundo = bt:FindFirstChild("Fundo")
+	if fundo and fundo:IsA("Frame") then
+		local grad = fundo:FindFirstChildOfClass("UIGradient")
+		if grad and grad:IsA("UIGradient") then
+			grad.Enabled = not ativo
+		end
+		fundo.BackgroundColor3 = if ativo then corAtiva else Color3.fromRGB(46, 52, 66)
+	end
+	bt.TextColor3 = if ativo then Color3.fromRGB(20, 24, 34) else Color3.fromRGB(148, 156, 170)
+	bt.Font = if ativo then Enum.Font.GothamBold else UiTheme.Corpo
+end
+
+-- Alterna as abas de missões: uma lista visível por vez e aba ativa em dourado.
+function Hud.mostrarAbaMissoes(aba: string)
+	local janelaMissoes = gui and gui:FindFirstChild("JanelaMissoes")
+	if not (janelaMissoes and janelaMissoes:IsA("Frame")) then
+		return
+	end
+	local principais = janelaMissoes:FindFirstChild("ListaPrincipais")
+	local diarias = janelaMissoes:FindFirstChild("ListaDiarias")
+	-- Guarda de tipo: FindFirstChild devolve Instance, então confirmamos Frame.
+	if principais and principais:IsA("Frame") then
+		principais.Visible = aba == "Principais"
+	end
+	if diarias and diarias:IsA("Frame") then
+		diarias.Visible = aba == "Diarias"
+	end
+	local cap = janelaMissoes:FindFirstChild("Capitulo")
+	if cap and cap:IsA("TextLabel") then
+		cap.Visible = aba == "Principais"
+	end
+	local vira = janelaMissoes:FindFirstChild("ViraEm")
+	if vira and vira:IsA("TextLabel") then
+		vira.Visible = aba == "Diarias"
+	end
+	for _, nome in ipairs({ "AbaPrincipais", "AbaDiarias" }) do
+		local bt = janelaMissoes:FindFirstChild(nome)
+		if bt and bt:IsA("TextButton") then
+			local ativo = (nome == "AbaPrincipais") == (aba == "Principais")
+			pintarAba(bt, ativo, UiTheme.Dourado)
+		end
+	end
+end
+
+-- Alterna as abas do painel admin (4 páginas roláveis, uma visível).
+function Hud.mostrarAbaAdmin(id: string)
+	local janelaAdmin = gui and gui:FindFirstChild("JanelaAdmin")
+	if not (janelaAdmin and janelaAdmin:IsA("Frame")) then
+		return
+	end
+	local conteudo = janelaAdmin:FindFirstChild("Conteudo")
+	if not conteudo then
+		return
+	end
+	for _, aba in ipairs(AdminConfig.Abas) do
+		local pagina = conteudo:FindFirstChild("Pagina_" .. aba.Id)
+		if pagina and pagina:IsA("ScrollingFrame") then
+			pagina.Visible = aba.Id == id
+		end
+		local bt = janelaAdmin:FindFirstChild("Aba_" .. aba.Id)
+		if bt and bt:IsA("TextButton") then
+			-- Esmeralda no ativo: diferencia as abas do painel das de missões.
+			pintarAba(bt, aba.Id == id, UiTheme.Verde)
+		end
+	end
+end
+
+-- Botão e painel admin: só aparecem com EhAdmin; Whitelist só com EhOP.
+local function atualizarAdmin()
+	if not gui then
+		return
+	end
+	local st = AdminController.estado()
+	local bt = gui:FindFirstChild("BtAdmin")
+	if bt and bt:IsA("TextButton") then
+		bt.Visible = st.Admin == true
+	end
+	local janelaAdmin = gui:FindFirstChild("JanelaAdmin")
+	if not (janelaAdmin and janelaAdmin:IsA("Frame")) then
+		return
+	end
+	-- Perdeu permissão com o painel aberto: fecha na hora.
+	if st.Admin ~= true and janelaAdmin.Visible then
+		Hud.alternar("")
+	end
+	local abaWhitelist = janelaAdmin:FindFirstChild("Aba_whitelist")
+	if abaWhitelist and abaWhitelist:IsA("TextButton") then
+		abaWhitelist.Visible = st.OP == true
+		if st.OP ~= true then
+			local conteudo = janelaAdmin:FindFirstChild("Conteudo")
+			local pagina = conteudo and conteudo:FindFirstChild("Pagina_whitelist")
+			if pagina and pagina:IsA("ScrollingFrame") and pagina.Visible then
+				Hud.mostrarAbaAdmin("jogador")
+			end
+		end
+	end
+	local res = AdminController.resultado()
+	local label = janelaAdmin:FindFirstChild("Resultado")
+	if label and label:IsA("TextLabel") and type(res) == "table" then
+		label.Text = (if res.ok == true then "✓ " else "✗ ") .. tostring(res.mensagem or "")
+		label.TextColor3 = if res.ok == true then UiTheme.Verde else UiTheme.Vermelho
+	end
 end
 
 function Hud.criar(eventoRemoto: RemoteEvent)
@@ -985,6 +1133,19 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Absorve cliques: nada do HUD atrás responde com uma janela aberta.
 	escurecimento.Active = true
 	escurecimento.Parent = gui
+	-- Boot limpo: nenhuma "Janela*" e nenhum scrim nascem visíveis.
+	-- task.defer roda depois do criar() inteiro, quando todas as janelas existem.
+	task.defer(function()
+		if not gui or not gui.Parent then
+			return
+		end
+		for _, filho in ipairs(gui:GetChildren()) do
+			if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Janela" then
+				filho.Visible = false
+			end
+		end
+		escurecimento.Visible = false
+	end)
 
 	-- Barra superior: nível, XP e combo.
 	local topo = painel("BarraTopo", UDim2.new(0, 520, 0, 76), UDim2.new(0.5, -260, 0, 12))
@@ -1117,6 +1278,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			Hud.aviso(string.format("Mestre da Forja — %d R$", precoMestreForja()))
 		end
 	end, UDim2.new(0, 352, 0, 40), UiTheme.Verde)
+	-- Admin: botão no canto superior esquerdo, longe da PlayerList e da Hotbar.
+	local btAdmin = botao(gui, "BtAdmin", "🛡️ Admin", UDim2.new(0, 12, 0, 96), function()
+		Hud.alternar("Admin")
+	end, UDim2.new(0, 150, 0, 38), UiTheme.Roxo)
+	btAdmin.Visible = false
 
 	-- Pets: grade de cards com retrato, raridade e multiplicador.
 	local pets = janela("JanelaPets", UDim2.fromScale(0.68, 0.72))
@@ -1570,8 +1736,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	tituloRebirth.Size = UDim2.new(1, -64, 0, 24)
 	rotulo(rebirth, "ReqNivel", "Nível: 0 / 10", UDim2.new(0, 16, 0.16, 0), nil, 16)
 	rotulo(rebirth, "ReqOuro", "Ouro: 0 / 10.000", UDim2.new(0, 16, 0.25, 0), nil, 16)
-	rotulo(rebirth, "Comparacao", "x1.00 ➔ x1.50", UDim2.new(0, 16, 0.34, 0), UiTheme.Ciano, 17)
-	rotulo(rebirth, "Bonus", "+0.50x permanente e +10 Gemas", UDim2.new(0, 16, 0.43, 0), UiTheme.Verde, 15)
+	rotulo(rebirth, "Comparacao", "x1,00 >> x1,50", UDim2.new(0, 16, 0.34, 0), UiTheme.Ciano, 17)
+	rotulo(rebirth, "Bonus", "+0,50x permanente e +10 Gemas", UDim2.new(0, 16, 0.43, 0), UiTheme.Verde, 15)
 	local faltaRebirth = rotulo(rebirth, "Falta", "", UDim2.new(0, 16, 0.54, 0), nil, 12)
 	faltaRebirth.Size = UDim2.new(1, -32, 0, 48)
 	faltaRebirth.TextWrapped = true
@@ -1590,14 +1756,272 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		evento:FireServer("Rebirth")
 	end, UDim2.new(1, -20, 0, 46), UiTheme.Roxo)
 
-	-- Missões com progresso e resgate.
-	local missoes = janela("JanelaMissoes", UDim2.new(0, 360, 0, 240))
-	for i = 1, 3 do
-		rotulo(missoes, "Missao" .. i, "Missão " .. i .. " - 0/0", UDim2.new(0, 10, 0, 8 + (i - 1) * 72), nil, 13)
-		botao(missoes, "Resgatar" .. i, "Resgatar", UDim2.new(0, 10, 0, 34 + (i - 1) * 72), function()
-			evento:FireServer("Missao", i)
-		end, UDim2.new(1, -20, 0, 30), UiTheme.Verde)
+	-- Missões: duas abas no topo (Principais / Diárias) com barras de progresso.
+	-- Escala relativa + teto: as 5 missões (e as 4 diárias) cabem sem corte.
+	local missoes = janela("JanelaMissoes", UDim2.fromScale(0.56, 0.72))
+	local limiteMissoes = Instance.new("UISizeConstraint")
+	-- Teto 470: em 1351×694 a base fica ~600 px, acima da faixa da Hotbar (604).
+	limiteMissoes.MaxSize = Vector2.new(540, 470)
+	limiteMissoes.MinSize = Vector2.new(380, 320)
+	limiteMissoes.Parent = missoes
+	local tituloMissoes = rotulo(missoes, "TituloMissoes", "MISSÕES", UDim2.new(0, 12, 0, 6), UiTheme.Dourado, 16)
+	tituloMissoes.Size = UDim2.new(1, -56, 0, 24)
+	local abaPrincipais = botao(missoes, "AbaPrincipais", "Missões Principais", UDim2.new(0, 12, 0, 32), function()
+		Hud.mostrarAbaMissoes("Principais")
+	end, UDim2.new(0.5, -18, 0, 30), UiTheme.Dourado)
+	abaPrincipais.TextColor3 = Color3.fromRGB(20, 24, 34)
+	botao(missoes, "AbaDiarias", "Missões Diárias", UDim2.new(0.5, 6, 0, 32), function()
+		Hud.mostrarAbaMissoes("Diarias")
+	end, UDim2.new(0.5, -18, 0, 30), Color3.fromRGB(70, 78, 92))
+	local capituloLabel = rotulo(missoes, "Capitulo", "CAPÍTULO 1", UDim2.new(0, 12, 0, 68), UiTheme.Dourado, 13)
+	capituloLabel.Size = UDim2.new(1, -64, 0, 18)
+	local viraEm = rotulo(missoes, "ViraEm", "", UDim2.new(0, 12, 0, 68), Color3.fromRGB(170, 180, 196), 12)
+	viraEm.Size = UDim2.new(1, -64, 0, 18)
+	viraEm.Visible = false
+
+	-- Cria uma linha de missão: texto, barra e botão de resgate individual.
+	local function criarLinhaMissao(pai: Instance, prefixo: string, indice: number): Frame
+		local linha = Instance.new("Frame")
+		linha.Name = prefixo .. indice
+		linha.BackgroundTransparency = 1
+		linha.BorderSizePixel = 0
+		linha.LayoutOrder = indice
+		linha.Parent = pai
+		local txt = rotulo(linha, "Txt" .. indice, "—", UDim2.new(0, 6, 0, 2), nil, 13)
+		txt.Size = UDim2.new(1, -156, 0, 20)
+		ajustarTexto(txt, 11, 15)
+		-- Barra de progresso: fundo escuro e preenchimento verde/ciano.
+		local barraFundo = Instance.new("Frame")
+		barraFundo.Name = "BarraFundo"
+		barraFundo.Size = UDim2.new(1, -156, 0, 8)
+		barraFundo.Position = UDim2.new(0, 6, 0, 26)
+		barraFundo.BackgroundColor3 = Color3.fromRGB(44, 50, 68)
+		barraFundo.BorderSizePixel = 0
+		barraFundo.Parent = linha
+		local cantoBarraInterno = Instance.new("UICorner")
+		cantoBarraInterno.CornerRadius = UDim.new(1, 0)
+		cantoBarraInterno.Parent = barraFundo
+		local barra = Instance.new("Frame")
+		barra.Name = "Barra"
+		barra.Size = UDim2.new(0, 0, 1, 0)
+		barra.BackgroundColor3 = UiTheme.Verde
+		barra.BorderSizePixel = 0
+		barra.Parent = barraFundo
+		local cantoFill = Instance.new("UICorner")
+		cantoFill.CornerRadius = UDim.new(1, 0)
+		cantoFill.Parent = barra
+		local prog = rotulo(linha, "Prog" .. indice, "0/0", UDim2.new(0, 6, 0, 38), Color3.fromRGB(190, 200, 216), 12)
+		prog.Size = UDim2.new(1, -156, 0, 14)
+		local bt = botao(linha, "Bt" .. indice, "RESGATAR", UDim2.new(1, -144, 0, 10), function()
+			local id = linha:GetAttribute("MissaoId")
+			if typeof(id) == "string" and id ~= "" then
+				evento:FireServer("ResgatarMissao", id)
+			end
+		end, UDim2.new(0, 138, 0, 36), UiTheme.Verde)
+		bt.Visible = false
+		return linha
 	end
+
+	-- Lista principal: 5 missões do capítulo atual.
+	local listaPrincipais = Instance.new("ScrollingFrame")
+	listaPrincipais.Name = "ListaPrincipais"
+	listaPrincipais.Size = UDim2.new(1, -20, 1, -96)
+	listaPrincipais.Position = UDim2.new(0, 10, 0, 90)
+	listaPrincipais.BackgroundTransparency = 1
+	listaPrincipais.BorderSizePixel = 0
+	listaPrincipais.ScrollBarThickness = 6
+	listaPrincipais.CanvasSize = UDim2.new(0, 0, 0, 0)
+	listaPrincipais.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	listaPrincipais.ScrollingDirection = Enum.ScrollingDirection.Y
+	listaPrincipais.Parent = missoes
+	-- Respiro na base: o botão da 5ª missão nunca cola na borda.
+	local padPrincipais = Instance.new("UIPadding")
+	padPrincipais.PaddingRight = UDim.new(0, 8)
+	padPrincipais.PaddingBottom = UDim.new(0, 6)
+	padPrincipais.Parent = listaPrincipais
+	local gradePrincipais = Instance.new("UIGridLayout")
+	gradePrincipais.CellSize = UDim2.new(1, -4, 0, 58)
+	gradePrincipais.CellPadding = UDim2.new(0, 0, 0, 6)
+	gradePrincipais.SortOrder = Enum.SortOrder.LayoutOrder
+	gradePrincipais.Parent = listaPrincipais
+	for i = 1, 5 do
+		criarLinhaMissao(listaPrincipais, "Principal", i)
+	end
+
+	-- Lista diária: 4 missões do dia com recompensa e resgate individual.
+	local listaDiarias = Instance.new("ScrollingFrame")
+	listaDiarias.Name = "ListaDiarias"
+	listaDiarias.Size = UDim2.new(1, -20, 1, -96)
+	listaDiarias.Position = UDim2.new(0, 10, 0, 90)
+	listaDiarias.BackgroundTransparency = 1
+	listaDiarias.BorderSizePixel = 0
+	listaDiarias.ScrollBarThickness = 6
+	listaDiarias.CanvasSize = UDim2.new(0, 0, 0, 0)
+	listaDiarias.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	listaDiarias.ScrollingDirection = Enum.ScrollingDirection.Y
+	listaDiarias.Visible = false
+	listaDiarias.Parent = missoes
+	local padDiarias = Instance.new("UIPadding")
+	padDiarias.PaddingRight = UDim.new(0, 8)
+	padDiarias.PaddingBottom = UDim.new(0, 6)
+	padDiarias.Parent = listaDiarias
+	local gradeDiarias = Instance.new("UIGridLayout")
+	gradeDiarias.CellSize = UDim2.new(1, -4, 0, 58)
+	gradeDiarias.CellPadding = UDim2.new(0, 0, 0, 6)
+	gradeDiarias.SortOrder = Enum.SortOrder.LayoutOrder
+	gradeDiarias.Parent = listaDiarias
+	for i = 1, 4 do
+		criarLinhaMissao(listaDiarias, "Diaria", i)
+	end
+	-- Aba inicial já pintada: a ativa nasce dourada e em negrito.
+	Hud.mostrarAbaMissoes("Principais")
+
+	-- Admin: painel só visível com EhAdmin; campos montados do AdminConfig.
+	local admin = janela("JanelaAdmin", UDim2.fromScale(0.74, 0.80))
+	-- Teto de tamanho: 900 de largura deixa o ✕ fora da PlayerList nativa.
+	local limiteAdmin = Instance.new("UISizeConstraint")
+	limiteAdmin.MaxSize = Vector2.new(900, 560)
+	limiteAdmin.MinSize = Vector2.new(420, 300)
+	limiteAdmin.Parent = admin
+	local tituloAdmin = rotulo(admin, "TituloAdmin", "PAINEL DE ADMIN", UDim2.new(0, 14, 0, 8), UiTheme.Dourado, 16)
+	tituloAdmin.Size = UDim2.new(1, -64, 0, 24)
+	local conteudoAdmin = Instance.new("Frame")
+	conteudoAdmin.Name = "Conteudo"
+	-- Termina 34 px acima do rodapé: o "Resultado" não cobre o último comando.
+	conteudoAdmin.Size = UDim2.new(1, -24, 1, -112)
+	conteudoAdmin.Position = UDim2.new(0, 12, 0, 78)
+	conteudoAdmin.BackgroundTransparency = 1
+	conteudoAdmin.Parent = admin
+	local paginas: { [string]: ScrollingFrame } = {}
+	for i, aba in ipairs(AdminConfig.Abas) do
+		local btAba = botao(admin, "Aba_" .. aba.Id, aba.Titulo, UDim2.new(0.25 * (i - 1), 14, 0, 38), function()
+			Hud.mostrarAbaAdmin(aba.Id)
+		end, UDim2.new(0.25, -18, 0, 30), Color3.fromRGB(70, 78, 92))
+		-- Nome longo ("Gerenciar Whitelist") cabe encolhendo o texto.
+		btAba.TextScaled = true
+		btAba.TextWrapped = false
+		local limiteAba = btAba:FindFirstChildOfClass("UITextSizeConstraint")
+		if limiteAba then
+			limiteAba.MinTextSize = 10
+			limiteAba.MaxTextSize = 16
+		end
+		local pagina = Instance.new("ScrollingFrame")
+		pagina.Name = "Pagina_" .. aba.Id
+		pagina.Size = UDim2.new(1, 0, 1, 0)
+		pagina.BackgroundTransparency = 1
+		pagina.BorderSizePixel = 0
+		-- Barra grossa: o polegar não encosta mais nos botões "Executar".
+		pagina.ScrollBarThickness = 12
+		-- Reserva a faixa da barra: os cartões nunca deslizam por baixo do polegar.
+		pagina.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+		pagina.ClipsDescendants = true
+		pagina.CanvasSize = UDim2.new(0, 0, 0, 0)
+		pagina.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		pagina.ScrollingDirection = Enum.ScrollingDirection.Y
+		pagina.Visible = aba.Id == "jogador"
+		pagina.Parent = conteudoAdmin
+		-- Respiro interno: cartões não colam na borda nem na barra de rolagem.
+		local padPagina = Instance.new("UIPadding")
+		padPagina.PaddingTop = UDim.new(0, 4)
+		padPagina.PaddingBottom = UDim.new(0, 8)
+		padPagina.PaddingLeft = UDim.new(0, 2)
+		padPagina.PaddingRight = UDim.new(0, 14)
+		padPagina.Parent = pagina
+		local pilha = Instance.new("UIListLayout")
+		pilha.Padding = UDim.new(0, 6)
+		pilha.SortOrder = Enum.SortOrder.LayoutOrder
+		pilha.Parent = pagina
+		paginas[aba.Id] = pagina
+	end
+	local ordemAdmin = 0
+	for _, cmd in ipairs(AdminConfig.Comandos) do
+		local pagina = paginas[cmd.Aba]
+		if pagina then
+			ordemAdmin += 1
+			local cartao = Instance.new("Frame")
+			cartao.Name = "Cmd_" .. cmd.Nome
+			cartao.Size = UDim2.new(1, -8, 0, 30 + #cmd.Argumentos * 30)
+			cartao.BackgroundColor3 = UiTheme.Cartao
+			cartao.BackgroundTransparency = 0.25
+			cartao.BorderSizePixel = 0
+			cartao.LayoutOrder = ordemAdmin
+			cartao.Parent = pagina
+			local canto = Instance.new("UICorner")
+			canto.CornerRadius = UDim.new(0, 8)
+			canto.Parent = cartao
+			local tituloCmd = Instance.new("TextLabel")
+			tituloCmd.Name = "Titulo"
+			tituloCmd.Size = UDim2.new(1, -96, 0, 22)
+			tituloCmd.Position = UDim2.new(0, 8, 0, 2)
+			tituloCmd.BackgroundTransparency = 1
+			tituloCmd.Text = cmd.Nome .. " — " .. cmd.Descricao
+			tituloCmd.TextColor3 = UiTheme.Dourado
+			tituloCmd.TextSize = 12
+			tituloCmd.Font = UiTheme.Corpo
+			tituloCmd.TextXAlignment = Enum.TextXAlignment.Left
+			tituloCmd.TextTruncate = Enum.TextTruncate.AtEnd
+			tituloCmd.Parent = cartao
+			local campos: { [string]: TextBox } = {}
+			for j, arg in ipairs(cmd.Argumentos) do
+				local caixa = Instance.new("TextBox")
+				caixa.Name = "Arg_" .. arg.Nome
+				caixa.Size = UDim2.new(1, -96, 0, 24)
+				caixa.Position = UDim2.new(0, 8, 0, 24 + (j - 1) * 28)
+				caixa.BackgroundColor3 = Color3.fromRGB(24, 30, 44)
+				caixa.Text = ""
+				caixa.PlaceholderText = arg.Nome .. (if arg.Obrigatorio then " *" else "")
+				caixa.PlaceholderColor3 = Color3.fromRGB(140, 150, 166)
+				caixa.TextColor3 = Color3.new(1, 1, 1)
+				caixa.TextSize = 13
+				caixa.Font = UiTheme.Corpo
+				caixa.TextXAlignment = Enum.TextXAlignment.Left
+				caixa.ClearTextOnFocus = false
+				caixa.Parent = cartao
+				local cantoCaixa = Instance.new("UICorner")
+				cantoCaixa.CornerRadius = UDim.new(0, 6)
+				cantoCaixa.Parent = caixa
+				local padCaixa = Instance.new("UIPadding")
+				padCaixa.PaddingLeft = UDim.new(0, 8)
+				padCaixa.Parent = caixa
+				campos[arg.Nome] = caixa
+			end
+			botao(cartao, "Executar", "Executar", UDim2.new(1, -84, 0, 4), function()
+				local args: { [string]: any } = {}
+				for _, arg in ipairs(cmd.Argumentos) do
+					local caixa = campos[arg.Nome]
+					local texto = if caixa then caixa.Text else ""
+					texto = string.gsub(texto, "^%s*(.-)%s*$", "%1")
+					if texto == "" then
+						if arg.Obrigatorio then
+							Hud.aviso("Preencha " .. arg.Nome .. " em " .. cmd.Nome)
+							return
+						end
+					elseif arg.Tipo == "Numero" or arg.Tipo == "Zona" or arg.Tipo == "UserId" then
+						args[arg.Nome] = tonumber(texto) or texto
+					elseif arg.Tipo == "Booleano" then
+						args[arg.Nome] = texto == "true" or texto == "1" or texto == "sim"
+					else
+						args[arg.Nome] = texto
+					end
+				end
+				evento:FireServer("AdminComando", cmd.Nome, args)
+			end, UDim2.new(0, 76, 0, 22), UiTheme.Verde)
+		end
+	end
+	-- Respiro no fim de cada página: o 11º comando nunca cola na dobra.
+	for _, pagina in paginas do
+		local espaco = Instance.new("Frame")
+		espaco.Name = "EspacoFim"
+		espaco.Size = UDim2.new(1, 0, 0, 14)
+		espaco.BackgroundTransparency = 1
+		espaco.BorderSizePixel = 0
+		espaco.LayoutOrder = 9999
+		espaco.Parent = pagina
+	end
+	-- Aba inicial (esmeralda + negrito) pintada já no primeiro frame.
+	Hud.mostrarAbaAdmin(AdminConfig.Abas[1].Id)
+	local resultadoAdmin = rotulo(admin, "Resultado", "", UDim2.new(0, 14, 1, -30), UiTheme.Verde, 12)
+	resultadoAdmin.Size = UDim2.new(1, -28, 0, 20)
 
 	-- Presentes por tempo online: cards com recompensa exata e cronômetro vivo.
 	local presentes = janela("JanelaPresentes", UDim2.new(0, 440, 0, 300))
@@ -1893,6 +2317,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		"JanelaPresentes",
 		"JanelaCodigos",
 		"JanelaPocoes",
+		"JanelaAdmin",
 	}) do
 		local j = gui:FindFirstChild(nomeJanela)
 		if j and j:IsA("Frame") then
@@ -1914,6 +2339,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Último passo: nenhum texto fica sem contorno.
 	aplicarContornos(gui)
+	-- Estado inicial do admin: esconde botão/painel de quem não é admin.
+	atualizarAdmin()
 
 	-- Aviso do extrator: uma única instância pulsa e aponta para o slot 1.
 	local avisoExtrator: Frame? = nil
@@ -2027,12 +2454,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end)
 	end
 
-	-- Relógio do HUD: presentes e baú VIP, 1 Hz, nunca em RenderStepped.
+	-- Relógio do HUD: presentes, baú VIP, virada diária e estado do admin, 1 Hz.
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			atualizarPresentes()
 			atualizarBauVip()
+			atualizarViraEm()
+			atualizarAdmin()
 		end
 	end)
 
@@ -2167,28 +2596,70 @@ local function vigiarEstacao(nomeJanela: string)
 	end)
 end
 
-function Hud.alternar(nome: string)
-	janelaAtual = if janelaAtual == nome then "" else nome
-	for _, n in ipairs({
-		"JanelaPets",
-		"JanelaFusao",
-		"JanelaGear",
-		"JanelaRebirth",
-		"JanelaLoja",
-		"JanelaMissoes",
-		"JanelaPresentes",
-		"JanelaCodigos",
-		"JanelaPocoes",
-	}) do
-		local alvo = gui:FindFirstChild(n)
-		if alvo and alvo:IsA("Frame") then
-			alvo.Visible = n == "Janela" .. janelaAtual
+-- Telas de Rebirth fora do AetherHud: guarda o Enabled anterior para restaurar.
+local rebirthOculto: { [Instance]: boolean } = {}
+
+-- Admin/Missões são modais de tela cheia: o Altar não pode ficar por cima.
+local function ocultarRebirth(ocultar: boolean)
+	if not gui then
+		return
+	end
+	-- Janela do HUD: reforça o fechamento mesmo se o loop de "Janela*" falhar.
+	local janelaRebirth = gui:FindFirstChild("JanelaRebirth")
+	if janelaRebirth and janelaRebirth:IsA("Frame") and ocultar then
+		janelaRebirth.Visible = false
+	end
+	-- Versões antigas podem viver em outra ScreenGui com "Rebirth" no nome.
+	local playerGui = jogador:FindFirstChild("PlayerGui")
+	if not playerGui then
+		return
+	end
+	for _, filho in ipairs(playerGui:GetChildren()) do
+		if filho:IsA("ScreenGui") and filho ~= gui and string.find(string.lower(filho.Name), "rebirth", 1, true) then
+			if ocultar then
+				if rebirthOculto[filho] == nil then
+					rebirthOculto[filho] = filho.Enabled
+				end
+				filho.Enabled = false
+			elseif rebirthOculto[filho] ~= nil then
+				filho.Enabled = rebirthOculto[filho]
+			end
 		end
 	end
-	-- Escurecimento só existe enquanto houver janela aberta.
+	if not ocultar then
+		table.clear(rebirthOculto)
+	end
+end
+
+function Hud.alternar(nome: string)
+	janelaAtual = if janelaAtual == nome then "" else nome
+	-- Admin e Missões suprimem o Altar; qualquer outra janela devolve o estado.
+	ocultarRebirth(janelaAtual == "Admin" or janelaAtual == "Missoes")
+	-- Fecha TODA janela pelo prefixo "Janela", não por lista fixa: nenhum modal
+	-- antigo (ex.: Rebirth) sobra visível atrás do ativo.
+	local ativo = "Janela" .. janelaAtual
+	for _, alvo in ipairs(gui:GetChildren()) do
+		if alvo:IsA("Frame") and string.sub(alvo.Name, 1, 6) == "Janela" then
+			local ehAtivo = alvo.Name == ativo
+			alvo.Visible = ehAtivo
+			-- ZIndexBehavior.Global: o número manda, não a ordem de criação.
+			alvo.ZIndex = if ehAtivo then 10 else 9
+		end
+	end
+	-- Escurecimento sempre sob o modal ativo, nunca por cima dele.
+	-- Regra dura: só há scrim se alguma "Janela*" ficou de fato visível.
+	-- Assim nenhum caminho de fechamento deixa a tela escurecida em repouso.
 	local dim = gui:FindFirstChild("Escurecimento")
 	if dim and dim:IsA("Frame") then
-		dim.Visible = janelaAtual ~= ""
+		local temModal = false
+		for _, alvo in ipairs(gui:GetChildren()) do
+			if alvo:IsA("Frame") and string.sub(alvo.Name, 1, 6) == "Janela" and alvo.Visible then
+				temModal = true
+				break
+			end
+		end
+		dim.Visible = temModal and janelaAtual ~= ""
+		dim.ZIndex = 5
 	end
 	-- Estações: Gear, Fusão e Rebirth fecham ao se afastar 16 studs da peça.
 	if janelaAtual == "Gear" or janelaAtual == "Fusao" or janelaAtual == "Rebirth" then
@@ -2536,7 +3007,14 @@ function Hud.atualizar(d: { [string]: any })
 			local linhaFusao = botao(
 				listaFusao,
 				"Fusao_" .. chave,
-				string.format("3x %s ➔ 1x %s · ⚡ x%.2f ➔ x%.2f · x%d", estagio, proximo, atual, novo, qtd),
+				string.format(
+					"3x %s >> 1x %s · ⚡ x%.2f >> x%.2f · x%d",
+					nomeEstagio(estagio),
+					nomeEstagio(proximo),
+					atual,
+					novo,
+					qtd
+				),
 				UDim2.new(0, 0, 0, yFusao),
 				function()
 					-- A UI não decide nada: o servidor valida o trio e o estágio.
@@ -2592,7 +3070,7 @@ function Hud.atualizar(d: { [string]: any })
 		local comparacao = janelaRebirth:FindFirstChild("Comparacao")
 		if comparacao and comparacao:IsA("TextLabel") then
 			-- Atual = bônus acumulado; novo = multiplicador devolvido pelo Economy.
-			comparacao.Text = (string.format("x%.2f ➔ x%.2f", 1 + r * 0.5, rec.Mult):gsub("%.", ","))
+			comparacao.Text = (string.format("x%.2f >> x%.2f", 1 + r * 0.5, rec.Mult):gsub("%.", ","))
 		end
 		local bonus = janelaRebirth:FindFirstChild("Bonus")
 		if bonus and bonus:IsA("TextLabel") then
@@ -2658,15 +3136,116 @@ function Hud.atualizar(d: { [string]: any })
 		end
 	end
 
-	-- Missões e presentes: rótulos buscados por nome dentro do painel.
-	local missoes = gui:FindFirstChild("JanelaMissoes") :: any
-	for i, m in ipairs(d.Missoes) do
-		local nome = if m.Tipo == 1
-			then "Extraia 30 cristais"
-			elseif m.Tipo == 2 then "Venda 1000 de Ouro"
-			else "Choque 2 ovos"
-		local meta = if m.Tipo == 1 then 30 elseif m.Tipo == 2 then 1000 else 2
-		missoes["Missao" .. i].Text = nome .. " - " .. math.min(m.Progresso, meta) .. "/" .. meta
+	-- Missões: abas Principais e Diárias alimentadas pelo mesmo estado.
+	local janelaMissoes = gui:FindFirstChild("JanelaMissoes") :: any
+	local estado: any = d.Missoes
+	if janelaMissoes and type(estado) == "table" then
+		local capitulos: any = estado.Capitulos or {}
+		local atual: number = math.clamp(tonumber(estado.CapituloAtual) or 1, 1, math.max(#capitulos, 1))
+		local cap: any = capitulos[atual]
+		local liberado = type(cap) == "table" and cap.Liberado == true
+		local missoesCap: any = if type(cap) == "table" then (cap.Missoes or {}) else {}
+		local cab = janelaMissoes:FindFirstChild("Capitulo")
+		if cab and cab:IsA("TextLabel") then
+			local tituloCap = if type(cap) == "table" and type(cap.Titulo) == "string" then " · " .. cap.Titulo else ""
+			cab.Text = "CAPÍTULO " .. tostring(atual) .. tituloCap
+		end
+		-- Preenche uma linha: texto, barra, progresso e botão de resgate.
+		local function preencherLinha(linha: Instance?, m: any, sufixo: string, liberada: boolean)
+			if not linha then
+				return
+			end
+			local txt = linha:FindFirstChild("Txt" .. sufixo)
+			local progLabel = linha:FindFirstChild("Prog" .. sufixo)
+			local bt = linha:FindFirstChild("Bt" .. sufixo)
+			local barraFundo = linha:FindFirstChild("BarraFundo")
+			local barra = barraFundo and barraFundo:FindFirstChild("Barra")
+			if type(m) ~= "table" then
+				if txt and txt:IsA("TextLabel") then
+					txt.Text = "—"
+					txt.TextColor3 = Color3.fromRGB(150, 158, 172)
+				end
+				if progLabel and progLabel:IsA("TextLabel") then
+					progLabel.Text = ""
+				end
+				if barra and barra:IsA("Frame") then
+					barra.Size = UDim2.new(0, 0, 1, 0)
+				end
+				if bt and bt:IsA("TextButton") then
+					bt.Visible = false
+				end
+				linha:SetAttribute("MissaoId", nil)
+				return
+			end
+			local meta = math.max(tonumber(m.Quantidade) or 0, 1)
+			local prog = math.clamp(tonumber(m.Progresso) or 0, 0, meta)
+			local texto = tostring(m.Texto or "Missão")
+			if not liberada then
+				texto = "BLOQUEADO · " .. texto
+			end
+			if txt and txt:IsA("TextLabel") then
+				txt.Text = texto
+				txt.TextColor3 = if liberada then Color3.fromRGB(235, 240, 250) else Color3.fromRGB(150, 158, 172)
+			end
+			if progLabel and progLabel:IsA("TextLabel") then
+				progLabel.Text = prog .. "/" .. meta
+			end
+			if barra and barra:IsA("Frame") then
+				barra.Size = UDim2.new(prog / meta, 0, 1, 0)
+				barra.BackgroundColor3 = if prog >= meta then UiTheme.Verde else UiTheme.Ciano
+			end
+			linha:SetAttribute("MissaoId", tostring(m.Id or ""))
+			if bt and bt:IsA("TextButton") then
+				local pronto = liberada and prog >= meta and m.Resgatada ~= true
+				local textoBotao: string
+				if not liberada then
+					textoBotao = "BLOQUEADO"
+				elseif m.Resgatada == true then
+					textoBotao = "RESGATADO"
+				else
+					textoBotao = "Resgatar (" .. tostring(tonumber(m.Gemas) or 5) .. " Gemas)"
+				end
+				bt.Text = textoBotao
+				bt.Visible = true
+				bt.Active, bt.Interactable, bt.Selectable = pronto, pronto, pronto
+				bt.AutoButtonColor = pronto
+				bt.TextColor3 = if pronto then Color3.new(1, 1, 1) else Color3.fromRGB(170, 178, 190)
+				local fundo = bt:FindFirstChild("Fundo")
+				if fundo and fundo:IsA("Frame") then
+					fundo.BackgroundColor3 = if pronto then UiTheme.Verde else Color3.fromRGB(70, 78, 92)
+				end
+			end
+		end
+		local listaP = janelaMissoes:FindFirstChild("ListaPrincipais")
+		if listaP then
+			for i = 1, 5 do
+				preencherLinha(listaP:FindFirstChild("Principal" .. i), missoesCap[i], tostring(i), liberado)
+			end
+		end
+		-- Diárias: recompensa em Gemas ou poção, com resgate individual.
+		local diarias: any = if type(estado.Diarias) == "table" then (estado.Diarias.Missoes or {}) else {}
+		local listaD = janelaMissoes:FindFirstChild("ListaDiarias")
+		if listaD then
+			for i = 1, 4 do
+				local m: any = diarias[i]
+				local linha = listaD:FindFirstChild("Diaria" .. i)
+				if type(m) == "table" then
+					local recompensa = if type(m.Pocao) == "string" and m.Pocao ~= ""
+						then m.Pocao
+						else tostring(tonumber(m.Gemas) or 3) .. " Gemas"
+					local copia: any = table.clone(m)
+					copia.Texto = tostring(m.Texto or "Diária") .. " · " .. recompensa
+					preencherLinha(linha, copia, tostring(i), true)
+					local bt = linha and linha:FindFirstChild("Bt" .. i)
+					if bt and bt:IsA("TextButton") and m.Resgatada ~= true then
+						bt.Text = "Resgatar (" .. recompensa .. ")"
+					end
+				else
+					preencherLinha(linha, nil, tostring(i), true)
+				end
+			end
+		end
+		atualizarViraEm()
 	end
 
 	-- Presentes: o estado alimenta o cronômetro de 1 Hz das cards.

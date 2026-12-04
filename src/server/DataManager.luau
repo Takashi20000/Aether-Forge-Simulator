@@ -8,8 +8,23 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local PlayerStats = require(ReplicatedStorage.Shared.config.PlayerStats)
 local BoostService = require(script.Parent.core.BoostService)
 
+export type DiariasDados = {
+	Dia: number,
+	Ids: { string },
+	Progresso: { [string]: number },
+	Resgatadas: { [string]: boolean },
+}
+
+export type MissoesDados = {
+	Capitulo: number,
+	Resgatadas: { [string]: boolean },
+	Progresso: { [string]: number },
+	Diarias: DiariasDados,
+}
+
 export type Dados = {
 	Ouro: number,
+	OuroGanho: number,
 	Nivel: number,
 	XP: number,
 	GearTier: number,
@@ -23,7 +38,8 @@ export type Dados = {
 	Schema: string,
 	Runas: { [string]: boolean },
 	CodigosResgatados: { [string]: boolean },
-	Missoes: { { Tipo: number, Progresso: number } },
+	Missoes: MissoesDados,
+	UnlockedZones: { [number]: boolean },
 	GiftsColetados: { [number]: boolean },
 	LastVipChestClaim: number,
 	BoostInventory: { [string]: number },
@@ -65,12 +81,9 @@ end
 
 -- Estrutura inicial de um jogador novo.
 local function novo(): Dados
-	local missoes = {}
-	for i = 1, 3 do
-		missoes[i] = { Tipo = i, Progresso = 0 }
-	end
 	return {
 		Ouro = 0,
+		OuroGanho = 0,
 		Nivel = 1,
 		XP = 0,
 		GearTier = 1,
@@ -83,7 +96,13 @@ local function novo(): Dados
 		Schema = "v2_S1",
 		Runas = runasPadrao(),
 		CodigosResgatados = {},
-		Missoes = missoes,
+		Missoes = {
+			Capitulo = 1,
+			Resgatadas = {},
+			Progresso = {},
+			Diarias = { Dia = 0, Ids = {}, Progresso = {}, Resgatadas = {} },
+		},
+		UnlockedZones = { [1] = true },
 		GiftsColetados = {},
 		LastVipChestClaim = 0,
 		BoostInventory = {},
@@ -160,6 +179,69 @@ local function migrarPetsLegado(raw: any, dados: Dados)
 	end
 end
 
+-- Zonas: só chaves 1..3 booleanas; a zona 1 nunca é bloqueada.
+local function normalizarZonas(raw: any, dados: Dados)
+	if type(raw) == "table" then
+		for i = 1, 3 do
+			if raw[i] == true then
+				dados.UnlockedZones[i] = true
+			end
+		end
+	end
+	dados.UnlockedZones[1] = true
+end
+
+-- Missões novas: capítulo + resgatadas + progresso + diárias.
+local function normalizarMissoes(raw: any, dados: Dados)
+	if type(raw) ~= "table" or type(raw.Capitulo) ~= "number" then
+		return -- array antigo de 3 missões: descartado sem erro.
+	end
+	dados.Missoes.Capitulo = math.clamp(math.floor(raw.Capitulo), 1, 3)
+	if type(raw.Resgatadas) == "table" then
+		for id, valor in pairs(raw.Resgatadas) do
+			if type(id) == "string" and valor == true then
+				dados.Missoes.Resgatadas[id] = true
+			end
+		end
+	end
+	if type(raw.Progresso) == "table" then
+		for id, valor in pairs(raw.Progresso) do
+			if type(id) == "string" and type(valor) == "number" then
+				dados.Missoes.Progresso[id] = math.max(0, math.floor(valor))
+			end
+		end
+	end
+	local diariasRaw: any = raw.Diarias
+	if type(diariasRaw) ~= "table" then
+		return
+	end
+	local diarias = dados.Missoes.Diarias
+	if type(diariasRaw.Dia) == "number" then
+		diarias.Dia = math.max(0, math.floor(diariasRaw.Dia))
+	end
+	if type(diariasRaw.Ids) == "table" then
+		for _, id in ipairs(diariasRaw.Ids) do
+			if type(id) == "string" then
+				table.insert(diarias.Ids, id)
+			end
+		end
+	end
+	if type(diariasRaw.Progresso) == "table" then
+		for id, valor in pairs(diariasRaw.Progresso) do
+			if type(id) == "string" and type(valor) == "number" then
+				diarias.Progresso[id] = math.max(0, math.floor(valor))
+			end
+		end
+	end
+	if type(diariasRaw.Resgatadas) == "table" then
+		for id, valor in pairs(diariasRaw.Resgatadas) do
+			if type(id) == "string" and valor == true then
+				diarias.Resgatadas[id] = true
+			end
+		end
+	end
+end
+
 -- Sanitização: nunca confie no formato que vem do DataStore.
 local function normalizar(raw: any): Dados
 	local dados = novo()
@@ -168,6 +250,9 @@ local function normalizar(raw: any): Dados
 	end
 	if type(raw.Ouro) == "number" then
 		dados.Ouro = math.max(0, math.floor(raw.Ouro))
+	end
+	if type(raw.OuroGanho) == "number" then
+		dados.OuroGanho = math.max(0, math.floor(raw.OuroGanho))
 	end
 	if type(raw.Nivel) == "number" then
 		dados.Nivel = math.clamp(math.floor(raw.Nivel), 1, 1000)
@@ -226,16 +311,8 @@ local function normalizar(raw: any): Dados
 			end
 		end
 	end
-	if type(raw.Missoes) == "table" then
-		for i = 1, 3 do
-			if type(raw.Missoes[i]) == "table" and type(raw.Missoes[i].Tipo) == "number" then
-				dados.Missoes[i].Tipo = math.clamp(math.floor(raw.Missoes[i].Tipo), 1, #novo().Missoes)
-				if type(raw.Missoes[i].Progresso) == "number" then
-					dados.Missoes[i].Progresso = math.max(0, math.floor(raw.Missoes[i].Progresso))
-				end
-			end
-		end
-	end
+	normalizarZonas(raw.UnlockedZones, dados)
+	normalizarMissoes(raw.Missoes, dados)
 	if type(raw.GiftsColetados) == "table" then
 		for i, valor in pairs(raw.GiftsColetados) do
 			if type(i) == "number" and valor == true then
@@ -249,6 +326,14 @@ local function normalizar(raw: any): Dados
 	dados.ActiveBoosts = if type(bruto.ActiveBoosts) == "table" then bruto.ActiveBoosts else {}
 	BoostService.Normalizar(dados)
 	return dados
+end
+
+-- Aceita Player ou UserId em toda a API pública.
+local function idDe(alvo: Player | number): number
+	if type(alvo) == "number" then
+		return alvo
+	end
+	return alvo.UserId
 end
 
 function DataManager.carregar(userId: number): Dados
@@ -272,8 +357,8 @@ function DataManager.carregar(userId: number): Dados
 	return dados
 end
 
-function DataManager.obter(userId: number): Dados?
-	return cache[userId]
+function DataManager.obter(alvo: Player | number): Dados?
+	return cache[idDe(alvo)]
 end
 
 -- Aplica stats derivados (velocidade) no personagem já carregado.
@@ -289,59 +374,87 @@ function DataManager.AplicarStats(jogador: Player): boolean
 	return PlayerStats.Aplicar(jogador, personagem, dados, BoostService.BonusVelocidade(dados))
 end
 
-function DataManager.salvar(userId: number, dados: Dados): boolean
-	cache[userId] = dados
+-- Salva o perfil: aceita (jogador) ou (userId, dados) para compatibilidade.
+function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
+	local userId = idDe(alvo)
+	local perfil = dados or cache[userId]
+	if not perfil then
+		return false
+	end
+	cache[userId] = perfil
 	if modoMemoria or not Store then
 		return false
 	end
 	local copia = {
-		Ouro = dados.Ouro,
-		Nivel = dados.Nivel,
-		XP = dados.XP,
-		GearTier = dados.GearTier,
-		Fragmentos = dados.Fragmentos,
-		Gemas = dados.Gemas,
-		Rebirths = dados.Rebirths,
+		Ouro = perfil.Ouro,
+		OuroGanho = perfil.OuroGanho,
+		Nivel = perfil.Nivel,
+		XP = perfil.XP,
+		GearTier = perfil.GearTier,
+		Fragmentos = perfil.Fragmentos,
+		Gemas = perfil.Gemas,
+		Rebirths = perfil.Rebirths,
 		Upgrades = {
-			Mochila = dados.Upgrades.Mochila,
-			Velocidade = dados.Upgrades.Velocidade,
-			SlotPet = dados.Upgrades.SlotPet,
-			Inventario = dados.Upgrades.Inventario,
+			Mochila = perfil.Upgrades.Mochila,
+			Velocidade = perfil.Upgrades.Velocidade,
+			SlotPet = perfil.Upgrades.SlotPet,
+			Inventario = perfil.Upgrades.Inventario,
 		},
 		Pets = {},
 		PetsEquipados = {},
-		Schema = dados.Schema,
+		Schema = perfil.Schema,
 		BoostInventory = {},
 		ActiveBoosts = {},
 		Runas = {},
 		CodigosResgatados = {},
-		Missoes = {},
+		Missoes = {
+			Capitulo = perfil.Missoes.Capitulo,
+			Resgatadas = {},
+			Progresso = {},
+			Diarias = { Dia = perfil.Missoes.Diarias.Dia, Ids = {}, Progresso = {}, Resgatadas = {} },
+		},
+		UnlockedZones = {},
 		GiftsColetados = {},
-		LastVipChestClaim = dados.LastVipChestClaim,
+		LastVipChestClaim = perfil.LastVipChestClaim,
 	}
 	-- Cópia profunda: swap/rollback nunca compartilha as instâncias.
-	for id, pet in pairs(dados.Pets) do
+	for id, pet in pairs(perfil.Pets) do
 		copia.Pets[id] = { Nome = pet.Nome, Estagio = pet.Estagio }
 	end
-	for i, id in ipairs(dados.PetsEquipados) do
+	for i, id in ipairs(perfil.PetsEquipados) do
 		copia.PetsEquipados[i] = id
 	end
-	for id, quantidade in pairs(dados.BoostInventory) do
+	for id, quantidade in pairs(perfil.BoostInventory) do
 		copia.BoostInventory[id] = quantidade
 	end
-	for tipo, boost in pairs(dados.ActiveBoosts) do
+	for tipo, boost in pairs(perfil.ActiveBoosts) do
 		copia.ActiveBoosts[tipo] = { Multiplier = boost.Multiplier, ExpiresAt = boost.ExpiresAt }
 	end
-	for chave, valor in pairs(dados.Runas) do
+	for chave, valor in pairs(perfil.Runas) do
 		copia.Runas[chave] = valor
 	end
-	for chave, valor in pairs(dados.CodigosResgatados) do
+	for chave, valor in pairs(perfil.CodigosResgatados) do
 		copia.CodigosResgatados[chave] = valor
 	end
-	for i, m in ipairs(dados.Missoes) do
-		copia.Missoes[i] = { Tipo = m.Tipo, Progresso = m.Progresso }
+	for id, valor in pairs(perfil.Missoes.Resgatadas) do
+		copia.Missoes.Resgatadas[id] = valor
 	end
-	for i, valor in pairs(dados.GiftsColetados) do
+	for id, valor in pairs(perfil.Missoes.Progresso) do
+		copia.Missoes.Progresso[id] = valor
+	end
+	for i, id in ipairs(perfil.Missoes.Diarias.Ids) do
+		copia.Missoes.Diarias.Ids[i] = id
+	end
+	for id, valor in pairs(perfil.Missoes.Diarias.Progresso) do
+		copia.Missoes.Diarias.Progresso[id] = valor
+	end
+	for id, valor in pairs(perfil.Missoes.Diarias.Resgatadas) do
+		copia.Missoes.Diarias.Resgatadas[id] = valor
+	end
+	for i = 1, 3 do
+		copia.UnlockedZones[i] = perfil.UnlockedZones[i] == true
+	end
+	for i, valor in pairs(perfil.GiftsColetados) do
 		copia.GiftsColetados[i] = valor
 	end
 	local ok, err = pcall(function()
@@ -352,6 +465,43 @@ function DataManager.salvar(userId: number, dados: Dados): boolean
 		avisar("SetAsync falhou (ative API Services): " .. tostring(err) .. ".")
 	end
 	return ok
+end
+
+-- Atalho para o GameServer: persiste o perfil já carregado do jogador.
+function DataManager.sincronizar(jogador: Player): boolean
+	return DataManager.salvar(jogador)
+end
+
+-- Marca a zona como liberada e grava na hora; repetir não duplica nada.
+function DataManager.marcarZona(jogador: Player, zona: number): boolean
+	local dados = cache[jogador.UserId]
+	if not dados then
+		return false
+	end
+	local alvo = math.clamp(math.floor(Economy.SanitizeNumber(zona, 3)), 1, 3)
+	dados.UnlockedZones[alvo] = true
+	DataManager.salvar(jogador, dados)
+	return true
+end
+
+function DataManager.zonaLiberada(alvo: Player | number, zona: number): boolean
+	local dados = cache[idDe(alvo)]
+	if not dados then
+		return false
+	end
+	local indice = math.clamp(math.floor(Economy.SanitizeNumber(zona, 3)), 1, 3)
+	return dados.UnlockedZones[indice] == true
+end
+
+-- Ouro histórico: soma uma única vez e nunca cai ao gastar.
+function DataManager.creditarOuroGanho(jogador: Player, valor: number): number
+	local dados = cache[jogador.UserId]
+	if not dados then
+		return 0
+	end
+	local ganho = math.floor(Economy.SanitizeNumber(valor, Config.LimiteGlobal))
+	dados.OuroGanho = math.max(0, dados.OuroGanho + ganho)
+	return dados.OuroGanho
 end
 
 function DataManager.estaEmMemoria(): boolean

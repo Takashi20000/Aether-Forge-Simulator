@@ -151,42 +151,397 @@ function ModelFactory.cristal(cor: Color3, escala: number): Model
 	return m
 end
 
--- Ovo oval com pedestal, manchas e anel de runas.
-function ModelFactory.ovo(cor: Color3, nome: string): Model
-	local m = novoModelo("Ovo_" .. nome)
-	local pedestal =
-		cilindro("Pedestal", Vector3.new(0, 0.6, 0), 1.2, 7, Color3.fromRGB(206, 194, 170), Enum.Material.Marble)
-	pedestal.Parent = m
-	local casca = esfera("Casca", Vector3.new(0, 3.7, 0), Vector3.new(4.5, 5.6, 4.5), cor, Enum.Material.SmoothPlastic)
-	casca.Parent = m
-	for i = 1, 4 do
-		local angulo = i * 1.6
-		local mancha = esfera(
-			"Mancha" .. i,
-			Vector3.new(math.cos(angulo) * 1.9, 3.0 + i * 0.5, math.sin(angulo) * 1.9),
-			Vector3.new(1.1, 1.1, 1.1),
-			cor:Lerp(Color3.new(1, 1, 1), 0.45),
-			Enum.Material.Neon,
-			0.6
-		)
-		mancha.Parent = m
-	end
-	for i = 1, 10 do
-		local angulo = (i - 1) * (math.pi * 2 / 10)
+-- ===== Ovos colecionáveis =====
+-- Três identidades (rocha, cristal e cósmico) com o mesmo contrato:
+-- pedestal rúnico baixo, base em y = 0, frente +Z e PrimaryPart "Pedestal"
+-- (o WorldBuilder ancora placa e prompt nela e mede GetExtentsSize).
+
+-- Pedestal rúnico baixo: base de mármore, tampo e oito runas acesas em volta.
+local function pedestalRuna(m: Model, corPedra: Color3, corRuna: Color3): Part
+	local base = cilindro("Pedestal", Vector3.new(0, 0.6, 0), 1.2, 7.2, corPedra, Enum.Material.Marble)
+	base.Parent = m
+	local tampo = cilindro(
+		"PedestalTampo",
+		Vector3.new(0, 1.32, 0),
+		0.28,
+		6.6,
+		corPedra:Lerp(Color3.fromRGB(255, 255, 255), 0.12),
+		Enum.Material.Slate
+	)
+	decorativo(tampo)
+	tampo.Parent = m
+	for i = 1, 8 do
+		local ang = (i - 1) * math.pi / 4
 		local runa = parte(
-			"Runa" .. i,
-			Vector3.new(math.cos(angulo) * 3.3, 3.7, math.sin(angulo) * 3.3),
-			Vector3.new(0.5, 0.5, 0.5),
-			Color3.fromRGB(255, 215, 90),
+			"RunaPedestal" .. i,
+			Vector3.new(math.cos(ang) * 3.45, 0.62, math.sin(ang) * 3.45),
+			Vector3.new(0.62, 0.62, 0.12),
+			corRuna,
 			Enum.Material.Neon,
-			0.2
+			0.15
 		)
-		runa.CFrame = CFrame.new(runa.Position) * CFrame.Angles(0, angulo, math.rad(45))
+		-- Face externa do cilindro: o eixo Z da peça aponta para fora.
+		runa.CFrame = CFrame.new(runa.Position) * CFrame.Angles(0, math.pi / 2 - ang, 0)
+		decorativo(runa)
 		runa.Parent = m
 	end
+	return base
+end
+
+-- Ponto e normal na superfície de um elipsoide (casca do ovo).
+local function pontoCasca(
+	centro: Vector3,
+	raioXZ: number,
+	meiaAltura: number,
+	ang: number,
+	yLocal: number
+): (Vector3, Vector3)
+	local fator = math.sqrt(math.max(0.001, 1 - (yLocal / meiaAltura) ^ 2))
+	local normal =
+		Vector3.new(math.cos(ang) * fator / raioXZ, yLocal / (meiaAltura ^ 2), math.sin(ang) * fator / raioXZ).Unit
+	local pos = centro + Vector3.new(math.cos(ang) * raioXZ * fator, yLocal, math.sin(ang) * raioXZ * fator)
+	return pos, normal
+end
+
+-- Anel de placas facetadas sobre a casca: cada placa fica tangente à superfície.
+local function anelFacetas(
+	m: Model,
+	prefixo: string,
+	centro: Vector3,
+	raioXZ: number,
+	meiaAltura: number,
+	yLocal: number,
+	n: number,
+	tam: Vector3,
+	cor: Color3,
+	material: Enum.Material,
+	transparencia: number?,
+	giro: number?
+): ()
+	local desloc = giro or 0
+	for i = 1, n do
+		local ang = (i - 1) * math.pi * 2 / n + desloc
+		local pos, normal = pontoCasca(centro, raioXZ, meiaAltura, ang, yLocal)
+		local placa = parte(prefixo .. i, pos, tam, cor, material, transparencia)
+		-- lookAt alinha o eixo Z (espessura) com a normal: placa colada na casca.
+		placa.CFrame = CFrame.lookAt(pos, pos + normal)
+		decorativo(placa)
+		placa.Parent = m
+	end
+end
+
+-- Aro de segmentos em torno de um centro inclinado: estático, custo zero por frame.
+local function aro(
+	m: Model,
+	prefixo: string,
+	centro: Vector3,
+	raio: number,
+	inclinacao: number,
+	giro: number,
+	n: number,
+	cor: Color3,
+	material: Enum.Material,
+	transparencia: number?
+): CFrame
+	local baseCF = CFrame.new(centro) * CFrame.Angles(inclinacao, giro, 0)
+	for i = 1, n do
+		local ang = (i - 1) * math.pi * 2 / n
+		local seg = parte(prefixo .. i, centro, Vector3.new(0.82, 0.18, 0.18), cor, material, transparencia)
+		seg.CFrame = baseCF
+			* CFrame.new(math.cos(ang) * raio, 0, math.sin(ang) * raio)
+			* CFrame.Angles(0, math.pi / 2 - ang, 0)
+		decorativo(seg)
+		seg.Parent = m
+	end
+	return baseCF
+end
+
+-- Z1 — Ovo de Pedra: casca oval facetada em quatro camadas rochosas, cinturão
+-- de bronze e veios dourados incrustados. 54 peças.
+local function ovoPedra(cor: Color3): Model
+	local m = novoModelo("Ovo_Pedra")
+	local pedestal = pedestalRuna(m, Color3.fromRGB(198, 188, 168), cor)
+	local centro = Vector3.new(0, 4.3, 0)
+	local raioXZ, meiaAltura = 2.35, 2.9
+
+	local casca = esfera(
+		"Casca",
+		centro,
+		Vector3.new(raioXZ * 2, meiaAltura * 2, raioXZ * 2),
+		Color3.fromRGB(120, 116, 110),
+		Enum.Material.Slate
+	)
+	casca.Parent = m
+
+	-- Quatro camadas sobrepostas: rocha clareia de baixo para cima.
+	local camadas = {
+		{ y = -1.95, tam = Vector3.new(1.9, 1.5, 0.5), cor = Color3.fromRGB(96, 92, 88) },
+		{ y = -0.75, tam = Vector3.new(2.0, 1.5, 0.5), cor = Color3.fromRGB(118, 112, 104) },
+		{ y = 0.75, tam = Vector3.new(1.9, 1.5, 0.48), cor = Color3.fromRGB(134, 126, 114) },
+		{ y = 1.95, tam = Vector3.new(1.7, 1.3, 0.46), cor = Color3.fromRGB(150, 142, 128) },
+	}
+	for c, camada in ipairs(camadas) do
+		anelFacetas(
+			m,
+			"Rocha" .. c .. "_",
+			centro,
+			raioXZ,
+			meiaAltura,
+			camada.y,
+			6,
+			camada.tam,
+			camada.cor,
+			Enum.Material.Slate,
+			nil,
+			(c - 1) * 0.35
+		)
+	end
+
+	-- Cinturão de bronze no equador, fechado por uma fivela frontal.
+	for i = 1, 8 do
+		local ang = (i - 1) * math.pi / 4
+		local pos, _ = pontoCasca(centro, raioXZ, meiaAltura, ang, 0.1)
+		local seg =
+			parte("Cinto" .. i, pos, Vector3.new(1.55, 0.55, 0.42), Color3.fromRGB(176, 118, 62), Enum.Material.Metal)
+		seg.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.pi / 2 - ang, 0)
+		decorativo(seg)
+		seg.Parent = m
+	end
+	local fivela = parte(
+		"Fivela",
+		centro + Vector3.new(0, 0.1, raioXZ + 0.12),
+		Vector3.new(0.9, 0.8, 0.35),
+		Color3.fromRGB(214, 168, 84),
+		Enum.Material.Metal
+	)
+	decorativo(fivela)
+	fivela.Parent = m
+
+	-- Veios dourados: lascas finas incrustadas, distribuídas sem simetria óbvia.
+	for i = 1, 10 do
+		local ang = i * 1.27
+		local yLocal = -1.4 + ((i * 0.53) % 2.8)
+		local pos, normal = pontoCasca(centro, raioXZ, meiaAltura, ang, yLocal)
+		local veio =
+			parte("Veio" .. i, pos, Vector3.new(0.14, 1.3, 0.14), Color3.fromRGB(238, 196, 92), Enum.Material.Neon, 0.1)
+		veio.CFrame = CFrame.lookAt(pos, pos + normal)
+		decorativo(veio)
+		veio.Parent = m
+	end
+	luz(fivela, Color3.fromRGB(255, 208, 120), 10, 0.4)
+
 	m.PrimaryPart = pedestal
 	m:SetAttribute("Girar", true)
 	return m
+end
+
+-- Z2 — Ovo Cristalino: casca facetada turquesa, oito pontas prismáticas
+-- rompendo a superfície e anel rúnico ciano inclinado (estático). 65 peças.
+local function ovoCristalino(cor: Color3): Model
+	local m = novoModelo("Ovo_Cristalino")
+	local pedestal = pedestalRuna(m, Color3.fromRGB(186, 200, 206), cor)
+	local centro = Vector3.new(0, 4.3, 0)
+	local raioXZ, meiaAltura = 2.35, 2.9
+
+	-- Núcleo translúcido: vidro escurecido evita o blob branco do bloom.
+	local casca = esfera(
+		"Casca",
+		centro,
+		Vector3.new(raioXZ * 2, meiaAltura * 2, raioXZ * 2),
+		cor:Lerp(Color3.fromRGB(20, 60, 70), 0.35),
+		Enum.Material.Glass,
+		0.1
+	)
+	casca.Reflectance = 0.15
+	casca.Parent = m
+
+	local camadas = {
+		{ y = -1.85, tam = Vector3.new(1.5, 1.3, 0.42) },
+		{ y = -0.4, tam = Vector3.new(1.6, 1.4, 0.44) },
+		{ y = 1.15, tam = Vector3.new(1.4, 1.3, 0.42) },
+	}
+	for c, camada in ipairs(camadas) do
+		anelFacetas(
+			m,
+			"Faceta" .. c .. "_",
+			centro,
+			raioXZ,
+			meiaAltura,
+			camada.y,
+			8,
+			camada.tam,
+			cor,
+			Enum.Material.Glass,
+			0.12,
+			(c - 1) * 0.4
+		)
+	end
+
+	-- Oito pontas prismáticas: prisma + ápice, saindo da casca em ângulos variados.
+	for i = 1, 8 do
+		local ang = (i - 1) * math.pi * 2 / 8 + 0.2
+		local yLocal = -0.3 + (i % 3) * 0.85
+		local pos, normal = pontoCasca(centro, raioXZ, meiaAltura, ang, yLocal)
+		local alturaPonta = 2.4 + (i % 2) * 0.9
+		-- Y local alinhado à normal: o prisma nasce da superfície para fora.
+		local cf = CFrame.lookAt(pos, pos + normal) * CFrame.Angles(math.rad(-90), 0, 0)
+		local prisma = parte("Ponta" .. i, pos, Vector3.new(0.72, alturaPonta, 0.72), cor, Enum.Material.Neon, 0.1)
+		prisma.CFrame = cf * CFrame.new(0, alturaPonta * 0.35, 0)
+		decorativo(prisma)
+		prisma.Parent = m
+		local apice = esfera(
+			"Apice" .. i,
+			cf * Vector3.new(0, alturaPonta * 0.85, 0),
+			Vector3.new(0.4, 0.9, 0.4),
+			cor:Lerp(Color3.fromRGB(255, 255, 255), 0.35),
+			Enum.Material.Neon,
+			0.05
+		)
+		decorativo(apice)
+		apice.Parent = m
+	end
+
+	-- Anel rúnico ciano inclinado 18°: estático, sem RunService no servidor.
+	local centroAnel = Vector3.new(0, 4.9, 0)
+	local inclinacao = math.rad(18)
+	local baseCF = aro(m, "AnelRuna", centroAnel, 3.5, inclinacao, 0, 10, cor, Enum.Material.Neon, 0.15)
+	for i = 1, 4 do
+		local ang = (i - 1) * math.pi / 2
+		local runa = esfera(
+			"RunaAnel" .. i,
+			baseCF * Vector3.new(math.cos(ang) * 3.5, 0, math.sin(ang) * 3.5),
+			Vector3.new(0.5, 0.5, 0.5),
+			cor:Lerp(Color3.fromRGB(255, 255, 255), 0.3),
+			Enum.Material.Neon,
+			0.1
+		)
+		decorativo(runa)
+		runa.Parent = m
+	end
+	luz(casca, cor, 12, 1.0)
+
+	m.PrimaryPart = pedestal
+	m:SetAttribute("Girar", true)
+	return m
+end
+
+-- Z3 — Ovo Cósmico: obsidiana roxa com fissuras estelares magenta, coroa de
+-- sete fragmentos flutuantes e dois aros astrolábicos cruzados. 89 peças.
+local function ovoCosmico(cor: Color3): Model
+	local m = novoModelo("Ovo_Cosmico")
+	local pedestal = pedestalRuna(m, Color3.fromRGB(74, 66, 96), cor)
+	local centro = Vector3.new(0, 4.3, 0)
+	local raioXZ, meiaAltura = 2.3, 2.85
+	local dourado = Color3.fromRGB(214, 176, 96)
+	local magenta = Color3.fromRGB(232, 96, 208)
+
+	local casca = esfera(
+		"Casca",
+		centro,
+		Vector3.new(raioXZ * 2, meiaAltura * 2, raioXZ * 2),
+		Color3.fromRGB(44, 38, 62),
+		Enum.Material.Basalt
+	)
+	casca.Parent = m
+
+	local camadas = {
+		{ y = -1.8, tam = Vector3.new(1.8, 1.4, 0.46), cor = Color3.fromRGB(52, 44, 74) },
+		{ y = -0.35, tam = Vector3.new(1.9, 1.5, 0.48), cor = Color3.fromRGB(60, 50, 84) },
+		{ y = 1.15, tam = Vector3.new(1.7, 1.4, 0.46), cor = Color3.fromRGB(68, 56, 94) },
+	}
+	for c, camada in ipairs(camadas) do
+		anelFacetas(
+			m,
+			"Obsidiana" .. c .. "_",
+			centro,
+			raioXZ,
+			meiaAltura,
+			camada.y,
+			8,
+			camada.tam,
+			camada.cor,
+			Enum.Material.Basalt,
+			nil,
+			(c - 1) * 0.32
+		)
+	end
+
+	-- Fissuras estelares: catorze lascas magenta finas e levemente inclinadas.
+	for i = 1, 14 do
+		local ang = i * 0.92
+		local yLocal = -1.5 + ((i * 0.41) % 3.0)
+		local pos, normal = pontoCasca(centro, raioXZ, meiaAltura, ang, yLocal)
+		local fissura = parte("Fissura" .. i, pos, Vector3.new(0.12, 1.1, 0.12), magenta, Enum.Material.Neon, 0.05)
+		fissura.CFrame = CFrame.lookAt(pos, pos + normal) * CFrame.Angles(0, 0, math.rad((i % 3) * 9 - 9))
+		decorativo(fissura)
+		fissura.Parent = m
+	end
+
+	-- Dois aros astrolábicos cruzados: o segundo gira 70° e inclina ao contrário.
+	aro(m, "AroA_", Vector3.new(0, 5.2, 0), 3.7, math.rad(24), 0, 12, dourado, Enum.Material.Metal)
+	aro(m, "AroB_", Vector3.new(0, 5.2, 0), 3.4, math.rad(-30), math.rad(70), 12, dourado, Enum.Material.Metal)
+	for i = 1, 2 do
+		local eixo = esfera(
+			"EixoAro" .. i,
+			Vector3.new(0, 5.2, 0),
+			Vector3.new(0.55, 0.55, 0.55) * (1.2 - i * 0.2),
+			dourado,
+			Enum.Material.Metal
+		)
+		decorativo(eixo)
+		eixo.Parent = m
+	end
+
+	-- Coroa: sete fragmentos prismáticos flutuando acima, cada um com micro-orbe.
+	for i = 1, 7 do
+		local ang = (i - 1) * math.pi * 2 / 7
+		local raio = 1.5 + (i % 2) * 0.7
+		local y = 8.8 + (i % 3) * 0.7
+		local pos = Vector3.new(math.cos(ang) * raio, y, math.sin(ang) * raio)
+		local fragmento =
+			parte("Fragmento" .. i, pos, Vector3.new(0.7, 1.5, 0.7), Color3.fromRGB(72, 58, 104), Enum.Material.Basalt)
+		fragmento.CFrame = CFrame.new(pos) * CFrame.Angles(math.rad(12), ang, math.rad(18))
+		decorativo(fragmento)
+		fragmento.Parent = m
+		local orbe = esfera(
+			"OrbeCoroa" .. i,
+			pos + Vector3.new(0, 1.0, 0),
+			Vector3.new(0.34, 0.34, 0.34),
+			magenta,
+			Enum.Material.Neon,
+			0.15
+		)
+		decorativo(orbe)
+		orbe.Parent = m
+	end
+
+	-- Partículas discretas subindo da casca (Rate baixo: nada de nuvem).
+	local brilho = Instance.new("ParticleEmitter")
+	brilho.Name = "PoeiraEstelar"
+	brilho.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	brilho.Rate = 6
+	brilho.Lifetime = NumberRange.new(1.4, 2.4)
+	brilho.Speed = NumberRange.new(0.8, 1.8)
+	brilho.Size = NumberSequence.new(0.35)
+	brilho.Color = ColorSequence.new(magenta)
+	brilho.LightEmission = 1
+	brilho.Parent = casca
+	luz(casca, magenta, 12, 0.9)
+
+	m.PrimaryPart = pedestal
+	m:SetAttribute("Girar", true)
+	return m
+end
+
+-- Despacha a identidade do ovo pelo nome; `cor` é opcional (chamadas antigas ok).
+function ModelFactory.ovo(cor: Color3?, nome: string): Model
+	local chave = string.lower(nome)
+	if string.find(chave, "cristal") then
+		return ovoCristalino(cor or Color3.fromRGB(96, 226, 214))
+	elseif string.find(chave, "cosm") then
+		return ovoCosmico(cor or Color3.fromRGB(168, 96, 232))
+	end
+	return ovoPedra(cor or Color3.fromRGB(146, 138, 124))
 end
 
 -- Árvore de escala real: tronco em três segmentos, quatro raízes e copa de cinco esferas.
@@ -1192,250 +1547,400 @@ function ModelFactory.cristalRei(): Model
 	return m
 end
 
--- Forja monumental (~14 studs): forno de pedra com magma, bigorna, martelo etéreo
--- flutuante, carrinho de minério e dois braseiros. Base local em y = 0.
-function ModelFactory.forjaDecor(): Model
+-- Forja Arcana (~15 studs): base rúnica octogonal em dois níveis, fornalha
+-- abobadada com grade, núcleo incandescente, bigorna, fole e chaminé octogonal.
+-- Pivô na base (y = 0) e frente de uso em +Z. `cor` pinta runas e energia.
+function ModelFactory.forjaDecor(cor: Color3?): Model
 	local m = novoModelo("ForjaDecor")
-	local pedra = Color3.fromRGB(104, 100, 116)
-	local pedraEscura = Color3.fromRGB(88, 84, 100)
-	local metal = Color3.fromRGB(62, 66, 76)
-	local magma = Color3.fromRGB(214, 84, 32)
+	local pedra = Color3.fromRGB(96, 92, 108)
+	local pedraEscura = Color3.fromRGB(74, 70, 86)
+	local metal = Color3.fromRGB(58, 62, 74)
+	local bronze = Color3.fromRGB(176, 118, 62)
+	local magma = Color3.fromRGB(226, 96, 40)
+	local corRuna = cor or Color3.fromRGB(120, 220, 255)
 
-	-- Estrutura do forno: fundação, corpo alto e coifa de topo.
-	local fundacao = parte("Fundacao", Vector3.new(0, 0.6, 0), Vector3.new(10, 1.2, 8), pedra, Enum.Material.Slate)
-	decorativo(fundacao)
-	fundacao.Parent = m
+	-- Base chanfrada: 8 painéis tangentes por nível formam o octógono.
+	for nivel = 1, 2 do
+		local raio = if nivel == 1 then 5.0 else 4.3
+		local altura = if nivel == 1 then 0.45 else 1.35
+		local largura = if nivel == 1 then 4.1 else 3.5
+		for i = 1, 8 do
+			local ang = (i - 1) * math.pi / 4
+			local painel = parte(
+				"Base" .. nivel .. "_" .. i,
+				Vector3.new(math.cos(ang) * raio, altura, math.sin(ang) * raio),
+				Vector3.new(largura, 0.9, 0.9),
+				if nivel == 1 then pedra else pedraEscura,
+				Enum.Material.Slate
+			)
+			painel.CFrame = CFrame.new(painel.Position) * CFrame.Angles(0, math.pi / 2 - ang, 0)
+			decorativo(painel)
+			painel.Parent = m
+		end
+	end
 
-	-- Corpo é o PrimaryPart e a única peça com colisão.
-	local corpo = parte("Corpo", Vector3.new(0, 4.2, 0), Vector3.new(7.5, 6, 6), pedraEscura, Enum.Material.Slate)
-	corpo.Parent = m
+	-- Tampo central sem rotação: PrimaryPart com AABB vertical confiável.
+	local tampoBase =
+		parte("TampoBase", Vector3.new(0, 1.95, 0), Vector3.new(7.4, 0.35, 7.4), pedra, Enum.Material.Slate)
+	decorativo(tampoBase)
+	tampoBase.Parent = m
 
-	local coifa = parte("Coifa", Vector3.new(0, 7.65, 0), Vector3.new(8.4, 0.9, 6.8), pedra, Enum.Material.Slate)
-	decorativo(coifa)
-	coifa.Parent = m
-
-	-- Boca de magma na face frontal (-Z), emissiva.
-	local boca =
-		parte("BocaMagma", Vector3.new(0, 3.6, -3.05), Vector3.new(3.2, 2.2, 0.6), magma, Enum.Material.Neon, 0.18)
-	decorativo(boca)
-	boca.Parent = m
-
-	-- Chaminé lateral alta com topo alargado.
-	local chamine =
-		cilindro("Chamine", Vector3.new(2.2, 11.4, 1.2), 7, 2.4, Color3.fromRGB(76, 72, 88), Enum.Material.Slate)
-	decorativo(chamine)
-	chamine.Parent = m
-	local topoChamine = cilindro("TopoChamine", Vector3.new(2.2, 15.2, 1.2), 0.9, 3.4, pedra, Enum.Material.Slate)
-	decorativo(topoChamine)
-	topoChamine.Parent = m
-
-	-- Bigorna à frente (z positivo): base, corpo, topo e chifre cilíndrico no eixo X.
-	local bigornaBase =
-		parte("Bigorna_Base", Vector3.new(-1.6, 0.45, 4.2), Vector3.new(2.0, 0.9, 1.4), metal, Enum.Material.Metal)
-	decorativo(bigornaBase)
-	bigornaBase.Parent = m
-	local bigornaCorpo =
-		parte("Bigorna_Corpo", Vector3.new(-1.6, 1.55, 4.2), Vector3.new(2.6, 1.3, 1.5), metal, Enum.Material.Metal)
-	decorativo(bigornaCorpo)
-	bigornaCorpo.Parent = m
-	local bigornaTopo =
-		parte("Bigorna_Topo", Vector3.new(-1.6, 2.5, 4.2), Vector3.new(3.8, 0.55, 1.9), metal, Enum.Material.Metal)
-	decorativo(bigornaTopo)
-	bigornaTopo.Parent = m
-	-- Chifre: Cylinder sem rotação resolve no eixo X (aponta para fora).
-	local chifre =
-		parte("Bigorna_Chifre", Vector3.new(0.2, 2.5, 4.2), Vector3.new(1.8, 0.75, 0.75), metal, Enum.Material.Metal)
-	chifre.Shape = Enum.PartType.Cylinder
-	decorativo(chifre)
-	chifre.Parent = m
-
-	-- Martelo Etéreo flutuante: cabo inclinado e cabeça neon.
-	local cabo = parte(
-		"Martelo_Cabo",
-		Vector3.new(3.4, 6.4, 3.0),
-		Vector3.new(0.45, 4.4, 0.45),
-		Color3.fromRGB(92, 64, 44),
-		Enum.Material.Wood
-	)
-	cabo.CFrame = CFrame.new(cabo.Position) * CFrame.Angles(0, 0, math.rad(25))
-	decorativo(cabo)
-	cabo.Parent = m
-	local cabeca = parte(
-		"Martelo_Cabeca",
-		Vector3.new(3.4, 8.5, 3.0),
-		Vector3.new(2.8, 1.1, 1.4),
-		Color3.fromRGB(255, 214, 120),
-		Enum.Material.Neon,
-		0.15
-	)
-	cabeca:SetAttribute("MarteloEtereo", true)
-	decorativo(cabeca)
-	cabeca.Parent = m
-
-	-- Carrinho de minério: caixa de madeira, quatro rodas e três pedras brilhantes.
-	local caixa = parte(
-		"Carrinho_Caixa",
-		Vector3.new(-4.4, 1.5, 3.4),
-		Vector3.new(2.8, 1.3, 1.8),
-		Color3.fromRGB(110, 78, 50),
-		Enum.Material.WoodPlanks
-	)
-	decorativo(caixa)
-	caixa.Parent = m
+	-- Runas acesas na face externa do primeiro nível.
 	for i = 1, 4 do
-		local dx = if i % 2 == 1 then -1.45 else 1.45
-		local dz = if i <= 2 then -0.95 else 0.95
-		local roda = parte(
-			"Carrinho_Roda" .. i,
-			Vector3.new(-4.4 + dx, 0.5, 3.4 + dz),
-			Vector3.new(0.35, 1.0, 1.0),
+		local ang = (i - 1) * math.pi / 2
+		local runa = parte(
+			"Runa" .. i,
+			Vector3.new(math.cos(ang) * 5.5, 0.5, math.sin(ang) * 5.5),
+			Vector3.new(1.3, 0.45, 0.12),
+			corRuna,
+			Enum.Material.Neon,
+			0.1
+		)
+		runa.CFrame = CFrame.new(runa.Position) * CFrame.Angles(0, math.pi / 2 - ang, 0)
+		decorativo(runa)
+		runa.Parent = m
+	end
+
+	-- Fornalha: corpo cilíndrico, cúpula abobadada e arco frontal em pedra.
+	local corpo = cilindro("Corpo", Vector3.new(0, 4.3, 0), 4.2, 6.2, pedraEscura, Enum.Material.Slate)
+	corpo.Parent = m
+	local abobada = esfera("Abobada", Vector3.new(0, 6.5, 0), Vector3.new(6.2, 4.2, 6.2), pedra, Enum.Material.Slate)
+	decorativo(abobada)
+	abobada.Parent = m
+	for i = 1, 2 do
+		local sinal = if i == 1 then -1 else 1
+		local arco = parte(
+			"Arco" .. i,
+			Vector3.new(sinal * 1.7, 4.3, 3.15),
+			Vector3.new(0.55, 3.4, 0.55),
+			pedra,
+			Enum.Material.Slate
+		)
+		decorativo(arco)
+		arco.Parent = m
+	end
+	local lintel = parte("Lintel", Vector3.new(0, 6.0, 3.15), Vector3.new(3.9, 0.55, 0.55), pedra, Enum.Material.Slate)
+	decorativo(lintel)
+	lintel.Parent = m
+
+	-- Grade metálica na boca frontal (+Z), sobre o núcleo incandescente.
+	for i = 1, 5 do
+		local barra = parte(
+			"Grade" .. i,
+			Vector3.new((i - 3) * 0.62, 4.3, 3.2),
+			Vector3.new(0.16, 2.9, 0.22),
 			metal,
 			Enum.Material.Metal
 		)
-		roda.Shape = Enum.PartType.Cylinder
-		decorativo(roda)
-		roda.Parent = m
+		decorativo(barra)
+		barra.Parent = m
 	end
-	local minerios = {
-		Vector3.new(-4.8, 2.35, 3.4),
-		Vector3.new(-4.2, 2.3, 3.3),
-		Vector3.new(-4.5, 2.4, 3.6),
-	}
-	for i, pos in ipairs(minerios) do
-		local minerio = esfera(
-			"Carrinho_Minerio" .. i,
-			pos,
-			Vector3.new(0.7, 0.7, 0.7),
-			Color3.fromRGB(255, 150, 60),
-			Enum.Material.Neon
-		)
-		decorativo(minerio)
-		minerio.Parent = m
-	end
-
-	-- Dois braseiros atrás: pedra + esfera neon, sem luz própria.
 	for i = 1, 2 do
-		local sinal = if i == 1 then -1 else 1
-		local braseiro =
-			cilindro("Braseiro" .. i, Vector3.new(sinal * 5.0, 1.3, -2.4), 2.6, 0.9, pedra, Enum.Material.Slate)
-		decorativo(braseiro)
-		braseiro.Parent = m
-		local chama = esfera(
-			"Chama" .. i,
-			Vector3.new(sinal * 5.0, 2.8, -2.4),
-			Vector3.new(0.85, 0.85, 0.85),
-			Color3.fromRGB(255, 170, 80),
-			Enum.Material.Neon
+		local travessa = parte(
+			"Travessa" .. i,
+			Vector3.new(0, 3.2 + (i - 1) * 2.2, 3.2),
+			Vector3.new(3.0, 0.16, 0.22),
+			metal,
+			Enum.Material.Metal
 		)
-		decorativo(chama)
-		chama.Parent = m
+		decorativo(travessa)
+		travessa.Parent = m
 	end
 
-	-- Luz única: a boca de magma é a fonte de calor da estação.
-	luz(boca, Color3.fromRGB(255, 130, 50), 14, 1.2)
+	-- Núcleo: esfera neon na boca, luz quente e brasas subindo.
+	local nucleo =
+		esfera("NucleoForja", Vector3.new(0, 4.2, 2.6), Vector3.new(2.4, 2.4, 2.4), magma, Enum.Material.Neon, 0.05)
+	decorativo(nucleo)
+	nucleo.Parent = m
+	luz(nucleo, Color3.fromRGB(255, 132, 52), 14, 1.2)
+	local brasas = Instance.new("ParticleEmitter")
+	brasas.Name = "Brasas"
+	brasas.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	brasas.Rate = 18
+	brasas.Lifetime = NumberRange.new(0.5, 1.2)
+	brasas.Speed = NumberRange.new(2, 4)
+	brasas.SpreadAngle = Vector2.new(18, 18)
+	brasas.Size = NumberSequence.new(0.35)
+	brasas.Color = ColorSequence.new(magma)
+	brasas.LightEmission = 1
+	brasas.Parent = nucleo
 
-	m.PrimaryPart = corpo
+	-- Bigorna detalhada à frente (+Z), apoiada no piso à frente da base.
+	local bigornaX = 1.0
+	local bigornaZ = 5.9
+	local bigornaBase = parte(
+		"BigornaBase",
+		Vector3.new(bigornaX, 0.35, bigornaZ),
+		Vector3.new(1.6, 0.7, 1.2),
+		metal,
+		Enum.Material.Metal
+	)
+	decorativo(bigornaBase)
+	bigornaBase.Parent = m
+	local bigornaCintura = parte(
+		"BigornaCintura",
+		Vector3.new(bigornaX, 1.05, bigornaZ),
+		Vector3.new(1.0, 0.8, 0.9),
+		metal,
+		Enum.Material.Metal
+	)
+	decorativo(bigornaCintura)
+	bigornaCintura.Parent = m
+	local bigornaFace = parte(
+		"BigornaFace",
+		Vector3.new(bigornaX, 1.75, bigornaZ),
+		Vector3.new(2.6, 0.6, 1.4),
+		metal,
+		Enum.Material.Metal
+	)
+	bigornaFace.Parent = m
+	local chifre = parte(
+		"BigornaChifre",
+		Vector3.new(bigornaX + 1.5, 1.75, bigornaZ),
+		Vector3.new(1.5, 0.6, 0.6),
+		metal,
+		Enum.Material.Metal
+	)
+	chifre.Shape = Enum.PartType.Cylinder
+	decorativo(chifre)
+	chifre.Parent = m
+	local bigornaLingote = parte(
+		"BigornaLingote",
+		Vector3.new(bigornaX - 0.4, 2.12, bigornaZ),
+		Vector3.new(0.8, 0.2, 0.5),
+		Color3.fromRGB(255, 172, 78),
+		Enum.Material.Neon,
+		0.05
+	)
+	bigornaLingote.CFrame = CFrame.new(bigornaLingote.Position) * CFrame.Angles(0, math.rad(8), 0)
+	decorativo(bigornaLingote)
+	bigornaLingote.Parent = m
+
+	-- Fole em bronze no flanco esquerdo, fora da base: base, corpo, bocal e alavanca.
+	local foleX = -5.95
+	local foleZ = 0.3
+	local foleBase =
+		parte("FoleBase", Vector3.new(foleX, 0.2, foleZ), Vector3.new(1.6, 0.4, 2.6), bronze, Enum.Material.Metal)
+	decorativo(foleBase)
+	foleBase.Parent = m
+	local foleCorpo =
+		parte("FoleCorpo", Vector3.new(foleX, 1.2, foleZ), Vector3.new(1.2, 1.2, 2.2), bronze, Enum.Material.Metal)
+	decorativo(foleCorpo)
+	foleCorpo.Parent = m
+	-- Bocal no eixo X: atravessa a parede da base e entra na fornalha.
+	local bocal = cilindro("FoleBocal", Vector3.new(foleX + 1.45, 1.3, foleZ), 2.8, 0.36, bronze, Enum.Material.Metal)
+	decorativo(bocal)
+	bocal.Parent = m
+	local alavanca = parte(
+		"FoleAlavanca",
+		Vector3.new(foleX, 2.5, foleZ + 0.7),
+		Vector3.new(0.24, 2.6, 0.24),
+		metal,
+		Enum.Material.Metal
+	)
+	alavanca.CFrame = CFrame.new(alavanca.Position) * CFrame.Angles(math.rad(30), 0, 0)
+	decorativo(alavanca)
+	alavanca.Parent = m
+
+	-- Chaminé octogonal segmentada: dois anéis de painéis e dois anéis neon.
+	local chamineX, chamineZ = 2.4, -1.6
+	for seg = 1, 2 do
+		local centroY = 6.4 + (seg - 0.5) * 4.0
+		for i = 1, 8 do
+			local ang = (i - 1) * math.pi / 4
+			local painel = parte(
+				"Chamine" .. seg .. "_" .. i,
+				Vector3.new(chamineX + math.cos(ang) * 1.5, centroY, chamineZ + math.sin(ang) * 1.5),
+				Vector3.new(1.3, 3.9, 0.45),
+				if seg == 1 then pedra else pedraEscura,
+				Enum.Material.Slate
+			)
+			painel.CFrame = CFrame.new(painel.Position) * CFrame.Angles(0, math.pi / 2 - ang, 0)
+			decorativo(painel)
+			painel.Parent = m
+		end
+	end
+	for anel = 1, 2 do
+		local y = if anel == 1 then 10.4 else 14.4
+		for i = 1, 8 do
+			local ang = (i - 1) * math.pi / 4
+			local energia = parte(
+				"AnelEnergia" .. anel .. "_" .. i,
+				Vector3.new(chamineX + math.cos(ang) * 1.62, y, chamineZ + math.sin(ang) * 1.62),
+				Vector3.new(1.35, 0.22, 0.5),
+				corRuna,
+				Enum.Material.Neon,
+				0.15
+			)
+			energia.CFrame = CFrame.new(energia.Position) * CFrame.Angles(0, math.pi / 2 - ang, 0)
+			decorativo(energia)
+			energia.Parent = m
+		end
+	end
+	local topoChamine =
+		cilindro("TopoChamine", Vector3.new(chamineX, 14.7, chamineZ), 0.6, 3.2, pedra, Enum.Material.Slate)
+	decorativo(topoChamine)
+	topoChamine.Parent = m
+	-- Fumaça contida: Rate baixo evita nuvem branca sobre a ilha.
+	local fumaca = Instance.new("ParticleEmitter")
+	fumaca.Name = "Fumaca"
+	fumaca.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	fumaca.Rate = 9
+	fumaca.Lifetime = NumberRange.new(1.4, 2.6)
+	fumaca.Speed = NumberRange.new(2.5, 4.5)
+	fumaca.SpreadAngle = Vector2.new(12, 12)
+	fumaca.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 2.4) })
+	fumaca.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	fumaca.Color = ColorSequence.new(Color3.fromRGB(150, 140, 150))
+	fumaca.Parent = topoChamine
+
+	m.PrimaryPart = tampoBase
 	return m
 end
 
--- Bancada de armeiro (~9 studs): tampo alto, painel de fundo com três picaretas,
--- lâmpada de trabalho e caixote de insumos. Base local em y = 0.
-function ModelFactory.bancadaDecor(): Model
+-- Bancada de Artífice (~7 studs): tampo rúnico rente ao chão, painel com tubos
+-- de energia e cristais, suporte holográfico com anel inclinado e mini-extrator.
+-- Pivô na base (y = 0) e frente de uso em +Z. `cor` pinta runas e energia.
+function ModelFactory.bancadaDecor(cor: Color3?): Model
 	local m = novoModelo("BancadaDecor")
-	local madeira = Color3.fromRGB(92, 64, 42)
-	local metal = Color3.fromRGB(70, 72, 82)
+	local pedra = Color3.fromRGB(92, 96, 112)
+	local pedraEscura = Color3.fromRGB(66, 70, 86)
+	local metal = Color3.fromRGB(58, 62, 74)
+	local bronze = Color3.fromRGB(170, 128, 70)
+	local energia = cor or Color3.fromRGB(110, 225, 255)
 
-	local tampo = parte(
-		"Tampo",
-		Vector3.new(0, 3.0, 0),
-		Vector3.new(7.6, 0.6, 3.8),
-		Color3.fromRGB(110, 78, 50),
-		Enum.Material.WoodPlanks
-	)
+	-- Tampo octogonal rente ao chão: 8 painéis + laje central (PrimaryPart).
+	for i = 1, 8 do
+		local ang = (i - 1) * math.pi / 4
+		local painel = parte(
+			"Tampo" .. i,
+			Vector3.new(math.cos(ang) * 3.1, 0.45, math.sin(ang) * 3.1),
+			Vector3.new(2.6, 0.9, 0.7),
+			pedraEscura,
+			Enum.Material.Slate
+		)
+		painel.CFrame = CFrame.new(painel.Position) * CFrame.Angles(0, math.pi / 2 - ang, 0)
+		decorativo(painel)
+		painel.Parent = m
+	end
+	local tampo =
+		parte("TampoCentral", Vector3.new(0, 0.95, 0), Vector3.new(5.4, 0.25, 5.4), pedra, Enum.Material.Slate)
 	tampo.Parent = m
 
-	-- Quatro pernas nos cantos do tampo: 3 studs de altura sob a mesa.
-	for i = 1, 4 do
-		local sinalX = if i % 2 == 1 then -1 else 1
-		local sinalZ = if i <= 2 then -1 else 1
-		local perna = parte(
-			"Perna" .. i,
-			Vector3.new(sinalX * 3.2, 1.5, sinalZ * 1.5),
-			Vector3.new(0.6, 3, 0.6),
-			madeira,
-			Enum.Material.Wood
+	-- Runas gravadas no tampo, uma por aresta do octógono.
+	for i = 1, 8 do
+		local ang = (i - 1) * math.pi / 4
+		local runa = parte(
+			"RunaTampo" .. i,
+			Vector3.new(math.cos(ang) * 2.1, 1.09, math.sin(ang) * 2.1),
+			Vector3.new(1.0, 0.05, 0.16),
+			energia,
+			Enum.Material.Neon,
+			0.1
 		)
-		perna.Parent = m
+		runa.CFrame = CFrame.new(runa.Position) * CFrame.Angles(0, math.pi / 2 - ang, 0)
+		decorativo(runa)
+		runa.Parent = m
 	end
 
-	-- Prateleira baixa entre as pernas: guarda insumos sem bloquear a passagem.
-	local prateleira =
-		parte("Prateleira", Vector3.new(0, 1.4, 0), Vector3.new(6.8, 0.3, 3.4), madeira, Enum.Material.Wood)
-	prateleira.Parent = m
-
-	-- Painel de fundo onde as picaretas ficam penduradas.
-	local painel = parte(
-		"Painel",
-		Vector3.new(0, 5.0, -1.9),
-		Vector3.new(8, 4.2, 0.4),
-		Color3.fromRGB(88, 60, 40),
-		Enum.Material.Wood
-	)
+	-- Painel vertical de fundo (-Z): plinto, chapa e dois tubos de energia.
+	local plinto =
+		parte("Plinto", Vector3.new(0, 0.2, -2.5), Vector3.new(5.2, 0.4, 0.8), pedraEscura, Enum.Material.Slate)
+	decorativo(plinto)
+	plinto.Parent = m
+	local painel = parte("Painel", Vector3.new(0, 2.3, -2.5), Vector3.new(4.8, 3.8, 0.35), pedra, Enum.Material.Slate)
 	painel.Parent = m
-
-	-- Barra metálica horizontal que sustenta as ferramentas.
-	local barra = parte("Barra", Vector3.new(0, 4.6, -1.6), Vector3.new(6.4, 0.3, 0.3), metal, Enum.Material.Metal)
-	barra.Parent = m
-
-	-- Três picaretas: cabo de madeira e cabeça neon em cor própria.
-	local cabecas = {
-		Color3.fromRGB(80, 230, 255),
-		Color3.fromRGB(255, 150, 70),
-		Color3.fromRGB(190, 90, 255),
-	}
-	for i, corCabeca in ipairs(cabecas) do
-		local x = (i - 2) * 2.4
-		local cabo = parte(
-			"PicaretaCabo" .. i,
-			Vector3.new(x, 6.0, -2.2),
-			Vector3.new(0.28, 3.0, 0.28),
-			Color3.fromRGB(96, 68, 44),
-			Enum.Material.Wood
-		)
-		cabo.Parent = m
-		local cabeca = parte(
-			"PicaretaCabeca" .. i,
-			Vector3.new(x, 7.6, -2.2),
-			Vector3.new(2.4, 0.5, 0.6),
-			corCabeca,
-			Enum.Material.Neon
-		)
-		cabeca.Parent = m
+	for i = 1, 2 do
+		local sinal = if i == 1 then -1 else 1
+		local tubo =
+			cilindro("Tubo" .. i, Vector3.new(sinal * 1.5, 2.5, -2.2), 3.0, 0.42, energia, Enum.Material.Neon, 0.15)
+		decorativo(tubo)
+		tubo.Parent = m
 	end
 
-	-- Lâmpada de trabalho: haste metálica e globo quente com luz pontual.
-	local haste =
-		parte("LampadaHaste", Vector3.new(3.6, 7.0, 0.8), Vector3.new(0.25, 3.4, 0.25), metal, Enum.Material.Metal)
-	haste.Parent = m
-	local lampadaLuz = esfera(
-		"LampadaLuz",
-		Vector3.new(3.6, 8.9, 0.8),
-		Vector3.new(0.7, 0.7, 0.7),
-		Color3.fromRGB(255, 235, 160),
-		Enum.Material.Neon
-	)
-	lampadaLuz.Parent = m
-	luz(lampadaLuz, Color3.fromRGB(255, 230, 150), 12, 1.0)
+	-- Três cristais no topo do painel, inclinados como uma coroa.
+	for i = 1, 3 do
+		local cristal = parte(
+			"Cristal" .. i,
+			Vector3.new((i - 2) * 1.4, 4.7, -2.5),
+			Vector3.new(0.55, 1.3, 0.55),
+			energia,
+			Enum.Material.Glass,
+			0.2
+		)
+		cristal.CFrame = CFrame.new(cristal.Position) * CFrame.Angles(0, math.rad(i * 25), math.rad(8))
+		decorativo(cristal)
+		cristal.Parent = m
+	end
 
-	-- Caixote de insumos no chão, ao lado da bancada.
-	local caixote = parte(
-		"Caixote",
-		Vector3.new(-3.4, 0.9, 2.4),
-		Vector3.new(1.8, 1.8, 1.8),
-		Color3.fromRGB(120, 86, 56),
-		Enum.Material.WoodPlanks
-	)
-	caixote.Parent = m
+	-- Suporte holográfico central: coluna, base, anel inclinado e emissor.
+	local coluna = cilindro("ColunaHolo", Vector3.new(0, 1.6, 0.7), 1.4, 0.55, metal, Enum.Material.Metal)
+	decorativo(coluna)
+	coluna.Parent = m
+	local baseHolo = cilindro("BaseHolo", Vector3.new(0, 2.35, 0.7), 0.3, 2.0, bronze, Enum.Material.Metal)
+	decorativo(baseHolo)
+	baseHolo.Parent = m
+	-- Anel estático inclinado 22°: sem RunService no servidor, custo zero por frame.
+	local centroAnel = CFrame.new(Vector3.new(0, 3.1, 0.7)) * CFrame.Angles(math.rad(22), 0, 0)
+	for i = 1, 8 do
+		local ang = (i - 1) * math.pi / 4
+		local segmento = parte(
+			"AnelHolo" .. i,
+			Vector3.new(0, 3.1, 0.7),
+			Vector3.new(0.72, 0.14, 0.14),
+			energia,
+			Enum.Material.Neon,
+			0.2
+		)
+		segmento.CFrame = centroAnel
+			* CFrame.new(math.cos(ang) * 1.25, 0, math.sin(ang) * 1.25)
+			* CFrame.Angles(0, math.pi / 2 - ang, 0)
+		decorativo(segmento)
+		segmento.Parent = m
+	end
+	for i = 1, 3 do
+		local ang = (i - 1) * math.pi * 2 / 3
+		local braco = parte(
+			"BracoHolo" .. i,
+			Vector3.new(math.cos(ang) * 0.65, 2.65, 0.7 + math.sin(ang) * 0.65),
+			Vector3.new(0.12, 1.0, 0.12),
+			metal,
+			Enum.Material.Metal
+		)
+		braco.CFrame = CFrame.new(braco.Position)
+			* CFrame.Angles(math.rad(18) * math.sin(ang), 0, math.rad(18) * math.cos(ang))
+		decorativo(braco)
+		braco.Parent = m
+	end
+	local emissor =
+		esfera("EmissorHolo", Vector3.new(0, 3.1, 0.7), Vector3.new(0.7, 0.7, 0.7), energia, Enum.Material.Neon, 0.25)
+	decorativo(emissor)
+	emissor.Parent = m
+	luz(emissor, energia, 10, 0.9)
+
+	-- Mini-extrator flutuante dentro do anel: núcleo, três braços e anel de bronze.
+	local extrator = novoModelo("MiniExtrator")
+	local nucleoExtrator =
+		esfera("NucleoExtrator", Vector3.new(0, 3.5, 0.7), Vector3.new(0.9, 0.9, 0.9), energia, Enum.Material.Neon, 0.1)
+	nucleoExtrator.Parent = extrator
+	for i = 1, 3 do
+		local ang = (i - 1) * math.pi * 2 / 3
+		local braco = parte(
+			"BracoExtrator" .. i,
+			Vector3.new(math.cos(ang) * 0.75, 3.5, 0.7 + math.sin(ang) * 0.75),
+			Vector3.new(0.14, 0.14, 1.1),
+			bronze,
+			Enum.Material.Metal
+		)
+		braco.CFrame = CFrame.new(braco.Position) * CFrame.Angles(0, -ang, 0)
+		decorativo(braco)
+		braco.Parent = extrator
+	end
+	local anelExtrator = cilindro("AnelExtrator", Vector3.new(0, 3.5, 0.7), 0.16, 2.0, bronze, Enum.Material.Metal)
+	decorativo(anelExtrator)
+	anelExtrator.Parent = extrator
+	luz(nucleoExtrator, energia, 8, 0.8)
+	extrator.Parent = m
 
 	m.PrimaryPart = tampo
 	return m
@@ -1599,13 +2104,14 @@ end
 -- Santuário de Rebirth monumental (~21 studs): três degraus, plataforma, quatro
 -- pilares, obelisco flutuante, dois anéis e feixe vertical. Base local em y = 0.
 -- Modelos com atributo `GirarRebirth` são animados pelo WorldBuilder.
-function ModelFactory.santuarioRebirth(): Model
+-- `corBrilho` (opcional) tinge runas, anéis e feixe: cada bioma tem sua cor.
+function ModelFactory.santuarioRebirth(corBrilho: Color3?): Model
 	local m = novoModelo("SantuarioRebirth")
 	local pedra = Color3.fromRGB(96, 90, 116)
 	local marmore = Color3.fromRGB(196, 192, 210)
 	local marmoreEscuro = Color3.fromRGB(168, 164, 186)
-	local roxo = Color3.fromRGB(150, 96, 226)
-	local roxoNeon = Color3.fromRGB(186, 132, 255)
+	local roxo = corBrilho or Color3.fromRGB(150, 96, 226)
+	local roxoNeon = if corBrilho then corBrilho:Lerp(Color3.new(1, 1, 1), 0.3) else Color3.fromRGB(186, 132, 255)
 
 	-- Três degraus de 1 stud: o jogador sobe sem pulo; topo em y = 3.
 	local degrau1 = parte("Degrau1", Vector3.new(0, 0.5, 0), Vector3.new(28, 1, 28), pedra, Enum.Material.Slate)
