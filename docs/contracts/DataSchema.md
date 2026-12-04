@@ -16,13 +16,15 @@
 | `Upgrades` | `{ Mochila, Inventario, Velocidade, SlotPet }` | `0,0,0,0` | Mochila 0–20 · Inventario 0–15 · Velocidade 0–10 · SlotPet 0–3 |
 | `InventarioPets` | `{ [string]: number }` | `{}` | chave `Nome\|Estagio` |
 | `PetsEquipados` | `{ string }` | `{}` | máx. 6 (8 com Game Pass); **cópias iguais permitidas**, o limite é o total de slots |
-
-> Todos os limites acima são lidos de `GameConfig.luau` — o `DataManager` não hardcoda números.
-> `normalizar()` descarta valores `NaN`/`inf`/negativos via `Economy.SanitizeNumber`.
-| `Runas` | `{ [string]: boolean }` | `{}` | chaves de `GameConfig.Runas` |
+| `Runas` | `{ [string]: boolean }` | todas `false` | **somente** chaves de `GameConfig.Runas` (whitelist no load) |
+| `LastVipChestClaim` | `number` | `0` | timestamp Unix do último Baú VIP; recarga de **10.800 s** |
 | `CodigosResgatados` | `{ [string]: boolean }` | `{}` | — |
 | `Missoes` | `{ { Tipo: number, Progresso: number } }` | 3 missões zeradas | 3 |
 | `GiftsColetados` | `{ [number]: boolean }` | `{}` | — |
+
+> Todos os limites acima são lidos de `GameConfig.luau` — o `DataManager` não hardcoda números.
+> `normalizar()` descarta valores `NaN`/`inf`/negativos via `Economy.SanitizeNumber`.
+> `Runas` é copiado por **whitelist**: chave fora de `Config.Runas` (ex.: a antiga `Magnetica`) é descartada.
 
 ## Chave de pet
 

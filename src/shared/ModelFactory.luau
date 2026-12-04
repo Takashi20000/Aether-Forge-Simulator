@@ -4,6 +4,9 @@
 -- com :PivotTo(CFrame), mantendo o pivô na base central.
 local ModelFactory = {}
 
+-- Cores de assinatura dos extratores vivem em `GameConfig.Gear[tier].Cor`.
+local GameConfig = require(script.Parent:WaitForChild("GameConfig"))
+
 local function parte(
 	nome: string,
 	pos: Vector3,
@@ -1556,6 +1559,206 @@ function ModelFactory.altarDecor(): Model
 	return m
 end
 
+-- Anel de 12 segmentos Neon do santuário de Rebirth: cada segmento é tangente.
+-- O pivô fica no centro do anel para o WorldBuilder girar sem sair do lugar.
+local function anelRebirth(nome: string, raio: number, y: number, incl: number, vel: number, cor: Color3): Model
+	local m = novoModelo(nome)
+	local lados = 12
+	-- Corda do passo + 0,15: os segmentos encostam sem deixar fresta.
+	local comprimento = 2 * math.pi * raio / lados + 0.15
+	for i = 1, lados do
+		local angulo = (i - 1) * (math.pi * 2 / lados)
+		local pos = Vector3.new(math.cos(angulo) * raio, 0, math.sin(angulo) * raio)
+		local segmento = parte("Segmento" .. i, pos, Vector3.new(comprimento, 0.35, 0.35), cor, Enum.Material.Neon, 0.2)
+		-- X do bloco na tangente do círculo: o anel fecha sem quebrar a curva.
+		segmento.CFrame = CFrame.new(pos) * CFrame.Angles(0, -angulo - math.rad(90), 0)
+		decorativo(segmento)
+		segmento.CastShadow = false
+		segmento.Parent = m
+	end
+	-- Pivô = centro do anel já inclinado: a rotação acontece no eixo do próprio anel.
+	m:PivotTo(CFrame.new(0, y, 0) * CFrame.Angles(math.rad(incl), 0, 0))
+	m:SetAttribute("GirarRebirth", vel)
+	return m
+end
+
+-- Santuário de Rebirth monumental (~21 studs): três degraus, plataforma, quatro
+-- pilares, obelisco flutuante, dois anéis e feixe vertical. Base local em y = 0.
+-- Modelos com atributo `GirarRebirth` são animados pelo WorldBuilder.
+function ModelFactory.santuarioRebirth(): Model
+	local m = novoModelo("SantuarioRebirth")
+	local pedra = Color3.fromRGB(96, 90, 116)
+	local marmore = Color3.fromRGB(196, 192, 210)
+	local marmoreEscuro = Color3.fromRGB(168, 164, 186)
+	local roxo = Color3.fromRGB(150, 96, 226)
+	local roxoNeon = Color3.fromRGB(186, 132, 255)
+
+	-- Três degraus de 1 stud: o jogador sobe sem pulo; topo em y = 3.
+	local degrau1 = parte("Degrau1", Vector3.new(0, 0.5, 0), Vector3.new(28, 1, 28), pedra, Enum.Material.Slate)
+	degrau1.Parent = m
+	local degrau2 =
+		parte("Degrau2", Vector3.new(0, 1.5, 0), Vector3.new(22, 1, 22), marmoreEscuro, Enum.Material.Marble)
+	degrau2.Parent = m
+	local degrau3 = parte("Degrau3", Vector3.new(0, 2.5, 0), Vector3.new(16, 1, 16), pedra, Enum.Material.Slate)
+	degrau3.Parent = m
+
+	-- Plataforma central: topo em y = 3,6; é o adornee da placa do altar.
+	local plataforma =
+		parte("Plataforma", Vector3.new(0, 3.3, 0), Vector3.new(12, 0.6, 12), marmore, Enum.Material.Marble)
+	plataforma.Parent = m
+
+	-- Quatro pilares nos cantos da plataforma: colidem e sustentam o capitel.
+	for i = 1, 4 do
+		local sx = if i % 2 == 1 then -1 else 1
+		local sz = if i <= 2 then -1 else 1
+		local materialPilar = if i % 2 == 1 then Enum.Material.Marble else Enum.Material.Slate
+		local pilar =
+			parte("Pilar" .. i, Vector3.new(sx * 7, 10.5, sz * 7), Vector3.new(2, 15, 2), marmore, materialPilar)
+		pilar.Parent = m
+		local capitel = parte(
+			"Capitel" .. i,
+			Vector3.new(sx * 7, 18.2, sz * 7),
+			Vector3.new(3, 1, 3),
+			marmoreEscuro,
+			Enum.Material.Slate
+		)
+		decorativo(capitel)
+		capitel.Parent = m
+		local faixa = parte(
+			"FaixaPilar" .. i,
+			Vector3.new(sx * 7, 12, sz * 7),
+			Vector3.new(2.3, 0.6, 2.3),
+			roxoNeon,
+			Enum.Material.Neon,
+			0.15
+		)
+		decorativo(faixa)
+		faixa.Parent = m
+	end
+
+	-- Obelisco flutuante: base, fuste alto e ponta, tudo em mármore com runas neon.
+	local obelisco = novoModelo("ObeliscoFlutuante")
+	local obBase = parte("ObeliscoBase", Vector3.new(0, 6, 0), Vector3.new(4, 1, 4), marmore, Enum.Material.Marble)
+	decorativo(obBase)
+	obBase.Parent = obelisco
+	local obFuste =
+		parte("ObeliscoFuste", Vector3.new(0, 11.1, 0), Vector3.new(2.4, 9, 2.4), marmore, Enum.Material.Marble)
+	decorativo(obFuste)
+	obFuste.Parent = obelisco
+	local obPonta =
+		parte("ObeliscoPonta", Vector3.new(0, 16.6, 0), Vector3.new(1.2, 2, 1.2), marmore, Enum.Material.Marble)
+	decorativo(obPonta)
+	obPonta.Parent = obelisco
+	-- Runas verticais nas quatro faces do fuste: brilho roxo sem estourar o mármore.
+	for i = 1, 4 do
+		local angulo = math.rad((i - 1) * 90)
+		local pos = Vector3.new(math.cos(angulo) * 1.26, 11.1, math.sin(angulo) * 1.26)
+		local runa = parte("RunaObelisco" .. i, pos, Vector3.new(0.12, 6.4, 0.6), roxoNeon, Enum.Material.Neon, 0.1)
+		-- Gira a fasquia fina para a normal da face (X do bloco = direção radial).
+		runa.CFrame = CFrame.new(pos) * CFrame.Angles(0, -angulo, 0)
+		decorativo(runa)
+		runa.Parent = obelisco
+	end
+	luz(obPonta, roxo, 14, 1.1)
+	-- Gira em torno do próprio eixo vertical (pivô no centro do bounding box).
+	obelisco:SetAttribute("GirarRebirth", 0.5)
+	obelisco.Parent = m
+
+	-- Dois anéis orbitando o obelisco em sentidos opostos.
+	local anel1 = anelRebirth("Anel1", 6, 12, 12, 0.9, roxoNeon)
+	anel1.Parent = m
+	local anel2 = anelRebirth("Anel2", 8, 9, -12, -0.7, roxoNeon)
+	anel2.Parent = m
+
+	-- Feixe: do topo do fuste (y = 15,6) até uma âncora invisível em y = 52.
+	local topoFuste = Instance.new("Attachment")
+	topoFuste.Name = "TopoFuste"
+	topoFuste.Position = Vector3.new(0, 4.5, 0)
+	topoFuste.Parent = obFuste
+	local ancora = parte(
+		"AncoraFeixe",
+		Vector3.new(0, 52, 0),
+		Vector3.new(1, 1, 1),
+		Color3.new(1, 1, 1),
+		Enum.Material.SmoothPlastic,
+		1
+	)
+	decorativo(ancora)
+	ancora.Parent = m
+	local topoAncora = Instance.new("Attachment")
+	topoAncora.Name = "TopoAncora"
+	topoAncora.Position = Vector3.new(0, 0, 0)
+	topoAncora.Parent = ancora
+	local feixe = Instance.new("Beam")
+	feixe.Name = "FeixeRebirth"
+	feixe.Attachment0 = topoFuste
+	feixe.Attachment1 = topoAncora
+	feixe.Width0 = 3
+	feixe.Width1 = 0.6
+	feixe.Color = ColorSequence.new(roxo)
+	feixe.FaceCamera = true
+	feixe.LightEmission = 1
+	feixe.Parent = obFuste
+	-- Cilindro reserva: o feixe continua visível mesmo se a textura do Beam falhar.
+	local reserva = cilindro("FeixeReserva", Vector3.new(0, 33.8, 0), 36.4, 1.6, roxoNeon, Enum.Material.Neon, 0.9)
+	decorativo(reserva)
+	reserva.CastShadow = false
+	reserva.Parent = m
+
+	-- Placa: Titulo/Subtitulo ficam filhos diretos do BillboardGui porque o HUD
+	-- os procura por nome (sem busca recursiva) para reescrever por jogador.
+	local placa = Instance.new("BillboardGui")
+	placa.Name = "PlacaRebirth"
+	placa.Size = UDim2.new(0, 380, 0, 120)
+	placa.StudsOffsetWorldSpace = Vector3.new(0, 20, -7)
+	placa.AlwaysOnTop = false
+	placa.LightInfluence = 0.25
+	placa.MaxDistance = 160
+	local fundo = Instance.new("Frame")
+	fundo.Name = "Fundo"
+	fundo.Size = UDim2.new(1, 0, 1, 0)
+	fundo.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
+	fundo.BackgroundTransparency = 0.2
+	fundo.Parent = placa
+	local canto = Instance.new("UICorner")
+	canto.CornerRadius = UDim.new(0, 10)
+	canto.Parent = fundo
+	local borda = Instance.new("UIStroke")
+	borda.Color = roxoNeon
+	borda.Thickness = 1.5
+	borda.Transparency = 0.15
+	borda.Parent = fundo
+	local titulo = Instance.new("TextLabel")
+	titulo.Name = "Titulo"
+	titulo.Size = UDim2.new(1, -16, 0.44, 0)
+	titulo.Position = UDim2.new(0, 8, 0, 4)
+	titulo.BackgroundTransparency = 1
+	titulo.Text = "ALTAR DE REBIRTH"
+	titulo.TextColor3 = roxoNeon
+	titulo.TextScaled = false
+	titulo.TextSize = 26
+	titulo.TextWrapped = false
+	titulo.Font = Enum.Font.GothamBold
+	titulo.Parent = placa
+	local subtitulo = Instance.new("TextLabel")
+	subtitulo.Name = "Subtitulo"
+	subtitulo.Size = UDim2.new(1, -16, 0.5, 0)
+	subtitulo.Position = UDim2.new(0, 8, 0.46, 0)
+	subtitulo.BackgroundTransparency = 1
+	subtitulo.Text = "Nível 10 / 15 · 10.000 ouro"
+	subtitulo.TextColor3 = Color3.fromRGB(210, 218, 232)
+	subtitulo.TextSize = 17
+	subtitulo.TextScaled = false
+	subtitulo.TextWrapped = true
+	subtitulo.TextYAlignment = Enum.TextYAlignment.Top
+	subtitulo.Font = Enum.Font.Gotham
+	subtitulo.Parent = placa
+	placa.Parent = plataforma
+
+	m.PrimaryPart = degrau1
+	return m
+end
+
 -- Máquina de fusão: deck, pilares, câmara de vidro, núcleo e anéis orbitais.
 -- O deck fica na origem local (0,0,0) para o PivotTo do WorldBuilder assentar no chão.
 function ModelFactory.fusaoDecor(): Model
@@ -1720,208 +1923,232 @@ function ModelFactory.obelisco(pos: Vector3, cor: Color3, rotY: number): Model
 	return m
 end
 
--- Ferramenta de coleta por tier: cinco silhuetas, sempre com `Handle` como PrimaryPart.
+-- Fecha a ferramenta: Handle é o ponto de pega e todo adereço vira massa leve.
+-- Nunca colide/ancora: o GameServer só empacota tudo numa Tool e solda no Handle.
+local function fecharFerramenta(m: Model, handle: BasePart): Model
+	handle.Anchored = false
+	handle.Massless = true
+	handle.CanCollide = false
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = false
+			p.Massless = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+		end
+	end
+	m.PrimaryPart = handle
+	return m
+end
+
+-- Ferramenta de coleta por tier: cinco silhuetas distintas, sempre com `Handle`
+-- como PrimaryPart. A cor de destaque vem de `GameConfig.Gear[tier].Cor`.
 function ModelFactory.ferramenta(tier: number): Model
-	local m = novoModelo("Ferramenta")
+	local indice = math.clamp(math.floor(tier), 1, #GameConfig.Gear)
+	local cor = GameConfig.Gear[indice].Cor
+	local m = novoModelo("Ferramenta_" .. indice)
 	local handle: Part
 
-	if tier <= 1 then
-		-- Tier 1: cabo de madeira escura e cabeça de pedra chanfrada (sem brilho).
-		handle = cilindro("Handle", Vector3.new(0, 0, 0), 4, 0.48, Color3.fromRGB(74, 50, 30), Enum.Material.Wood)
+	if indice == 1 then
+		-- T1: picareta curta e torta, ferro fosco enferrujado, sem energia.
+		handle = cilindro("Handle", Vector3.new(0, 0, 0), 4, 0.42, Color3.fromRGB(76, 54, 36), Enum.Material.Wood)
 		handle.Parent = m
-		local cabeca = Instance.new("WedgePart")
-		cabeca.Name = "CabecaPedra"
-		cabeca.Size = Vector3.new(2.2, 1.0, 0.7)
-		cabeca.Color = Color3.fromRGB(110, 112, 120)
-		cabeca.Material = Enum.Material.Slate
-		cabeca.Anchored = true
-		cabeca.CFrame = CFrame.new(0, 2.4, 0)
-		decorativo(cabeca)
+		local cabeca =
+			parte("CabecaFerro", Vector3.new(0, 1.85, 0), Vector3.new(2.5, 0.7, 0.7), cor, Enum.Material.Metal)
+		cabeca.CFrame = CFrame.new(cabeca.Position) * CFrame.Angles(0, 0, math.rad(-13))
 		cabeca.Parent = m
-		local colar = parte(
-			"ColarPedra",
-			Vector3.new(0, 1.85, 0),
-			Vector3.new(0.7, 0.5, 0.7),
-			Color3.fromRGB(88, 90, 98),
-			Enum.Material.Slate
+		local ponta = parte(
+			"PontaGasta",
+			Vector3.new(1.35, 1.68, 0),
+			Vector3.new(0.8, 0.45, 0.5),
+			cor:Lerp(Color3.fromRGB(40, 30, 24), 0.35),
+			Enum.Material.Metal
 		)
-		decorativo(colar)
-		colar.Parent = m
-	elseif tier == 2 then
-		-- Tier 2: cabo metálico, ponta cônica de quartzo e duas aletas.
+		ponta.CFrame = CFrame.new(ponta.Position) * CFrame.Angles(0, 0, math.rad(-22))
+		ponta.Parent = m
+		local contrapeso = parte(
+			"Contrapeso",
+			Vector3.new(-1.0, 1.62, 0),
+			Vector3.new(0.6, 0.55, 0.55),
+			Color3.fromRGB(66, 54, 44),
+			Enum.Material.Metal
+		)
+		contrapeso.CFrame = CFrame.new(contrapeso.Position) * CFrame.Angles(0, 0, math.rad(8))
+		contrapeso.Parent = m
+		local encaixe = parte(
+			"Encaixe",
+			Vector3.new(0, 1.45, 0),
+			Vector3.new(0.62, 0.42, 0.52),
+			Color3.fromRGB(58, 50, 42),
+			Enum.Material.Metal
+		)
+		encaixe.Parent = m
+	elseif indice == 2 then
+		-- T2: broca cônica de quartzo com veios ciano e ponta espiral.
 		handle =
-			cilindro("Handle", Vector3.new(0, -0.2, 0), 3.6, 0.42, Color3.fromRGB(96, 104, 112), Enum.Material.Metal)
+			cilindro("Handle", Vector3.new(0, -0.4, 0), 3.4, 0.44, Color3.fromRGB(96, 104, 112), Enum.Material.Metal)
 		handle.Parent = m
-		for i = 1, 3 do
-			local quartzo = cilindro(
-				"Quartzo" .. i,
-				Vector3.new(0, 2.0 + (i - 1) * 0.7, 0),
-				0.8,
-				1.0 - (i - 1) * 0.26,
-				Color3.fromRGB(120, 235, 255),
-				Enum.Material.Glass,
-				0.2
-			)
-			decorativo(quartzo)
-			quartzo.Parent = m
+		local corpo = cilindro(
+			"CorpoBroca",
+			Vector3.new(0, 1.35, 0),
+			1.2,
+			1.2,
+			Color3.fromRGB(120, 130, 140),
+			Enum.Material.Metal
+		)
+		corpo.Parent = m
+		-- Três anéis neon que afinam: leem como veio espiral na broca.
+		local veios = {
+			{ y = 1.55, diam = 0.98 },
+			{ y = 1.95, diam = 0.72 },
+			{ y = 2.3, diam = 0.46 },
+		}
+		for i, v in ipairs(veios) do
+			local espiral =
+				cilindro("Espiral" .. i, Vector3.new(0, v.y, 0), 0.34, v.diam, cor, Enum.Material.Neon, 0.15)
+			espiral.Parent = m
 		end
+		local ponta = cilindro("PontaBroca", Vector3.new(0, 2.65, 0), 0.5, 0.3, cor, Enum.Material.Neon, 0.05)
+		ponta.Parent = m
 		for i = 1, 2 do
 			local sinal = if i == 1 then -1 else 1
-			local aleta = parte(
-				"Aleta" .. i,
-				Vector3.new(sinal * 0.9, 1.9, 0),
-				Vector3.new(0.3, 1.5, 0.5),
-				Color3.fromRGB(150, 240, 255),
-				Enum.Material.Glass,
-				0.2
+			local veioLateral = parte(
+				"VeioLateral" .. i,
+				Vector3.new(sinal * 0.46, 1.5, 0),
+				Vector3.new(0.1, 0.9, 0.1),
+				cor,
+				Enum.Material.Neon,
+				0.1
 			)
-			aleta.CFrame = CFrame.new(aleta.Position) * CFrame.Angles(0, 0, math.rad(sinal * 22))
-			decorativo(aleta)
-			aleta.Parent = m
+			veioLateral.Parent = m
 		end
-	elseif tier == 3 then
-		-- Tier 3: haste fina longa, três anéis neon e ponta luminosa.
-		handle = cilindro("Handle", Vector3.new(0, 0, 0), 5.2, 0.3, Color3.fromRGB(72, 76, 86), Enum.Material.Metal)
+	elseif indice == 3 then
+		-- T3: haste longa com lâmina fina laranja e Beam de plasma.
+		handle = cilindro("Handle", Vector3.new(0, -0.5, 0), 4.8, 0.28, Color3.fromRGB(62, 66, 78), Enum.Material.Metal)
 		handle.Parent = m
-		for i = 1, 3 do
-			local anel = cilindro(
-				"AnelPlasma" .. i,
-				Vector3.new(0, 1.1 + (i - 1) * 0.9, 0),
-				0.16,
-				0.95,
-				Color3.fromRGB(255, 150, 60),
-				Enum.Material.Neon
-			)
-			decorativo(anel)
-			anel.Parent = m
-		end
-		local ponta = parte(
-			"PontaPlasma",
-			Vector3.new(0, 2.95, 0),
-			Vector3.new(0.2, 1.3, 0.2),
-			Color3.fromRGB(255, 170, 90),
-			Enum.Material.Neon
+		local guarda = parte(
+			"Guarda",
+			Vector3.new(0, 1.55, 0),
+			Vector3.new(1.4, 0.22, 0.3),
+			Color3.fromRGB(96, 100, 112),
+			Enum.Material.Metal
 		)
-		decorativo(ponta)
-		ponta.Parent = m
-		local luzPlasma = Instance.new("PointLight")
-		luzPlasma.Color = Color3.fromRGB(255, 150, 60)
-		luzPlasma.Range = 8
-		luzPlasma.Brightness = 1.2
-		luzPlasma.Shadows = false
-		luzPlasma.Parent = ponta
-	elseif tier == 4 then
-		-- Tier 4: punho largo com quatro garras roxas e aura.
+		guarda.Parent = m
+		local emissor =
+			esfera("Emissor", Vector3.new(0, 1.8, 0), Vector3.new(0.42, 0.42, 0.42), cor, Enum.Material.Neon, 0.05)
+		emissor.Parent = m
+		local lamina =
+			parte("Lamina", Vector3.new(0, 2.85, 0), Vector3.new(0.16, 2.0, 0.5), cor, Enum.Material.Neon, 0.05)
+		lamina.Parent = m
+		-- Ponta em cunha: lê como lâmina afiada, não como bloco.
+		local pontaL = Instance.new("WedgePart")
+		pontaL.Name = "Ponta"
+		pontaL.Size = Vector3.new(0.16, 1.1, 0.5)
+		pontaL.Color = cor
+		pontaL.Material = Enum.Material.Neon
+		pontaL.CFrame = CFrame.new(0, 3.95, 0) * CFrame.Angles(0, 0, math.rad(180))
+		pontaL.Parent = m
+		local contrapeso = esfera(
+			"Contrapeso",
+			Vector3.new(0, -2.75, 0),
+			Vector3.new(0.4, 0.5, 0.4),
+			Color3.fromRGB(90, 94, 104),
+			Enum.Material.Metal
+		)
+		contrapeso.Parent = m
+		-- Feixe de plasma ao longo da lâmina (efeito, não conta como BasePart).
+		local inicio = Instance.new("Attachment")
+		inicio.Name = "PlasmaInicio"
+		inicio.Position = Vector3.new(0, -0.95, 0)
+		inicio.Parent = lamina
+		local fim = Instance.new("Attachment")
+		fim.Name = "PlasmaFim"
+		fim.Position = Vector3.new(0, 1.05, 0)
+		fim.Parent = lamina
+		local feixe = Instance.new("Beam")
+		feixe.Name = "FeixePlasma"
+		feixe.Attachment0 = inicio
+		feixe.Attachment1 = fim
+		feixe.Color = ColorSequence.new(cor)
+		feixe.Width0 = 0.5
+		feixe.Width1 = 0.28
+		feixe.LightEmission = 1
+		feixe.FaceCamera = true
+		feixe.Parent = lamina
+	elseif indice == 4 then
+		-- T4: manopla/garra roxa com núcleo esférico e três garras curvas.
 		handle = parte(
 			"Handle",
 			Vector3.new(0, 0, 0),
 			Vector3.new(1.0, 1.8, 1.0),
-			Color3.fromRGB(52, 46, 64),
+			Color3.fromRGB(48, 42, 60),
 			Enum.Material.Metal
 		)
 		handle.Parent = m
 		local punho = parte(
 			"Punho",
 			Vector3.new(0, -1.15, 0),
-			Vector3.new(1.5, 0.55, 1.5),
+			Vector3.new(1.55, 0.55, 1.55),
+			Color3.fromRGB(70, 60, 86),
+			Enum.Material.Metal
+		)
+		punho.Parent = m
+		local placa = parte(
+			"PlacaDorso",
+			Vector3.new(0, 0.95, -0.5),
+			Vector3.new(1.25, 0.28, 0.7),
 			Color3.fromRGB(72, 62, 88),
 			Enum.Material.Metal
 		)
-		decorativo(punho)
-		punho.Parent = m
-		for i = 1, 4 do
-			local angulo = (i - 1) * (math.pi / 2)
+		placa.Parent = m
+		local nucleo =
+			esfera("NucleoEstelar", Vector3.new(0, 1.2, 0), Vector3.new(0.9, 0.9, 0.9), cor, Enum.Material.Neon, 0.08)
+		nucleo.Parent = m
+		for i = 1, 3 do
+			local angulo = math.rad((i - 1) * 120 + 60)
 			local garra = parte(
 				"Garra" .. i,
-				Vector3.new(math.cos(angulo) * 0.6, 1.35, math.sin(angulo) * 0.6),
-				Vector3.new(0.26, 1.5, 0.26),
-				Color3.fromRGB(182, 96, 255),
+				Vector3.new(math.cos(angulo) * 0.55, 1.75, math.sin(angulo) * 0.55),
+				Vector3.new(0.24, 1.5, 0.3),
+				cor,
 				Enum.Material.Neon,
 				0.1
 			)
-			garra.CFrame = CFrame.new(garra.Position) * CFrame.Angles(math.rad(12), angulo, 0)
-			decorativo(garra)
+			garra.CFrame = CFrame.new(garra.Position) * CFrame.Angles(0, -angulo, 0) * CFrame.Angles(math.rad(26), 0, 0)
 			garra.Parent = m
 		end
-		local nucleoRoxo = esfera(
-			"NucleoRoxo",
-			Vector3.new(0, 1.5, 0),
-			Vector3.new(0.8, 0.8, 0.8),
-			Color3.fromRGB(190, 100, 255),
-			Enum.Material.Neon,
-			0.15
-		)
-		decorativo(nucleoRoxo)
-		nucleoRoxo.Parent = m
-		local aura = Instance.new("ParticleEmitter")
-		aura.Name = "AuraRoxa"
-		aura.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		aura.Rate = 12
-		aura.Lifetime = NumberRange.new(0.5, 0.9)
-		aura.Speed = NumberRange.new(1, 2)
-		aura.Size = NumberSequence.new(0.4)
-		aura.Color = ColorSequence.new(Color3.fromRGB(190, 100, 255))
-		aura.LightEmission = 1
-		aura.Parent = nucleoRoxo
-		local luzRoxa = Instance.new("PointLight")
-		luzRoxa.Color = Color3.fromRGB(190, 100, 255)
-		luzRoxa.Range = 10
-		luzRoxa.Brightness = 1.2
-		luzRoxa.Shadows = false
-		luzRoxa.Parent = nucleoRoxo
 	else
-		-- Tier 5: cabo curto, núcleo dourado, anéis inclinados e aura.
-		handle = cilindro("Handle", Vector3.new(0, 0, 0), 2.4, 0.5, Color3.fromRGB(64, 58, 48), Enum.Material.Metal)
+		-- T5: cetro com anel dourado orbitando um núcleo escuro luminoso.
+		handle = cilindro("Handle", Vector3.new(0, -0.9, 0), 4.4, 0.22, Color3.fromRGB(52, 46, 40), Enum.Material.Metal)
 		handle.Parent = m
+		local empunhadura =
+			cilindro("Empunhadura", Vector3.new(0, -2.1, 0), 0.6, 0.5, Color3.fromRGB(90, 78, 58), Enum.Material.Metal)
+		empunhadura.Parent = m
+		local encaixe = esfera("Encaixe", Vector3.new(0, 1.25, 0), Vector3.new(0.5, 0.5, 0.5), cor, Enum.Material.Metal)
+		encaixe.Parent = m
+		-- Núcleo escuro (absorve luz) + casca neon interna: "escuro luminoso".
 		local nucleo = esfera(
-			"NucleoDourado",
-			Vector3.new(0, 2.0, 0),
-			Vector3.new(1.8, 1.8, 1.8),
-			Color3.fromRGB(255, 226, 140),
-			Enum.Material.Neon,
-			0.05
+			"NucleoEscuro",
+			Vector3.new(0, 2.3, 0),
+			Vector3.new(1.5, 1.5, 1.5),
+			Color3.fromRGB(28, 22, 40),
+			Enum.Material.SmoothPlastic
 		)
-		decorativo(nucleo)
 		nucleo.Parent = m
-		local aneis = { { 22, 0 }, { -26, 60 } }
-		for i, a in ipairs(aneis) do
-			local anel = cilindro(
-				"AnelDourado" .. i,
-				Vector3.new(0, 2.0, 0),
-				0.16,
-				3.6,
-				Color3.fromRGB(255, 214, 120),
-				Enum.Material.Neon,
-				0.15
-			)
-			anel.CFrame = CFrame.new(anel.Position)
-				* CFrame.Angles(0, math.rad(a[2]), 0)
-				* CFrame.Angles(math.rad(a[1]), 0, 0)
-			decorativo(anel)
-			anel.Parent = m
-		end
-		local aura = Instance.new("ParticleEmitter")
-		aura.Name = "AuraDourada"
-		aura.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		aura.Rate = 20
-		aura.Lifetime = NumberRange.new(0.6, 1.2)
-		aura.Speed = NumberRange.new(1.5, 3)
-		aura.Size = NumberSequence.new(0.45)
-		aura.Color = ColorSequence.new(Color3.fromRGB(255, 214, 120))
-		aura.LightEmission = 1
-		aura.Parent = nucleo
-		local luzDourada = Instance.new("PointLight")
-		luzDourada.Color = Color3.fromRGB(255, 214, 120)
-		luzDourada.Range = 14
-		luzDourada.Brightness = 2
-		luzDourada.Shadows = false
-		luzDourada.Parent = nucleo
+		local brilho =
+			esfera("NucleoBrilho", Vector3.new(0, 2.3, 0), Vector3.new(1.02, 1.02, 1.02), cor, Enum.Material.Neon, 0.35)
+		brilho.Parent = m
+		-- Anel dourado inclinado orbitando o núcleo (cilindro nasce no eixo X).
+		local anel = cilindro("AnelOrbital", Vector3.new(0, 2.3, 0), 0.14, 3.6, cor, Enum.Material.Neon, 0.1)
+		anel.CFrame = CFrame.new(anel.Position) * CFrame.Angles(math.rad(68), 0, math.rad(90))
+		anel.Parent = m
+		local ponta =
+			esfera("PontaCetro", Vector3.new(0, 3.35, 0), Vector3.new(0.34, 0.34, 0.34), cor, Enum.Material.Neon, 0.05)
+		ponta.Parent = m
 	end
 
-	-- Ponto de pega: não colide, não é tocado e não entra em raycast.
-	decorativo(handle)
-	m.PrimaryPart = handle
-	return m
+	return fecharFerramenta(m, handle)
 end
 
 -- Versão "assinatura" da ferramenta: núcleo etéreo, aletas douradas e feixe pulsável.
@@ -2272,6 +2499,205 @@ function ModelFactory.colunaLuz(pos: Vector3, cor: Color3): Model
 end
 
 -- Poeira etérea global: o WorldBuilder parenta em Workspace/Terrain.
+-- Piso poligonal: um anel de faixas por aresta + miolo circular inscrito.
+-- Visto de cima a silhueta e o N-gono exato; o miolo cobre o poligono interno
+-- (raio = circunraio interno) para nao sobrar buraco nos vertices.
+function ModelFactory.pisoPoligonal(
+	nome: string,
+	centro: Vector3,
+	raio: number,
+	lados: number,
+	anguloInicial: number,
+	cor: Color3,
+	material: Enum.Material,
+	espessura: number?,
+	alturaTopo: number?
+): (Model, Part)
+	local esp = espessura or 6
+	local topo = alturaTopo or 1
+	-- Centro rebaixado: topo em `alturaTopo` e base em topo - espessura.
+	local centroY = topo - esp / 2
+	local modelo = novoModelo(nome)
+	local apotema = raio * math.cos(math.pi / lados)
+	-- Faixa larga o bastante para esconder a costura do miolo.
+	local faixa = math.clamp(apotema * 0.28, 5, 24)
+	local aresta = 2 * raio * math.sin(math.pi / lados)
+	local passo = 360 / lados
+	for i = 0, lados - 1 do
+		local a1 = anguloInicial + i * passo
+		local meio = math.rad(a1 + passo / 2)
+		local dir = Vector3.new(math.cos(meio), 0, math.sin(meio))
+		local pos = Vector3.new(centro.X, centroY, centro.Z) + dir * (apotema - faixa / 2)
+		local peca = parte("Aresta_" .. i, pos, Vector3.new(aresta, esp, faixa), cor, material)
+		-- Local Z aponta para fora: a espessura da faixa segue o raio.
+		peca.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(90) - meio, 0)
+		peca.CanCollide = true
+		peca.CanQuery = true
+		peca.Parent = modelo
+	end
+	local raioMiolo = (apotema - faixa) / math.cos(math.pi / lados) + 0.5
+	local miolo = cilindro("Centro", Vector3.new(centro.X, centroY, centro.Z), esp, raioMiolo * 2, cor, material)
+	miolo.CanCollide = true
+	miolo.CanQuery = true
+	miolo.Parent = modelo
+	return modelo, miolo
+end
+
+-- Ilha satélite decorativa: grama no topo em `centro.Y`, três camadas de rocha,
+-- duas estalactites, um cristal neon e uma árvore pequena. Cenário intocável.
+function ModelFactory.ilhaSatelite(centro: Vector3, raio: number): Model
+	local m = novoModelo("IlhaSatelite")
+	local topo = centro.Y
+
+	-- Grama: cilindro achatado de 2 studs com o topo exatamente em `topo`.
+	local grama = cilindro(
+		"Grama",
+		Vector3.new(centro.X, topo - 1, centro.Z),
+		2,
+		raio * 2,
+		Color3.fromRGB(104, 156, 106),
+		Enum.Material.Grass
+	)
+	grama.Parent = m
+
+	-- Rocha em três camadas (100%, 70% e 40% do raio), descendo ~2,2×raio.
+	local camadas = {
+		{ escala = 1.0, altura = raio * 0.6 },
+		{ escala = 0.7, altura = raio * 0.8 },
+		{ escala = 0.4, altura = raio * 0.8 },
+	}
+	local fundoRocha = topo - 2
+	for i, c in ipairs(camadas) do
+		local material = if i == 2 then Enum.Material.Basalt else Enum.Material.Slate
+		local rocha = cilindro(
+			"Rocha" .. i,
+			Vector3.new(centro.X, fundoRocha - c.altura / 2, centro.Z),
+			c.altura,
+			raio * 2 * c.escala,
+			Color3.fromRGB(88 - i * 6, 84 - i * 6, 100 - i * 6),
+			material
+		)
+		rocha.Parent = m
+		fundoRocha -= c.altura
+	end
+
+	-- Duas estalactites finas (4 a 10 studs) penduradas sob a última camada.
+	local fundo = fundoRocha
+	for i = 1, 2 do
+		local angulo = math.rad(70 + (i - 1) * 140)
+		local altura = 4 + ((raio + i * 3) % 6)
+		local estalactite = cilindro(
+			"Estalactite" .. i,
+			Vector3.new(
+				centro.X + math.cos(angulo) * raio * 0.3,
+				fundo - altura / 2,
+				centro.Z + math.sin(angulo) * raio * 0.3
+			),
+			altura,
+			1.2,
+			Color3.fromRGB(72, 68, 88),
+			Enum.Material.Basalt
+		)
+		estalactite.Parent = m
+	end
+
+	-- Cristal neon pequeno, inclinado: único ponto de cor no topo da ilha.
+	local cristal = parte(
+		"CristalSatelite",
+		Vector3.new(centro.X - raio * 0.25, topo + 1.6, centro.Z + raio * 0.15),
+		Vector3.new(1.4, 3.2, 1.4),
+		Color3.fromRGB(150, 225, 255),
+		Enum.Material.Neon,
+		0.15
+	)
+	cristal.CFrame = CFrame.new(cristal.Position) * CFrame.Angles(math.rad(8), math.rad(30), math.rad(10))
+	cristal.Parent = m
+
+	-- Árvore pequena (escala 0,45) no lado oposto ao cristal.
+	local arvore = ModelFactory.arvore(
+		Vector3.new(centro.X + raio * 0.3, topo, centro.Z - raio * 0.25),
+		0.45,
+		Color3.fromRGB(58, 138, 76)
+	)
+	arvore.Name = "ArvoreSatelite"
+	-- `arvore` já se assentou em coordenada de mundo: só reparenta.
+	arvore.Parent = m
+
+	-- Cenário puro: nada colide, é tocado ou entra em raycast.
+	for _, peca in ipairs(m:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			peca.Anchored = true
+			peca.CanCollide = false
+			peca.CanTouch = false
+			peca.CanQuery = false
+			peca.CastShadow = false
+		end
+	end
+
+	m.PrimaryPart = grama
+	m.WorldPivot = CFrame.new(centro)
+	return m
+end
+
+-- Jazida de minério: pedras angulares que colidem e cristais neon verdes.
+-- Constrói perto da origem local; o WorldBuilder assenta em (p.X, 1, p.Z).
+function ModelFactory.jazida(cor: Color3): Model
+	local m = novoModelo("Jazida")
+
+	-- Seis pedras num disco de ~7 x 7: base larga e baixa, sem virar muralha.
+	local pedras = {
+		{ pos = Vector3.new(0, 0.8, 0), tam = Vector3.new(2.8, 1.6, 2.6), rot = 14 },
+		{ pos = Vector3.new(2.4, 0.7, 1.1), tam = Vector3.new(2.0, 1.4, 1.8), rot = 52 },
+		{ pos = Vector3.new(-2.5, 0.7, 0.8), tam = Vector3.new(2.2, 1.4, 1.9), rot = 96 },
+		{ pos = Vector3.new(0.6, 0.6, -2.6), tam = Vector3.new(2.4, 1.2, 2.0), rot = 33 },
+		{ pos = Vector3.new(-1.4, 0.5, 2.6), tam = Vector3.new(1.6, 1.0, 1.4), rot = 74 },
+		{ pos = Vector3.new(2.8, 0.4, -2.2), tam = Vector3.new(1.2, 0.8, 1.1), rot = 118 },
+	}
+	local principal: Part? = nil
+	for i, p in ipairs(pedras) do
+		local material = if i % 2 == 0 then Enum.Material.Basalt else Enum.Material.Slate
+		local pedra = parte("Pedra" .. i, p.pos, p.tam, Color3.fromRGB(72 + i * 3, 74 + i * 3, 88 + i * 3), material)
+		-- Três inclinações por eixo: a pedra lê como lasca, não como bloco.
+		pedra.CFrame = CFrame.new(p.pos) * CFrame.Angles(math.rad(p.rot * 0.4), math.rad(p.rot), math.rad(p.rot * 0.2))
+		pedra.CanCollide = true
+		pedra.CanQuery = true
+		pedra.CanTouch = false
+		pedra.Parent = m
+		if principal == nil then
+			principal = pedra
+		end
+	end
+
+	-- Veio raso na base: a cor do ponto tinge o depósito, sem colidir.
+	local veioBase = cilindro("VeioBase", Vector3.new(0, 0.1, 0), 0.2, 7, cor, Enum.Material.Neon, 0.55)
+	decorativo(veioBase)
+	veioBase.Parent = m
+
+	-- Quatro cristais neon verdes entre as pedras (2 a 4 studs), sem colisão.
+	local cristais = {
+		{ pos = Vector3.new(-1.1, 2.0, -1.2), altura = 3.6 },
+		{ pos = Vector3.new(1.5, 1.7, -0.6), altura = 2.8 },
+		{ pos = Vector3.new(0.4, 1.5, 1.8), altura = 2.2 },
+		{ pos = Vector3.new(-2.0, 1.4, 1.7), altura = 2.4 },
+	}
+	for i, c in ipairs(cristais) do
+		local cristal = parte(
+			"Cristal" .. i,
+			c.pos,
+			Vector3.new(0.9, c.altura, 0.9),
+			Color3.fromRGB(120, 230, 170),
+			Enum.Material.Neon,
+			0.2
+		)
+		cristal.CFrame = CFrame.new(c.pos) * CFrame.Angles(math.rad(i * 9 - 12), math.rad(i * 24), math.rad(6 * i - 10))
+		decorativo(cristal)
+		cristal.Parent = m
+	end
+
+	m.PrimaryPart = principal
+	return m
+end
+
 function ModelFactory.poeiraEterea(): ParticleEmitter
 	local poeira = Instance.new("ParticleEmitter")
 	poeira.Name = "PoeiraEterea"

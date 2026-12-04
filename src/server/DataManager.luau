@@ -4,6 +4,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local PlayerStats = require(ReplicatedStorage.Shared.config.PlayerStats)
 
 export type Dados = {
 	Ouro: number,
@@ -20,6 +21,7 @@ export type Dados = {
 	CodigosResgatados: { [string]: boolean },
 	Missoes: { { Tipo: number, Progresso: number } },
 	GiftsColetados: { [number]: boolean },
+	LastVipChestClaim: number,
 }
 
 local DataManager = {}
@@ -46,6 +48,15 @@ else
 	avisar("GetDataStore falhou (" .. tostring(resultadoStore) .. "). Publique o place e ative API Services.")
 end
 
+-- Runas padrão: todas as runas válidas desligadas.
+local function runasPadrao(): { [string]: boolean }
+	local runas: { [string]: boolean } = {}
+	for chave in pairs(Config.Runas) do
+		runas[chave] = false
+	end
+	return runas
+end
+
 -- Estrutura inicial de um jogador novo.
 local function novo(): Dados
 	local missoes = {}
@@ -63,10 +74,11 @@ local function novo(): Dados
 		Upgrades = { Mochila = 0, Velocidade = 0, SlotPet = 0, Inventario = 0 },
 		InventarioPets = {},
 		PetsEquipados = {},
-		Runas = {},
+		Runas = runasPadrao(),
 		CodigosResgatados = {},
 		Missoes = missoes,
 		GiftsColetados = {},
+		LastVipChestClaim = 0,
 	}
 end
 
@@ -96,6 +108,11 @@ local function normalizar(raw: any): Dados
 	end
 	if type(raw.Rebirths) == "number" then
 		dados.Rebirths = math.clamp(math.floor(raw.Rebirths), 0, Config.Rebirth.MaxRebirths)
+	end
+	-- Timestamp Unix do baú VIP: inteiro >= 0, sem NaN nem infinito.
+	local vip = raw.LastVipChestClaim
+	if type(vip) == "number" and vip == vip and vip ~= math.huge and vip ~= -math.huge then
+		dados.LastVipChestClaim = math.max(0, math.floor(vip))
 	end
 	if type(raw.Upgrades) == "table" then
 		local tabela: any = dados.Upgrades
@@ -131,9 +148,12 @@ local function normalizar(raw: any): Dados
 			end
 		end
 	end
+	-- Whitelist de runas: só copia chaves válidas marcadas como true.
+	-- Evita que um save antigo reintroduza a Runa Magnetica removida.
 	if type(raw.Runas) == "table" then
-		for chave, valor in pairs(raw.Runas) do
-			if type(chave) == "string" and valor == true then
+		local runasRaw: any = raw.Runas
+		for chave in pairs(Config.Runas) do
+			if runasRaw[chave] == true then
 				dados.Runas[chave] = true
 			end
 		end
@@ -190,6 +210,19 @@ function DataManager.obter(userId: number): Dados?
 	return cache[userId]
 end
 
+-- Aplica stats derivados (velocidade) no personagem já carregado.
+function DataManager.AplicarStats(jogador: Player): boolean
+	local dados = cache[jogador.UserId]
+	if not dados then
+		return false
+	end
+	local personagem = jogador.Character
+	if not personagem then
+		return false
+	end
+	return PlayerStats.Aplicar(jogador, personagem, dados)
+end
+
 function DataManager.salvar(userId: number, dados: Dados): boolean
 	cache[userId] = dados
 	if modoMemoria or not Store then
@@ -215,6 +248,7 @@ function DataManager.salvar(userId: number, dados: Dados): boolean
 		CodigosResgatados = {},
 		Missoes = {},
 		GiftsColetados = {},
+		LastVipChestClaim = dados.LastVipChestClaim,
 	}
 	for nome, quantidade in pairs(dados.InventarioPets) do
 		copia.InventarioPets[nome] = quantidade

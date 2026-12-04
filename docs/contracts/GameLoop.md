@@ -47,28 +47,55 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 
 `WalkSpeed` é sempre `clamp(16 + nivel*2 (×1,3 com PassoVeloz), 16, 44)`, aplicado no spawn e na compra.
 
-## Gear
+## Extratores (Gear)
 
-| Tier | Nome | Custo | Poder | Cooldown |
-|---:|---|---:|---:|---:|
-| 1 | Extrator Enferrujado | 0 | 1 | 0,6 s |
-| 2 | Broca de Quartzo | 150 | 3 | 0,5 s |
-| 3 | Lança de Plasma | 800 | 8 | 0,4 s |
-| 4 | Manopla Estelar | 3.500 | 20 | 0,3 s |
-| 5 | Núcleo Singularidade | 15.000 | 55 | 0,2 s |
+| Tier | Nome | Dano | Cooldown | Nível | Custo |
+|---:|---|---:|---:|---:|---:|
+| 1 | Extrator Enferrujado | 8 | 0,90 s | 1 | 0 |
+| 2 | Broca de Quartzo | 18 | 0,80 s | 3 | 400 |
+| 3 | Lança de Plasma | 42 | 0,70 s | 5 | 3.000 |
+| 4 | Manopla Estelar | 100 | 0,62 s | 10 | 12.000 |
+| 5 | Núcleo Singularidade | 240 | 0,55 s | 15 | 50.000 |
 
-- **Extrator Etéreo (Tool):** segurando a ferramenta, o jogador ganha `+50%` fragmentos, `+15%` de crítico e
-  alcance `24` studs (`Config.Extrator`), somando ao bônus do tier. Sem a Tool, vale só o gear equipado.
+- `Cooldown` é **autoritativo no servidor** e nunca desce de **0,55 s**, mesmo com combo/runa.
+- A Tool acompanha o tier: nome, `Dano` e `Tier` vêm de `Config.Gear` (atributos `AetherTool/Tier/Dano`).
+  Não existe mais o bônus fixo por nome "Extrator Etéreo".
+- Evoluir exige **Nível e Ouro** do próximo tier; a UI desabilita o botão quando falta qualquer um.
+
+## Cristais
+
+`MaxHP = floor(BaseHP_zona × RaridadeMult × Escala)` e
+`Recompensa = floor(BaseShards_zona × RaridadeMult × Escala^1,25)`.
+
+| Zona | BaseHP | BaseShards |
+|---|---:|---:|
+| 1 | 90 | 5 |
+| 2 | 300 | 45 |
+| 3 | 1.400 | 380 |
+
+- `RaridadeMult`: Comum 1,0 · Raro 1,8 · Épico 3,0 · Lendário 4,5.
+- `Escala` ∈ `0,75..1,45` (sorteio ponderado; raridade alta concentra valores maiores).
+- **Nada por golpe:** fragmentos, XP e missão só na quebra (`HP ≤ 0`).
+- **Trava de raridade:** cada cristal exige um tier mínimo de extrator (`RequiredTier[zona][raridade]`);
+  extrator menor causa **zero dano** e dispara pop-up (`AetherFx "Alerta"`).
+- O cristal **encolhe** de 1,0 até 0,25 conforme o HP cai e desaparece 100% ao quebrar.
+- Mochila cheia **não** quebra o cristal: ele fica em `HP = 1` e o jogador é avisado.
+- Respawn em **12 s**, com nova `Escala`/HP/recompensa e a mesma raridade.
 
 ## Zonas
 
 | Zona | Nível | Ouro | Rebirth | Centro | Multiplicador | Cristais | Forja |
 |---|---:|---:|---:|---|---:|---:|---|
 | Clareira Inicial | 1 | 0 | 0 | `(0,0,0)` | 1 | 12 | x1,0 |
-| Vale Esmeralda | 5 | 2.500 | 0 | `(0,0,224)` | 4 | 10 | x1,1 |
+| Vale Esmeralda | 5 | 2.500 | 0 | `(0,0,224)` | 4 | 12 | x1,1 |
 | Núcleo Abissal | 15 | 50.000 | 1 | `(0,0,448)` | 15 | 12 | x1,25 |
 
-- Ilhas de **190 studs** (`RaioIlha`), separadas por pontes de **14×34** em `z=112` e `z=336`.
+- Ilhas de **190 studs** (`RaioIlha`) com silhuetas distintas: Z1 circular (24 lados), Z2 hexagonal,
+  Z3 octogonal; pontes de **14×34** em `z=112` e `z=336`.
+- **Anexo VIP octogonal** ao sul da Z1 (centro `z=-124`, raio 26), ligado por um colo de 12 studs.
+- **Arco cívico** de 5 estações por zona, em raio 66 e separação mínima de **28 studs** entre estações.
+- Cada zona tem **1 jazida** (raio 54) e **1 zona de meteoro** (disco raio 20); o mapa tem ainda
+  **8 ilhas satélites** decorativas fora do raio 95+18.
 - **Requisito de entrada** checado na barreira física do portal (nível **e** ouro **e** rebirth). Sem os três,
   a barreira continua colidindo e o jogador recebe aviso — **não há teleporte**; cumprindo, o véu deixa de
   colidir só para aquele jogador e a ponte fica livre nos dois sentidos (ver `RemoteEvents.md`).
@@ -90,14 +117,16 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 
 ## Fusão
 
-`3 iguais → 1 do próximo estágio`. Cadeia: `Normal → Dourado → Etereo`. Multiplicadores 1 / 2 / 4.
+`3 iguais → 1 do próximo estágio`. Cadeia: `Normal → Dourado → Etereo`.
+Multiplicadores **do base da raridade**: `1,0 / 1,65 / 2,50` (não é ×2 do estágio anterior).
 
 ## Rebirth
 
-- Requisitos: nível ≥ 8 e `floor(25000 * 2.6^rebirths)` de ouro.
-- Ganho: `+0,35×` **aditivo** por rebirth (`1 + rebirths*0,35`), `+10` gemas. Não dobra.
+- Requisitos: `Nivel >= 10 + rebirths*5` e `floor(10.000 * 2,6^rebirths)` de ouro.
+- Ganho: `+0,50×` **aditivo** por rebirth (`1 + rebirths*0,50`) e `10 + rebirths*5` gemas.
 - Teto rígido: 30 rebirths.
-- Reset: nível, XP, ouro e gear; mantém pets, gemas, runas, rebirths e códigos.
+- Reset: nível, XP e ouro; **preserva** pets, gemas, runas, velocidade (upgrades), passes, missões e códigos.
+- Fonte única das fórmulas: `Economy.RequisitosRebirth` / `Economy.RecompensasRebirth` (servidor e HUD).
 
 ## Eventos e retenção
 

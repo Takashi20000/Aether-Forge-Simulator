@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local UiTheme = require(script.Parent.UiTheme)
 local UiIcons = require(script.Parent.UiIcons)
+local AlertPopupController = require(script.Parent.ui.AlertPopupController)
 local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
@@ -755,6 +756,177 @@ local function criarCartaoPresente(pai: Instance, indice: number, info: { Tempo:
 	return cartao
 end
 
+-- Baú VIP: quadro local acima da estação, com contagem própria de 1 Hz.
+local function atualizarBauVip()
+	local est = workspace:FindFirstChild("AetherForge")
+	local estacoes = est and est:FindFirstChild("Estacoes")
+	local bau: Instance? = estacoes and estacoes:FindFirstChild("BauVIP")
+	if not bau then
+		bau = workspace:FindFirstChild("BauVIP", true)
+	end
+	if not (bau and bau:IsA("BasePart")) then
+		return
+	end
+	local quadro: BillboardGui
+	local existente = bau:FindFirstChild("StatusVIP")
+	if existente and existente:IsA("BillboardGui") then
+		quadro = existente
+	else
+		-- Anti-duplicata: limpa resíduos pelo nome antes de criar o único quadro.
+		for _, filho in ipairs(bau:GetChildren()) do
+			if filho.Name == "StatusVIP" then
+				filho:Destroy()
+			end
+		end
+		quadro = Instance.new("BillboardGui")
+		quadro.Name = "StatusVIP"
+		quadro.Adornee = bau
+		quadro.Size = UDim2.fromOffset(190, 44)
+		quadro.StudsOffset = Vector3.new(0, 3.2, 0)
+		quadro.MaxDistance = 80
+		-- Sempre visível sobre a peça, mas nunca atravessa paredes do mapa.
+		quadro.AlwaysOnTop = false
+		quadro.LightInfluence = 0
+		local textoInicial = Instance.new("TextLabel")
+		textoInicial.Name = "Texto"
+		textoInicial.Size = UDim2.fromScale(1, 1)
+		textoInicial.BackgroundTransparency = 1
+		textoInicial.Text = ""
+		textoInicial.TextColor3 = UiTheme.Dourado
+		textoInicial.Font = Enum.Font.GothamBold
+		textoInicial.TextScaled = true
+		textoInicial.TextStrokeTransparency = 0.2
+		local limite = Instance.new("UITextSizeConstraint")
+		limite.MinTextSize = 14
+		limite.MaxTextSize = 24
+		limite.Parent = textoInicial
+		textoInicial.Parent = quadro
+		quadro.Parent = bau
+	end
+	local texto = quadro:FindFirstChild("Texto")
+	if not (texto and texto:IsA("TextLabel")) then
+		return
+	end
+	local prontoEm = estadoAtual.VipProntoEm
+	local agora = os.time()
+	if type(prontoEm) == "number" and prontoEm <= agora then
+		texto.Text = "PRONTO! 💎 +" .. Config.VIP.GEMAS .. " Gemas"
+		texto.TextColor3 = UiTheme.Verde
+	elseif type(prontoEm) == "number" then
+		-- Contagem HH:MM:SS; o estado chega sem VipProntoEm até o servidor enviar.
+		local restante = math.max(0, math.floor(prontoEm - agora))
+		texto.Text = string.format(
+			"⏳ %02d:%02d:%02d",
+			math.floor(restante / 3600),
+			math.floor((restante % 3600) / 60),
+			restante % 60
+		)
+		texto.TextColor3 = UiTheme.Dourado
+	else
+		texto.Text = "⏳ --:--:--"
+		texto.TextColor3 = UiTheme.Dourado
+	end
+end
+
+-- Placa do altar: espelha requisitos/recompensa do Rebirth em TODOS os altares.
+-- O WorldBuilder cria uma PlacaRebirth por zona (Z1/Z2/Z3): varre o mapa inteiro.
+local function atualizarPlacaRebirth(d: any)
+	if type(d.Rebirths) ~= "number" then
+		return
+	end
+	local req = Economy.RequisitosRebirth(d.Rebirths)
+	local novo = Economy.RecompensasRebirth(d.Rebirths).Mult
+	local atual = 1 + d.Rebirths * 0.5
+	-- Mesma regra da janela Rebirth: decimal com vírgula, milhar pelo numero().
+	local multAtual = (string.format("%.2f", atual):gsub("%.", ","))
+	local multNovo = (string.format("%.2f", novo):gsub("%.", ","))
+	local liberado = d.Nivel >= req.Nivel and d.Ouro >= req.Ouro
+	local cor = if liberado then UiTheme.Verde else Color3.fromRGB(255, 120, 120)
+	local subtitulo = string.format(
+		"Nível %d / %d · %s ouro\nx%s ➔ x%s",
+		d.Nivel,
+		req.Nivel,
+		UiTheme.numero(req.Ouro),
+		multAtual,
+		multNovo
+	)
+	-- Sem placas no mapa (boot antecipado): sai em silêncio.
+	for _, inst in ipairs(workspace:GetDescendants()) do
+		if inst:IsA("BillboardGui") and inst.Name == "PlacaRebirth" then
+			local titulo = inst:FindFirstChild("Titulo")
+			if titulo and titulo:IsA("TextLabel") then
+				titulo.Text = "ALTAR DE REBIRTH"
+				titulo.TextColor3 = cor
+			end
+			local sub = inst:FindFirstChild("Subtitulo")
+			if sub and sub:IsA("TextLabel") then
+				sub.Text = subtitulo
+				sub.TextColor3 = cor
+			end
+		end
+	end
+end
+
+-- Cores dos estágios de fusão: mesmo tom no slot, na borda e no resultado.
+local CORES_ESTAGIO: { [string]: Color3 } = {
+	Normal = Color3.fromRGB(170, 178, 190),
+	Dourado = Color3.fromRGB(255, 205, 90),
+	Etereo = Color3.fromRGB(120, 220, 255),
+}
+
+-- Slot único da receita: quadrado escuro com o diamante na cor do estágio.
+local function slotFusao(pai: Instance, x: number, y: number, estagio: string): TextLabel
+	local cor = CORES_ESTAGIO[estagio] or CORES_ESTAGIO.Normal
+	local slot = Instance.new("TextLabel")
+	slot.Name = "Slot" .. estagio .. x
+	slot.Size = UDim2.new(0, 22, 0, 22)
+	slot.Position = UDim2.new(0, x, 0, y)
+	slot.BackgroundColor3 = Color3.fromRGB(22, 27, 38)
+	slot.Text = "◆"
+	slot.TextColor3 = cor
+	slot.Font = UiTheme.Corpo
+	slot.TextScaled = true
+	slot.Parent = pai
+	local canto = Instance.new("UICorner")
+	canto.CornerRadius = UDim.new(0, 5)
+	canto.Parent = slot
+	local borda = Instance.new("UIStroke")
+	borda.Color = cor
+	borda.Thickness = 1.5
+	borda.Parent = slot
+	return slot
+end
+
+-- Linha da receita: 3 slots de entrada, seta, resultado e multiplicadores.
+local function linhaReceita(pai: Instance, y: number, de: string, para: string, multDe: number, multPara: number)
+	for s = 1, Config.Fusao.Necessario do
+		slotFusao(pai, 10 + (s - 1) * 26, y, de)
+	end
+	local seta = Instance.new("TextLabel")
+	seta.Name = "Seta"
+	seta.Size = UDim2.new(0, 16, 0, 22)
+	seta.Position = UDim2.new(0, 10 + Config.Fusao.Necessario * 26, 0, y)
+	seta.BackgroundTransparency = 1
+	seta.Text = "➔"
+	seta.TextColor3 = Color3.fromRGB(210, 220, 235)
+	seta.Font = Enum.Font.GothamBold
+	seta.TextScaled = true
+	seta.Parent = pai
+	slotFusao(pai, 10 + Config.Fusao.Necessario * 26 + 18, y, para)
+	local texto = Instance.new("TextLabel")
+	texto.Name = "Info"
+	texto.Size = UDim2.new(1, -170, 0, 22)
+	texto.Position = UDim2.new(0, 152, 0, y)
+	texto.BackgroundTransparency = 1
+	texto.Text = string.format("1x %s · ⚡ x%.2f ➔ x%.2f", para, multDe, multPara)
+	texto.TextColor3 = Color3.fromRGB(200, 220, 240)
+	texto.Font = UiTheme.Corpo
+	texto.TextSize = 12
+	texto.TextXAlignment = Enum.TextXAlignment.Left
+	texto.TextTruncate = Enum.TextTruncate.AtEnd
+	texto.Parent = pai
+end
+
 function Hud.criar(eventoRemoto: RemoteEvent)
 	evento = eventoRemoto
 	gui = Instance.new("ScreenGui")
@@ -818,40 +990,6 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	linhaRecurso(lateral, "Mult", "x1 ouro | x1 XP", 100, Color3.fromRGB(200, 220, 240), UiIcons.xp)
 	linhaRecurso(lateral, "Prestigio", "Rebirth 0", 132, Color3.fromRGB(200, 150, 255), UiIcons.rebirth)
 
-	local aviso = Instance.new("TextLabel")
-	-- Toast abaixo da barra de nível (que termina em y=88), nunca sobre ela.
-	aviso.Name, aviso.Size, aviso.Position, aviso.BackgroundColor3, aviso.BackgroundTransparency, aviso.Text, aviso.TextColor3, aviso.TextSize, aviso.Font, aviso.TextStrokeTransparency, aviso.Visible, aviso.ZIndex, aviso.Parent =
-		"Aviso",
-		UDim2.new(0, 320, 0, 26),
-		UDim2.new(0, 16, 0, 96),
-		UiTheme.Fundo,
-		0.25,
-		"",
-		UiTheme.Dourado,
-		16,
-		Enum.Font.GothamBold,
-		0.5,
-		false,
-		3,
-		gui
-	aviso.TextXAlignment = Enum.TextXAlignment.Left
-	aviso.TextWrapped = false
-	aviso.TextTruncate = Enum.TextTruncate.AtEnd
-	-- Toast em 3: sopra o HUD (2) e não vaza sobre a janela (10).
-	aviso.ZIndex = 3
-	local cantoAviso = Instance.new("UICorner")
-	cantoAviso.CornerRadius = UDim.new(0, 8)
-	cantoAviso.Parent = aviso
-	local padAviso = Instance.new("UIPadding")
-	padAviso.PaddingLeft = UDim.new(0, 8)
-	padAviso.PaddingRight = UDim.new(0, 8)
-	padAviso.Parent = aviso
-	-- Regra única do toast: a caixa só aparece quando há texto real.
-	aviso:GetPropertyChangedSignal("Text"):Connect(function()
-		aviso.Visible = string.match(aviso.Text, "%S") ~= nil
-	end)
-	aviso.Visible = false
-
 	-- Banner de marco: frame escuro com filete dourado, logo abaixo da barra superior.
 	local banner = Instance.new("Frame")
 	banner.Name = "Anuncio"
@@ -898,6 +1036,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	limiteTexto.MaxTextSize = 26
 	limiteTexto.MinTextSize = 12
 	limiteTexto.Parent = textoBanner
+
+	-- Alerta único do topo-centro: todos os bloqueios passam por aqui.
+	AlertPopupController.criar(gui)
 
 	-- Ações rápidas: painel no canto inferior direito, livre da hotbar central.
 	local botoes = Instance.new("Frame")
@@ -1044,10 +1185,33 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Máquina de Fusão: mesma moldura do painel de pets, aberta pela estação.
 	local fusao = janela("JanelaFusao", UDim2.new(0, 12, 0, 176), 440)
 	rotulo(fusao, "Titulo", "MÁQUINA DE FUSÃO", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
+	-- Receita explícita: três slots de entrada, resultado e multiplicadores do Config.
+	local receita = Instance.new("Frame")
+	receita.Name = "Receita"
+	receita.Size = UDim2.new(1, -20, 0, 56)
+	receita.Position = UDim2.new(0, 10, 0, 28)
+	receita.BackgroundTransparency = 1
+	receita.Parent = fusao
+	linhaReceita(
+		receita,
+		0,
+		"Normal",
+		"Dourado",
+		Config.Fusao.Multiplicadores.Normal,
+		Config.Fusao.Multiplicadores.Dourado
+	)
+	linhaReceita(
+		receita,
+		28,
+		"Dourado",
+		"Etereo",
+		Config.Fusao.Multiplicadores.Dourado,
+		Config.Fusao.Multiplicadores.Etereo
+	)
 	local listaFusao = Instance.new("ScrollingFrame")
 	listaFusao.Name = "Lista"
-	listaFusao.Size = UDim2.new(1, -20, 1, -108)
-	listaFusao.Position = UDim2.new(0, 10, 0, 34)
+	listaFusao.Size = UDim2.new(1, -20, 1, -176)
+	listaFusao.Position = UDim2.new(0, 10, 0, 90)
 	listaFusao.ScrollBarThickness = 6
 	-- Mesmo fundo escuro da lista de pets: consistência entre os dois painéis.
 	listaFusao.BackgroundColor3 = UiTheme.Cartao
@@ -1068,17 +1232,119 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	dicaFusao.TextYAlignment = Enum.TextYAlignment.Top
 
 	-- Gear: só é acessível pela Bancada de Gear no mapa (AbrirBancada).
-	local gear = janela("JanelaGear", UDim2.new(1, -372, 0, 176), 360)
-	rotulo(gear, "Atual", "Atual: Tier 1", UDim2.new(0, 10, 0, 8), UiTheme.Ciano, 16)
-	rotulo(gear, "Proximo", "Próximo: Tier 2", UDim2.new(0, 10, 0, 38), nil, 14)
-	rotulo(gear, "Custo", "Evolua para extrair mais", UDim2.new(0, 10, 0, 68), nil, 12)
-	botao(gear, "Evoluir", "Evoluir Gear", UDim2.new(0, 10, 0, 102), function()
+	-- 500 px terminam em y = 676 no 720p: 4 botões de upgrade cabem sem corte.
+	local gear = janela("JanelaGear", UDim2.new(1, -372, 0, 176), 500)
+	local tituloGear = rotulo(gear, "Atual", "EXTRATOR ATUAL — —", UDim2.new(0, 10, 0, 8), UiTheme.Ciano, 16)
+	-- 56 px livres à direita: o ✕ do cabeçalho nunca cobre o nome do extrator.
+	tituloGear.Size = UDim2.new(1, -56, 0, 24)
+	ajustarTexto(tituloGear, 12, 18)
+	local danoGear = rotulo(gear, "Dano", "Dano — · Recarga —s", UDim2.new(0, 10, 0, 32), nil, 13)
+	danoGear.Size = UDim2.new(1, -20, 0, 20)
+	ajustarTexto(danoGear, 11, 15)
+
+	-- Lista fixa dos 5 tiers: linha compacta de 34 px; estado vem em atualizar.
+	local tiers = Instance.new("Frame")
+	tiers.Name = "Tiers"
+	tiers.Size = UDim2.new(1, -20, 0, 180)
+	tiers.Position = UDim2.new(0, 10, 0, 56)
+	tiers.BackgroundTransparency = 1
+	tiers.Parent = gear
+	for i, info in ipairs(Config.Gear) do
+		local linha = Instance.new("Frame")
+		linha.Name = "Tier" .. i
+		linha.Size = UDim2.new(1, 0, 0, 34)
+		linha.Position = UDim2.new(0, 0, 0, (i - 1) * 36)
+		linha.BackgroundColor3 = UiTheme.Cartao
+		linha.BackgroundTransparency = 0.55
+		linha.BorderSizePixel = 0
+		linha.ZIndex = 2
+		linha.Parent = tiers
+		local cantoLinha = Instance.new("UICorner")
+		cantoLinha.CornerRadius = UDim.new(0, 8)
+		cantoLinha.Parent = linha
+		local bordaLinha = Instance.new("UIStroke")
+		bordaLinha.Color = Color3.fromRGB(150, 158, 172)
+		bordaLinha.Thickness = 1
+		bordaLinha.Transparency = 0.6
+		bordaLinha.Parent = linha
+		-- Nome em cima e números embaixo: 34 px leem melhor que uma linha única.
+		local nomeTier = Instance.new("TextLabel")
+		nomeTier.Name = "Nome"
+		nomeTier.Size = UDim2.new(1, -70, 0, 18)
+		nomeTier.Position = UDim2.new(0, 8, 0, 1)
+		nomeTier.BackgroundTransparency = 1
+		nomeTier.Text = info.Tier .. ". " .. info.Nome
+		nomeTier.TextColor3 = Color3.fromRGB(150, 158, 172)
+		nomeTier.Font = Enum.Font.GothamBold
+		nomeTier.TextXAlignment = Enum.TextXAlignment.Left
+		nomeTier.ZIndex = 3
+		nomeTier.Parent = linha
+		ajustarTexto(nomeTier, 10, 14)
+		local detalheTier = Instance.new("TextLabel")
+		detalheTier.Name = "Detalhe"
+		detalheTier.Size = UDim2.new(1, -70, 0, 13)
+		detalheTier.Position = UDim2.new(0, 8, 0, 19)
+		detalheTier.BackgroundTransparency = 1
+		detalheTier.Text = string.format(
+			"%s dano · %d Nv · %s ouro",
+			UiTheme.numero(info.Dano),
+			info.Nivel,
+			UiTheme.numero(info.Custo)
+		)
+		detalheTier.TextColor3 = Color3.fromRGB(150, 158, 172)
+		detalheTier.Font = UiTheme.Corpo
+		detalheTier.TextXAlignment = Enum.TextXAlignment.Left
+		detalheTier.ZIndex = 3
+		detalheTier.Parent = linha
+		ajustarTexto(detalheTier, 8, 11)
+		-- Selo à direita: ATUAL no tier aberto, ✓ nos já superados, vazio nos futuros.
+		local seloTier = Instance.new("TextLabel")
+		seloTier.Name = "Selo"
+		seloTier.Size = UDim2.new(0, 54, 0, 18)
+		seloTier.Position = UDim2.new(1, -62, 0, 8)
+		seloTier.BackgroundTransparency = 1
+		seloTier.Text = ""
+		seloTier.TextColor3 = UiTheme.Ciano
+		seloTier.Font = Enum.Font.GothamBold
+		seloTier.TextXAlignment = Enum.TextXAlignment.Right
+		seloTier.ZIndex = 3
+		seloTier.Parent = linha
+		ajustarTexto(seloTier, 8, 12)
+	end
+
+	-- Botão único de evolução: texto e estado derivam de d.GearTier em atualizar.
+	botao(gear, "Evoluir", "EVOLUIR", UDim2.new(0, 10, 0, 246), function()
 		evento:FireServer("EvoluirGear")
-	end, UDim2.new(1, -20, 0, 40), UiTheme.Ciano)
+	end, UDim2.new(1, -20, 0, 44), UiTheme.Ciano)
+
+	-- Upgrades rolam à parte: cada botão mostra nível/teto e preço em atualizar.
+	local tituloUps = rotulo(gear, "TituloUpgrades", "MELHORIAS", UDim2.new(0, 10, 0, 300), UiTheme.Dourado, 14)
+	tituloUps.Size = UDim2.new(1, -20, 0, 18)
+	local listaUps = Instance.new("ScrollingFrame")
+	listaUps.Name = "Upgrades"
+	listaUps.Size = UDim2.new(1, -20, 1, -330)
+	listaUps.Position = UDim2.new(0, 10, 0, 320)
+	listaUps.BackgroundTransparency = 1
+	listaUps.BorderSizePixel = 0
+	listaUps.ScrollBarThickness = 4
+	listaUps.CanvasSize = UDim2.new(0, 0, 0, 0)
+	listaUps.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	listaUps.ScrollingDirection = Enum.ScrollingDirection.Y
+	listaUps.Parent = gear
+	local pilhaUps = Instance.new("UIListLayout")
+	pilhaUps.Padding = UDim.new(0, 2)
+	pilhaUps.SortOrder = Enum.SortOrder.LayoutOrder
+	pilhaUps.Parent = listaUps
 	for i, chave in ipairs({ "Mochila", "Inventario", "Velocidade", "SlotPet" }) do
-		botao(gear, "Up_" .. chave, "Upgrade " .. chave, UDim2.new(0, 10, 0, 150 + (i - 1) * 44), function()
+		local b = botao(listaUps, "Up_" .. chave, "Upgrade " .. chave, UDim2.new(0, 0, 0, 0), function()
 			evento:FireServer("Upgrade", chave)
-		end, UDim2.new(1, -20, 0, 34))
+		end, UDim2.new(1, 0, 0, 34))
+		b.LayoutOrder = i
+		-- Texto fixo e truncado: rótulo longo nunca vaza da largura do botão.
+		b.TextScaled = false
+		b.TextSize = 12
+		b.TextTruncate = Enum.TextTruncate.AtEnd
+		b.TextWrapped = false
 	end
 
 	-- Loja: runas e Game Passes. Ovos e Rebirth vivem nas estações do mapa.
@@ -1092,31 +1358,40 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		fecharLoja.Position = UDim2.new(1, -40, 0, 8)
 		fecharLoja.Size = UDim2.new(0, 32, 0, 32)
 	end
-	for i, chave in ipairs({ "Magnetica", "Sorte", "Velocidade" }) do
-		local runa = botao(
-			loja,
-			"Runa_" .. chave,
-			"Comprar " .. chave,
-			-- Conteúdo começa em y = 44: abaixo da faixa do título.
-			UDim2.new(0, 10, 0, 44 + (i - 1) * 38),
-			function()
+	-- Runas: compra única com Gemas. Magnetica foi removida do config.
+	local DESCRICAO_RUNA: { [string]: string } = {
+		Sorte = "Chance maior de pets raros",
+		Velocidade = "Extração mais rápida",
+	}
+	for i, chave in ipairs({ "Sorte", "Velocidade" }) do
+		local info = Config.Runas[chave]
+		if info then
+			-- Texto pronto antes do botão: evita comentários dentro da chamada.
+			local textoRuna = string.format(
+				"%s · Nv 0/%d\n💎 %d Gemas — %s",
+				info.Nome,
+				info.MaxLevel,
+				info.Preco,
+				DESCRICAO_RUNA[chave] or ""
+			)
+			-- Duas linhas de 52 px: conteúdo começa abaixo do título (44).
+			local runa = botao(loja, "Runa_" .. chave, textoRuna, UDim2.new(0, 10, 0, 44 + (i - 1) * 58), function()
 				evento:FireServer("Runa", chave)
-			end,
-			UDim2.new(1, -20, 0, 34)
-		)
-		-- Rótulo fixo: "Comprar Velocidade" cabe sem encostar nas bordas.
-		runa.TextScaled = false
-		runa.TextSize = 20
-		runa.TextWrapped = false
-		runa.TextTruncate = Enum.TextTruncate.AtEnd
-		local limiteRuna = runa:FindFirstChildOfClass("UITextSizeConstraint")
-		if limiteRuna then
-			limiteRuna:Destroy()
+			end, UDim2.new(1, -20, 0, 52))
+			-- Texto próprio com quebra: nome, preço e efeito na mesma pílula.
+			runa.TextScaled = false
+			runa.TextSize = 14
+			runa.TextWrapped = true
+			runa.TextTruncate = Enum.TextTruncate.None
+			local limiteRuna = runa:FindFirstChildOfClass("UITextSizeConstraint")
+			if limiteRuna then
+				limiteRuna:Destroy()
+			end
+			local padRuna = Instance.new("UIPadding")
+			padRuna.PaddingLeft = UDim.new(0, 8)
+			padRuna.PaddingRight = UDim.new(0, 8)
+			padRuna.Parent = runa
 		end
-		local padRuna = Instance.new("UIPadding")
-		padRuna.PaddingLeft = UDim.new(0, 8)
-		padRuna.PaddingRight = UDim.new(0, 8)
-		padRuna.Parent = runa
 	end
 
 	-- Game Passes: título desce para y = 162 (as runas agora vão até y = 154).
@@ -1182,8 +1457,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		preco.Size = UDim2.new(0, 78, 0, 20)
 		preco.Position = UDim2.new(1, -172, 0, 4)
 		preco.BackgroundTransparency = 1
-		-- ID fictício ainda mostra um preço de catálogo em vez de vazio.
-		preco.Text = if pass.GamePassId > 0 then "R$ " .. string.format("%d,00", pass.Preco) else "R$ 9,99"
+		-- Preço inteiro via Economy: nada de centavos no catálogo.
+		preco.Text = Economy.FormatarRobux(pass.Preco)
 		preco.TextColor3 = UiTheme.Dourado
 		preco.TextSize = 15
 		preco.Font = Enum.Font.GothamBold
@@ -1237,22 +1512,30 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end)
 	end
 
-	-- Altar de Rebirth: aberto só pela estação no mapa (AbrirRebirth).
-	local rebirth = janela("JanelaRebirth", UDim2.new(0, 12, 0.5, 0), 260)
-	rotulo(rebirth, "Titulo", "ALTAR DE REBIRTH", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
-	rotulo(rebirth, "AtualRebirth", "Rebirths atuais: 0", UDim2.new(0, 10, 0, 40), UiTheme.Ciano, 16)
-	rotulo(rebirth, "Requisito", "Custo do próximo: 25.000 de Ouro", UDim2.new(0, 10, 0, 74), nil, 14)
-	rotulo(rebirth, "Bonus", "+35% de Ouro e XP para sempre · +10 Gemas", UDim2.new(0, 10, 0, 104), UiTheme.Verde, 14)
+	-- Altar de Rebirth: requisitos, recompensa e comparação vêm do Economy.
+	local rebirth = janela("JanelaRebirth", UDim2.new(0, 12, 0.5, 0), 306)
+	local tituloRebirth =
+		rotulo(rebirth, "Titulo", "ALTAR DE REBIRTH (Atual: R0)", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
+	tituloRebirth.Size = UDim2.new(1, -64, 0, 24)
+	rotulo(rebirth, "ReqNivel", "Nível: 0 / 10", UDim2.new(0, 10, 0, 36), nil, 15)
+	rotulo(rebirth, "ReqOuro", "Ouro: 0 / 10.000", UDim2.new(0, 10, 0, 60), nil, 15)
+	rotulo(rebirth, "Comparacao", "x1.00 ➔ x1.50", UDim2.new(0, 10, 0, 84), UiTheme.Ciano, 15)
+	rotulo(rebirth, "Bonus", "+0.50x permanente e +10 Gemas", UDim2.new(0, 10, 0, 108), UiTheme.Verde, 14)
+	local faltaRebirth = rotulo(rebirth, "Falta", "", UDim2.new(0, 10, 0, 132), nil, 12)
+	faltaRebirth.Size = UDim2.new(1, -20, 0, 34)
+	faltaRebirth.TextWrapped = true
+	-- Dica fixa: o rebirth sempre zera o nível, nunca os bens permanentes.
 	local avisoRebirth = rotulo(
 		rebirth,
 		"AvisoRebirth",
 		"Seu nível volta ao 1; pets, runas e passes permanecem.",
-		UDim2.new(0, 10, 0, 134),
+		UDim2.new(0, 10, 0, 172),
 		nil,
 		12
 	)
+	avisoRebirth.Size = UDim2.new(1, -20, 0, 28)
 	avisoRebirth.TextWrapped = true
-	botao(rebirth, "BtRebirth", "REALIZAR REBIRTH", UDim2.new(0, 10, 0, 176), function()
+	botao(rebirth, "BtRebirth", "REBIRTH", UDim2.new(0, 10, 1, -58), function()
 		evento:FireServer("Rebirth")
 	end, UDim2.new(1, -20, 0, 46), UiTheme.Roxo)
 
@@ -1384,11 +1667,53 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Último passo: nenhum texto fica sem contorno.
 	aplicarContornos(gui)
 
-	-- Cronômetro dos presentes: 1 Hz, desenha apenas com a janela aberta.
+	-- Trava de raridade: o servidor manda AetherFx "Alerta" com o motivo.
+	-- A Hud escuta o mesmo remote dos efeitos: o aviso não fica só no chat.
+	local function aoAlerta(acao: string, carga: any)
+		if acao ~= "Alerta" then
+			return
+		end
+		local dados: any = if type(carga) == "table" then carga else {}
+		-- Prioriza o texto legível; Motivo é só a categoria de raridade.
+		local motivo = dados.Texto
+		if type(motivo) ~= "string" or motivo == "" then
+			motivo = dados.Motivo
+		end
+		if type(motivo) == "string" and motivo ~= "" then
+			Hud.aviso("⚠️ " .. motivo)
+		end
+	end
+	local fxAtual = ReplicatedStorage:FindFirstChild("AetherFx")
+	if fxAtual and fxAtual:IsA("RemoteEvent") then
+		fxAtual.OnClientEvent:Connect(aoAlerta)
+	else
+		-- Servidor ainda criando o remote: espera até 10 s sem travar o HUD.
+		task.spawn(function()
+			local fxTardio = ReplicatedStorage:WaitForChild("AetherFx", 10)
+			if fxTardio and fxTardio:IsA("RemoteEvent") then
+				fxTardio.OnClientEvent:Connect(aoAlerta)
+			end
+		end)
+	end
+
+	-- Relógio do HUD: presentes e baú VIP, 1 Hz, nunca em RenderStepped.
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			atualizarPresentes()
+			atualizarBauVip()
+		end
+	end)
+
+	-- Placa do altar nasce depois do HUD no boot: espera até 10 s pela peça.
+	task.spawn(function()
+		local inicio = os.clock()
+		while not workspace:FindFirstChild("PlacaRebirth", true) and os.clock() - inicio < 10 do
+			task.wait(0.5)
+		end
+		-- Estado ainda vazio: a próxima chamada de Hud.atualizar já pinta tudo.
+		if estadoAtual.Rebirths ~= nil then
+			atualizarPlacaRebirth(estadoAtual)
 		end
 	end)
 end
@@ -1485,27 +1810,16 @@ local function guiarForja()
 end
 
 function Hud.aviso(texto: string)
-	local a = gui and gui:FindFirstChild("Aviso")
-	if not (a and a:IsA("TextLabel")) then
-		return
+	-- Superfície única de aviso: o banner do topo-centro cuida da animação.
+	if gui then
+		AlertPopupController.criar(gui)
+		AlertPopupController.mostrar(texto)
 	end
-	-- Sem mensagem, sem caixa: texto vazio nunca deixa o fundo do toast à vista.
-	a.Text = texto
-	a.Visible = string.match(texto, "%S") ~= nil
-	if not a.Visible then
-		return
-	end
-	-- Minúsculo: a mensagem do servidor pode variar em maiúsculas.
+	-- Mochila cheia: o guia dourado leva o jogador até a Forja.
 	local minusculo = string.lower(texto)
 	if string.find(minusculo, "mochila", 1, true) and string.find(minusculo, "cheia", 1, true) then
 		guiarForja()
 	end
-	task.delay(3, function()
-		if a.Text == texto then
-			a.Text = ""
-			a.Visible = false
-		end
-	end)
 end
 
 -- Banner de marco: desce com quique, fica 3 s e sobe de volta.
@@ -1589,24 +1903,106 @@ function Hud.atualizar(d: { [string]: any })
 	)
 	textoRecurso(lat, "Prestigio", "Rebirth " .. d.Rebirths)
 
+	-- Bancada de Gear: cabeçalho com o extrator atual, os 5 tiers e o botão.
 	local gear = gui:FindFirstChild("JanelaGear") :: any
-	gear.Atual.Text = "Atual: " .. d.GearNome .. " (Tier " .. d.GearTier .. ")"
-	gear.Proximo.Text = "Próximo: Tier " .. math.min(d.GearTier + 1, 5)
+	local defs: any = Config.Gear
+	local tier: number = math.clamp(math.floor(d.GearTier or 1), 1, #defs)
+	local corrente: any = defs[tier] or defs[1]
+	gear.Atual.Text = "EXTRATOR ATUAL — " .. corrente.Nome
+	gear.Dano.Text = string.format("Dano %s · Recarga %.2fs", UiTheme.numero(corrente.Dano), corrente.Cooldown)
+
+	-- Cada linha é recolorida pelo seu estado: atual, passado (✓) ou futuro.
+	for i, info in ipairs(defs) do
+		local linha = gear.Tiers:FindFirstChild("Tier" .. i)
+		if linha and linha:IsA("Frame") then
+			local passado = i < tier
+			local atualLinha = i == tier
+			local cor = if atualLinha
+				then UiTheme.Ciano
+				elseif passado then UiTheme.Verde
+				else Color3.fromRGB(150, 158, 172)
+			local nomeTier = linha:FindFirstChild("Nome")
+			if nomeTier and nomeTier:IsA("TextLabel") then
+				nomeTier.Text = i .. ". " .. info.Nome
+				nomeTier.TextColor3 = if atualLinha
+					then UiTheme.Ciano
+					elseif passado then Color3.fromRGB(225, 232, 244)
+					else Color3.fromRGB(150, 158, 172)
+			end
+			local detalheTier = linha:FindFirstChild("Detalhe")
+			if detalheTier and detalheTier:IsA("TextLabel") then
+				detalheTier.Text = string.format(
+					"%s dano · %d Nv · %s ouro",
+					UiTheme.numero(info.Dano),
+					info.Nivel,
+					UiTheme.numero(info.Custo)
+				)
+				detalheTier.TextColor3 = cor
+			end
+			local seloTier = linha:FindFirstChild("Selo")
+			if seloTier and seloTier:IsA("TextLabel") then
+				seloTier.Text = if atualLinha then "ATUAL" elseif passado then "✓" else ""
+				seloTier.TextColor3 = cor
+			end
+			linha.BackgroundTransparency = if atualLinha then 0.2 else 0.55
+			local borda = linha:FindFirstChildOfClass("UIStroke")
+			if borda then
+				borda.Color = cor
+				borda.Transparency = if atualLinha then 0.2 else 0.6
+			end
+		end
+	end
+
+	-- Botão de evolução: a UI só habilita quando nível e ouro atendem ao próximo.
+	local btEvoluir = gear:FindFirstChild("Evoluir")
+	if btEvoluir and btEvoluir:IsA("TextButton") then
+		local proximo: any = if tier < #defs then defs[tier + 1] else nil
+		local texto = "MÁXIMO"
+		local liberado = false
+		if proximo then
+			if d.Nivel < proximo.Nivel then
+				texto = "Nv. " .. proximo.Nivel .. " necessário"
+			elseif d.Ouro < proximo.Custo then
+				texto = "Faltam " .. UiTheme.numero(proximo.Custo - d.Ouro) .. " ouro"
+			else
+				texto = string.format("EVOLUIR — %s ouro", UiTheme.numero(proximo.Custo))
+				liberado = true
+			end
+		end
+		btEvoluir.Text = texto
+		-- Desabilitado por Interactable: o servidor segue validando de qualquer forma.
+		btEvoluir.Active = liberado
+		btEvoluir.Interactable = liberado
+		btEvoluir.AutoButtonColor = liberado
+		btEvoluir.Selectable = liberado
+		btEvoluir.TextColor3 = if liberado then Color3.new(1, 1, 1) else Color3.fromRGB(150, 156, 170)
+		local fundoEvoluir = btEvoluir:FindFirstChild("Fundo")
+		if fundoEvoluir and fundoEvoluir:IsA("Frame") then
+			fundoEvoluir.BackgroundColor3 = if liberado then UiTheme.Ciano else Color3.fromRGB(70, 78, 92)
+		end
+	end
 
 	-- Botões de upgrade: mostram nível/teto e preço apenas como texto.
 	-- O servidor continua validando custo e teto; nada de preço é enviado.
 	local ups: any = d.Upgrades or {}
+	-- Os botões agora moram no ScrollingFrame "Upgrades" da janela.
+	local listaUps = gear:FindFirstChild("Upgrades")
+	-- Nomes curtos: o botão tem largura fixa, então o rótulo precisa ser compacto.
+	local NOME_CURTO: { [string]: string } =
+		{ Mochila = "Mochila", Inventario = "Inventário", Velocidade = "Velocidade", SlotPet = "Slot Pet" }
 	for _, chave in ipairs({ "Mochila", "Inventario", "Velocidade", "SlotPet" }) do
-		local b = gear:FindFirstChild("Up_" .. chave)
+		local b = listaUps and listaUps:FindFirstChild("Up_" .. chave)
 		local info = Config.Upgrades[chave]
-		local nivel: number = ups[chave] or 0
+		-- Nível exibido nunca passa do teto (evita "Slot Pet · 7/3").
+		local nivel: number = if info then math.min(ups[chave] or 0, info.MaxLevel) else ups[chave] or 0
+		local curto = NOME_CURTO[chave] or chave
 		if b and b:IsA("TextButton") and info then
 			if nivel >= info.MaxLevel then
-				b.Text = info.Nome .. " · NÍVEL MÁXIMO"
+				b.Text = curto .. " · " .. nivel .. "/" .. info.MaxLevel .. " · MÁX"
 				b.Active, b.Interactable, b.AutoButtonColor = false, false, false
 			else
 				local preco = Economy.CustoUpgrade(chave, nivel)
-				b.Text = string.format("%s · Nv %d/%d · %s g", info.Nome, nivel, info.MaxLevel, UiTheme.numero(preco))
+				b.Text = string.format("%s · %d/%d · %s g", curto, nivel, info.MaxLevel, UiTheme.numero(preco))
 				b.Active, b.Interactable, b.AutoButtonColor = true, true, true
 			end
 		end
@@ -1701,20 +2097,27 @@ function Hud.atualizar(d: { [string]: any })
 	local yFusao = 0
 	local fundiveis = 0
 	for chave, qtd in pairs(d.InventarioPets) do
-		-- Só pares completos e ainda evoluíveis: etéreo é o topo da cadeia.
+		-- Só trios completos e ainda evoluíveis: etéreo é o topo da cadeia.
 		if qtd >= 3 and not string.find(chave, "|Etereo") then
 			fundiveis += 1
-			local proximo = string.find(chave, "|Dourado") and "Etereo" or "Dourado"
+			local nome, estagio = Economy.SepararChave(chave)
+			local proximo = Economy.ProximoEstagio(estagio) or "Etereo"
+			local def = Economy.Pet(nome)
+			-- Prévia antes/depois: base da raridade × multiplicador do estágio.
+			local base = if def then Economy.MultiplicadorPet(def) else 1
+			local atual = base * Economy.MultiplicadorEstagio(estagio)
+			local novo = base * Economy.MultiplicadorEstagio(proximo)
 			local linhaFusao = botao(
 				listaFusao,
 				"Fusao_" .. chave,
-				"FUNDIR 3 -> " .. proximo .. " · " .. chave .. " x" .. qtd,
+				string.format("3x %s ➔ 1x %s · ⚡ x%.2f ➔ x%.2f · x%d", estagio, proximo, atual, novo, qtd),
 				UDim2.new(0, 0, 0, yFusao),
 				function()
+					-- A UI não decide nada: o servidor valida o trio e o estágio.
 					evento:FireServer("Fusao", chave)
 				end
 			)
-			ajustarTexto(linhaFusao, 15, 22)
+			ajustarTexto(linhaFusao, 11, 16)
 			yFusao += 34
 		end
 	end
@@ -1737,16 +2140,95 @@ function Hud.atualizar(d: { [string]: any })
 		vazioFusao:Destroy()
 	end
 
-	-- Altar: custo e bônus acompanham o número de rebirths atual.
+	-- Altar: requisitos dinâmicos, recompensa e comparação com o estado real.
 	local janelaRebirth = gui:FindFirstChild("JanelaRebirth")
 	if janelaRebirth then
-		local atual = janelaRebirth:FindFirstChild("AtualRebirth")
-		if atual and atual:IsA("TextLabel") then
-			atual.Text = "Rebirths atuais: " .. d.Rebirths
+		local r: number = d.Rebirths or 0
+		local req = Economy.RequisitosRebirth(r)
+		local rec = Economy.RecompensasRebirth(r)
+		local tituloR = janelaRebirth:FindFirstChild("Titulo")
+		if tituloR and tituloR:IsA("TextLabel") then
+			tituloR.Text = "ALTAR DE REBIRTH (Atual: R" .. r .. ")"
 		end
-		local requisito = janelaRebirth:FindFirstChild("Requisito")
-		if requisito and requisito:IsA("TextLabel") then
-			requisito.Text = "Custo do próximo: " .. UiTheme.numero(Economy.CustoRebirth(d.Rebirths)) .. " de Ouro"
+		local okNivel = d.Nivel >= req.Nivel
+		local okOuro = d.Ouro >= req.Ouro
+		local corErro = Color3.fromRGB(235, 90, 90)
+		local labelNivel = janelaRebirth:FindFirstChild("ReqNivel")
+		if labelNivel and labelNivel:IsA("TextLabel") then
+			labelNivel.Text = "Nível: " .. d.Nivel .. " / " .. req.Nivel
+			labelNivel.TextColor3 = if okNivel then UiTheme.Verde else corErro
+		end
+		local labelOuro = janelaRebirth:FindFirstChild("ReqOuro")
+		if labelOuro and labelOuro:IsA("TextLabel") then
+			labelOuro.Text = "Ouro: " .. UiTheme.numero(d.Ouro) .. " / " .. UiTheme.numero(req.Ouro)
+			labelOuro.TextColor3 = if okOuro then UiTheme.Verde else corErro
+		end
+		local comparacao = janelaRebirth:FindFirstChild("Comparacao")
+		if comparacao and comparacao:IsA("TextLabel") then
+			-- Atual = bônus acumulado; novo = multiplicador devolvido pelo Economy.
+			comparacao.Text = (string.format("x%.2f ➔ x%.2f", 1 + r * 0.5, rec.Mult):gsub("%.", ","))
+		end
+		local bonus = janelaRebirth:FindFirstChild("Bonus")
+		if bonus and bonus:IsA("TextLabel") then
+			bonus.Text = (string.format("+%.2fx permanente e +%d Gemas", rec.Ganho, rec.Gemas):gsub("%.", ","))
+		end
+		-- Linha de bloqueio: diz exatamente o que falta antes de liberar o botão.
+		local faltas: { string } = {}
+		if not okNivel then
+			faltas[#faltas + 1] = (req.Nivel - d.Nivel) .. " níveis"
+		end
+		if not okOuro then
+			faltas[#faltas + 1] = UiTheme.numero(math.max(0, req.Ouro - d.Ouro)) .. " de Ouro"
+		end
+		local falta = janelaRebirth:FindFirstChild("Falta")
+		if falta and falta:IsA("TextLabel") then
+			falta.Text = if #faltas == 0 then "" else "Falta: " .. table.concat(faltas, " · ")
+			falta.TextColor3 = corErro
+		end
+		local btRebirth = janelaRebirth:FindFirstChild("BtRebirth")
+		if btRebirth and btRebirth:IsA("TextButton") then
+			local liberado = okNivel and okOuro
+			-- Desabilitado por Selectable/Interactable: o servidor segue validando.
+			btRebirth.Active = liberado
+			btRebirth.Interactable = liberado
+			btRebirth.AutoButtonColor = liberado
+			btRebirth.Selectable = liberado
+			btRebirth.Text = if liberado then "REALIZAR REBIRTH" else "REBIRTH BLOQUEADO"
+			btRebirth.TextColor3 = if liberado then Color3.new(1, 1, 1) else Color3.fromRGB(150, 156, 170)
+			local fundo = btRebirth:FindFirstChild("Fundo")
+			if fundo and fundo:IsA("Frame") then
+				fundo.BackgroundColor3 = if liberado then UiTheme.Roxo else Color3.fromRGB(70, 78, 92)
+			end
+		end
+	end
+
+	-- Loja: runas compradas viram nível máximo e bloqueiam recompra.
+	local janelaLoja = gui:FindFirstChild("JanelaLoja")
+	if janelaLoja then
+		local minhas: { [string]: boolean } = d.Runas or {}
+		for _, chave in ipairs({ "Sorte", "Velocidade" }) do
+			local info = Config.Runas[chave]
+			local b = janelaLoja:FindFirstChild("Runa_" .. chave)
+			if b and b:IsA("TextButton") and info then
+				local nivel = if minhas[chave] == true then info.MaxLevel else 0
+				local bonusRuna = (info :: any).Bonus
+				local descricao = if type(bonusRuna) == "number"
+					then string.format("Extração %d%% mais rápida", math.floor(bonusRuna * 100))
+					else "Chance maior de pets raros"
+				b.Text = string.format(
+					"%s · Nv %d/%d\n💎 %d Gemas — %s",
+					info.Nome,
+					nivel,
+					info.MaxLevel,
+					info.Preco,
+					descricao
+				)
+				local dono = minhas[chave] == true
+				b.Active = not dono
+				b.Interactable = not dono
+				b.AutoButtonColor = not dono
+				b.Selectable = not dono
+			end
 		end
 	end
 
@@ -1763,6 +2245,8 @@ function Hud.atualizar(d: { [string]: any })
 
 	-- Presentes: o estado alimenta o cronômetro de 1 Hz das cards.
 	atualizarPresentes()
+	-- Placa física do altar: acompanha o mesmo estado do jogador local.
+	atualizarPlacaRebirth(d)
 end
 
 return Hud

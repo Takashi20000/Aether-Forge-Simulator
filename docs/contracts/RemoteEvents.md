@@ -9,14 +9,14 @@
 
 | `acao` | `carga` | `extra` | Validação no servidor |
 |---|---|---|---|
-| `Extrair` | `Instance` (BasePart do cristal) | `boolean` (crítico) | distância ≤ `AlcanceExtracao`, cristal vivo, cooldown |
+| `Extrair` | `Instance` (BasePart do cristal) | `boolean` (crítico) | distância ≤ `AlcanceExtracao`, cristal vivo, cooldown ≥ 0,55 s, **extrator com tier suficiente** (`RequiredTier`) |
 | `Vender` | — | — | carga > 0, jogador vivo |
-| `EvoluirGear` | — | — | tier < 5, ouro suficiente |
+| `EvoluirGear` | — | — | tier < 5, **nível e ouro** do próximo tier |
 | `ComprarOvo` | `string` (`Pedra`/`Cristalino`/`Cosmico`) | — | ovo existe, ouro suficiente, slots livres |
 | `Pet` | `{ Acao = "Equipar" \| "Melhores" \| "Limpar" \| "LimparComuns" \| "DesequiparTodos" \| "ExcluirSelecionados", Nome?: string, Nomes?: { string } }` | — | posse do pet, limite de slots; `Equipar` aceita **cópias iguais** até o total possuído |
 | `Fusao` | `string` (`Nome\|Estagio`) | — | 3 unidades, estágio válido |
-| `Rebirth` | — | — | nível ≥ 8, ouro ≥ 25.000 |
-| `Runa` | `string` (`Magnetica`/`Sorte`/`Velocidade`) | — | gemas suficientes, não possui |
+| `Rebirth` | — | — | `Nivel >= 10 + rebirths*5` e `Ouro >= floor(10000*2.6^rebirths)` |
+| `Runa` | `string` (`Sorte`/`Velocidade`) | — | gemas suficientes, não possui (a `Magnetica` foi removida) |
 | `Codigo` | `string` | — | código existe, não resgatado |
 | `Presente` | `number` (índice) | — | índice válido, tempo decorrido |
 | `Missao` | `number` (índice) | — | missão completa, não resgatada |
@@ -45,6 +45,7 @@ Payload de `Estado` (campos consumidos pelo cliente):
 | `Ouro`, `Fragmentos`, `Gemas`, `Nivel`, `XP`, `XpNecessario`, `Patente` | `number`/`string` | topo do HUD |
 | `GearTier`, `GearNome` | `number`/`string` | janela de Gear |
 | `Rebirths`, `Runas`, `Upgrades` | `number`/`table` | estado de progressão |
+| `VipProntoEm` | `number` (timestamp Unix) | contagem do Baú VIP (`LastVipChestClaim + 10800`) |
 | `InventarioPets`, `PetsEquipados` | `{[string]: number}` / `{string}` | menu de Pets (aceita repetidos) |
 | `Slots`, `Capacidade` | `number` | limites de pets e de fragmentos |
 | `Missoes`, `GiftsColetados`, `CodigosResgatados` | `table` | menus |
@@ -81,11 +82,17 @@ Efeito nunca altera estado de jogo.
 
 | `acao` | `carga` | Efeito |
 |---|---|---|
-| `seed` | tabela com `Ouro`, `Nivel`, `XP`, `Gemas`, `Fragmentos`, `Rebirths`, `GearTier`, `Upgrades`, `InventarioPets` | aplica apenas chaves conhecidas no estado vivo do chamador e sincroniza |
-| `estado` | - | devolve `Ouro`, `Nivel`, `XP`, `Gemas`, `Fragmentos`, `Rebirths`, `GearTier`, `Upgrades`, `InventarioPets`, `PetsEquipados`, `TempoSessao`, `WalkSpeed` |
+| `seed` | tabela com `Ouro`, `Nivel`, `XP`, `Gemas`, `Fragmentos`, `Rebirths`, `GearTier`, `Upgrades`, `InventarioPets` | aplica apenas chaves conhecidas no estado vivo do chamador e sincroniza; **`GearTier` também reconstrói a Tool** |
+| `estado` | - | devolve `Ouro`, `Nivel`, `XP`, `Gemas`, `Fragmentos`, `Rebirths`, `GearTier`, `Upgrades`, `InventarioPets`, `PetsEquipados`, `Runas`, `VipProntoEm`, `TempoSessao`, `WalkSpeed` |
 | `pet` | `{ Acao, Nome?, Nomes? }` | chama o **mesmo** `acaoPet` do cliente e devolve `#PetsEquipados` |
 | `irPara` | `{ X, Y?, Z }` | move o `HumanoidRootPart` do chamador, devolve `boolean` |
-| `extrair` | - | extrai o cristal a ≤30 studs e devolve `{ Vida, Nome, Zona }` ou `nil` |
+| `extrair` | - | extrai o cristal a ≤30 studs e devolve `{ Vida, HP, MaxHP, Escala, Raridade, RequiredTier, Nome, Zona }` ou `nil` |
+| `cristais` | - | devolve 5 cristais por zona (`Nome`, `Zona`, `Raridade`, `MaxHP`, `Vida`, `RequiredTier`) |
+| `gear` | - | devolve `{ GearTier, Nome, Dano, Nivel, Ouro }` |
+| `evoluir` | - | chama `evoluirGear` e devolve o novo `GearTier` |
+| `rebirth` | - | chama `rebirth` e devolve o novo `Rebirths` |
+| `vip` | - | chama o resgate do Baú VIP e devolve `{ Gemas, LastVipChestClaim }` |
+| `fundir` | `string` (chave do pet) | chama `fundirPet` e devolve a quantidade restante (0 se zerou) |
 | `meteoro` | - | aplica 1 golpe no meteoro ativo e devolve o HP restante |
 
 Motivo: `execute_luau` do MCP roda em VM isolada, entao `require(DataManager)` nao altera o servidor vivo. Sem esta API, T4B/T6/T7 nao sao determinísticos.

@@ -25,6 +25,18 @@
 
 > O mapa atual é 100% procedural (`WorldBuilder` + `ModelFactory`). Os FBX existem, mas o Studio MCP não tem importador FBX; a integração exige upload como `MeshPart` ou Asset ID.
 
+## Mapa procedural V2 (Fase 3)
+
+| Elemento | Construtor | Regra |
+|---|---|---|
+| Piso das ilhas | `ModelFactory.pisoPoligonal` | silhuetas 24 lados (Z1), hexágono (Z2) e octógono (Z3), topo em `y = 1` |
+| Anexo VIP | `WorldBuilder` (`ChaoVIP`/`ColoVIP`) | octógono r26 ao sul da Z1 + colo 12×24, `Rot = 180` |
+| Satélites | `ModelFactory.ilhaSatelite` | 8 ilhas decorativas, **sem colisão/toque/raycast** |
+| Jazidas | `ModelFactory.jazida` | 3 aflorações de pedra + cristais verdes, colidem |
+| Marcas de meteoro | `WorldBuilder` | disco Neon + aro, sem colisão |
+| Santuário de Rebirth | `ModelFactory.santuarioRebirth` | 3 degraus, 4 pilares, obelisco flutuante, 2 anéis girando e Beam |
+| Véu de portal | `ModelFactory.barreiraPortal(13, 16.4)` | preenche 100% do vão interno do arco |
+
 ## Budgets
 
 | Categoria | Triângulos |

@@ -652,3 +652,89 @@ Laudo consolidado: `docs/qa/2026-12-04-entrega10-visual.md` (rodadas em `docs/qa
 - `MinTextSize` alto **impede** o `TextScaled` de encolher e corta o título — mínimo 8–10.
 - `screen_capture` do MCP entrega a imagem só para o agente; evidência de repositório exige `shot.ps1`.
 - `AetherTeste` precisa de `irPara`/`extrair`/`pet`: `execute_luau` roda em VM isolada e não aciona `Touched`.
+
+## Entrega 11 — V2 em 5 fases: cristais, extratores, planta, santuário e alertas (04/12/2026)
+
+Reescrita do loop de coleta e do mapa. Handoff: `docs/handoffs/2026-12-04-v2-5-fases.md`;
+balanço: `docs/balance/cristais-extratores.md`; laudos: `docs/qa/2026-12-04-fase11.md`,
+`-gate1-confirmacao.md`, `-fase20.md`, `-fase3-final.md`.
+
+### Fase 1 — dados, loja e progressão
+
+| Item | Antes | Agora |
+|---|---|---|
+| `WalkSpeed` | aplicado só no spawn | `PlayerStats` no load, `CharacterAdded`, upgrade e rebirth (`16 + n*2`, ×1,3 com PassoVeloz, teto 44) |
+| Baú VIP | resgate livre | `LastVipChestClaim` + **10.800 s** e 15 gemas; `Estado.VipProntoEm` alimenta a contagem |
+| Runa Magnética | vendida por gemas | **removida** de config/loja/gameplay e da whitelist do save |
+| Preço em Robux | texto livre | `Economy.FormatarRobux` → `"%d R$"` (inteiro) e preço em gemas `💎 N` |
+| Rebirth | Nv.8 + 25.000 | `Nivel = 10 + R*5`, `Ouro = floor(10.000 * 2,6^R)`, `+0,50x` aditivo e `10 + R*5` gemas |
+| Fusão | ×2 por estágio | `3 → 1` com multiplicadores do base: `1,00 / 1,65 / 2,50` |
+
+### Fase 2 — cristais com HP e extratores com dano
+
+- `MaxHP = floor(BaseHP_zona × RaridadeMult × Escala)` → Z1 60–600, Z2 220–2.000, Z3 1.040–9.500;
+  `Escala` 0,75–1,45 sorteada com peso por raridade.
+- Recompensa **só na quebra** (`BaseShards × Mult × Escala^1,25`); golpe não dá fragmento nem XP.
+- `Model:ScaleTo` de 1,0 até 0,25 conforme o HP cai; ao quebrar o Model some e respawna em **12 s**.
+- Barra `BarraCristal` com título `Nome · Raridade`, `Tier n+` e `HP: X / Y`, acima do prompt `[E]`.
+- **Trava de raridade:** `RequiredTier[zona][raridade]` (Z1 ≤3, Z2 2–4, Z3 ≥4); extrator menor causa **zero**
+  dano e dispara `AetherFx "Alerta"` com o texto humano.
+- Cooldown 0,90 → 0,55 s por tier, **autoritativo** no servidor; evoluir exige nível **e** ouro.
+
+### Fase 3 — planta baixa V2 e mapa
+
+- Ilhas com silhuetas distintas: Z1 **circular** (24 lados), Z2 **hexagonal**, Z3 **octogonal**, raio 95.
+- **Anexo VIP octogonal** ao sul da Z1 (`z = −124`, r26) ligado por colo 12×24 — antes era um cômodo solto.
+- Arco cívico de **5 estações** em r66 com separação mínima de 39,7 studs; 3 jazidas em r54;
+  3 zonas de meteoro (r20); **8 ilhas satélites** decorativas sem colisão.
+- `Blueprint.Limites` substituiu o perímetro quadrado: barreiras anti-void acompanham o polígono.
+- Véu do portal **13 × 16,4** preenche 100% do vão interno do arco.
+- Planta desenhada do módulo: `[PLANTA OK] 69 pontos · estacoes_separacao_min=39,69 ·
+  pontes_separacao_min=19,70 · jazida_raio=54 · cristais=36 · meteoros=3 · satelites=8 · limites=215 ·
+  anexo_vip=ok · validacao=ok`.
+
+### Fase 4 — santuário de Rebirth
+
+- `ModelFactory.santuarioRebirth`: 3 degraus (28/22/16), plataforma, 4 pilares com faixa Neon,
+  **obelisco flutuante** com runas e `PointLight`, **2 anéis girando** (0,9 e −0,7 rad/s por `Heartbeat`),
+  `Beam` 3→0,6 + cilindro Neon reserva e `PlacaRebirth` 380×120.
+- Z1 recebe o monumento (altar 30×30); Z2/Z3 mantêm o altar antigo e ganham a placa.
+- `Hud.atualizarPlacaRebirth` reescreve todas as placas por jogador (`Nível X / Y · N ouro` e
+  `x1,00 ➔ x2,50`), verde quando cumpre o requisito, vermelho quando falta.
+
+### Fase 5 — pop-ups de alerta
+
+- `src/client/ui/AlertPopupController.luau`: banner único no topo-centro (`y = 154`, sob o anúncio de marco),
+  entrada 0,28 s, 3 s de permanência e saída 0,22 s; tipos erro/aviso/sucesso.
+- `Hud.aviso`, `AetherNotify "Aviso"` e `AetherFx "Alerta"` caem no mesmo funil; o toast antigo foi removido.
+- Correção de conteúdo: o cliente prioriza `Texto` sobre `Motivo` — sem isso o banner mostrava só `Épico`
+  em vez de `Requer Extrator Tier 5`.
+
+### Janela de Gear (auditoria visual)
+
+A foto do painel revelou três cortes que o gate estático não pega: a 4ª melhoria ficava fora da janela
+(4×40+3×4 = 172 px numa lista de 170), o texto `Capacidade de Mochila · NÍVEL MÁXIMO` vazava da largura do
+botão e `Slot Pet` aparecia como `7/3`. Correções: janela de **500 px**, vão de 2 px, botões de 34 px com
+`TextSize 12` e `TextTruncate.AtEnd`, rótulos curtos (`Mochila · 20/20 · MÁX`) e nível clampado em `MaxLevel`.
+
+O prompt da `BancadaGear` foi validado em Play (`JanelaGear.Visible` false → true com `InputHoldBegin` a
+7,35 studs). A automação é instável: quando o `seed` respawna o personagem antes do `irPara`, o prompt não
+recebe o hold e a janela não abre — não é bug do jogo, é ordem de teste.
+
+### Captura em tela cheia (infra)
+
+`tools/capturar_studio.ps1` passou a **não tocar na janela** quando ela já está em 16:9/F11: maximizar ou
+redimensionar derrubava o Full Screen do Studio e a foto saía com docks (foi a causa do
+`AVISO-studio-sem-F11` em três rodadas). Fora do widescreen ele ajusta para 16:9 e restaura o tamanho anterior.
+
+### Lições
+
+- `SW_MAXIMIZE` em janela de Studio Full Screen **encerra** o modo tela cheia — captura nunca deve mexer no
+  tamanho antes de conferir o estado.
+- `require` de um `ModuleScript` dentro de `execute_luau` cria uma **cópia** do módulo: `Hud.alternar` vira
+  `gui = nil`. QA abre janelas pelo caminho real (prompt/estação), não por `require`.
+- `ProximityPrompt:InputHoldBegin()` do cliente não substitui o prompt físico em todos os casos: a janela de
+  Gear foi validada por foto na rodada anterior e continua exigindo o jogador ao lado da bancada.
+- Recompensa por golpe em cristal com HP é impossível de balancear: só a quebra paga.
+- Placa `BillboardGui` muito próxima do prompt nativo gera texto sobreposto — a barra do cristal subiu para
+  3,6 studs acima do centro.

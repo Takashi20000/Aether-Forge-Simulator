@@ -11,7 +11,9 @@ local Config = require(Shared:WaitForChild("GameConfig"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Builder = require(script.Parent.WorldBuilder)
 local DataManager = require(script.Parent.DataManager)
+local RebirthService = require(script.Parent.core.RebirthService)
 local Monetization = require(script.Parent.MonetizationServer)
+local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 
 -- O código é a fonte da verdade: reconstrói sempre para não herdar mapa salvo antigo.
@@ -71,15 +73,26 @@ local function slots(jogador: Player, d: DataManager.Dados): number
 	return Economy.SlotsEquipados(d, Monetization.slotsBonus(jogador))
 end
 
--- Velocidade autoritativa: upgrade + passe, sempre dentro do teto absoluto.
-local function velocidade(jogador: Player, d: DataManager.Dados): number
-	local base = Config.Velocidade.Base + d.Upgrades.Velocidade * Config.Velocidade.PorNivel
-	local pass = Monetization.possui(jogador, "PassoVeloz") and 1.3 or 1
-	return math.clamp(
-		Economy.SanitizeNumber(base * pass, Config.LimiteGlobal),
-		Config.Velocidade.Base,
-		Config.Velocidade.Absoluto
-	)
+-- Velocidade = perfil (PlayerStats) + bônus do passe PassoVeloz, presa ao teto.
+local function aplicarStats(jogador: Player)
+	DataManager.AplicarStats(jogador)
+	if Monetization.possui(jogador, "PassoVeloz") and jogador.Character then
+		local h = jogador.Character:FindFirstChildOfClass("Humanoid")
+		if h then
+			h.WalkSpeed = math.min(h.WalkSpeed * MonetizationConfig.Stack.PassoVeloz, Config.Velocidade.Absoluto)
+		end
+	end
+end
+
+-- Nomes legados: saves de sessão antiga ainda podem ter a Tool com nome fixo.
+local NOMES_GEAR: { [string]: boolean } = {}
+for _, g in ipairs(Config.Gear) do
+	NOMES_GEAR[g.Nome] = true
+end
+
+-- Ferramenta identificada por atributo, nunca por nome fixo.
+local function ehFerramenta(item: Instance): boolean
+	return item:IsA("Tool") and (item:GetAttribute("AetherTool") == true or NOMES_GEAR[item.Name] == true)
 end
 
 local function darFerramenta(jogador: Player, tier: number)
@@ -90,13 +103,13 @@ local function darFerramenta(jogador: Player, tier: number)
 	end
 	local alvos: { Instance } = {}
 	for _, item in ipairs(backpack:GetChildren()) do
-		if item:IsA("Tool") and item.Name == "Extrator Etéreo" then
+		if ehFerramenta(item) then
 			table.insert(alvos, item)
 		end
 	end
 	if jogador.Character then
 		for _, item in ipairs(jogador.Character:GetChildren()) do
-			if item:IsA("Tool") and item.Name == "Extrator Etéreo" then
+			if ehFerramenta(item) then
 				table.insert(alvos, item)
 			end
 		end
@@ -111,8 +124,14 @@ local function darFerramenta(jogador: Player, tier: number)
 		modelo:Destroy()
 		return
 	end
+	local seguro = math.clamp(tier, 1, #Config.Gear)
+	local gear = Config.Gear[seguro]
 	local tool = Instance.new("Tool")
-	tool.Name = "Extrator Etéreo"
+	tool.Name = gear.Nome
+	-- Atributos substituem o nome fixo como identidade da Tool.
+	tool:SetAttribute("AetherTool", true)
+	tool:SetAttribute("Tier", seguro)
+	tool:SetAttribute("Dano", gear.Dano)
 	tool.RequiresHandle = true
 	tool.CanBeDropped = false
 	-- O Handle precisa ser filho direto da Tool e não pode estar ancorado.
@@ -236,6 +255,8 @@ local function sincronizar(jogador: Player)
 		-- Cronômetro de sessão: a UI deriva quanto falta para cada presente.
 		TempoSessao = os.time() - (sessaoInicio[jogador.UserId] or os.time()),
 		CodigosResgatados = d.CodigosResgatados,
+		-- Timestamp do próximo baú VIP: o HUD conta o tempo por jogador.
+		VipProntoEm = (d.LastVipChestClaim or 0) + Config.VIP.INTERVALO,
 		Capacidade = capacidade(jogador, d),
 		Slots = slots(jogador, d),
 		MultOuro = multOuro,
@@ -381,7 +402,7 @@ end
 local function pulsarExtrator(jogador: Player)
 	local char = jogador.Character
 	local tool = char and char:FindFirstChildOfClass("Tool")
-	if not tool or tool.Name ~= "Extrator Etéreo" then
+	if not tool or tool:GetAttribute("AetherTool") ~= true then
 		return
 	end
 	local feixe = tool:FindFirstChild("Feixe", true)
@@ -414,6 +435,244 @@ local function agoraCooldown(jogador: Player, cooldown: number): boolean
 	return false
 end
 
+-- Rótulos legíveis e cores por raridade (BillboardGui do cristal).
+local RARIDADE_ROTULO: { [string]: string } = {
+	Comum = "Comum",
+	Raro = "Raro",
+	Epico = "Épico",
+	Lendario = "Lendário",
+}
+
+local COR_RARIDADE: { [string]: Color3 } = {
+	Comum = Color3.fromRGB(120, 230, 255),
+	Raro = Color3.fromRGB(80, 160, 255),
+	Epico = Color3.fromRGB(190, 110, 255),
+	Lendario = Color3.fromRGB(255, 200, 70),
+}
+
+-- Hash estável do nome: mesma semente em todas as execuções do servidor.
+local function hashNome(nome: string): number
+	local h = 5381
+	for i = 1, #nome do
+		local b = string.byte(nome, i) or 0
+		h = (h * 33 + b) % 2147483647
+	end
+	return h + 1
+end
+
+-- Sorteio determinístico da raridade (Comum 60, Raro 25, Épico 12, Lendário 3).
+local function sortearRaridade(nome: string): string
+	local sorteio = Random.new(hashNome(nome)):NextNumber()
+	if sorteio <= 0.60 then
+		return "Comum"
+	elseif sorteio <= 0.85 then
+		return "Raro"
+	elseif sorteio <= 0.97 then
+		return "Epico"
+	end
+	return "Lendario"
+end
+
+-- Model que envolve a parte clicável (pode não existir em cristal solto).
+local function modeloDoCristal(parte: BasePart): Model?
+	local pai = parte.Parent
+	if pai and pai:IsA("Model") then
+		return pai
+	end
+	return nil
+end
+
+-- Todas as partes visíveis do cluster, incluindo a parte clicável.
+local function partesDoCristal(parte: BasePart): { BasePart }
+	local lista: { BasePart } = { parte }
+	local modelo = modeloDoCristal(parte)
+	if modelo then
+		for _, item in ipairs(modelo:GetDescendants()) do
+			if item:IsA("BasePart") and item ~= parte then
+				table.insert(lista, item)
+			end
+		end
+	end
+	return lista
+end
+
+-- Grava o mesmo dado no Model e na parte clicável.
+local function gravar(parte: BasePart, chave: string, valor: any)
+	parte:SetAttribute(chave, valor)
+	local modelo = modeloDoCristal(parte)
+	if modelo then
+		modelo:SetAttribute(chave, valor)
+	end
+end
+
+-- Cria a barra limpa acima do cristal (remove billboards antigos).
+local function criarBarraCristal(parte: BasePart)
+	for _, item in ipairs(parte:GetDescendants()) do
+		if item:IsA("BillboardGui") then
+			item:Destroy()
+		end
+	end
+	local modelo = modeloDoCristal(parte)
+	if modelo then
+		for _, item in ipairs(modelo:GetDescendants()) do
+			if item:IsA("BillboardGui") and item.Parent ~= parte then
+				item:Destroy()
+			end
+		end
+	end
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "BarraCristal"
+	gui.Size = UDim2.fromScale(4.8, 1.5)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 70
+	gui.StudsOffset = Vector3.new(0, 6.2, 0) -- acima do prompt nativo [E]
+	gui.Adornee = parte
+	gui.Parent = parte
+
+	local nome = (modelo and modelo.Name) or parte.Name
+	local raridade = (parte:GetAttribute("Raridade") :: string?) or "Comum"
+	local titulo = Instance.new("TextLabel")
+	titulo.Name = "Titulo"
+	titulo.BackgroundTransparency = 1
+	titulo.Size = UDim2.fromScale(1, 0.3)
+	titulo.Font = Enum.Font.GothamBold
+	titulo.TextScaled = true
+	titulo.TextColor3 = Color3.fromRGB(240, 248, 255)
+	titulo.TextStrokeTransparency = 0.35
+	titulo.Text = string.gsub(nome, "_", " ") .. " · " .. (RARIDADE_ROTULO[raridade] or raridade)
+	titulo.Parent = gui
+
+	local tier = Instance.new("TextLabel")
+	tier.Name = "TierLabel"
+	tier.BackgroundTransparency = 1
+	tier.Position = UDim2.fromScale(0, 0.27)
+	tier.Size = UDim2.fromScale(1, 0.2)
+	tier.Font = Enum.Font.Gotham
+	tier.TextScaled = true
+	tier.TextColor3 = Color3.fromRGB(210, 225, 245)
+	tier.TextStrokeTransparency = 0.5
+	tier.Text = "Tier " .. ((parte:GetAttribute("RequiredTier") :: number?) or 1) .. "+"
+	tier.Parent = gui
+
+	local fundo = Instance.new("Frame")
+	fundo.Name = "BarraFundo"
+	fundo.Position = UDim2.fromScale(0.05, 0.55)
+	fundo.Size = UDim2.fromScale(0.9, 0.13)
+	fundo.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
+	fundo.BackgroundTransparency = 0.15
+	fundo.BorderSizePixel = 0
+	fundo.ClipsDescendants = true
+	fundo.Parent = gui
+
+	local fill = Instance.new("Frame")
+	fill.Name = "BarraFill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = COR_RARIDADE[raridade] or Color3.fromRGB(120, 230, 255)
+	fill.BorderSizePixel = 0
+	fill.Parent = fundo
+
+	local hp = Instance.new("TextLabel")
+	hp.Name = "HpLabel"
+	hp.BackgroundTransparency = 1
+	hp.Position = UDim2.fromScale(0, 0.7)
+	hp.Size = UDim2.fromScale(1, 0.26)
+	hp.Font = Enum.Font.Gotham
+	hp.TextScaled = true
+	hp.TextColor3 = Color3.fromRGB(220, 235, 255)
+	hp.TextStrokeTransparency = 0.5
+	hp.Text = "HP: 0 / 0"
+	hp.Parent = gui
+end
+
+-- Atualiza textos e barra (nunca altera estado de jogo).
+local function atualizarBarra(parte: BasePart)
+	local maxHP = math.max(1, (parte:GetAttribute("MaxHP") :: number?) or 1)
+	local vida = math.clamp((parte:GetAttribute("Vida") :: number?) or 0, 0, maxHP)
+	local ratio = vida / maxHP
+	local gui = parte:FindFirstChild("BarraCristal")
+	if not (gui and gui:IsA("BillboardGui")) then
+		return
+	end
+	local fundo = gui:FindFirstChild("BarraFundo")
+	local fill = fundo and fundo:FindFirstChild("BarraFill")
+	if fill and fill:IsA("Frame") then
+		fill.Size = UDim2.fromScale(ratio, 1)
+		local cor = COR_RARIDADE[(parte:GetAttribute("Raridade") :: string?) or "Comum"]
+		fill.BackgroundColor3 = if ratio <= 0.3
+			then Color3.fromRGB(255, 80, 70)
+			else (cor or Color3.fromRGB(120, 230, 255))
+	end
+	local hp = gui:FindFirstChild("HpLabel")
+	if hp and hp:IsA("TextLabel") then
+		hp.Text = "HP: " .. math.ceil(vida) .. " / " .. maxHP
+	end
+	local tier = gui:FindFirstChild("TierLabel")
+	if tier and tier:IsA("TextLabel") then
+		tier.Text = "Tier " .. ((parte:GetAttribute("RequiredTier") :: number?) or 1) .. "+"
+	end
+end
+
+-- Encolhe e esmaece conforme o HP cai; usa EscalaBase para não compor.
+local function atualizarVisualCristal(parte: BasePart)
+	local maxHP = math.max(1, (parte:GetAttribute("MaxHP") :: number?) or 1)
+	local vida = math.clamp((parte:GetAttribute("Vida") :: number?) or maxHP, 0, maxHP)
+	local ratio = vida / maxHP
+	local modelo = modeloDoCristal(parte)
+	if modelo then
+		local base = (modelo:GetAttribute("EscalaBase") :: number?) or 1
+		local alvo = base * (Config.Cristais.EncolhimentoMinimo + (1 - Config.Cristais.EncolhimentoMinimo) * ratio)
+		modelo:SetAttribute("EscalaAtual", alvo)
+		modelo:ScaleTo(alvo)
+	end
+	for _, p in ipairs(partesDoCristal(parte)) do
+		local baseTr = p:GetAttribute("TransparenciaBase")
+		local b = if type(baseTr) == "number" then baseTr else p.Transparency
+		p.Transparency = math.clamp(b + 0.25 * (1 - ratio), 0, 1)
+	end
+	atualizarBarra(parte)
+end
+
+-- E1: grava raridade, escala, HP e recompensa no boot do servidor.
+local function prepararCristal(parte: BasePart)
+	local zona = (parte:GetAttribute("Zona") :: number?) or 1
+	local modelo = modeloDoCristal(parte)
+	local nome = (modelo and modelo.Name) or parte.Name
+	local raridade = sortearRaridade(nome)
+	local escala = Economy.RolarEscala(raridade)
+	local maxHP = Economy.MaxHP(zona, raridade, escala)
+	local recompensa = Economy.RecompensaFragmentos(zona, raridade, escala)
+	local porRaridade: any = Config.Cristais.RequiredTier[zona]
+	local tier = (porRaridade and porRaridade[raridade]) or 1
+
+	local alvos: { Instance } = { parte }
+	if modelo then
+		table.insert(alvos, modelo)
+	end
+	for _, alvo in ipairs(alvos) do
+		alvo:SetAttribute("Raridade", raridade)
+		alvo:SetAttribute("Escala", escala)
+		alvo:SetAttribute("MaxHP", maxHP)
+		alvo:SetAttribute("MaxVida", maxHP)
+		alvo:SetAttribute("Vida", maxHP)
+		alvo:SetAttribute("Recompensa", recompensa)
+		alvo:SetAttribute("RequiredTier", tier)
+		alvo:SetAttribute("Zona", zona)
+		alvo:SetAttribute("Depleted", false)
+	end
+	if modelo then
+		modelo:SetAttribute("EscalaBase", escala)
+		modelo:SetAttribute("EscalaAtual", escala)
+		-- Escala absoluta aplicada uma única vez.
+		modelo:ScaleTo(escala)
+	end
+	for _, p in ipairs(partesDoCristal(parte)) do
+		p:SetAttribute("TransparenciaBase", p.Transparency)
+	end
+	criarBarraCristal(parte)
+	atualizarVisualCristal(parte)
+end
+
 -- Esconde o cluster inteiro do cristal e desliga qualquer interação.
 local function esconderCristal(cristal: BasePart)
 	cristal:SetAttribute("Depleted", true)
@@ -439,7 +698,10 @@ local function esconderCristal(cristal: BasePart)
 		table.insert(pecas, cristal)
 	end
 	for _, p in ipairs(pecas) do
-		p:SetAttribute("TransparenciaBase", p.Transparency)
+		-- Só grava a transparência original na primeira vez.
+		if p:GetAttribute("TransparenciaBase") == nil then
+			p:SetAttribute("TransparenciaBase", p.Transparency)
+		end
 		p.Transparency = 1
 		p.CanCollide = false
 		p.CanTouch = false
@@ -449,7 +711,12 @@ end
 
 -- Restaura o cluster com fade suave e reativa prompt, luz e billboard.
 local function mostrarCristal(cristal: BasePart)
-	cristal:SetAttribute("Vida", Config.CristalVida)
+	local maxVida = (cristal:GetAttribute("MaxVida") :: number?) or Config.CristalVida
+	local vida = (cristal:GetAttribute("Vida") :: number?) or maxVida
+	if vida <= 0 then
+		vida = maxVida
+	end
+	cristal:SetAttribute("Vida", vida)
 	cristal:SetAttribute("Depleted", false)
 	local raiz: Instance = cristal.Parent or cristal
 	local pecas: { BasePart } = {}
@@ -477,9 +744,10 @@ local function mostrarCristal(cristal: BasePart)
 		p.CanCollide, p.CanTouch, p.CanQuery = true, true, true
 		TweenService:Create(p, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Transparency = alvo }):Play()
 	end
+	atualizarBarra(cristal)
 end
 
--- Extração validada: distância, cooldown, combo, crítico e ponto fraco.
+-- Extração autoritativa: trava de tier, dano real e recompensa só na quebra.
 local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, automatico: boolean?)
 	local d = dadosJogador[jogador.UserId]
 	if not d or not cristal:IsA("BasePart") then
@@ -488,27 +756,32 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	if string.sub(cristal.Name, 1, 7) ~= "Cristal" then
 		return
 	end
-	local vida = cristal:GetAttribute("Vida") :: number?
+	local parte = cristal :: BasePart
+	-- Cristal sem preparo (CristalReal): atributos criados no primeiro toque.
+	if parte:GetAttribute("MaxHP") == nil then
+		prepararCristal(parte)
+	end
+	local vida = parte:GetAttribute("Vida") :: number?
 	if not vida or vida <= 0 then
 		return
 	end
-	if cristal:GetAttribute("Depleted") == true then
+	if parte:GetAttribute("Depleted") == true then
 		return
 	end
 	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not hrp then
 		return
 	end
-	local alcance = d.Runas.Magnetica and Config.Runas.Magnetica.Alcance or Config.AlcanceExtracao
+	local alcance = Config.AlcanceExtracao
 	if Monetization.raioIma(jogador) > alcance then
 		alcance = Monetization.raioIma(jogador)
 	end
-	-- Extrator Etéreo na mão: alcance 24, +50% fragmentos e +15% de crítico.
-	local zonaCristal = cristal:GetAttribute("Zona") :: number?
+	-- Extrator na mão: alcance ampliado e bônus de rendimento/crítico.
+	local zonaCristal = parte:GetAttribute("Zona") :: number?
 	local segurandoExtrator = false
 	if jogador.Character then
 		for _, item in ipairs(jogador.Character:GetChildren()) do
-			if item:IsA("Tool") and item.Name == "Extrator Etéreo" then
+			if ehFerramenta(item) then
 				segurandoExtrator = true
 				break
 			end
@@ -523,10 +796,10 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 		and d.Nivel >= Config.Zonas[Config.Extrator.ZonaBonus].Nivel
 	local bonusFrag = if noEtereo then Config.Extrator.BonusFragmentos else 0
 	local bonusCrit = if noEtereo then Config.Extrator.BonusCritico else 0
-	if string.sub(cristal.Name, 1, 11) == "CristalReal" and not Monetization.possui(jogador, "ImperadorVIP") then
+	if string.sub(parte.Name, 1, 11) == "CristalReal" and not Monetization.possui(jogador, "ImperadorVIP") then
 		return
 	end
-	if (hrp.Position - cristal.Position).Magnitude > alcance then
+	if (hrp.Position - parte.Position).Magnitude > alcance then
 		return
 	end
 
@@ -540,7 +813,7 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	atual[2] = os.clock()
 	combos[jogador.UserId] = atual
 
-	-- Teto de 15%: o cooldown nunca cai abaixo do tier atual por causa do combo.
+	-- Cooldown do tier com descontos e piso autoritativo de 0,55 s.
 	local desconto = math.min((atual[1] - 1) * Config.Combo.ReducaoPorCombo, Config.Combo.ReducaoMaxima)
 	local cooldown = gear.Cooldown * (1 - desconto)
 	if d.Runas.Velocidade then
@@ -549,7 +822,22 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	if segurandoExtrator then
 		cooldown *= (1 - VELOCIDADE_EXTRATOR)
 	end
+	cooldown = math.max(0.55, cooldown)
 	if agoraCooldown(jogador, cooldown) then
+		return
+	end
+
+	-- Trava de raridade: extrator abaixo do tier exigido não causa dano.
+	local zona = zonaCristal or 1
+	local raridade = (parte:GetAttribute("Raridade") :: string?) or "Comum"
+	local required = (parte:GetAttribute("RequiredTier") :: number?) or 1
+	if not Economy.PodeQuebrar(d.GearTier, zona, raridade) then
+		notificar(jogador, "Aviso", "Requer Extrator Tier " .. required .. "!")
+		AetherFx:FireClient(jogador, "Alerta", {
+			Texto = "Requer Extrator Tier " .. required .. "!",
+			Posicao = parte.Position,
+			Motivo = raridade,
+		})
 		return
 	end
 
@@ -558,59 +846,109 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	local critico = (not automatico and noRitmo == true and noAlvo)
 		or math.random() < (Config.Critico.Chance + Monetization.criticoBonus(jogador) + bonusCrit)
 
-	local mult = if zonaCristal then (Config.Zonas[zonaCristal] and Config.Zonas[zonaCristal].Multiplicador) or 1 else 1
-	if string.sub(cristal.Name, 1, 11) == "CristalReal" then
-		mult = 3
-	end
-	-- Buff do meteoro: x2 por 60 s.
+	-- Buff do meteoro (x2) e frenesi curto empilham no dano.
 	local buffMult = 1
 	local expiraBuff = buffMeteoro[jogador.UserId]
 	if expiraBuff and os.clock() < expiraBuff then
 		buffMult = Config.Meteoro.BuffMultiplicador
 	end
-	-- Frenesi curto empilha com o buff do meteoro (x4 no pico).
 	if (frenesiAtivo[jogador.UserId] or 0) > os.clock() then
 		buffMult *= FRENESI.Multiplicador
 	end
-	local poder = gear.Poder * Monetization.poderMult(jogador) * buffMult
-	if segurandoExtrator then
-		poder *= 1 + (d.GearTier - 1) * Config.Extrator.PoderPorTier
+
+	local dano = gear.Dano * Monetization.poderMult(jogador) * buffMult
+	if critico then
+		dano *= Config.Critico.Multiplicador
 	end
-	local quantidade = math.floor(
-		poder
-			* mult
-			* (critico and Config.Critico.Multiplicador or 1)
-			* Monetization.bonusFragmentos(jogador)
-			* (1 + bonusFrag)
-	)
-	local livre = capacidade(jogador, d) - d.Fragmentos
+	dano = math.max(1, math.floor(dano))
+	local novoHP = math.max(0, vida - dano)
+
+	-- Nada de fragmentos por golpe: só dano, barra e encolhimento.
+	gravar(parte, "Vida", novoHP)
+	atualizarVisualCristal(parte)
+
+	if novoHP > 0 then
+		estilhacos(jogador, parte.Position, atual[1])
+		pulsarExtrator(jogador)
+		AetherFx:FireClient(jogador, critico and "Critico" or "FloatText", {
+			Texto = (critico and "CRITICO -" or "-") .. dano,
+			Posicao = parte.Position,
+			Combo = atual[1],
+		})
+		sincronizar(jogador)
+		return
+	end
+
+	-- Quebra: recompensa única, limitada pela mochila.
+	local livre = math.max(0, capacidade(jogador, d) - d.Fragmentos)
 	if livre <= 0 then
+		-- Mochila cheia: segura o cristal com 1 de HP para não perder a recompensa.
+		gravar(parte, "Vida", 1)
+		atualizarVisualCristal(parte)
 		notificar(jogador, "Aviso", "Mochila cheia! Venda na Forja.")
 		return
 	end
-	quantidade = math.min(quantidade, livre)
-	d.Fragmentos += quantidade
-
-	cristal:SetAttribute("Vida", vida - 1)
-	if vida - 1 <= 0 then
-		-- Some por completo e volta sozinho depois do respawn.
-		esconderCristal(cristal)
-		task.delay(Config.CristalRegen, function()
-			if cristal.Parent then
-				mostrarCristal(cristal)
-			end
-		end)
+	local base = ((parte:GetAttribute("Recompensa") :: number?) or 0)
+		* buffMult
+		* Monetization.bonusFragmentos(jogador)
+		* (1 + bonusFrag)
+	if critico then
+		base *= Config.Critico.Multiplicador
 	end
-
+	if string.sub(parte.Name, 1, 11) == "CristalReal" then
+		base *= 3
+	end
+	local quantidade = math.min(math.floor(base), livre)
+	d.Fragmentos += quantidade
 	adicionarXP(jogador, quantidade * Config.XpPorFragmento)
 	atualizarMissoes(jogador, "Extrair", 1)
-	estilhacos(jogador, cristal.Position, atual[1])
+
+	gravar(parte, "Vida", 0)
+	esconderCristal(parte)
+	estilhacos(jogador, parte.Position, atual[1])
+	task.delay(0.08, function()
+		estilhacos(jogador, parte.Position, atual[1] + 2)
+	end)
 	pulsarExtrator(jogador)
-	AetherFx:FireClient(jogador, critico and "Critico" or "FloatText", {
-		Texto = (critico and "CRITICO +" or "+") .. quantidade .. (critico and "!" or " Fragmentos"),
-		Posicao = cristal.Position,
+	AetherFx:FireClient(jogador, "Critico", {
+		Texto = "QUEBROU! +" .. quantidade .. " Fragmentos",
+		Posicao = parte.Position,
 		Combo = atual[1],
 	})
+	notificar(jogador, "Aviso", "Cristal quebrado: +" .. quantidade .. " fragmentos")
+
+	-- Respawn: raridade fixa, escala e HP re-sorteados.
+	task.delay(Config.Cristais.Respawn, function()
+		if not parte.Parent then
+			return
+		end
+		local escala = Economy.RolarEscala(raridade)
+		local novoMax = Economy.MaxHP(zona, raridade, escala)
+		local novaRecompensa = Economy.RecompensaFragmentos(zona, raridade, escala)
+		local modelo = modeloDoCristal(parte)
+		local alvos: { Instance } = { parte }
+		if modelo then
+			table.insert(alvos, modelo)
+		end
+		for _, alvo in ipairs(alvos) do
+			alvo:SetAttribute("Escala", escala)
+			alvo:SetAttribute("MaxHP", novoMax)
+			alvo:SetAttribute("MaxVida", novoMax)
+			alvo:SetAttribute("Vida", novoMax)
+			alvo:SetAttribute("Recompensa", novaRecompensa)
+		end
+		if modelo then
+			modelo:SetAttribute("EscalaBase", escala)
+			modelo:SetAttribute("EscalaAtual", escala)
+			modelo:ScaleTo(escala)
+		end
+		for _, p in ipairs(partesDoCristal(parte)) do
+			local baseTr = p:GetAttribute("TransparenciaBase")
+			p.Transparency = if type(baseTr) == "number" then baseTr else p.Transparency
+		end
+		mostrarCristal(parte)
+		atualizarVisualCristal(parte)
+	end)
 	sincronizar(jogador)
 end
 
@@ -647,12 +985,17 @@ local function evoluirGear(jogador: Player)
 		notificar(jogador, "Aviso", "Gear no maximo!")
 		return
 	end
-	local custo = Config.Gear[d.GearTier + 1].Custo
-	if d.Ouro < custo then
-		notificar(jogador, "Aviso", "Faltam " .. (custo - d.Ouro) .. " ouro")
+	-- Upgrade exige nível e ouro: confere os dois antes de cobrar.
+	local destino = Config.Gear[d.GearTier + 1]
+	if d.Nivel < destino.Nivel then
+		notificar(jogador, "Aviso", "Extrator exige Nivel " .. destino.Nivel)
 		return
 	end
-	d.Ouro -= custo
+	if d.Ouro < destino.Custo then
+		notificar(jogador, "Aviso", "Faltam " .. (destino.Custo - d.Ouro) .. " ouro")
+		return
+	end
+	d.Ouro -= destino.Custo
 	d.GearTier += 1
 	darFerramenta(jogador, d.GearTier)
 	AetherFx:FireClient(jogador, "Evolucao", Config.Gear[d.GearTier].Nome)
@@ -797,9 +1140,10 @@ local function fundirPet(jogador: Player, chave: string)
 	if not d then
 		return
 	end
-	local qtd = d.InventarioPets[chave] or 0
+	-- Nunca aceita chave que o jogador não possui; conta exatamente o inventário.
+	local qtd = if type(chave) == "string" then d.InventarioPets[chave] or 0 else 0
 	if qtd < Config.Fusao.Necessario then
-		notificar(jogador, "Aviso", "Precisa de 3 pets iguais")
+		notificar(jogador, "Aviso", "Precisa de " .. Config.Fusao.Necessario .. " pets iguais")
 		return
 	end
 	local nome, estagio = Economy.SepararChave(chave)
@@ -808,22 +1152,35 @@ local function fundirPet(jogador: Player, chave: string)
 		notificar(jogador, "Aviso", "Pet ja e Etereo")
 		return
 	end
-	d.InventarioPets[chave] -= Config.Fusao.Necessario
-	if d.InventarioPets[chave] <= 0 then
+	-- Consome exatamente 3 e adiciona 1 do estágio seguinte.
+	local restante = qtd - Config.Fusao.Necessario
+	if restante > 0 then
+		d.InventarioPets[chave] = restante
+	else
 		d.InventarioPets[chave] = nil
 	end
 	local novaChave = Economy.ChavePet(nome, proximo)
 	d.InventarioPets[novaChave] = (d.InventarioPets[novaChave] or 0) + 1
-	local trocou = false
-	for i, equipado in ipairs(d.PetsEquipados) do
+	-- Reequilibra os equipados: sem cópias fantasma da chave consumida.
+	local equipadas = 0
+	for _, equipado in ipairs(d.PetsEquipados) do
 		if equipado == chave then
-			d.PetsEquipados[i] = novaChave
-			trocou = true
+			equipadas += 1
 		end
 	end
-	if trocou then
-		reconstruirPets(jogador)
+	local excesso = equipadas - restante
+	if excesso > 0 then
+		local manter: { string } = {}
+		for _, equipado in ipairs(d.PetsEquipados) do
+			if equipado == chave and excesso > 0 then
+				excesso -= 1
+			else
+				table.insert(manter, equipado)
+			end
+		end
+		d.PetsEquipados = manter
 	end
+	reconstruirPets(jogador)
 	AetherFx:FireClient(jogador, "Evolucao", nome .. " -> " .. proximo)
 	notificar(jogador, "Aviso", "Fusao concluida: " .. proximo)
 	sincronizar(jogador)
@@ -834,25 +1191,34 @@ local function rebirth(jogador: Player)
 	if not d then
 		return
 	end
-	-- Teto de rebirth antes de qualquer debito; custo so no servidor.
-	if d.Rebirths >= Config.Rebirth.MaxRebirths then
-		notificar(jogador, "Aviso", "Rebirth maximo atingido")
+	-- Requisitos e reset vêm do serviço único (mesma regra exibida no HUD).
+	local pode, motivo = RebirthService.PodeExecutar(d)
+	if not pode then
+		local req = RebirthService.Requisitos(d.Rebirths)
+		if motivo == "Ouro" then
+			local falta = math.max(0, math.floor(req.Ouro - d.Ouro))
+			notificar(jogador, "Aviso", "Faltam " .. falta .. " Ouro")
+		else
+			notificar(jogador, "Aviso", "Rebirth exige Nivel " .. req.Nivel)
+		end
 		return
 	end
-	local custo = Economy.CustoRebirth(d.Rebirths)
-	if d.Nivel < Config.Rebirth.Nivel or d.Ouro < custo then
-		notificar(jogador, "Aviso", "Rebirth exige Nv." .. Config.Rebirth.Nivel .. " e " .. custo .. " ouro")
+	-- Captura a recompensa antes do reset para formatar a mensagem.
+	local recompensa = Economy.RecompensasRebirth(d.Rebirths)
+	local ok, novo = RebirthService.Executar(d)
+	if not ok or not novo then
 		return
 	end
-	d.Ouro, d.Fragmentos, d.GearTier, d.Nivel, d.XP = 0, 0, 1, 1, 0
-	d.Rebirths += 1
-	d.Gemas += Config.Rebirth.Gemas
 	darFerramenta(jogador, 1)
 	if jogador.Character then
 		atualizarPatente(jogador, jogador.Character)
 	end
-	AetherFx:FireClient(jogador, "Evolucao", "REBIRTH " .. d.Rebirths)
-	notificar(jogador, "Aviso", "Rebirth " .. d.Rebirths .. ": +35% permanente!")
+	AetherFx:FireClient(jogador, "Evolucao", "REBIRTH " .. novo.Rebirths)
+	local texto =
+		string.format("Rebirth %d: +%.2fx permanente e +%d Gemas", novo.Rebirths, recompensa.Ganho, recompensa.Gemas)
+	notificar(jogador, "Aviso", texto)
+	-- Velocidade derivada do perfil continua valendo após o reset.
+	aplicarStats(jogador)
 	sincronizar(jogador)
 end
 
@@ -1173,11 +1539,9 @@ local function comprarUpgrade(jogador: Player, chave: string)
 	end
 	d.Ouro = saldo - custo
 	d.Upgrades[chave] = nivel + 1
-	if chave == "Velocidade" and jogador.Character then
-		local h = jogador.Character:FindFirstChildOfClass("Humanoid")
-		if h then
-			h.WalkSpeed = velocidade(jogador, d)
-		end
+	if chave == "Velocidade" then
+		-- Fonte única: perfil carregado define a velocidade no Humanoid.
+		aplicarStats(jogador)
 	end
 	notificar(jogador, "Aviso", info.Nome .. " Nv." .. (nivel + 1) .. " por " .. custo .. " ouro")
 	sincronizar(jogador)
@@ -1232,6 +1596,14 @@ local function parteDoCristal(c: Instance): BasePart?
 		return c.PrimaryPart
 	end
 	return nil
+end
+
+-- E1: prepara raridade, HP e barra de cada cristal antes de ligar os cliques.
+for _, c in ipairs(cristaisFolder:GetChildren()) do
+	local parte = parteDoCristal(c)
+	if parte then
+		prepararCristal(parte)
+	end
 end
 
 -- Liga prompts e cliques das estações e cristais.
@@ -1296,20 +1668,38 @@ for _, nome in ipairs({ "AltarRebirth", "AltarZ2", "AltarZ3" }) do
 		end)
 	end
 end
+-- Baú VIP: 1 resgate a cada 3 h por jogador; saldo e carimbo só no servidor.
+local function reclamarBauVIP(jogador: Player)
+	local d = dadosJogador[jogador.UserId]
+	if not d then
+		return
+	end
+	if not Monetization.possui(jogador, "ImperadorVIP") then
+		notificar(jogador, "Aviso", "Apenas Imperador VIP")
+		return
+	end
+	local pronto = (d.LastVipChestClaim or 0) + Config.VIP.INTERVALO
+	local restante = pronto - os.time()
+	if restante > 0 then
+		-- Em recarga: informa o tempo e não credita nenhuma gema.
+		local h = math.floor(restante / 3600)
+		local m = math.floor((restante % 3600) / 60)
+		local s = restante % 60
+		notificar(jogador, "Aviso", string.format("Baú VIP em recarga: %02d:%02d:%02d", h, m, s))
+		return
+	end
+	d.LastVipChestClaim = os.time()
+	d.Gemas += Config.VIP.GEMAS
+	AetherFx:FireClient(jogador, "Evolucao", "BAÚ VIP +" .. Config.VIP.GEMAS .. " GEMAS")
+	notificar(jogador, "Aviso", "Baú VIP: +" .. Config.VIP.GEMAS .. " Gemas")
+	sincronizar(jogador)
+end
+
 local estacaoBau = estacoes:FindFirstChild("BauVIP")
 local ppBau = estacaoBau and estacaoBau:FindFirstChildOfClass("ProximityPrompt")
 if ppBau then
 	ppBau.Triggered:Connect(function(j)
-		if not Monetization.possui(j, "ImperadorVIP") then
-			notificar(j, "Aviso", "Apenas Imperador VIP")
-			return
-		end
-		local d = dadosJogador[j.UserId]
-		if d then
-			d.Gemas += 15
-		end
-		notificar(j, "Aviso", "Baú VIP: +15 Gemas")
-		sincronizar(j)
+		reclamarBauVIP(j)
 	end)
 end
 
@@ -1540,33 +1930,7 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
--- Runa Magnetica: extrai automaticamente o cristal mais próximo.
-task.spawn(function()
-	while true do
-		task.wait(1)
-		for userId, d in pairs(dadosJogador) do
-			if d.Runas.Magnetica then
-				local j = Players:GetPlayerByUserId(userId)
-				local hrp = j and j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if hrp then
-					local melhor, menor = nil, Config.Runas.Magnetica.Alcance
-					for _, c in ipairs(cristaisFolder:GetChildren()) do
-						local alvo = parteDoCristal(c)
-						if alvo and (alvo:GetAttribute("Vida") or 0) > 0 then
-							local dist = (hrp.Position - alvo.Position).Magnitude
-							if dist < menor then
-								melhor, menor = alvo, dist
-							end
-						end
-					end
-					if melhor then
-						extrair(j, melhor, false, true)
-					end
-				end
-			end
-		end
-	end
-end)
+-- Runa Magnetica removida: extração automática desbalanceava o loop.
 
 -- Meteoro periódico.
 task.spawn(function()
@@ -1613,22 +1977,18 @@ Monetization.registrar("Abrir3x", function(jogador, carga)
 end)
 
 Monetization.registrar("BauVIP", function(jogador)
-	if not Monetization.possui(jogador, "ImperadorVIP") then
-		notificar(jogador, "Aviso", "Apenas Imperador VIP")
-		return
-	end
-	local d = dadosJogador[jogador.UserId]
-	if not d then
-		return
-	end
-	d.Gemas += 15
-	notificar(jogador, "Aviso", "Baú VIP: +15 Gemas")
-	sincronizar(jogador)
+	reclamarBauVIP(jogador)
 end)
 
 Players.PlayerAdded:Connect(function(jogador)
 	local d = DataManager.carregar(jogador.UserId)
 	dadosJogador[jogador.UserId] = d
+	-- Perfil chegou depois do personagem (bug do join): reaplica a velocidade.
+	if jogador.Character then
+		task.defer(function()
+			aplicarStats(jogador)
+		end)
+	end
 	petCorpos[jogador.UserId] = {}
 	sessaoInicio[jogador.UserId] = os.time()
 	Monetization.carregar(jogador)
@@ -1673,8 +2033,9 @@ Players.PlayerAdded:Connect(function(jogador)
 			"Texto", UDim2.new(1, 0, 1, 0), 1, true, Enum.Font.GothamBold, Color3.fromRGB(255, 220, 120), 0.4, bg
 		bg.Parent = hrp
 		atualizarPatente(jogador, personagem)
-		local humanoide = personagem:WaitForChild("Humanoid") :: Humanoid
-		humanoide.WalkSpeed = velocidade(jogador, d)
+		personagem:WaitForChild("Humanoid")
+		-- Velocidade vem do perfil já carregado, nunca de um default 16.
+		aplicarStats(jogador)
 		if Monetization.possui(jogador, "PassoVeloz") then
 			local rastro = Instance.new("ParticleEmitter")
 			rastro.Color = ColorSequence.new(Color3.fromRGB(120, 220, 255))
@@ -1808,6 +2169,14 @@ if RunService:IsStudio() then
 					setor(d, valor)
 				end
 			end
+			-- Seed de tier exige reconstruir a Tool; adia até o Backpack existir.
+			if type(carga.GearTier) == "number" then
+				task.defer(function()
+					if jogador:FindFirstChildOfClass("Backpack") then
+						darFerramenta(jogador, d.GearTier)
+					end
+				end)
+			end
 			if jogador.Character then
 				atualizarPatente(jogador, jogador.Character)
 			end
@@ -1855,7 +2224,58 @@ if RunService:IsStudio() then
 				Vida = alvo:GetAttribute("Vida"),
 				Nome = alvo.Name,
 				Zona = alvo:GetAttribute("Zona"),
+				Raridade = alvo:GetAttribute("Raridade"),
+				MaxHP = alvo:GetAttribute("MaxHP"),
+				Escala = alvo:GetAttribute("Escala"),
+				HP = alvo:GetAttribute("Vida"),
+				RequiredTier = alvo:GetAttribute("RequiredTier"),
 			}
+		elseif acao == "cristais" then
+			-- Amostra de 5 cristais por zona para o QA conferir atributos.
+			local lista: { { [string]: any } } = {}
+			local porZona: { [number]: number } = {}
+			for _, c in ipairs(cristaisFolder:GetChildren()) do
+				local parte = parteDoCristal(c)
+				if parte then
+					local zona = (parte:GetAttribute("Zona") :: number?) or 1
+					local vistos = porZona[zona] or 0
+					if vistos < 5 then
+						porZona[zona] = vistos + 1
+						table.insert(lista, {
+							Nome = parte.Name,
+							Zona = zona,
+							Raridade = parte:GetAttribute("Raridade"),
+							MaxHP = parte:GetAttribute("MaxHP"),
+							Vida = parte:GetAttribute("Vida"),
+							RequiredTier = parte:GetAttribute("RequiredTier"),
+						})
+					end
+				end
+			end
+			return lista
+		elseif acao == "gear" then
+			-- Estado do extrator para o QA.
+			local gearAtual = Config.Gear[d.GearTier]
+			return {
+				GearTier = d.GearTier,
+				Nome = gearAtual.Nome,
+				Dano = gearAtual.Dano,
+				Nivel = d.Nivel,
+				Ouro = d.Ouro,
+			}
+		elseif acao == "evoluir" then
+			evoluirGear(jogador)
+			return d.GearTier
+		elseif acao == "rebirth" then
+			-- Executa a mesma função do cliente e devolve o novo total.
+			rebirth(jogador)
+			return d.Rebirths
+		elseif acao == "vip" then
+			reclamarBauVIP(jogador)
+			return { Gemas = d.Gemas, LastVipChestClaim = d.LastVipChestClaim }
+		elseif acao == "fundir" and type(carga) == "string" then
+			fundirPet(jogador, carga)
+			return d.InventarioPets[carga] or 0
 		elseif acao == "estado" then
 			local humanoide = jogador.Character and jogador.Character:FindFirstChildOfClass("Humanoid")
 			return {
@@ -1871,6 +2291,9 @@ if RunService:IsStudio() then
 				PetsEquipados = d.PetsEquipados,
 				-- Cronômetro de sessão, mesma conta usada pela UI.
 				TempoSessao = os.time() - (sessaoInicio[jogador.UserId] or os.time()),
+				-- Timestamp do próximo baú VIP e runas para o QA medir.
+				VipProntoEm = (d.LastVipChestClaim or 0) + Config.VIP.INTERVALO,
+				Runas = d.Runas,
 				WalkSpeed = if humanoide then humanoide.WalkSpeed else 0,
 			}
 		end

@@ -29,6 +29,9 @@ local Config = {
 
 	-- Velocidade do personagem: base, ganho por nível e teto absoluto.
 	Velocidade = { Base = 16, PorNivel = 2, Absoluto = 44 },
+	-- Aliases planos consumidos por PlayerStats (mesmos números acima).
+	WalkSpeedBase = 16,
+	WalkSpeedPorNivel = 2,
 
 	Patentes = {
 		{ Nivel = 1, Nome = "Aprendiz" },
@@ -78,17 +81,82 @@ local Config = {
 		{ Nome = "Portal Abissal", Nivel = 15, Ouro = 50000, Rebirth = 1, Posicao = Vector3.new(0, 7, 336), Zona = 3 },
 	},
 
-	-- Cooldowns caem suavemente por tier (0.50 -> 0.38).
+	-- Cristais com HP real: recompensa única na quebra (Fase 2).
+	-- Escalas: {scaleFactor, chance}; cada linha soma 1.0.
+	Cristais = {
+		Zonas = {
+			[1] = { BaseHP = 90, BaseShards = 5 },
+			[2] = { BaseHP = 300, BaseShards = 45 },
+			[3] = { BaseHP = 1400, BaseShards = 380 },
+		},
+		RaridadeMult = { Comum = 1.0, Raro = 1.8, Epico = 3.0, Lendario = 4.5 },
+		Escalas = {
+			Comum = { { 0.75, 0.40 }, { 0.95, 0.35 }, { 1.15, 0.20 }, { 1.35, 0.05 } },
+			Raro = { { 0.75, 0.30 }, { 0.95, 0.35 }, { 1.15, 0.25 }, { 1.35, 0.08 }, { 1.45, 0.02 } },
+			Epico = { { 0.75, 0.20 }, { 0.95, 0.30 }, { 1.15, 0.30 }, { 1.35, 0.15 }, { 1.45, 0.05 } },
+			Lendario = { { 0.75, 0.10 }, { 0.95, 0.25 }, { 1.15, 0.35 }, { 1.35, 0.20 }, { 1.45, 0.10 } },
+		},
+		-- Tier mínimo do extrator por zona/raridade (menor não causa dano).
+		RequiredTier = {
+			[1] = { Comum = 1, Raro = 2, Epico = 2, Lendario = 3 },
+			[2] = { Comum = 2, Raro = 3, Epico = 3, Lendario = 4 },
+			[3] = { Comum = 4, Raro = 4, Epico = 5, Lendario = 5 },
+		},
+		Respawn = 12,
+		EncolhimentoMinimo = 0.25,
+	},
+
+	-- Os 5 extratores: array fixo 1..5 (tier = índice).
+	-- Poder fica como alias legado de Dano até o gameplay migrar.
 	Gear = {
-		{ Nome = "Extrator Enferrujado", Custo = 0, Poder = 1, Cooldown = 0.50, Cor = Color3.fromRGB(140, 120, 100) },
-		{ Nome = "Broca de Quartzo", Custo = 150, Poder = 3, Cooldown = 0.47, Cor = Color3.fromRGB(80, 230, 255) },
-		{ Nome = "Lanca de Plasma", Custo = 800, Poder = 8, Cooldown = 0.44, Cor = Color3.fromRGB(255, 130, 50) },
-		{ Nome = "Manopla Estelar", Custo = 3500, Poder = 20, Cooldown = 0.41, Cor = Color3.fromRGB(190, 90, 255) },
 		{
+			Tier = 1,
+			Nome = "Extrator Enferrujado",
+			Dano = 8,
+			Cooldown = 0.90,
+			Nivel = 1,
+			Custo = 0,
+			Poder = 8,
+			Cor = Color3.fromRGB(140, 120, 100),
+		},
+		{
+			Tier = 2,
+			Nome = "Broca de Quartzo",
+			Dano = 18,
+			Cooldown = 0.80,
+			Nivel = 3,
+			Custo = 400,
+			Poder = 18,
+			Cor = Color3.fromRGB(80, 230, 255),
+		},
+		{
+			Tier = 3,
+			Nome = "Lanca de Plasma",
+			Dano = 42,
+			Cooldown = 0.70,
+			Nivel = 5,
+			Custo = 3000,
+			Poder = 42,
+			Cor = Color3.fromRGB(255, 130, 50),
+		},
+		{
+			Tier = 4,
+			Nome = "Manopla Estelar",
+			Dano = 100,
+			Cooldown = 0.62,
+			Nivel = 10,
+			Custo = 12000,
+			Poder = 100,
+			Cor = Color3.fromRGB(190, 90, 255),
+		},
+		{
+			Tier = 5,
 			Nome = "Nucleo Singularidade",
-			Custo = 15000,
-			Poder = 55,
-			Cooldown = 0.38,
+			Dano = 240,
+			Cooldown = 0.55,
+			Nivel = 15,
+			Custo = 50000,
+			Poder = 240,
 			Cor = Color3.fromRGB(255, 215, 80),
 		},
 	},
@@ -161,22 +229,27 @@ local Config = {
 	Fusao = {
 		Necessario = 3,
 		Estagios = { "Normal", "Dourado", "Etereo" },
-		Multiplicadores = { Normal = 1, Dourado = 2, Etereo = 4 },
+		-- Múltiplo do base da raridade (não do estágio anterior).
+		Multiplicadores = { Normal = 1, Dourado = 1.65, Etereo = 2.5 },
 	},
 
 	-- Prestígio e moeda secundária.
 	-- Prestígio: custo geométrico e bônus permanente por rebirth.
+	-- fonte única = Economy.RequisitosRebirth/RecompensasRebirth
 	Rebirth = {
-		Nivel = 8,
-		OuroBase = 25000,
+		Nivel = 10,
+		OuroBase = 10000,
 		CrescimentoCusto = 2.6,
-		BonusPorRebirth = 0.35,
+		BonusPorRebirth = 0.50,
 		Gemas = 10,
 		MaxRebirths = 30,
 	},
+	-- Baú VIP: gemas por resgate e intervalo de 3 h (10800 s).
+	VIP = { GEMAS = 15, INTERVALO = 10800 },
+
 	-- Runas são compra única: MaxLevel 1 trava recompra.
+	-- Runa Magnetica removida por desbalanceamento (atraía drops sem custo real).
 	Runas = {
-		Magnetica = { Nome = "Runa Magnetica", Preco = 5, Alcance = 34, MaxLevel = 1 },
 		Sorte = { Nome = "Runa da Sorte", Preco = 10, MaxLevel = 1 },
 		Velocidade = { Nome = "Runa de Velocidade", Preco = 8, Bonus = 0.25, MaxLevel = 1 },
 	},

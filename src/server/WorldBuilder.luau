@@ -1,5 +1,6 @@
 --!strict
 -- Monta o mundo do Aether Forge com peças nativas: ilhas, vila, pontes e estações.
+local RunService = game:GetService("RunService")
 local Config = require(game.ReplicatedStorage.Shared.GameConfig)
 local ModelFactory = require(game.ReplicatedStorage.Shared.ModelFactory)
 local Blueprint = require(game.ReplicatedStorage.Shared.world.Blueprint)
@@ -112,6 +113,28 @@ local function etiqueta(
 	return bg
 end
 
+-- Placa do Rebirth das zonas Z2/Z3: reusa `etiqueta`, mas sobe Titulo/Subtitulo
+-- para o topo do GUI, pois o HUD os procura por nome sem busca recursiva.
+local function placaRebirth(pai: BasePart, altura: number): BillboardGui
+	local placa = etiqueta(
+		pai,
+		"ALTAR DE REBIRTH",
+		"Nível 10 / 15 · 10.000 ouro",
+		Color3.fromRGB(205, 155, 255),
+		altura,
+		UDim2.new(0, 340, 0, 96),
+		140
+	)
+	placa.Name = "PlacaRebirth"
+	for _, nome in ipairs({ "Titulo", "Subtitulo" }) do
+		local rotulo = placa:FindFirstChild(nome, true)
+		if rotulo then
+			rotulo.Parent = placa
+		end
+	end
+	return placa
+end
+
 local function luz(pai: Instance, cor: Color3, alcance: number, intensidade: number)
 	local l = Instance.new("PointLight")
 	l.Color = cor
@@ -146,9 +169,10 @@ local function cilindro(
 	altura: number,
 	diametro: number,
 	cor: Color3,
-	material: Enum.Material
+	material: Enum.Material,
+	transparencia: number?
 ): Part
-	local p = parte(pai, nome, pos, Vector3.new(altura, diametro, diametro), cor, material)
+	local p = parte(pai, nome, pos, Vector3.new(altura, diametro, diametro), cor, material, transparencia)
 	p.Shape = Enum.PartType.Cylinder
 	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
 	return p
@@ -400,7 +424,7 @@ function Builder.build(): Folder
 	estacoes.Name = "Estacoes"
 	estacoes.Parent = root
 
-	-- Ilhas: plataforma, raiz rochosa, obeliscos e cristais.
+	-- Ilhas: piso poligonal (silhueta), raiz rochosa, obeliscos e cristais.
 	for i, zona in ipairs(Config.Zonas) do
 		local materialChao = if i == 1
 			then Enum.Material.Grass
@@ -410,19 +434,31 @@ function Builder.build(): Folder
 			then Color3.fromRGB(96, 148, 98)
 			elseif i == 2 then Color3.fromRGB(84, 132, 120)
 			else Color3.fromRGB(92, 84, 116)
-		-- Chao com 6 de espessura e centro rebaixado: o topo continua em y = 1.
-		-- RaioIlha e o raio do Blueprint: o lado da plataforma e 2 * raio (190).
-		local chao = parte(
-			root,
+		-- Piso poligonal do Blueprint: 24 lados (Z1), hexagono (Z2), octogono (Z3).
+		-- Topo em y = 1 e 6 de espessura, como o bloco quadrado anterior.
+		local ilha = Blueprint.Ilhas[i]
+		local chao, chaoCentro = ModelFactory.pisoPoligonal(
 			"Chao_Z" .. i,
-			zona.Centro + Vector3.new(0, -2, 0),
-			Vector3.new(Blueprint.RaioIlha * 2, 6, Blueprint.RaioIlha * 2),
+			zona.Centro,
+			ilha.Raio,
+			ilha.Lados,
+			ilha.AnguloInicial,
 			corChao,
-			materialChao
+			materialChao,
+			6,
+			1
 		)
+		-- A placa de zona fica presa na peca central do piso.
+		chaoCentro.Name = "ChaoCentro_Z" .. i
+		chao.Parent = root
 		chao:SetAttribute("Zona", i)
+		for _, peca in ipairs(chao:GetDescendants()) do
+			if peca:IsA("BasePart") then
+				peca:SetAttribute("Zona", i)
+			end
+		end
 		etiqueta(
-			chao,
+			chaoCentro,
 			"ZONA " .. i .. " — " .. zona.Nome,
 			"Nível " .. zona.Nivel .. " | x" .. zona.Multiplicador .. " ouro",
 			Color3.fromRGB(235, 242, 255),
@@ -433,7 +469,9 @@ function Builder.build(): Folder
 		)
 
 		-- Raiz rochosa acompanha o raio da ilha: beiral do modelo cobre a grama.
-		local raiz = ModelFactory.raizRochosa(zona.Centro, Blueprint.RaioIlha)
+		-- Hexagono/octogono recuam 4% para nao furar as arestas do piso.
+		local chaoRaio = ilha.Raio * (if i == 1 then 1 else 0.96)
+		local raiz = ModelFactory.raizRochosa(zona.Centro, chaoRaio)
 		raiz.Name = "Raiz_Z" .. i
 		raiz.Parent = root
 
@@ -479,6 +517,75 @@ function Builder.build(): Folder
 
 	casasTematicas(root)
 
+	-- Satélites: ilhas menores no céu, fora do raio jogável (só leitura).
+	local satelites = Instance.new("Folder")
+	satelites.Name = "Satelites"
+	satelites.Parent = root
+	for i, sat in ipairs(Blueprint.Satelites) do
+		-- `Altura` é o topo da grama: o modelo já nasce nessa coordenada.
+		local ilha = ModelFactory.ilhaSatelite(Vector3.new(sat.X, sat.Altura, sat.Z), sat.Raio)
+		ilha.Name = "Satelite" .. i
+		ilha.Parent = satelites
+	end
+
+	-- Marcas de meteoro: disco neon raso + aro fino na borda, sem colisão.
+	local marcas = Instance.new("Folder")
+	marcas.Name = "MarcasMeteoro"
+	marcas.Parent = root
+	for i, met in ipairs(Blueprint.Meteoros) do
+		local disco = cilindro(
+			marcas,
+			"MeteoroMarca" .. i,
+			Vector3.new(met.X, 1.06, met.Z),
+			0.2,
+			met.Raio * 2,
+			Color3.fromRGB(255, 110, 90),
+			Enum.Material.Neon,
+			0.72
+		)
+		disco.CanCollide = false
+		disco.CanTouch = false
+		disco.CanQuery = false
+		disco.CastShadow = false
+		-- Cilindro cheio não tem furo: a borda é um anel de blocos tangentes.
+		-- y = 1,16 (topo do disco) evita z-fight nas faces coplanares.
+		local lados = 24
+		local comprimento = 2 * math.pi * met.Raio / lados + 0.25
+		for s = 1, lados do
+			local angulo = (s - 1) * (math.pi * 2 / lados)
+			local pos = Vector3.new(met.X + math.cos(angulo) * met.Raio, 1.16, met.Z + math.sin(angulo) * met.Raio)
+			local aro = parte(
+				marcas,
+				"MeteoroAro" .. i .. "_" .. s,
+				pos,
+				Vector3.new(comprimento, 0.1, 0.8),
+				Color3.fromRGB(255, 150, 120),
+				Enum.Material.Neon,
+				0.45
+			)
+			-- X local na tangente do círculo: o bloco acompanha a curva.
+			aro.CFrame = CFrame.new(pos) * CFrame.Angles(0, -angulo - math.rad(90), 0)
+			aro.CanCollide = false
+			aro.CanTouch = false
+			aro.CanQuery = false
+			aro.CastShadow = false
+		end
+	end
+
+	-- Jazidas: pedras angulares + cristais verdes, uma por ponto do Blueprint.
+	local jazidas = Instance.new("Folder")
+	jazidas.Name = "Jazidas"
+	jazidas.Parent = root
+	for _, p in ipairs(Blueprint.Pontos) do
+		if p.Tipo == "jazida" then
+			local deposito = ModelFactory.jazida(Config.Zonas[Blueprint.ZonaDe(p)].Cor)
+			deposito.Name = p.Nome
+			-- Base das pedras em y = 1 (topo do chão), girada pelo Rot do ponto.
+			ModelFactory.assentar(deposito, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
+			deposito.Parent = jazidas
+		end
+	end
+
 	-- Pontes do Blueprint: uma por ponto `ponte`, com largura e comprimento reais.
 	-- zPontes alimenta depois as divisas de zona (gate no meio da ponte).
 	local zPontes: { number } = {}
@@ -489,6 +596,59 @@ function Builder.build(): Folder
 			ponte.Name = p.Nome
 			ponte.Parent = root
 			table.insert(zPontes, p.Z)
+		end
+	end
+
+	-- Aproches das pontes: 4 lajes de pedra cobrem as fendas das bocas hex/oct.
+	-- Topo em y = 1 (centro y = -2, espessura 6); podem invadir o piso poligonal.
+	local aproches = {
+		{ nome = "AprochePonte1N", X = 0, Z = 86 },
+		{ nome = "AprochePonte1S", X = 0, Z = 138 },
+		{ nome = "AprochePonte2N", X = 0, Z = 310 },
+		{ nome = "AprochePonte2S", X = 0, Z = 362 },
+	}
+	for _, info in ipairs(aproches) do
+		local laje = parte(
+			root,
+			info.nome,
+			Vector3.new(info.X, -2, info.Z),
+			Vector3.new(14, 6, 17),
+			Color3.fromRGB(120, 118, 112),
+			Enum.Material.Cobblestone
+		)
+		laje.CanCollide = true
+		laje.CanQuery = true
+		laje.Anchored = true
+	end
+
+	-- Deck cívico: faixa de pedra sob as 5 estações, derivada do arco do Blueprint.
+	-- 10 segmentos tangentes por zona; topo em y = 1,05 (centro 0,8), sem vão.
+	for i = 1, #Config.Zonas do
+		local arco = Blueprint.ArcCivico[i]
+		if arco then
+			local corDeck = Config.Zonas[i].Cor:Lerp(Color3.new(1, 1, 1), 0.55)
+			local segmentos = 10
+			local passoGraus = (arco.AnguloFinal - arco.AnguloInicial) / segmentos
+			-- Corda do passo angular + 0,2: os cantos encostam sem buraco.
+			local corda = 2 * arco.Raio * math.sin(math.rad(passoGraus) * 0.5) + 0.2
+			for n = 1, segmentos do
+				local graus = arco.AnguloInicial + (n - 0.5) * passoGraus
+				local rad = math.rad(graus)
+				local pos = Config.Zonas[i].Centro
+					+ Vector3.new(math.cos(rad) * arco.Raio, 0.8, math.sin(rad) * arco.Raio)
+				local prancha = parte(
+					estacoes,
+					"DeckCivicoZ" .. i .. "_" .. n,
+					pos,
+					Vector3.new(corda, 0.5, 18),
+					corDeck,
+					Enum.Material.Marble
+				)
+				-- Gira o retângulo: X = corda (tangente), Z = 18 (radial).
+				prancha.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(90 - graus), 0)
+				prancha.CanCollide = true
+				prancha.CanQuery = true
+			end
 		end
 	end
 
@@ -618,39 +778,101 @@ function Builder.build(): Folder
 		end
 	end
 
-	-- Altar de rebirth: plataforma 16 x 2 com o fundo no chão (centro y = 2).
+	-- Altar de rebirth: Z1 recebe o santuário monumental; Z2/Z3 mantêm o altar compacto.
+	-- Modelos com atributo GirarRebirth entram na lista do Heartbeat único.
+	local rotacoesRebirth: { { Modelo: Model, BaseCFrame: CFrame, Velocidade: number, Angulo: number } } = {}
 	for _, info in ipairs(zonasEstacoes) do
 		local p = ponto(info.altar)
 		local nomeAltar = if info.sufixo == "" then "AltarRebirth" else "Altar" .. info.sufixo
+		-- Z1 é a peça central do monumento: base mais larga que os 28 do primeiro degrau.
+		local largura = if info.sufixo == "" then 30 else 16
 		local altar = parte(
 			estacoes,
 			nomeAltar,
 			Vector3.new(p.X, 2, p.Z),
-			Vector3.new(16, 2, 16),
+			Vector3.new(largura, 2, largura),
 			Color3.fromRGB(96, 90, 116),
 			Enum.Material.Marble
 		)
-		local altarDecor = ModelFactory.altarDecor()
-		decorar(estacoes, altarDecor, altar.Position + Vector3.new(0, 1, 0), math.rad(p.Rot or 0))
-		local alturaAltar = altar.Size.Y * 0.5 + altarDecor:GetExtentsSize().Y + 3.0
-		etiqueta(altar, "ALTAR DE REBIRTH", "Nível 8 + 25.000 ouro", Color3.fromRGB(205, 155, 255), alturaAltar)
+		if info.sufixo == "" then
+			-- Topo do altar em y = 3: o santuário nasce apoiado ali (base local y = 0).
+			local santuario = ModelFactory.santuarioRebirth()
+			santuario.Name = "SantuarioRebirth"
+			ModelFactory.assentar(santuario, Vector3.new(p.X, 3, p.Z), math.rad(p.Rot or 0))
+			santuario.Parent = estacoes
+			-- Coleta anéis e obelisco: o pivô já vem pronto do ModelFactory.
+			for _, peca in ipairs(santuario:GetDescendants()) do
+				if peca:IsA("Model") then
+					local velocidade = peca:GetAttribute("GirarRebirth")
+					if type(velocidade) == "number" then
+						table.insert(rotacoesRebirth, {
+							Modelo = peca,
+							BaseCFrame = peca:GetPivot(),
+							Velocidade = velocidade,
+							Angulo = 0,
+						})
+					end
+				end
+			end
+		else
+			local altarDecor = ModelFactory.altarDecor()
+			decorar(estacoes, altarDecor, altar.Position + Vector3.new(0, 1, 0), math.rad(p.Rot or 0))
+			-- Placa com valores-base: o HUD reescreve requisitos por jogador.
+			placaRebirth(altar, 14)
+		end
 		prompt(altar, "Rebirth", 13)
 	end
 
-	-- Sala VIP: terraço de mármore dedicado + santuário octogonal pré-fabricado.
+	-- Sala VIP: piso octogonal de mármore + colo de ligação + santuário.
+	local vipPonto = ponto("SalaVIP")
 	local vip = mundo("SalaVIP")
-	local terraco = parte(
+	local anexo = Blueprint.AnexoVIP
+	local chaoVIP = ModelFactory.pisoPoligonal(
+		"ChaoVIP",
+		Vector3.new(vip.X, 0, vip.Z),
+		anexo.Raio,
+		anexo.Lados,
+		anexo.AnguloInicial,
+		Color3.fromRGB(232, 228, 220),
+		Enum.Material.Marble,
+		6,
+		1
+	)
+	chaoVIP.Parent = estacoes
+	chaoVIP:SetAttribute("Zona", 1)
+	for _, peca in ipairs(chaoVIP:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			peca:SetAttribute("Zona", 1)
+		end
+	end
+	-- Colo 12 x 24: topo em y = 1 liga a aresta da Z1 à face norte do anexo.
+	local colo = parte(
 		estacoes,
-		"TerraçoVIP",
-		Vector3.new(vip.X, 1.5, vip.Z),
-		Vector3.new(44, 1, 44),
+		"ColoVIP",
+		Vector3.new(anexo.Colo.Centro.X, -2, anexo.Colo.Centro.Z),
+		Vector3.new(anexo.Colo.Largura, 6, anexo.Colo.Comprimento),
 		Color3.fromRGB(232, 228, 220),
 		Enum.Material.Marble
 	)
+	colo:SetAttribute("Zona", 1)
+	-- Terraço octogonal (raio 24) cabe dentro do anexo e sob o santuário Ø34.
+	local terraco = ModelFactory.pisoPoligonal(
+		"TerraçoVIP",
+		Vector3.new(vip.X, 0, vip.Z),
+		24,
+		8,
+		anexo.AnguloInicial,
+		Color3.fromRGB(232, 228, 220),
+		Enum.Material.Marble,
+		1,
+		2
+	)
+	terraco.Parent = estacoes
 	terraco:SetAttribute("Zona", 1)
 	local santuario = ModelFactory.santuarioVIP()
 	-- A base do santuário é y = 0: assenta no topo do terraço (y = 2).
-	ModelFactory.assentar(santuario, Vector3.new(vip.X, 2, vip.Z), math.rad(45))
+	-- Rot 180 do ponto SalaVIP: entrada virada para a ilha (norte).
+	ModelFactory.assentar(santuario, Vector3.new(vip.X, 2, vip.Z), math.rad(vipPonto.Rot or 0))
 	santuario.Parent = estacoes
 
 	-- Cristal Real: assentado na âncora central do santuário.
@@ -686,14 +908,16 @@ function Builder.build(): Folder
 	local bauDecor = ModelFactory.bauDecor()
 	decorar(estacoes, bauDecor, bau.Position + Vector3.new(0, 1, 0))
 
-	-- Barreira de entrada do santuário: única abertura, virada para a praça (45°).
+	-- Barreira de entrada do santuário: abertura norte, virada para a ilha.
 	-- O GameServer usa o Touched da peça para teleportar quem não é Imperador VIP.
-	local anguloEntrada = math.rad(45)
+	-- Rot 180 do ponto SalaVIP: -sin/-cos leva a barreira ao lado norte (+Z),
+	-- exatamente sobre o colo (Z = -97,5), fora da parede do anexo.
+	local anguloEntrada = math.rad(vipPonto.Rot or 0)
 	local direcaoEntrada = Vector3.new(-math.sin(anguloEntrada), 0, -math.cos(anguloEntrada))
 	local barreira = parte(
 		estacoes,
 		"BarreiraVIP",
-		Vector3.new(vip.X, 4, vip.Z) + direcaoEntrada * 16.6,
+		Vector3.new(vip.X, 4, vip.Z) + direcaoEntrada * 26.5,
 		Vector3.new(9, 6, 0.6),
 		Color3.fromRGB(255, 215, 110),
 		Enum.Material.ForceField,
@@ -754,7 +978,9 @@ function Builder.build(): Folder
 		aro2.CanQuery = false
 
 		-- Véu físico: nome, atributos e CanCollide são controlados pelo GameServer.
-		local veuPortal = ModelFactory.barreiraPortal(corDestino, Blueprint.PonteLargura, 12)
+		-- 13 x 16,4 preenche o vão interno (pilares em ±8, raio 1,5 → 13) e a
+		-- altura útil até a viga (deck em y = 1, viga ~17,6 → 16,6).
+		local veuPortal = ModelFactory.barreiraPortal(corDestino, 13, 16.4)
 		local veio = veuPortal:FindFirstChild("Veio")
 		if veio and veio:IsA("BasePart") then
 			veio.Name = "VeioPortal" .. i
@@ -910,7 +1136,7 @@ function Builder.build(): Folder
 		end
 	end
 
-	-- ===== Divisas a prova de contorno, perimetro e piso de resgate =====
+	-- ===== Limites anti-void do Blueprint, gatilho de zona e piso de resgate =====
 	-- Invisivel e solido: o jogador bate, mas nao ve nem toca.
 	local function barreiraMapa(nome: string, pos: Vector3, tam: Vector3): Part
 		local p = parte(root, nome, pos, tam, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 1)
@@ -919,20 +1145,22 @@ function Builder.build(): Folder
 		p.CanQuery = false
 		return p
 	end
-	-- Divisas entre zonas: uma por ponte, com o vao central do tamanho da ponte.
-	local vaoPonte = Blueprint.PonteLargura
-	local metadeLado = Blueprint.RaioIlha - vaoPonte / 2
-	local centroLado = vaoPonte / 2 + metadeLado / 2
+	-- Cada aresta dos poligonos ja virou retangulo no Blueprint: so instanciar.
+	-- As bocas das pontes (|X| <= 12) ficam abertas porque o Blueprint as ignora.
+	for i, limite in ipairs(Blueprint.Limites) do
+		barreiraMapa(
+			"Limite_" .. i,
+			Vector3.new(limite.X, 40, limite.Z),
+			Vector3.new(limite.Largura, 80, limite.Profundidade)
+		)
+	end
+	-- Gatilho no vao do portal: marcador de zona, mesmo sem Touched ativo.
 	for i, z in ipairs(zPontes) do
-		local sufixo = tostring(i)
-		barreiraMapa("Divisa" .. sufixo .. "_Esq", Vector3.new(-centroLado, 40, z), Vector3.new(metadeLado, 80, 2))
-		barreiraMapa("Divisa" .. sufixo .. "_Dir", Vector3.new(centroLado, 40, z), Vector3.new(metadeLado, 80, 2))
-		-- Gatilho no vao do portal: o servidor decide quem passa (CanCollide = false).
 		local gatilho = parte(
 			root,
-			"GatilhoZona" .. sufixo,
+			"GatilhoZona" .. tostring(i),
 			Vector3.new(0, 6, z),
-			Vector3.new(vaoPonte, 12, 4),
+			Vector3.new(Blueprint.PonteLargura, 12, 4),
 			Color3.new(1, 1, 1),
 			Enum.Material.SmoothPlastic,
 			1
@@ -940,46 +1168,6 @@ function Builder.build(): Folder
 		gatilho.CanCollide = false
 		gatilho.CanTouch = true
 		gatilho.CanQuery = false
-	end
-	-- Perimetro invisivel das 3 ilhas. Os lados que recebem ponte tem um vao
-	-- central de 14 studs (|x| < 7), do tamanho da ponte; os demais ficam fechados.
-	local ponteN = { true, true, false }
-	local ponteS = { false, true, true }
-	-- Perimetro na borda real da ilha (raio 95): lado 192 e vao central da ponte.
-	local borda = Blueprint.RaioIlha + 1
-	local ladoSolido = 2 * borda
-	for i, zona in ipairs(Config.Zonas) do
-		local c = zona.Centro
-		if ponteN[i] then
-			barreiraMapa(
-				"Perim" .. i .. "_N_Esq",
-				Vector3.new(c.X - centroLado, 20, c.Z + borda),
-				Vector3.new(metadeLado, 40, 2)
-			)
-			barreiraMapa(
-				"Perim" .. i .. "_N_Dir",
-				Vector3.new(c.X + centroLado, 20, c.Z + borda),
-				Vector3.new(metadeLado, 40, 2)
-			)
-		else
-			barreiraMapa("Perim" .. i .. "_N", Vector3.new(c.X, 20, c.Z + borda), Vector3.new(ladoSolido, 40, 2))
-		end
-		if ponteS[i] then
-			barreiraMapa(
-				"Perim" .. i .. "_S_Esq",
-				Vector3.new(c.X - centroLado, 20, c.Z - borda),
-				Vector3.new(metadeLado, 40, 2)
-			)
-			barreiraMapa(
-				"Perim" .. i .. "_S_Dir",
-				Vector3.new(c.X + centroLado, 20, c.Z - borda),
-				Vector3.new(metadeLado, 40, 2)
-			)
-		else
-			barreiraMapa("Perim" .. i .. "_S", Vector3.new(c.X, 20, c.Z - borda), Vector3.new(ladoSolido, 40, 2))
-		end
-		barreiraMapa("Perim" .. i .. "_L", Vector3.new(c.X + borda, 20, c.Z), Vector3.new(2, 40, ladoSolido))
-		barreiraMapa("Perim" .. i .. "_O", Vector3.new(c.X - borda, 20, c.Z), Vector3.new(2, 40, ladoSolido))
 	end
 	-- Piso de resgate: quem cair abaixo de -50 toca aqui e o servidor teleporta de volta.
 	local resgate = parte(
@@ -1035,6 +1223,26 @@ function Builder.build(): Folder
 	spawn.Color = Color3.new(1, 1, 1)
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Parent = root
+
+	-- Animação única: anéis e obelisco do santuário giram no mesmo Heartbeat.
+	if #rotacoesRebirth > 0 then
+		local rotacoes = rotacoesRebirth
+		task.spawn(function()
+			while #rotacoes > 0 do
+				local dt = RunService.Heartbeat:Wait()
+				for i = #rotacoes, 1, -1 do
+					local r = rotacoes[i]
+					if r.Modelo.Parent == nil then
+						-- Rebuild do mapa destruiu o modelo: sai da lista.
+						table.remove(rotacoes, i)
+					else
+						r.Angulo += r.Velocidade * dt
+						r.Modelo:PivotTo(r.BaseCFrame * CFrame.Angles(0, r.Angulo, 0))
+					end
+				end
+			end
+		end)
+	end
 
 	return root
 end

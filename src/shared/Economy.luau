@@ -32,6 +32,12 @@ function Economy.SanitizeNumber(value: number, maxCap: number?): number
 	return math.clamp(value, 0, maxCap or Config.LimiteGlobal)
 end
 
+-- Preço em Robux sempre inteiro: sem centavos nem vírgula decimal.
+function Economy.FormatarRobux(valor: number): string
+	local inteiro = math.floor(Economy.SanitizeNumber(valor, Config.LimiteGlobal))
+	return string.format("%d R$", inteiro)
+end
+
 function Economy.XpNecessario(nivel: number): number
 	return math.floor(Config.XpBase * nivel ^ Config.ExpoenteXp)
 end
@@ -161,6 +167,34 @@ function Economy.CustoRebirth(rebirths: number): number
 	return Economy.SanitizeNumber(math.floor(Config.Rebirth.OuroBase * Config.Rebirth.CrescimentoCusto ^ n))
 end
 
+-- Requisitos do próximo rebirth: nível e ouro crescem com o histórico.
+function Economy.RequisitosRebirth(rebirths: number): { Nivel: number, Ouro: number }
+	-- Sanitiza NaN/infinito e trava no teto antes da exponencial.
+	local bruto = rebirths
+	if bruto ~= bruto or bruto == math.huge or bruto == -math.huge then
+		bruto = 0
+	end
+	local n = math.clamp(math.floor(bruto), 0, Config.Rebirth.MaxRebirths)
+	return {
+		Nivel = 10 + n * 5,
+		Ouro = math.floor(10000 * (2.6 ^ n)),
+	}
+end
+
+-- Recompensa após o rebirth: multiplicador resultante, gemas e ganho base.
+function Economy.RecompensasRebirth(rebirths: number): { Mult: number, Gemas: number, Ganho: number }
+	local bruto = rebirths
+	if bruto ~= bruto or bruto == math.huge or bruto == -math.huge then
+		bruto = 0
+	end
+	local n = math.clamp(math.floor(bruto), 0, Config.Rebirth.MaxRebirths)
+	return {
+		Mult = 1 + (n + 1) * 0.50,
+		Gemas = 10 + n * 5,
+		Ganho = 0.50,
+	}
+end
+
 -- Espaço de pets: base somada ao upgrade, respeitando o teto.
 function Economy.Capacidade(d: DadosEconomia): number
 	local inventario = d.Upgrades.Inventario or 0
@@ -171,6 +205,71 @@ end
 function Economy.SlotsEquipados(d: DadosEconomia, passBonus: number?): number
 	local slot = d.Upgrades.SlotPet or 0
 	return math.min(Config.SlotsPetBase + slot + (passBonus or 0), Config.MAX_EQUIPPED_SLOTS_COM_PASS)
+end
+
+-- Sorteia o ScaleFactor de um cristal conforme a tabela da raridade.
+function Economy.RolarEscala(raridade: string): number
+	local escalas: any = Config.Cristais.Escalas
+	local tabela: { { number } } = escalas[raridade] or escalas.Comum
+	local sorteio = Random.new():NextNumber(0, 1)
+	local acumulado = 0
+	for _, par in ipairs(tabela) do
+		acumulado += par[2]
+		if sorteio <= acumulado then
+			return par[1]
+		end
+	end
+	-- Fallback: última faixa (a soma das chances é 1.0).
+	return tabela[#tabela][1]
+end
+
+-- Normaliza a zona para 1..3: NaN/infinito viram 0 e sobem para 1.
+local function zonaSegura(zona: number): number
+	return math.clamp(math.floor(Economy.SanitizeNumber(zona, 3)), 1, 3)
+end
+
+-- Escala sempre dentro da faixa de sorteio (0.25..1.45).
+local function escalaSegura(escala: number): number
+	return math.clamp(Economy.SanitizeNumber(escala, 10), Config.Cristais.EncolhimentoMinimo, 1.45)
+end
+
+-- Multiplicador da raridade com fallback para Comum.
+local function raridadeMult(raridade: string): number
+	local mapa: any = Config.Cristais.RaridadeMult
+	return mapa[raridade] or 1
+end
+
+-- HP máximo: floor(BaseHP_zona * Mult_raridade * escala).
+function Economy.MaxHP(zona: number, raridade: string, escala: number): number
+	local zonas: any = Config.Cristais.Zonas
+	local dado = zonas[zonaSegura(zona)] or zonas[1]
+	local hp = dado.BaseHP * raridadeMult(raridade) * escalaSegura(escala)
+	return math.floor(Economy.SanitizeNumber(hp))
+end
+
+-- Fragmentos na quebra: floor(BaseShards_zona * Mult * escala^1.25).
+function Economy.RecompensaFragmentos(zona: number, raridade: string, escala: number): number
+	local zonas: any = Config.Cristais.Zonas
+	local dado = zonas[zonaSegura(zona)] or zonas[1]
+	local sf = escalaSegura(escala)
+	local bruto = dado.BaseShards * raridadeMult(raridade) * sf ^ 1.25
+	return math.floor(Economy.SanitizeNumber(bruto))
+end
+
+-- Entrada de Config.Gear para o tier pedido (clampado em 1..5).
+function Economy.Extrator(tier: number): any
+	local lista: any = Config.Gear
+	local t = math.clamp(math.floor(Economy.SanitizeNumber(tier, 5)), 1, 5)
+	return lista[t] or lista[1]
+end
+
+-- Gate de dano: extrator menor que o exigido não fere o cristal.
+function Economy.PodeQuebrar(tier: number, zona: number, raridade: string): boolean
+	local exigido: any = Config.Cristais.RequiredTier
+	local porRaridade = exigido[zonaSegura(zona)] or {}
+	local minimo = porRaridade[raridade] or 1
+	local t = math.clamp(math.floor(Economy.SanitizeNumber(tier, 5)), 1, 5)
+	return t >= minimo
 end
 
 return Economy
