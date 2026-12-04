@@ -456,3 +456,102 @@ Capturas: `.opencode/screenshots/tour/fase5_{hud,cristal,meteoro,forja}.png`.
 - Placa "FORJA" ainda disputa espaço com o prompt na câmera baixa; enquadramento do tour pode melhorar.
 - Silhueta do meteoro pode ganhar veios de lava animados.
 - Banner de zona (billboard do mundo) encosta no painel de nível em câmeras altas.
+
+## Entrega 9 — Cirurgia de bugs, mapa determinístico e HUD legível (03/12/2026)
+
+Segunda passada da mesma data: dois bugs críticos de gameplay, layout aleatório substituído por fonte única,
+reconstrução das áreas com defeito geométrico e tipografia do HUD ampliada sem trocar o tema.
+Handoff: `docs/handoffs/2026-12-03-cirurgia-bugs-mapa-hud.md`.
+
+### Fase 1 — dinheiro e cristais
+
+| Bug | Causa raiz | Correção |
+|---|---|---|
+| Upar mochila/inventário **zerava o ouro** | `d.Ouro = Economy.SanitizeNumber(d.Ouro, 1e6) - custo` reescrevia o saldo a partir do valor clampado | `comprarUpgrade` desconta só `custo` do saldo bruto, guardando contra NaN/inf/negativo |
+| Cristal coletado **continuava visível** | só `Nucleo.Transparency = 1` e `CanCollide = false` | `esconderCristal`/`mostrarCristal`: cluster inteiro (parts, `PointLight`, `ParticleEmitter`, `BillboardGui`, `ProximityPrompt`, `ClickDetector`) com `Depleted` e fade de volta |
+
+Provas no Play (`docs/qa/2026-12-03-fase1-hotfix.md`):
+
+```text
+custo Mochila Nv.0 = 200
+10.000 → 9.800 (Mochila 1) · 5.000.000 → 4.999.800 (não truncou) · 50 → 50 (recusa)
+[CRISTAL] visíveis 8 → 0 · Depleted=true · prompt=false · luz=false → volta em 14 s
+```
+
+### Fase 2 — `Blueprint` como fonte única
+
+- Novo `src/shared/world/Blueprint.luau`: 47 pontos com `X/Z/Rot`, `DistanciaMinima = 18`, `Conflitos()` e
+  `Validar()`. Cristais e obeliscos nascem de seno/cosseno com ângulos fixos — **zero `math.random`**.
+- `WorldBuilder` não tem mais coordenada de estação digitada: forja, bancada, fusão, altar, ovos, casas,
+  pavilhão de passes, Sala VIP, cristais, obeliscos e pontes saem do módulo.
+- Planta baixa desenhada **dentro do Studio** lendo o próprio módulo (`master_map_blueprint.png`):
+  `[PLANTA OK]`, 47 pontos, nenhum par abaixo de 18 studs. Desenhar do módulo garante que a imagem nunca
+  divergе do que o jogo constrói (e nenhum agente tem Python no PATH).
+- Sobreposições reais eliminadas: Z2 com Forja em `x = -26` e Ovo em `x = +26` (52 studs), obeliscos de raio 58
+  removidos de Z1/Z2 (caíam dentro da Sala VIP e do pavilhão), praça central reduzida de 44 para 30 de diâmetro.
+
+### Fase 3 — reconstrução 3D
+
+- **Telhados:** as duas águas são calculadas por trigonometria (`prof·sin28° + esp·cos28°`) e assentam em
+  `y = 8,05`, com beiral de 0,82 e cumeeira no topo real; a chaminé sobe para `11,6` e fura por fora.
+- **Sala VIP:** piso de mármore com filetes, colunas movidas para os vértices (±15,5), pilastras internas,
+  cúpula em três lajes escalonadas + pináculo neon e tapete real. Nenhuma árvore/pilar nasce a menos de
+  26 studs do centro (`areaProtegida`).
+- **Cristal do Rei:** `ModelFactory.cristalRei()` — núcleo hexagonal, 6 pontas em coroa, anel dourado,
+  pedestal de mármore, partículas e luz; a part se chama `CristalReal` (o `GameServer` exige o passe VIP pelo
+  prefixo do nome) e o **Model** também, porque `parteDoCristal` casa pelo nome do Model.
+- **Void:** `MuralhaInvisivel` de 26 studs nas duas laterais de cada ponte (`CanCollide = true`,
+  `CanQuery = false`) + corrimão visual de 3,2 studs; as 5 ilhotas flutuantes da Z3 e as ilhas decorativas
+  externas foram apagadas.
+- **Placas:** todas as estações usam o topo real do modelo (`Size.Y * 0.5 + GetExtentsSize().Y + 3,5`);
+  ovos usam a altura do ovo + 3,2 e a forja subiu para `MaxDistance = 90`.
+
+### Fase 4 — tipografia do HUD
+
+- `ajustarTexto(alvo, min, max)` aplica `TextScaled` + `UITextSizeConstraint`, preservando o tema escuro com
+  filete dourado: pílulas 16–26, botões 18–28, nível 18–30, XP 16–24, `Fechar` 16–22 e prompt `[E]` 16–22
+  (balão 210×58).
+
+### Checklist dos 20 itens
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Ouro zerado ao upar inventário | corrigido + testado |
+| 2 | Cristal não some ao coletar | corrigido + testado |
+| 3 | Ovo × Forja na Z2 | 52 studs |
+| 4 | Fusão no meio do caminho | nicho em `(40,-22)` |
+| 5 | Bancada virada para o lado errado | `Rot 90` = -X (centro) |
+| 6 | Totem de rebirth aleatório | `AltarRebirth` em `(-34,0)` |
+| 7 | Ilhas/estruturas externas inúteis | `ilhasDistantes` removida |
+| 8 | Casa × Game Passes | pavilhão exclusivo em `(-40,40)`, 4 totens |
+| 9 | Telhados atravessando paredes | assentados em `y=8,05` |
+| 10 | Bastões flutuando na Z3 | ilhotas removidas; obeliscos no chão |
+| 11 | Disco de pedra sem colisão | ilhotas removidas; praça com `CanCollide` |
+| 12 | Pontes sem barreira | muralha invisível de 26 studs |
+| 13 | Árvore/pilar dentro da VIP | `areaProtegida` raio 26 |
+| 14 | Cristal do Rei esquisito | `cristalRei()` prismático |
+| 15 | Placa da Forja cortada | topo real + 3,5 |
+| 16 | Placa da Bancada no chão | `PrimaryPart` + topo real |
+| 17 | Placas dos ovos deslocadas | altura do ovo + 3,2 |
+| 18 | Pílulas com texto pequeno | 16–26 |
+| 19 | Botões e barra superior pequenos | 18–28 / 18–30 |
+| 20 | Prompt `[E]` pequeno | 16–22 |
+
+### Gates e QA
+
+```text
+selene 0/0 · stylua ok · luau-lsp 0/0 · rojo build ok  (após cada rodada)
+[PLANTA OK] 47 pontos, nenhum conflito < 18 studs
+[TESTE OK] upgrade nao zera o saldo · [TESTE OK] cristal some e volta
+```
+
+Capturas: `.opencode/screenshots/tour/{master_map_blueprint,fase5_z1,fase5_forja,fase5_vip,fase5_ponte,fase5_z3}.png`.
+
+### Lições
+
+- `parteDoCristal` resolve Model → filho de **mesmo nome**: renomear só a part deixa o prompt sem conexão.
+- Mochila cheia faz `Extrair` recusar antes de decrementar `Vida` — teste de cristal precisa semear
+  `Fragmentos = 0`.
+- `BillboardGui` com `Size` em offset **não** encolhe com a distância, mas `MaxDistance` culla: 48 studs
+  escondia a placa da forja em plano aberto.
+- Portal de zona fica no meio da ponte (`(0,7,90)`), então qualquer foto frontal da ponte enquadra o arco.

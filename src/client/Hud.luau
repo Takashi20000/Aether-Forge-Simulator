@@ -85,6 +85,23 @@ local function estilizar(b: TextButton, cor: Color3?)
 	UiTheme.animar(b)
 end
 
+-- Escala o texto ao espaço disponível, com piso e teto de legibilidade.
+-- Fica antes de botao/janela/linhaRecurso: local só vale após a declaração.
+local function ajustarTexto(alvo: TextLabel | TextButton, minimo: number, maximo: number)
+	-- União não aceita escrita de propriedade: estreita para TextLabel (o
+	-- TextScaled/constraint são os mesmos nos dois ramos).
+	local label: TextLabel = alvo :: TextLabel
+	label.TextScaled = true
+	local antigo = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if antigo then
+		antigo:Destroy()
+	end
+	local limite = Instance.new("UITextSizeConstraint")
+	limite.MinTextSize = minimo
+	limite.MaxTextSize = maximo
+	limite.Parent = label
+end
+
 local function botao(
 	pai: Instance,
 	nome: string,
@@ -99,8 +116,8 @@ local function botao(
 	b.Size = tam or UDim2.new(1, -16, 0, 34)
 	b.Position = pos
 	b.Text = texto
-	b.TextSize = 15
 	b.Parent = pai
+	ajustarTexto(b, 18, 28)
 	estilizar(b, cor)
 	b.MouseButton1Click:Connect(clique)
 	return b
@@ -157,13 +174,14 @@ local function janela(nome: string, pos: UDim2, altura: number): Frame
 	fechar.Size = UDim2.new(0, 26, 0, 26)
 	fechar.Position = UDim2.new(1, -32, 0, 6)
 	fechar.Text = "X"
-	fechar.TextSize = 15
 	fechar.Font = Enum.Font.GothamBold
 	fechar.BackgroundColor3 = Color3.fromRGB(196, 62, 74)
 	fechar.TextColor3 = Color3.new(1, 1, 1)
 	fechar.BorderSizePixel = 0
 	fechar.ZIndex = 10
 	fechar.Parent = f
+	-- 22 px de teto num selo de 26 px: o X continua centralizado.
+	ajustarTexto(fechar, 16, 22)
 	local cantoFechar = Instance.new("UICorner")
 	cantoFechar.CornerRadius = UDim.new(0, 8)
 	cantoFechar.Parent = fechar
@@ -214,6 +232,8 @@ local function linhaRecurso(
 	-- Números enormes (ex.: 224Qa) não podem vazar a pílula.
 	l.TextWrapped = false
 	l.TextTruncate = Enum.TextTruncate.AtEnd
+	-- Pílulas de status: crescem até 26 e encolhem até 16 antes de truncar.
+	ajustarTexto(l, 16, 26)
 	l.Parent = pilha
 	return l
 end
@@ -270,7 +290,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	limiteTopo.MaxSize = Vector2.new(560, 76)
 	limiteTopo.MinSize = Vector2.new(400, 76)
 	limiteTopo.Parent = topo
-	rotulo(topo, "Nivel", "Nv.1 - Aprendiz", UDim2.new(0, 14, 0, 6), UiTheme.Dourado, 20)
+	local nivel = rotulo(topo, "Nivel", "Nv.1 - Aprendiz", UDim2.new(0, 14, 0, 4), UiTheme.Dourado, 24)
+	-- Faixa de 32 px: o nível cresce até 30 sem invadir a barra de XP (y=42).
+	nivel.Size = UDim2.new(1, -16, 0, 32)
+	ajustarTexto(nivel, 18, 30)
 	local fundoXp = Instance.new("Frame")
 	fundoXp.Name, fundoXp.Size, fundoXp.Position, fundoXp.BackgroundColor3, fundoXp.Parent =
 		"XpFundo", UDim2.new(1, -28, 0, 14), UDim2.new(0, 14, 0, 42), Color3.fromRGB(44, 50, 68), topo
@@ -283,7 +306,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local cantoBarra = Instance.new("UICorner")
 	cantoBarra.CornerRadius = UDim.new(1, 0)
 	cantoBarra.Parent = barraXp
-	rotulo(topo, "XpTexto", "XP 0 / 100", UDim2.new(0, 14, 0, 56), nil, 12)
+	local xpTexto = rotulo(topo, "XpTexto", "XP 0 / 100", UDim2.new(0, 14, 0, 56), nil, 18)
+	-- Altura 20: o rodapé do painel (76) fecha exato e o texto fica centralizado.
+	xpTexto.Size = UDim2.new(1, -16, 0, 20)
+	ajustarTexto(xpTexto, 16, 24)
 	-- Combo ancorado à direita da barra para não vazar e invadir a PlayerList.
 	local combo = rotulo(topo, "Combo", "", UDim2.new(1, -184, 0, 8), Color3.fromRGB(255, 160, 80), 18)
 	combo.Size = UDim2.new(0, 170, 0, 26)
@@ -521,6 +547,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			UDim2.new(0, 166, 0, 62),
 			if pass.Destaque then UiTheme.Dourado else nil
 		)
+		-- Card estreito (166 px) num par de colunas: piso 16 evita o nome vazar.
+		ajustarTexto(cartao, 16, 24)
 		if pass.Badge then
 			cartao.Text = pass.Nome .. " ★ " .. pass.Preco .. " R$"
 		end
@@ -774,7 +802,7 @@ function Hud.atualizar(d: { [string]: any })
 		local multPet = if defPet
 			then Economy.MultiplicadorPet(defPet) * Economy.MultiplicadorEstagio(estagioPet)
 			else 1
-		botao(
+		local cartaoPet = botao(
 			lista,
 			"Pet_" .. chave,
 			(eq and "[EQUIPADO] " or "[EQUIPAR] ") .. chave .. " x" .. qtd .. " · x" .. string.format("%.1f", multPet),
@@ -783,6 +811,8 @@ function Hud.atualizar(d: { [string]: any })
 				evento:FireServer("Pet", { Acao = "Equipar", Nome = chave })
 			end
 		)
+		-- A lista recorta o excedente: piso 16 preserva o nome do pet inteiro.
+		ajustarTexto(cartaoPet, 16, 24)
 		y += 34
 		if qtd >= 3 and not string.find(chave, "|Etereo") then
 			local proximo = string.find(chave, "|Dourado") and "Etereo" or "Dourado"

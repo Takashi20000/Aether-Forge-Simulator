@@ -382,6 +382,71 @@ local function agoraCooldown(jogador: Player, cooldown: number): boolean
 	return false
 end
 
+-- Esconde o cluster inteiro do cristal e desliga qualquer interação.
+local function esconderCristal(cristal: BasePart)
+	cristal:SetAttribute("Depleted", true)
+	local raiz: Instance = cristal.Parent or cristal
+	local pecas: { BasePart } = {}
+	if raiz:IsA("Model") then
+		for _, item in ipairs(raiz:GetDescendants()) do
+			if item:IsA("BasePart") then
+				table.insert(pecas, item)
+			elseif
+				item:IsA("PointLight")
+				or item:IsA("ParticleEmitter")
+				or item:IsA("BillboardGui")
+				or item:IsA("ProximityPrompt")
+			then
+				-- Cast: o narrowing por 'or' nao cobre a propriedade Enabled.
+				(item :: any).Enabled = false
+			elseif item:IsA("ClickDetector") then
+				item.MaxActivationDistance = 0
+			end
+		end
+	else
+		table.insert(pecas, cristal)
+	end
+	for _, p in ipairs(pecas) do
+		p:SetAttribute("TransparenciaBase", p.Transparency)
+		p.Transparency = 1
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+	end
+end
+
+-- Restaura o cluster com fade suave e reativa prompt, luz e billboard.
+local function mostrarCristal(cristal: BasePart)
+	cristal:SetAttribute("Vida", Config.CristalVida)
+	cristal:SetAttribute("Depleted", false)
+	local raiz: Instance = cristal.Parent or cristal
+	local pecas: { BasePart } = {}
+	if raiz:IsA("Model") then
+		for _, item in ipairs(raiz:GetDescendants()) do
+			if item:IsA("BasePart") then
+				table.insert(pecas, item)
+			elseif
+				item:IsA("PointLight")
+				or item:IsA("ParticleEmitter")
+				or item:IsA("BillboardGui")
+				or item:IsA("ProximityPrompt")
+			then
+				(item :: any).Enabled = true
+			elseif item:IsA("ClickDetector") then
+				item.MaxActivationDistance = Config.Extrator.Raio
+			end
+		end
+	else
+		table.insert(pecas, cristal)
+	end
+	for _, p in ipairs(pecas) do
+		local base = p:GetAttribute("TransparenciaBase")
+		local alvo = if type(base) == "number" then base else 0.1
+		p.CanCollide, p.CanTouch, p.CanQuery = true, true, true
+		TweenService:Create(p, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Transparency = alvo }):Play()
+	end
+end
+
 -- Extração validada: distância, cooldown, combo, crítico e ponto fraco.
 local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, automatico: boolean?)
 	local d = dadosJogador[jogador.UserId]
@@ -393,6 +458,9 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	end
 	local vida = cristal:GetAttribute("Vida") :: number?
 	if not vida or vida <= 0 then
+		return
+	end
+	if cristal:GetAttribute("Depleted") == true then
 		return
 	end
 	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -481,10 +549,12 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 
 	cristal:SetAttribute("Vida", vida - 1)
 	if vida - 1 <= 0 then
-		cristal.Transparency, cristal.CanCollide = 1, false
+		-- Some por completo e volta sozinho depois do respawn.
+		esconderCristal(cristal)
 		task.delay(Config.CristalRegen, function()
-			cristal:SetAttribute("Vida", Config.CristalVida)
-			cristal.Transparency, cristal.CanCollide = 0.1, true
+			if cristal.Parent then
+				mostrarCristal(cristal)
+			end
 		end)
 	end
 
@@ -989,6 +1059,40 @@ local function ativarFrenesi(jogador: Player)
 	notificar(jogador, "Aviso", "FRENESI ETEREO! x" .. FRENESI.Multiplicador .. " por " .. FRENESI.Duracao .. "s")
 end
 
+-- Upgrade de inventário: desconta só o custo, nunca reescreve o saldo.
+local function comprarUpgrade(jogador: Player, chave: string)
+	local d = dadosJogador[jogador.UserId]
+	local info = Config.Upgrades[chave]
+	if not d or not info then
+		return
+	end
+	local nivel = math.floor(d.Upgrades[chave] or 0)
+	if nivel >= info.MaxLevel then
+		notificar(jogador, "Aviso", "NIVEL MAXIMO")
+		return
+	end
+	local custo = Economy.CustoUpgrade(chave, nivel)
+	if custo ~= custo or custo == math.huge or custo < 0 then
+		return
+	end
+	-- Saldo bruto: o sanitize só entra para barrar NaN/inf/negativo.
+	local saldo = if d.Ouro ~= d.Ouro or d.Ouro < 0 then 0 else d.Ouro
+	if saldo < custo then
+		notificar(jogador, "Aviso", "Faltam " .. (custo - saldo) .. " ouro")
+		return
+	end
+	d.Ouro = saldo - custo
+	d.Upgrades[chave] = nivel + 1
+	if chave == "Velocidade" and jogador.Character then
+		local h = jogador.Character:FindFirstChildOfClass("Humanoid")
+		if h then
+			h.WalkSpeed = velocidade(jogador, d)
+		end
+	end
+	notificar(jogador, "Aviso", info.Nome .. " Nv." .. (nivel + 1) .. " por " .. custo .. " ouro")
+	sincronizar(jogador)
+end
+
 -- Comandos validados do cliente.
 AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 	if type(acao) ~= "string" or not dadosJogador[jogador.UserId] then
@@ -1017,32 +1121,7 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 	elseif acao == "Missao" and type(carga) == "number" then
 		resgatarMissao(jogador, carga)
 	elseif acao == "Upgrade" and type(carga) == "string" then
-		local d = dadosJogador[jogador.UserId]
-		-- Cliente manda so a chave: preco e novo nivel sao do servidor.
-		local info = Config.Upgrades[carga]
-		local nivel = d.Upgrades[carga]
-		if not info or type(nivel) ~= "number" then
-			return
-		end
-		if nivel >= info.MaxLevel then
-			notificar(jogador, "Aviso", "NIVEL MAXIMO")
-			return
-		end
-		local custo = Economy.CustoUpgrade(carga, nivel)
-		local ouro = Economy.SanitizeNumber(d.Ouro, Config.LimiteGlobal)
-		if ouro < custo then
-			notificar(jogador, "Aviso", "Faltam " .. (custo - ouro) .. " ouro")
-			return
-		end
-		d.Ouro = ouro - custo
-		d.Upgrades[carga] = nivel + 1
-		if carga == "Velocidade" and jogador.Character then
-			local h = jogador.Character:FindFirstChildOfClass("Humanoid")
-			if h then
-				h.WalkSpeed = velocidade(jogador, d)
-			end
-		end
-		sincronizar(jogador)
+		comprarUpgrade(jogador, carga)
 	elseif acao == "DispararMeteoro" then
 		spawnMeteor()
 	elseif acao == "Frenesi" then

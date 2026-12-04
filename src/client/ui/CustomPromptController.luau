@@ -33,9 +33,10 @@ local function texto(pai: Instance, nome: string, cor: Color3, fonte: Enum.Font)
 	label.Font = fonte
 	label.TextScaled = true
 	label.TextWrapped = false
+	-- Piso mais alto: a ação e a tecla mantêm o mesmo tamanho legível.
 	local limite = Instance.new("UITextSizeConstraint")
-	limite.MinTextSize = 8
-	limite.MaxTextSize = 26
+	limite.MinTextSize = 16
+	limite.MaxTextSize = 22
 	limite.Parent = label
 	label.Parent = pai
 	return label
@@ -75,8 +76,9 @@ local function construir(prompt: ProximityPrompt)
 	balao.Adornee = parte
 	balao.StudsOffsetWorldSpace = Vector3.new(0, parte.Size.Y * 0.5 + 2, 0)
 	-- Offset do BillboardGui é em PIXELS (escala seria em studs):
-	-- 4,8 x 1,4 px deixava o balão invisível. 190 x 54 px é estável a 10–42 studs.
-	balao.Size = UDim2.new(0, 190, 0, 54)
+	-- 4,8 x 1,4 px deixava o balão invisível. 210 x 58 px acomoda a tecla e a
+	-- ação agora que o piso tipográfico subiu de 8 para 16.
+	balao.Size = UDim2.new(0, 210, 0, 58)
 	-- PlayerGui direto: BillboardGui dentro de Folder/ScreenGui não renderiza.
 	balao.Parent = jogador:WaitForChild("PlayerGui")
 

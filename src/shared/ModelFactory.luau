@@ -355,25 +355,36 @@ function ModelFactory.casa(pos: Vector3, rotY: number, corParede: Color3, corTel
 		)
 		janela.Parent = m
 	end
+	-- Telhado: base exatamente no topo das paredes (y = 8) e beiral de 0,6.
+	local esp, prof, ang = 0.5, 6.8, math.rad(28)
+	local meiaAltura = (prof * math.sin(ang) + esp * math.cos(ang)) / 2
+	local centroY = 8 + meiaAltura + 0.05
+	local deslocZ = (prof * math.cos(ang)) / 2 - 0.9
 	for i = 1, 2 do
 		local sinal = if i == 1 then -1 else 1
 		local telhado = parte(
 			"Telhado" .. i,
-			Vector3.new(0, 8.4, sinal * 2.3),
-			Vector3.new(13, 0.5, 6.8),
+			Vector3.new(0, centroY, sinal * deslocZ),
+			Vector3.new(13, esp, prof),
 			corTelhado,
 			Enum.Material.Slate
 		)
-		telhado.CFrame = CFrame.new(telhado.Position) * CFrame.Angles(sinal * math.rad(30), 0, 0)
+		telhado.CFrame = CFrame.new(telhado.Position) * CFrame.Angles(sinal * ang, 0, 0)
 		telhado.Parent = m
 	end
-	local cumeeira =
-		parte("Cumeeira", Vector3.new(0, 9.3, 0), Vector3.new(13.4, 0.6, 0.8), corTelhado, Enum.Material.Slate)
+	-- Cumeeira no encontro das duas águas (topo real = centroY + meiaAltura).
+	local cumeeira = parte(
+		"Cumeeira",
+		Vector3.new(0, centroY + meiaAltura, 0),
+		Vector3.new(13.4, 0.6, 0.9),
+		corTelhado,
+		Enum.Material.Slate
+	)
 	cumeeira.Parent = m
 	local chamine = parte(
 		"Chamine",
-		Vector3.new(4, 9.8, 1),
-		Vector3.new(1.2, 3.2, 1.2),
+		Vector3.new(4, 11.6, 1),
+		Vector3.new(1.2, 5.6, 1.2),
 		Color3.fromRGB(110, 100, 92),
 		Enum.Material.Brick
 	)
@@ -437,8 +448,8 @@ function ModelFactory.ponte(centro: Vector3, comprimento: number, largura: numbe
 		local sinal = if i == 1 then -1 else 1
 		local trilho = parte(
 			"Corrimao" .. i,
-			centro + Vector3.new(sinal * (largura * 0.5 - 0.4), 1.8, 0),
-			Vector3.new(0.5, 0.5, comprimento),
+			centro + Vector3.new(sinal * (largura * 0.5 - 0.4), 2.6, 0),
+			Vector3.new(0.5, 3.2, comprimento),
 			Color3.fromRGB(150, 128, 92),
 			Enum.Material.WoodPlanks
 		)
@@ -447,14 +458,27 @@ function ModelFactory.ponte(centro: Vector3, comprimento: number, largura: numbe
 		while z <= comprimento * 0.5 - 2 do
 			local poste = parte(
 				"Poste" .. i .. "_" .. math.floor(z),
-				centro + Vector3.new(sinal * (largura * 0.5 - 0.4), 1.1, z),
-				Vector3.new(0.6, 2.2, 0.6),
+				centro + Vector3.new(sinal * (largura * 0.5 - 0.4), 1.7, z),
+				Vector3.new(0.6, 3.4, 0.6),
 				Color3.fromRGB(130, 108, 78),
 				Enum.Material.Wood
 			)
 			poste.Parent = m
 			z += 6
 		end
+		-- Parede invisível: 26 studs acima do deck, impossível pular para o void.
+		local muralha = parte(
+			"MuralhaInvisivel" .. i,
+			centro + Vector3.new(sinal * (largura * 0.5 + 0.3), 14, 0),
+			Vector3.new(0.6, 26, comprimento),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			1
+		)
+		muralha.CanCollide = true
+		muralha.CanTouch = false
+		muralha.CanQuery = false
+		muralha.Parent = m
 	end
 	m.PrimaryPart = deck
 	return m
@@ -663,6 +687,64 @@ function ModelFactory.raizRochosa(centro: Vector3, raio: number): Model
 	end
 
 	m.PrimaryPart = m:FindFirstChild("Camada1") :: Part
+	return m
+end
+
+-- Joia do rei: núcleo hexagonal alto, 6 pontas em coroa e anel dourado.
+-- Base local em y = 0; o chamador assenta no pedestal.
+function ModelFactory.cristalRei(): Model
+	local m = novoModelo("CristalRei")
+	local dourado = Color3.fromRGB(255, 214, 120)
+	local nucleo = parte(
+		"NucleoRei",
+		Vector3.new(0, 4.2, 0),
+		Vector3.new(2.6, 7, 2.6),
+		Color3.fromRGB(255, 236, 170),
+		Enum.Material.Neon,
+		0.42
+	)
+	nucleo.Parent = m
+	-- Seis pontas inclinadas para fora, como uma coroa.
+	for i = 1, 6 do
+		local angulo = (i - 1) * math.pi / 3
+		local ponta = parte(
+			"Ponta" .. i,
+			Vector3.new(math.cos(angulo) * 2.1, 7.4, math.sin(angulo) * 2.1),
+			Vector3.new(1, 3.6, 1),
+			Color3.fromRGB(255, 226, 150),
+			Enum.Material.Neon,
+			0.2
+		)
+		ponta.CFrame = CFrame.new(ponta.Position) * CFrame.Angles(0, -angulo, 0) * CFrame.Angles(math.rad(24), 0, 0)
+		ponta.Parent = m
+	end
+	-- Anel dourado na base do núcleo.
+	local anel = cilindro("AnelRei", Vector3.new(0, 1.4, 0), 0.5, 5.2, dourado, Enum.Material.Metal)
+	anel.Parent = m
+	-- Pedestal ornamentado.
+	local base =
+		cilindro("PedestalRei", Vector3.new(0, 0.5, 0), 1, 5.6, Color3.fromRGB(198, 190, 178), Enum.Material.Marble)
+	base.Parent = m
+	local topo = cilindro("PedestalTopo", Vector3.new(0, 1.1, 0), 0.4, 4.6, dourado, Enum.Material.Marble)
+	topo.Parent = m
+	-- Partículas suaves subindo do núcleo.
+	local brilho = Instance.new("ParticleEmitter")
+	brilho.Name = "BrilhoRei"
+	brilho.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	brilho.Rate = 6
+	brilho.Lifetime = NumberRange.new(0.8, 1.6)
+	brilho.Speed = NumberRange.new(1.2, 2.4)
+	brilho.Size = NumberSequence.new(0.5)
+	brilho.Color = ColorSequence.new(dourado)
+	brilho.LightEmission = 1
+	brilho.Parent = nucleo
+	-- (nome próprio evita shadowing do helper `luz` do topo do arquivo)
+	local luzRei = Instance.new("PointLight")
+	luzRei.Color = dourado
+	luzRei.Range = 18
+	luzRei.Brightness = 0.8
+	luzRei.Parent = nucleo
+	m.PrimaryPart = base
 	return m
 end
 
