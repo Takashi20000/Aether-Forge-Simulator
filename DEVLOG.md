@@ -20,6 +20,29 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## v2.3.0 - Hub de Códigos, Baú 3D e Juice (12/12/2026)
+
+Foco em retenção e "alta dopamina" no Hub Central (Z1).
+
+- **Modal de códigos reformulado:** `JanelaCodigosHub` em `Hud.luau` - card creme com
+  contorno escuro de 4 px, X vermelho com profundidade, input pílula e botão ciano
+  com `UIGradient` e borda inferior 3D que afunda ao clicar.
+- **Feedback:** mola (`UIScale` 1 → 1,06 → 1), 16 partículas (★/✦/●/🪙), pop-up do
+  prêmio com halo radial; código inválido treme o campo e pisca o contorno em vermelho.
+- **Servidor:** `resgatarCodigo` responde `CodigoOk`/`CodigoErro`; o modal mostra o
+  progresso "X / N códigos" lendo `CodigosResgatados`.
+- **Baú 3D:** `tools/blender/gerar_bau_codigos.py` gera baú dourado/vermelho com moedas
+  e cristais - **600 triângulos, 2,58 m, pivô na base**. Gate 1 em
+  `assets/models/v230_bau_codigos/validacao_gate1.png`; FBX com `global_scale=0.01`.
+- **No mapa:** `ModelFactory.bauCodigos()` em `(22, 1, 16)`, anel neon pulsante,
+  etiqueta "CÓDIGOS & PRÊMIOS" e prompt que abre o hub.
+- **Retenção:** painel compacto "PRÓXIMO REBIRTH" (nível + ouro) e alerta "⚠" na
+  mochila a partir de 90% da capacidade.
+- **Juice de extração:** pulso de brilho + partículas no cristal a cada golpe/quebra;
+  pop-ups exibem `· x1,5` enquanto o buff do Éter está ativo.
+- **CI:** `verify.ps1` 5/5. Gate 2 pendente: MCP do Studio exige ativar o servidor
+  embutido (HTTP 401 / lista vazia).
+
 ## v2.2.0 - Cristal de Éter Instável (12/12/2026)
 
 Evento de mundo na Zona 2, no novo **Santuário de Éter** (centro do Vale Cristalino).

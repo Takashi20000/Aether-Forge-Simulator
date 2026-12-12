@@ -1,12 +1,25 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
-- **Status da Sessão:** `AGUARDANDO_PUBLISH`
-- **Último Agente:** `01-orquestrador` (asset Blender + Luau + QA)
+- **Status da Sessão:** `AGUARDANDO_GATE2_PUBLISH`
+- **Último Agente:** `01-orquestrador` (v2.3.0 - Hub de Códigos, Baú 3D e Juice)
 - **Data/Hora (BRT):** `2026-12-12`
-- **Branch / Último Commit:** `main` (rodada do Cristal de Éter Instável — v2.2.0)
-- **Foco Atual:** **Cristal de Éter Instável** entregue na Zona 2 (Santuário de Éter): evento de 75 s, HP 1800, 300 fragmentos + 400 ouro e buff x1,5 por 45 s. Gates 5/5 e Gate 2 validado em Studio. **Publish pendente**: o MCP não expõe publish e o place está aberto como `build.rbxlx` local; operador precisa de `File → Publish to Roblox`.
+- **Branch / Último Commit:** `main` (v2.3.0 - Hub de Códigos & Prêmios)
+- **Foco Atual:** **v2.3.0** entregue no código: modal cartoon de códigos com mola/partículas/prêmio, baú 3D no Hub Central (Gate 1 aprovado, 600 tris) e retenção na HUD (Rebirth + alerta de mochila 90%) + juice de extração (x1,5 no pop-up). Gates 5/5. **Gate 2 e Publish bloqueados**: o MCP do Studio exige ativar "Enable Studio as MCP server" (HTTP 401 / lista vazia) e não há instância conectada.
 
 ## 1. Última Sessão & Handoff
+
+### 12/12/2026 - Hub de Códigos, Baú 3D e Juice (v2.3.0)
+
+Handoff: `docs/handoffs/2026-12-12-v230-codigos-juice.md`.
+
+- **Hub de Códigos:** modal `JanelaCodigosHub` em `Hud.luau` com card creme, contorno 4 px, X vermelho, input pílula e CTA ciano com `UIGradient` + profundidade 3D. Sucesso: mola (`UIScale`), 16 partículas, pop-up do prêmio e sombra radial; erro: shake horizontal e flash vermelho. Progresso "X / N códigos" lê `CodigosResgatados` do estado.
+- **Servidor:** `resgatarCodigo` agora responde `CodigoOk` (Ouro/Gemas) ou `CodigoErro` (invalido/usado); cliente trata em `init.client.luau`.
+- **Baú 3D:** `ModelFactory.bauCodigos()` (600 tris no asset Blender, 2,58 m) no Hub Central `(22, 1, 16)`, com anel neon pulsante, etiqueta "CÓDIGOS & PRÊMIOS" e `ProximityPrompt` que dispara `AbrirCodigos`. Gate 1 em `assets/models/v230_bau_codigos/validacao_gate1.png`; FBX com `global_scale=0.01`.
+- **Retenção:** painel `Retencao` (16, 96) com progresso do próximo Rebirth via `Economy.RequisitosRebirth`; alerta "⚠" e borda vermelha na pílula da mochila a partir de 90%.
+- **Juice:** `pulsoImpacto` (brilho + `ParticleEmitter:Emit`) nos golpes e na quebra; pop-ups de dano/fragmentos recebem sufixo `· x1,5` quando o buff de Éter está ativo.
+- **CI:** `verify.ps1` 5/5 (selene 0/0, stylua ok, luau-lsp 0, sourcemap, build).
+- **Bloqueio Gate 2:** `list_roblox_studios` continua `{"studios":[]}`; `http://127.0.0.1:13469/` responde 401. Ação necessária: no Studio, `Assistant > ... > Manage MCP Servers > Enable Studio as MCP server`, reabrir `build.rbxlx` e rodar o Play.
+- Prints pendentes: `assets/screenshots/gate2_v230_codigos.png` e `gate2_v230_hud.png`.
 
 ### 12/12/2026 — Cristal de Éter Instável (v2.2.0)
 

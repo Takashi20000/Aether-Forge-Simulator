@@ -39,6 +39,12 @@ AetherNotify.OnClientEvent:Connect(function(acao, carga)
 		Hud.alternar("Fusao")
 	elseif acao == "AbrirRebirth" then
 		Hud.alternar("Rebirth")
+	elseif acao == "AbrirCodigos" then
+		Hud.alternar("CodigosHub")
+	elseif acao == "CodigoOk" then
+		Hud.codigoOk(carga)
+	elseif acao == "CodigoErro" then
+		Hud.codigoErro(tostring(carga and carga.Motivo or "invalido"))
 	end
 end)
 

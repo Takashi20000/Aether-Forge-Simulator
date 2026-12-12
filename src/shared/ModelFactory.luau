@@ -3402,4 +3402,93 @@ function ModelFactory.cristalEter(): Model
 	return m
 end
 
+-- Baú de Códigos & Prêmios (Hub Central da Z1): leitura cartoon, dourado + vermelho.
+-- Contrato: base em y = 0, PrimaryPart "BauCodigos", frente para -Z.
+function ModelFactory.bauCodigos(): Model
+	local m = novoModelo("BauCodigos")
+	local ouro = Color3.fromRGB(244, 196, 72)
+	local ouroEscuro = Color3.fromRGB(196, 138, 40)
+	local vermelho = Color3.fromRGB(214, 62, 74)
+	local ciano = Color3.fromRGB(96, 236, 255)
+	local pedra = Color3.fromRGB(58, 62, 82)
+
+	-- Corpo vermelho com faixas douradas: silhueta de baú de recompensa.
+	local corpo =
+		parte("BauCodigos", Vector3.new(0, 1.35, 0), Vector3.new(4.4, 2.1, 2.9), vermelho, Enum.Material.SmoothPlastic)
+	corpo.Parent = m
+	local tampa =
+		parte("TampaBau", Vector3.new(0, 2.72, 0), Vector3.new(4.55, 1.2, 3.0), ouro, Enum.Material.SmoothPlastic)
+	tampa.Parent = m
+	-- Faixas verticais e travessa superior douradas.
+	for _, x in ipairs({ -1.62, 1.62 }) do
+		local faixa = parte(
+			"FaixaBau" .. tostring(x),
+			Vector3.new(x, 1.5, 0),
+			Vector3.new(0.42, 2.5, 3.0),
+			ouro,
+			Enum.Material.Metal
+		)
+		faixa.Parent = m
+	end
+	local travessa =
+		parte("TravessaBau", Vector3.new(0, 2.35, 0), Vector3.new(4.6, 0.3, 3.05), ouroEscuro, Enum.Material.Metal)
+	travessa.Parent = m
+	-- Fecho ciano: o "prêmio" que o jogador enxerga de longe.
+	local fecho =
+		parte("FechoBau", Vector3.new(0, 2.2, -1.53), Vector3.new(0.9, 0.9, 0.22), ciano, Enum.Material.Neon, 0.05)
+	fecho.Parent = m
+	local centroFecho = esfera(
+		"NucleoFecho",
+		Vector3.new(0, 2.2, -1.62),
+		Vector3.new(0.35, 0.35, 0.35),
+		Color3.new(1, 1, 1),
+		Enum.Material.Neon
+	)
+	centroFecho.Parent = m
+	-- Pés de pedra: o baú não "flutua" no piso da praça.
+	for _, desloc in ipairs({
+		Vector3.new(-1.8, 0.2, -1.1),
+		Vector3.new(1.8, 0.2, -1.1),
+		Vector3.new(-1.8, 0.2, 1.1),
+		Vector3.new(1.8, 0.2, 1.1),
+	}) do
+		local pe = parte("PeBau", Vector3.new(0, 0, 0) + desloc, Vector3.new(0.6, 0.4, 0.6), pedra, Enum.Material.Slate)
+		pe.Parent = m
+	end
+
+	-- Moedas espalhadas no chão (decorativas, sem colisão) e dois cristais.
+	for i = 1, 10 do
+		local ang = (i - 1) * (math.pi * 2) / 10
+		local raio = 3.1 + (i % 3) * 0.35
+		local moeda = cilindro(
+			"Moeda" .. i,
+			Vector3.new(math.cos(ang) * raio, 0.08, math.sin(ang) * raio * 0.75),
+			0.12,
+			0.62,
+			ouro,
+			Enum.Material.Neon
+		)
+		decorativo(moeda)
+		moeda.CFrame *= CFrame.Angles(0, ang, 0)
+		moeda.Parent = m
+	end
+	for i = 1, 2 do
+		local lado = if i == 1 then -1 else 1
+		local baseCristal = parte(
+			"CristalPremio" .. i,
+			Vector3.new(lado * 3.3, 0.95, 1.15),
+			Vector3.new(0.65, 1.9, 0.65),
+			ciano,
+			Enum.Material.Neon,
+			0.18
+		)
+		baseCristal.CFrame *= CFrame.Angles(math.rad(lado * 10), math.rad(lado * 18), 0)
+		baseCristal.Parent = m
+	end
+
+	luz(corpo, ciano, 12, 0.75)
+	m.PrimaryPart = corpo
+	return m
+end
+
 return ModelFactory

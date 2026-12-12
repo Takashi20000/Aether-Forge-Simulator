@@ -480,6 +480,24 @@ local function estilhacos(jogador: Player, pos: Vector3, combo: number)
 	end)
 end
 
+-- Pulso de impacto no cristal: brilho curto + emissão das partículas do modelo.
+local function pulsoImpacto(parte: BasePart, forca: number?)
+	local luz = parte:FindFirstChildWhichIsA("PointLight") :: PointLight?
+	if luz then
+		local brilhoBase = luz.Brightness
+		luz.Brightness = math.min(3, brilhoBase + 1.2)
+		task.delay(0.12, function()
+			if luz.Parent then
+				luz.Brightness = brilhoBase
+			end
+		end)
+	end
+	local emissor = parte:FindFirstChildWhichIsA("ParticleEmitter", true) :: ParticleEmitter?
+	if emissor then
+		emissor:Emit(math.clamp(math.floor(forca or 6), 1, 24))
+	end
+end
+
 -- Pisca o feixe e as partículas do Extrator por 0,2 s a cada golpe.
 local function pulsarExtrator(jogador: Player)
 	local char = jogador.Character
@@ -1115,7 +1133,8 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 		buffMult *= FRENESI.Multiplicador
 	end
 	-- Buff do Cristal de Éter: x1,5 só no dano de extração.
-	if (buffEter[jogador.UserId] or 0) > os.clock() then
+	local buffEterAtivo = (buffEter[jogador.UserId] or 0) > os.clock()
+	if buffEterAtivo then
 		buffMult *= Config.Eter.BuffDano
 	end
 
@@ -1133,9 +1152,10 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 
 	if novoHP > 0 then
 		estilhacos(jogador, parte.Position, atual[1])
+		pulsoImpacto(parte, if critico then 12 else 6)
 		pulsarExtrator(jogador)
 		AetherFx:FireClient(jogador, critico and "Critico" or "FloatText", {
-			Texto = (critico and "CRITICO -" or "-") .. dano,
+			Texto = (critico and "CRITICO -" or "-") .. dano .. (if buffEterAtivo then " · x1,5" else ""),
 			Posicao = parte.Position,
 			Combo = atual[1],
 		})
@@ -1174,12 +1194,13 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 	gravar(parte, "Vida", 0)
 	esconderCristal(parte)
 	estilhacos(jogador, parte.Position, atual[1])
+	pulsoImpacto(parte, 20)
 	task.delay(0.08, function()
 		estilhacos(jogador, parte.Position, atual[1] + 2)
 	end)
 	pulsarExtrator(jogador)
 	AetherFx:FireClient(jogador, "Critico", {
-		Texto = "QUEBROU! +" .. quantidade .. " Fragmentos",
+		Texto = "QUEBROU! +" .. quantidade .. " Fragmentos" .. (if buffEterAtivo then " · x1,5" else ""),
 		Posicao = parte.Position,
 		Combo = atual[1],
 	})
@@ -1604,19 +1625,21 @@ end
 local function resgatarCodigo(jogador: Player, codigo: string)
 	local d = dadosJogador[jogador.UserId]
 	local info = Config.Codigos[codigo]
+	-- Hub cartoon: o cliente usa o motivo para tremer o campo com precisão.
 	if not d or not info then
-		notificar(jogador, "Aviso", "Código inválido")
+		AetherNotify:FireClient(jogador, "CodigoErro", { Motivo = "invalido" })
 		return
 	end
 	if d.CodigosResgatados[codigo] then
-		notificar(jogador, "Aviso", "Código já resgatado")
+		AetherNotify:FireClient(jogador, "CodigoErro", { Motivo = "usado" })
 		return
 	end
 	d.CodigosResgatados[codigo] = true
 	d.Ouro += info.Ouro
 	d.Gemas += info.Gemas
 	QuestService.Registrar(jogador, "OuroGanho", nil, info.Ouro)
-	notificar(jogador, "Aviso", "Código resgatado!")
+	-- Recompensa exata volta no evento: o modal mostra o prêmio e a animação.
+	AetherNotify:FireClient(jogador, "CodigoOk", { Codigo = codigo, Ouro = info.Ouro, Gemas = info.Gemas })
 	sincronizar(jogador)
 end
 
@@ -2415,6 +2438,18 @@ task.spawn(function()
 			end
 		end
 		proximoEter = os.clock() + Config.Eter.Intervalo
+	end
+end)
+
+-- Baú de Códigos do Hub Central: o prompt do mapa abre o modal no cliente.
+task.spawn(function()
+	local bau = estacoes:WaitForChild("BauCodigos", 20)
+	local corpo: BasePart? = if bau and bau:IsA("Model") then bau.PrimaryPart else nil
+	local pp = if corpo then corpo:FindFirstChildOfClass("ProximityPrompt") else nil
+	if pp then
+		pp.Triggered:Connect(function(jogador)
+			AetherNotify:FireClient(jogador, "AbrirCodigos")
+		end)
 	end
 end)
 

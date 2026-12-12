@@ -1676,6 +1676,49 @@ function Builder.build(): Folder
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Parent = root
 
+	-- Hub Central de Códigos (Z1): baú de prêmios entre a praça e a forja.
+	local posBau = Vector3.new(22, 1, 16)
+	local modeloBau = ModelFactory.bauCodigos()
+	decorar(estacoes, modeloBau, posBau, math.atan2(posBau.X, posBau.Z))
+	etiqueta(
+		modeloBau,
+		"CÓDIGOS & PRÊMIOS",
+		"Toque para resgatar",
+		Color3.fromRGB(96, 236, 255),
+		4.9,
+		UDim2.new(8, 0, 2.4, 0),
+		44,
+		24
+	)
+	local anelBau = cilindro(
+		estacoes,
+		"AnelBauCodigos",
+		Vector3.new(posBau.X, 1.07, posBau.Z),
+		0.08,
+		11,
+		Color3.fromRGB(96, 236, 255),
+		Enum.Material.Neon,
+		0.4
+	)
+	anelBau.CanCollide = false
+	anelBau.CanTouch = false
+	anelBau.CanQuery = false
+	-- Pulso do anel: chama atenção sem encostar no baú.
+	task.spawn(function()
+		while anelBau.Parent do
+			anelBau.Transparency = 0.32 + 0.2 * math.sin(os.clock() * 2.4)
+			RunService.Heartbeat:Wait()
+		end
+	end)
+	local corpoBau = modeloBau.PrimaryPart
+	if corpoBau then
+		prompt(corpoBau, "Abrir Códigos", 12)
+		local ppBau = corpoBau:FindFirstChildOfClass("ProximityPrompt")
+		if ppBau then
+			ppBau.ObjectText = "Códigos & Prêmios"
+		end
+	end
+
 	-- Animação única: anéis e obelisco do santuário giram no mesmo Heartbeat.
 	if #rotacoesRebirth > 0 then
 		local rotacoes = rotacoesRebirth

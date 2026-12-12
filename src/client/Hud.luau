@@ -31,6 +31,20 @@ local guiaForjaAtiva = false
 local anuncioEntrada: Tween? = nil
 local anuncioSaida: Tween? = nil
 
+-- Hub de Códigos (v2.3.0): referências para animar sem recriar a UI.
+local hubCodigos: Frame? = nil
+local hubCampo: TextBox? = nil
+local hubStatus: TextLabel? = nil
+local hubProgresso: TextLabel? = nil
+local hubBarra: Frame? = nil
+local hubEscala: UIScale? = nil
+local hubOcupado = false
+-- Retenção (v2.3.0): progresso de rebirth e alerta de mochila.
+local retencaoBarra: Frame? = nil
+local retencaoTexto: TextLabel? = nil
+local retencaoTitulo: TextLabel? = nil
+local alertaMochila: TextLabel? = nil
+
 -- Gradiente vertical do fundo: topo iluminado, base sombreada (efeito glossy).
 local function sequenciaBrilho(cor: Color3): ColorSequence
 	return ColorSequence.new({
@@ -898,19 +912,19 @@ local function atualizarPlacaRebirth(d: any)
 	if type(d.Rebirths) ~= "number" then
 		return
 	end
-	local req = Economy.RequisitosRebirth(d.Rebirths)
+	local reqRebirth = Economy.RequisitosRebirth(d.Rebirths)
 	local novo = Economy.RecompensasRebirth(d.Rebirths).Mult
 	local atual = 1 + d.Rebirths * 0.5
 	-- Mesma regra da janela Rebirth: decimal com vírgula, milhar pelo numero().
 	local multAtual = (string.format("%.2f", atual):gsub("%.", ","))
 	local multNovo = (string.format("%.2f", novo):gsub("%.", ","))
-	local liberado = d.Nivel >= req.Nivel and d.Ouro >= req.Ouro
+	local liberado = d.Nivel >= reqRebirth.Nivel and d.Ouro >= reqRebirth.Ouro
 	local cor = if liberado then UiTheme.Verde else Color3.fromRGB(255, 120, 120)
 	local subtitulo = string.format(
 		"Nível %d / %d · %s ouro\nx%s >> x%s",
 		d.Nivel,
-		req.Nivel,
-		UiTheme.numero(req.Ouro),
+		reqRebirth.Nivel,
+		UiTheme.numero(reqRebirth.Ouro),
 		multAtual,
 		multNovo
 	)
@@ -1187,6 +1201,87 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	linhaRecurso(lateral, "Mult", "x1 ouro | x1 XP", 100, Color3.fromRGB(200, 220, 240), UiIcons.xp)
 	linhaRecurso(lateral, "Prestigio", "Rebirth 0", 132, Color3.fromRGB(200, 150, 255), UiIcons.rebirth)
 
+	-- Retenção: caminho curto para o próximo Rebirth, sempre visível.
+	local retencao = Instance.new("Frame")
+	retencao.Name = "Retencao"
+	retencao.Size = UDim2.new(0, 250, 0, 62)
+	retencao.Position = UDim2.new(0, 16, 0, 96)
+	retencao.BackgroundColor3 = UiTheme.Fundo
+	retencao.BackgroundTransparency = 0.12
+	retencao.BorderSizePixel = 0
+	retencao.Parent = gui
+	local cantoRet = Instance.new("UICorner")
+	cantoRet.CornerRadius = UDim.new(0, 12)
+	cantoRet.Parent = retencao
+	local bordaRet = Instance.new("UIStroke")
+	bordaRet.Color = Color3.fromRGB(120, 96, 168)
+	bordaRet.Thickness = 1.5
+	bordaRet.Transparency = 0.3
+	bordaRet.Parent = retencao
+	local tituloRet = Instance.new("TextLabel")
+	tituloRet.Name = "Titulo"
+	tituloRet.Size = UDim2.new(1, -20, 0, 16)
+	tituloRet.Position = UDim2.new(0, 10, 0, 6)
+	tituloRet.BackgroundTransparency = 1
+	tituloRet.Text = "PRÓXIMO REBIRTH"
+	tituloRet.TextColor3 = Color3.fromRGB(205, 170, 255)
+	tituloRet.Font = Enum.Font.GothamBold
+	tituloRet.TextSize = 11
+	tituloRet.TextXAlignment = Enum.TextXAlignment.Left
+	tituloRet.Parent = retencao
+	local textoRet = Instance.new("TextLabel")
+	textoRet.Name = "Texto"
+	textoRet.Size = UDim2.new(1, -20, 0, 16)
+	textoRet.Position = UDim2.new(0, 10, 0, 23)
+	textoRet.BackgroundTransparency = 1
+	textoRet.Text = "Nv. 1/10 · 0/10K"
+	textoRet.TextColor3 = Color3.fromRGB(230, 236, 248)
+	textoRet.Font = Enum.Font.GothamMedium
+	textoRet.TextSize = 12
+	textoRet.TextXAlignment = Enum.TextXAlignment.Left
+	textoRet.Parent = retencao
+	local fundoRet = Instance.new("Frame")
+	fundoRet.Size = UDim2.new(1, -20, 0, 8)
+	fundoRet.Position = UDim2.new(0, 10, 0, 46)
+	fundoRet.BackgroundColor3 = Color3.fromRGB(32, 30, 46)
+	fundoRet.BorderSizePixel = 0
+	fundoRet.ClipsDescendants = true
+	fundoRet.Parent = retencao
+	local cantoFundoRet = Instance.new("UICorner")
+	cantoFundoRet.CornerRadius = UDim.new(1, 0)
+	cantoFundoRet.Parent = fundoRet
+	local barraRet = Instance.new("Frame")
+	barraRet.Name = "Fill"
+	barraRet.Size = UDim2.fromScale(0, 1)
+	barraRet.BackgroundColor3 = Color3.fromRGB(190, 120, 255)
+	barraRet.BorderSizePixel = 0
+	barraRet.Parent = fundoRet
+	local cantoBarraRet = Instance.new("UICorner")
+	cantoBarraRet.CornerRadius = UDim.new(1, 0)
+	cantoBarraRet.Parent = barraRet
+	retencaoTitulo = tituloRet
+	retencaoTexto = textoRet
+	retencaoBarra = barraRet
+
+	-- Alerta de mochila: entra no lugar do ícone quando passa de 90%.
+	local pilhaMochila = lateral:FindFirstChild("PilhaMochila")
+	if pilhaMochila and pilhaMochila:IsA("Frame") then
+		local alerta = Instance.new("TextLabel")
+		alerta.Name = "Alerta"
+		alerta.AnchorPoint = Vector2.new(1, 0.5)
+		alerta.Position = UDim2.new(1, -8, 0.5, 0)
+		alerta.Size = UDim2.new(0, 26, 0, 20)
+		alerta.BackgroundTransparency = 1
+		alerta.Text = "⚠"
+		alerta.TextColor3 = Color3.fromRGB(255, 110, 110)
+		alerta.Font = Enum.Font.GothamBlack
+		alerta.TextSize = 12
+		alerta.TextXAlignment = Enum.TextXAlignment.Right
+		alerta.Visible = false
+		alerta.Parent = pilhaMochila
+		alertaMochila = alerta
+	end
+
 	-- Banner de marco: frame escuro com filete dourado, logo abaixo da barra superior.
 	local banner = Instance.new("Frame")
 	banner.Name = "Anuncio"
@@ -1258,7 +1353,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		Hud.alternar("Presentes")
 	end, UDim2.new(0, 172, 0, 42))
 	botao(botoes, "BtCodigos", "Códigos", UDim2.new(0, 0, 0, 96), function()
-		Hud.alternar("Codigos")
+		Hud.alternar("CodigosHub")
 	end, UDim2.new(0, 172, 0, 40))
 	botao(botoes, "BtPocoes", "Poções", UDim2.new(0, 180, 0, 96), function()
 		Hud.alternar("Pocoes")
@@ -2050,7 +2145,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end
 
 	-- Códigos promocionais: título, dica e campo estilizado.
-	local codigos = janela("JanelaCodigos", UDim2.new(0, 380, 0, 196))
+	local codigos = janela("JanelaCodigosLegacy", UDim2.new(0, 380, 0, 196))
 	local tituloCodigos =
 		rotulo(codigos, "TituloCodigos", "CÓDIGOS PROMOCIONAIS", UDim2.new(0, 14, 0, 10), UiTheme.Dourado, 16)
 	tituloCodigos.Size = UDim2.new(1, -64, 0, 24)
@@ -2102,6 +2197,301 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		11
 	)
 	rodapeCodigos.Size = UDim2.new(1, -28, 0, 16)
+
+	-- ===== Hub de Códigos & Prêmios (v2.3.0) =====
+	-- Card cartoon: papel creme, contorno grosso escuro, X vermelho e CTA ciano.
+	local hub = Instance.new("Frame")
+	hub.Name = "JanelaCodigosHub"
+	hub.AnchorPoint = Vector2.new(0.5, 0.5)
+	hub.Position = UDim2.fromScale(0.5, 0.5)
+	hub.Size = UDim2.new(0, 470, 0, 404)
+	hub.BackgroundColor3 = Color3.fromRGB(250, 247, 238)
+	hub.BorderSizePixel = 0
+	hub.Visible = false
+	hub.ZIndex = 10
+	hub.Parent = gui
+
+	local cantoHub = Instance.new("UICorner")
+	cantoHub.CornerRadius = UDim.new(0, 24)
+	cantoHub.Parent = hub
+	local bordaHub = Instance.new("UIStroke")
+	bordaHub.Color = Color3.fromRGB(30, 34, 46)
+	bordaHub.Thickness = 4
+	bordaHub.Parent = hub
+	-- Sombra dura deslocada: profundidade "adesivo" do estilo arcade.
+	local sombraHub = Instance.new("Frame")
+	sombraHub.Name = "Sombra"
+	sombraHub.Size = UDim2.new(1, 0, 1, 0)
+	sombraHub.Position = UDim2.new(0, 9, 0, 10)
+	sombraHub.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
+	sombraHub.BackgroundTransparency = 0.45
+	sombraHub.BorderSizePixel = 0
+	sombraHub.ZIndex = 9
+	sombraHub.Parent = hub
+	local cantoSombra = Instance.new("UICorner")
+	cantoSombra.CornerRadius = UDim.new(0, 24)
+	cantoSombra.Parent = sombraHub
+
+	local tituloHub = Instance.new("TextLabel")
+	tituloHub.Name = "Titulo"
+	tituloHub.Size = UDim2.new(1, -90, 0, 44)
+	tituloHub.Position = UDim2.new(0, 45, 0, 20)
+	tituloHub.BackgroundTransparency = 1
+	tituloHub.Text = "RESGATAR CÓDIGOS"
+	tituloHub.TextColor3 = Color3.fromRGB(28, 32, 44)
+	tituloHub.Font = Enum.Font.GothamBlack
+	tituloHub.TextSize = 29
+	tituloHub.ZIndex = 12
+	tituloHub.TextStrokeColor3 = Color3.new(1, 1, 1)
+	tituloHub.TextStrokeTransparency = 0.65
+	tituloHub.Parent = hub
+	local subtituloHub = Instance.new("TextLabel")
+	subtituloHub.Size = UDim2.new(1, -90, 0, 20)
+	subtituloHub.Position = UDim2.new(0, 45, 0, 60)
+	subtituloHub.BackgroundTransparency = 1
+	subtituloHub.Text = "Prêmios de lançamento e bônus da comunidade"
+	subtituloHub.TextColor3 = Color3.fromRGB(120, 124, 138)
+	subtituloHub.Font = Enum.Font.GothamMedium
+	subtituloHub.TextSize = 13
+	subtituloHub.ZIndex = 12
+	subtituloHub.Parent = hub
+
+	-- X vermelho com "sombra" inferior: fecha pelo estado central do Hud.
+	local fecharHub = Instance.new("TextButton")
+	fecharHub.Name = "Fechar"
+	fecharHub.AnchorPoint = Vector2.new(1, 0)
+	fecharHub.Position = UDim2.new(1, -16, 0, 16)
+	fecharHub.Size = UDim2.new(0, 44, 0, 44)
+	fecharHub.BackgroundColor3 = Color3.fromRGB(245, 66, 86)
+	fecharHub.Text = "✕"
+	fecharHub.TextColor3 = Color3.new(1, 1, 1)
+	fecharHub.Font = Enum.Font.GothamBlack
+	fecharHub.TextSize = 24
+	fecharHub.BorderSizePixel = 0
+	fecharHub.AutoButtonColor = true
+	fecharHub.ZIndex = 13
+	fecharHub.Parent = hub
+	local cantoFecharHub = Instance.new("UICorner")
+	cantoFecharHub.CornerRadius = UDim.new(0, 12)
+	cantoFecharHub.Parent = fecharHub
+	local bordaFecharHub = Instance.new("UIStroke")
+	bordaFecharHub.Color = Color3.fromRGB(30, 34, 46)
+	bordaFecharHub.Thickness = 3
+	bordaFecharHub.Parent = fecharHub
+	fecharHub.MouseButton1Click:Connect(function()
+		Hud.alternar("")
+	end)
+
+	-- Campo pílula: fundo cinza-claro e contorno escuro de 2 px.
+	local campo = Instance.new("TextBox")
+	campo.Name = "Campo"
+	campo.AnchorPoint = Vector2.new(0.5, 0)
+	campo.Position = UDim2.new(0.5, 0, 0, 104)
+	campo.Size = UDim2.new(0, 380, 0, 50)
+	campo.BackgroundColor3 = Color3.fromRGB(232, 230, 224)
+	campo.Text = ""
+	campo.PlaceholderText = "Digite seu código..."
+	campo.PlaceholderColor3 = Color3.fromRGB(150, 152, 162)
+	campo.TextColor3 = Color3.fromRGB(34, 38, 50)
+	campo.TextSize = 20
+	campo.Font = Enum.Font.GothamBold
+	campo.ClearTextOnFocus = false
+	campo.ZIndex = 12
+	campo.Parent = hub
+	local cantoCampo = Instance.new("UICorner")
+	cantoCampo.CornerRadius = UDim.new(1, 0)
+	cantoCampo.Parent = campo
+	local bordaCampo = Instance.new("UIStroke")
+	bordaCampo.Color = Color3.fromRGB(34, 38, 50)
+	bordaCampo.Thickness = 2
+	bordaCampo.Parent = campo
+	local padCampo = Instance.new("UIPadding")
+	padCampo.PaddingLeft = UDim.new(0, 18)
+	padCampo.PaddingRight = UDim.new(0, 18)
+	padCampo.Parent = campo
+
+	-- CTA ciano: profundidade escura embaixo e afundamento ao clicar.
+	local btHub = Instance.new("TextButton")
+	btHub.Name = "Resgatar"
+	btHub.AnchorPoint = Vector2.new(0.5, 0)
+	btHub.Position = UDim2.new(0.5, 0, 0, 174)
+	btHub.Size = UDim2.new(0, 250, 0, 56)
+	btHub.BackgroundTransparency = 1
+	btHub.Text = "RESGATAR!"
+	btHub.TextColor3 = Color3.new(1, 1, 1)
+	btHub.Font = Enum.Font.GothamBlack
+	btHub.TextSize = 25
+	btHub.ZIndex = 13
+	btHub.Parent = hub
+	local profundidade = Instance.new("Frame")
+	profundidade.Name = "Profundidade"
+	profundidade.Size = UDim2.new(1, 0, 1, -4)
+	profundidade.Position = UDim2.new(0, 0, 0, 7)
+	profundidade.BackgroundColor3 = Color3.fromRGB(20, 112, 150)
+	profundidade.BorderSizePixel = 0
+	profundidade.ZIndex = 11
+	profundidade.Parent = btHub
+	local cantoProf = Instance.new("UICorner")
+	cantoProf.CornerRadius = UDim.new(0, 15)
+	cantoProf.Parent = profundidade
+	local fundoBt = Instance.new("Frame")
+	fundoBt.Name = "Fundo"
+	fundoBt.Size = UDim2.new(1, 0, 1, 0)
+	fundoBt.BackgroundColor3 = Color3.fromRGB(96, 236, 255)
+	fundoBt.BorderSizePixel = 0
+	fundoBt.ZIndex = 12
+	fundoBt.Parent = btHub
+	local cantoBt = Instance.new("UICorner")
+	cantoBt.CornerRadius = UDim.new(0, 15)
+	cantoBt.Parent = fundoBt
+	local gradienteBt = Instance.new("UIGradient")
+	gradienteBt.Rotation = 90
+	gradienteBt.Color = ColorSequence.new(Color3.fromRGB(150, 250, 255), Color3.fromRGB(40, 186, 226))
+	gradienteBt.Parent = fundoBt
+	local bordaBt = Instance.new("UIStroke")
+	bordaBt.Color = Color3.fromRGB(24, 86, 112)
+	bordaBt.Thickness = 3
+	bordaBt.ZIndex = 12
+	bordaBt.Parent = btHub
+	local contornoTexto = Instance.new("UIStroke")
+	contornoTexto.Color = Color3.fromRGB(18, 78, 100)
+	contornoTexto.Thickness = 2
+	contornoTexto.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	contornoTexto.Parent = btHub
+
+	local statusHub = Instance.new("TextLabel")
+	statusHub.Name = "Status"
+	statusHub.AnchorPoint = Vector2.new(0.5, 0)
+	statusHub.Position = UDim2.new(0.5, 0, 0, 240)
+	statusHub.Size = UDim2.new(0, 400, 0, 22)
+	statusHub.BackgroundTransparency = 1
+	statusHub.Text = "Cada código vale uma vez por conta."
+	statusHub.TextColor3 = Color3.fromRGB(120, 124, 138)
+	statusHub.Font = Enum.Font.GothamMedium
+	statusHub.TextSize = 13
+	statusHub.ZIndex = 12
+	statusHub.Parent = hub
+
+	-- Progresso: quantos códigos já foram resgatados nesta conta.
+	local painelProgresso = Instance.new("Frame")
+	painelProgresso.Name = "Progresso"
+	painelProgresso.AnchorPoint = Vector2.new(0.5, 0)
+	painelProgresso.Position = UDim2.new(0.5, 0, 0, 278)
+	painelProgresso.Size = UDim2.new(0, 380, 0, 76)
+	painelProgresso.BackgroundColor3 = Color3.fromRGB(238, 235, 226)
+	painelProgresso.BorderSizePixel = 0
+	painelProgresso.ZIndex = 12
+	painelProgresso.Parent = hub
+	local cantoProg = Instance.new("UICorner")
+	cantoProg.CornerRadius = UDim.new(0, 16)
+	cantoProg.Parent = painelProgresso
+	local bordaProg = Instance.new("UIStroke")
+	bordaProg.Color = Color3.fromRGB(198, 194, 184)
+	bordaProg.Thickness = 2
+	bordaProg.Parent = painelProgresso
+	local rotuloProg = Instance.new("TextLabel")
+	rotuloProg.Size = UDim2.new(1, -28, 0, 18)
+	rotuloProg.Position = UDim2.new(0, 14, 0, 10)
+	rotuloProg.BackgroundTransparency = 1
+	rotuloProg.Text = "CÓDIGOS RESGATADOS"
+	rotuloProg.TextColor3 = Color3.fromRGB(96, 100, 116)
+	rotuloProg.Font = Enum.Font.GothamBold
+	rotuloProg.TextSize = 12
+	rotuloProg.TextXAlignment = Enum.TextXAlignment.Left
+	rotuloProg.ZIndex = 13
+	rotuloProg.Parent = painelProgresso
+	local contagemProg = Instance.new("TextLabel")
+	contagemProg.Name = "Contagem"
+	contagemProg.Size = UDim2.new(1, -28, 0, 18)
+	contagemProg.Position = UDim2.new(0, 14, 0, 10)
+	contagemProg.BackgroundTransparency = 1
+	contagemProg.Text = "0 / 0"
+	contagemProg.TextColor3 = Color3.fromRGB(40, 150, 186)
+	contagemProg.Font = Enum.Font.GothamBlack
+	contagemProg.TextSize = 13
+	contagemProg.TextXAlignment = Enum.TextXAlignment.Right
+	contagemProg.ZIndex = 13
+	contagemProg.Parent = painelProgresso
+	local fundoBarraCod = Instance.new("Frame")
+	fundoBarraCod.Size = UDim2.new(1, -28, 0, 10)
+	fundoBarraCod.Position = UDim2.new(0, 14, 0, 38)
+	fundoBarraCod.BackgroundColor3 = Color3.fromRGB(212, 208, 198)
+	fundoBarraCod.BorderSizePixel = 0
+	fundoBarraCod.ClipsDescendants = true
+	fundoBarraCod.ZIndex = 13
+	fundoBarraCod.Parent = painelProgresso
+	local cantoBarraCod = Instance.new("UICorner")
+	cantoBarraCod.CornerRadius = UDim.new(1, 0)
+	cantoBarraCod.Parent = fundoBarraCod
+	local barraCod = Instance.new("Frame")
+	barraCod.Name = "Fill"
+	barraCod.Size = UDim2.fromScale(0, 1)
+	barraCod.BackgroundColor3 = Color3.fromRGB(96, 236, 255)
+	barraCod.BorderSizePixel = 0
+	barraCod.ZIndex = 14
+	barraCod.Parent = fundoBarraCod
+	local cantoFillCod = Instance.new("UICorner")
+	cantoFillCod.CornerRadius = UDim.new(1, 0)
+	cantoFillCod.Parent = barraCod
+
+	local dicaHub = Instance.new("TextLabel")
+	dicaHub.Size = UDim2.new(1, -60, 0, 18)
+	dicaHub.Position = UDim2.new(0, 30, 0, 368)
+	dicaHub.BackgroundTransparency = 1
+	dicaHub.Text = "Siga @AetherForge nas redes para novos códigos"
+	dicaHub.TextColor3 = Color3.fromRGB(150, 152, 162)
+	dicaHub.Font = Enum.Font.Gotham
+	dicaHub.TextSize = 12
+	dicaHub.ZIndex = 12
+	dicaHub.Parent = hub
+
+	-- Escala usada pela mola de sucesso (UIScale não mexe no layout).
+	local escalaHub = Instance.new("UIScale")
+	escalaHub.Scale = 1
+	escalaHub.Parent = hub
+
+	-- Camada de partículas: por cima do card, sem recortar.
+	local particulasHub = Instance.new("Frame")
+	particulasHub.Name = "Particulas"
+	particulasHub.Size = UDim2.fromScale(1, 1)
+	particulasHub.BackgroundTransparency = 1
+	particulasHub.ZIndex = 20
+	particulasHub.Parent = hub
+
+	hubCodigos = hub
+	hubCampo = campo
+	hubStatus = statusHub
+	hubProgresso = contagemProg
+	hubBarra = barraCod
+	hubEscala = escalaHub
+
+	btHub.MouseButton1Click:Connect(function()
+		if hubOcupado then
+			return
+		end
+		local texto = string.upper((string.gsub(campo.Text, "%s+", "")))
+		if texto == "" then
+			Hud.codigoErro("vazio")
+			return
+		end
+		hubOcupado = true
+		statusHub.Text = "Verificando..."
+		statusHub.TextColor3 = Color3.fromRGB(120, 124, 138)
+		-- Afunda 5 px e volta: peso físico do botão arcade.
+		TweenService:Create(btHub, TweenInfo.new(0.08), { Position = UDim2.new(0.5, 0, 0, 179) }):Play()
+		task.delay(0.1, function()
+			if btHub.Parent then
+				TweenService:Create(btHub, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+					Position = UDim2.new(0.5, 0, 0, 174),
+				}):Play()
+			end
+		end)
+		evento:FireServer("Codigo", texto)
+		-- Rede lenta não deixa o botão travado para sempre.
+		task.delay(4, function()
+			hubOcupado = false
+		end)
+	end)
 
 	-- Poções: frascos comprados com Gemas e ativados na hora.
 	local pocoes = janela("JanelaPocoes", UDim2.fromScale(0.62, 0.66))
@@ -2706,6 +3096,206 @@ local function guiarForja()
 	end)
 end
 
+-- Explosão de estrelas/moedas na UI: cada partícula é destruída ao terminar.
+local function explodirParticulas(hub: Frame)
+	local camada = hub:FindFirstChild("Particulas")
+	if not (camada and camada:IsA("Frame")) then
+		return
+	end
+	local simbolos = { "★", "✦", "●", "🪙" }
+	for i = 1, 16 do
+		local p = Instance.new("TextLabel")
+		p.AnchorPoint = Vector2.new(0.5, 0.5)
+		p.Position = UDim2.fromScale(0.5, 0.55)
+		p.Size = UDim2.new(0, 26, 0, 26)
+		p.BackgroundTransparency = 1
+		p.Text = simbolos[(i % #simbolos) + 1]
+		p.TextColor3 = if i % 3 == 0
+			then Color3.fromRGB(255, 205, 90)
+			elseif i % 3 == 1 then Color3.fromRGB(96, 236, 255)
+			else Color3.fromRGB(255, 255, 255)
+		p.TextSize = math.random(18, 30)
+		p.Font = Enum.Font.GothamBlack
+		p.ZIndex = 21
+		p.Parent = camada
+		local ang = (i - 1) * (math.pi * 2) / 16 + math.random() * 0.4
+		local dist = 130 + math.random(0, 90)
+		local alvo = UDim2.new(0.5, math.cos(ang) * dist, 0.55, math.sin(ang) * dist * 0.7)
+		TweenService:Create(p, TweenInfo.new(0.75, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Position = alvo,
+			TextTransparency = 1,
+			Rotation = math.random(-180, 180),
+			Size = UDim2.new(0, 10, 0, 10),
+		}):Play()
+		task.delay(0.8, function()
+			p:Destroy()
+		end)
+	end
+end
+
+-- Pop-up do prêmio: ícone com brilho radial atrás.
+local function mostrarPremio(hub: Frame, ouro: number, gemas: number)
+	local pop = Instance.new("Frame")
+	pop.Name = "Premio"
+	pop.AnchorPoint = Vector2.new(0.5, 0.5)
+	pop.Position = UDim2.fromScale(0.5, 0.5)
+	pop.Size = UDim2.new(0, 220, 0, 150)
+	pop.BackgroundTransparency = 1
+	pop.ZIndex = 22
+	pop.Parent = hub
+	local escalaPop = Instance.new("UIScale")
+	escalaPop.Scale = 0.3
+	escalaPop.Parent = pop
+
+	-- Três círculos concêntricos: brilho radial sem asset externo.
+	for i = 3, 1, -1 do
+		local halo = Instance.new("Frame")
+		halo.AnchorPoint = Vector2.new(0.5, 0.5)
+		halo.Position = UDim2.new(0.5, 0, 0.42, 0)
+		halo.Size = UDim2.new(0, 56 * i, 0, 56 * i)
+		halo.BackgroundColor3 = if gemas > 0 then Color3.fromRGB(120, 220, 255) else Color3.fromRGB(255, 210, 96)
+		halo.BackgroundTransparency = 0.45 + i * 0.12
+		halo.BorderSizePixel = 0
+		halo.ZIndex = 21
+		halo.Parent = pop
+		local cantoHalo = Instance.new("UICorner")
+		cantoHalo.CornerRadius = UDim.new(1, 0)
+		cantoHalo.Parent = halo
+	end
+	local icone = Instance.new("TextLabel")
+	icone.AnchorPoint = Vector2.new(0.5, 0.5)
+	icone.Position = UDim2.new(0.5, 0, 0.42, 0)
+	icone.Size = UDim2.new(0, 90, 0, 90)
+	icone.BackgroundTransparency = 1
+	icone.Text = if gemas > 0 then "💎" else "🪙"
+	icone.TextSize = 58
+	icone.ZIndex = 23
+	icone.Parent = pop
+	local texto = Instance.new("TextLabel")
+	texto.AnchorPoint = Vector2.new(0.5, 0)
+	texto.Position = UDim2.new(0.5, 0, 0.78, 0)
+	texto.Size = UDim2.new(1, 0, 0, 34)
+	texto.BackgroundTransparency = 1
+	-- Um prêmio por linha: ouro e gemas nunca competem pelo mesmo espaço.
+	local partes: { string } = {}
+	if ouro > 0 then
+		table.insert(partes, "+" .. UiTheme.numero(ouro) .. " Ouro")
+	end
+	if gemas > 0 then
+		table.insert(partes, "+" .. UiTheme.numero(gemas) .. " Gemas")
+	end
+	texto.Text = table.concat(partes, "  ")
+	texto.TextColor3 = Color3.new(1, 1, 1)
+	texto.Font = Enum.Font.GothamBlack
+	texto.TextSize = 22
+	texto.TextStrokeColor3 = Color3.fromRGB(30, 34, 46)
+	texto.TextStrokeTransparency = 0
+	texto.ZIndex = 23
+	texto.Parent = pop
+
+	TweenService:Create(escalaPop, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Scale = 1,
+	}):Play()
+	task.delay(1.5, function()
+		local encolher = TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {
+			BackgroundTransparency = 1,
+		})
+		encolher:Play()
+		task.delay(0.3, function()
+			pop:Destroy()
+		end)
+	end)
+end
+
+-- Sucesso: mola no card, estrelas e prêmio. Chamado pelo evento CodigoOk.
+function Hud.codigoOk(dados: { [string]: any })
+	hubOcupado = false
+	local h = hubCodigos
+	if not (h and h.Parent and h.Visible) then
+		return
+	end
+	local ouro = tonumber(dados.Ouro) or 0
+	local gemas = tonumber(dados.Gemas) or 0
+	if hubStatus then
+		hubStatus.Text = "Código resgatado! Recompensa creditada."
+		hubStatus.TextColor3 = Color3.fromRGB(40, 168, 96)
+	end
+	if hubCampo then
+		hubCampo.Text = ""
+	end
+	if hubEscala then
+		hubEscala.Scale = 1
+		TweenService:Create(hubEscala, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1.06,
+		}):Play()
+		task.delay(0.34, function()
+			if hubEscala then
+				TweenService:Create(hubEscala, TweenInfo.new(0.26, Enum.EasingStyle.Quad), { Scale = 1 }):Play()
+			end
+		end)
+	end
+	explodirParticulas(h)
+	mostrarPremio(h, ouro, gemas)
+end
+
+-- Erro: tremida horizontal + flash vermelho no contorno do campo.
+function Hud.codigoErro(motivo: string)
+	hubOcupado = false
+	local h = hubCodigos
+	if not (h and h.Parent) then
+		return
+	end
+	if hubStatus then
+		hubStatus.Text = if motivo == "usado"
+			then "Este código já foi resgatado nesta conta."
+			elseif motivo == "vazio" then "Digite um código antes de resgatar."
+			else "Código inválido. Confira letras e números."
+		hubStatus.TextColor3 = Color3.fromRGB(214, 62, 74)
+	end
+	local campo = hubCampo
+	if not campo then
+		return
+	end
+	local baseX = campo.Position
+	local borda = campo:FindFirstChildOfClass("UIStroke")
+	if borda then
+		borda.Color = Color3.fromRGB(245, 66, 86)
+		task.delay(0.5, function()
+			if borda.Parent then
+				borda.Color = Color3.fromRGB(34, 38, 50)
+			end
+		end)
+	end
+	task.spawn(function()
+		for i = 1, 6 do
+			local desloc = if i % 2 == 0 then 8 else -8
+			TweenService:Create(campo, TweenInfo.new(0.05), { Position = baseX + UDim2.new(0, desloc, 0, 0) }):Play()
+			task.wait(0.05)
+		end
+		TweenService:Create(campo, TweenInfo.new(0.07), { Position = baseX }):Play()
+	end)
+end
+
+-- Progresso do hub: chamado em Hud.atualizar com o estado mais recente.
+local function atualizarProgressoCodigos(d: { [string]: any })
+	if not (hubProgresso and hubBarra) then
+		return
+	end
+	local total = 0
+	for _ in pairs(Config.Codigos) do
+		total += 1
+	end
+	local resgatados = 0
+	local mapa = d.CodigosResgatados
+	if type(mapa) == "table" then
+		for _ in pairs(mapa) do
+			resgatados += 1
+		end
+	end
+	hubProgresso.Text = resgatados .. " / " .. total
+	hubBarra.Size = UDim2.fromScale(if total > 0 then math.clamp(resgatados / total, 0, 1) else 0, 1)
+end
+
 function Hud.aviso(texto: string)
 	-- Superfície única de aviso: o banner do topo-centro cuida da animação.
 	if gui then
@@ -2799,6 +3389,45 @@ function Hud.atualizar(d: { [string]: any })
 			.. " XP"
 	)
 	textoRecurso(lat, "Prestigio", "Rebirth " .. d.Rebirths)
+
+	-- Retenção: próximo Rebirth e alerta de mochila acima de 90%.
+	local reqRebirth = Economy.RequisitosRebirth(tonumber(d.Rebirths) or 0)
+	local nivelAtual = tonumber(d.Nivel) or 1
+	local ouroAtual = tonumber(d.Ouro) or 0
+	local prontoRebirth = nivelAtual >= reqRebirth.Nivel and ouroAtual >= reqRebirth.Ouro
+	if retencaoTexto and retencaoBarra and retencaoTitulo then
+		retencaoTexto.Text = if prontoRebirth
+			then "PRONTO! Vá ao Altar de Rebirth"
+			else (
+				"Nv. "
+				.. nivelAtual
+				.. "/"
+				.. reqRebirth.Nivel
+				.. " · "
+				.. UiTheme.numero(ouroAtual)
+				.. "/"
+				.. UiTheme.numero(reqRebirth.Ouro)
+			)
+		retencaoTexto.TextColor3 = if prontoRebirth then UiTheme.Verde else Color3.fromRGB(230, 236, 248)
+		retencaoBarra.Size = UDim2.fromScale(
+			math.min(nivelAtual / math.max(1, reqRebirth.Nivel), ouroAtual / math.max(1, reqRebirth.Ouro)),
+			1
+		)
+		retencaoBarra.BackgroundColor3 = if prontoRebirth then UiTheme.Verde else Color3.fromRGB(190, 120, 255)
+		retencaoTitulo.Text = if prontoRebirth then "REBIRTH DISPONÍVEL" else "PRÓXIMO REBIRTH"
+	end
+	local capacidade = math.max(1, tonumber(d.Capacidade) or 1)
+	local ocupacao = (tonumber(d.Fragmentos) or 0) / capacidade
+	if alertaMochila then
+		alertaMochila.Visible = ocupacao >= 0.9
+	end
+	local pilhaMochila = lat:FindFirstChild("PilhaMochila")
+	local bordaMochila = pilhaMochila and pilhaMochila:FindFirstChildOfClass("UIStroke")
+	if bordaMochila then
+		bordaMochila.Color = if ocupacao >= 0.9 then Color3.fromRGB(255, 110, 110) else Color3.fromRGB(200, 170, 255)
+		bordaMochila.Transparency = if ocupacao >= 0.9 then 0.15 else 0.55
+	end
+	atualizarProgressoCodigos(d)
 
 	-- Bancada de Gear: cabeçalho com o extrator atual, os 5 tiers e o botão.
 	local gear = gui:FindFirstChild("JanelaGear") :: any
@@ -3048,23 +3677,23 @@ function Hud.atualizar(d: { [string]: any })
 	local janelaRebirth = gui:FindFirstChild("JanelaRebirth")
 	if janelaRebirth then
 		local r: number = d.Rebirths or 0
-		local req = Economy.RequisitosRebirth(r)
+		local reqAltar = Economy.RequisitosRebirth(r)
 		local rec = Economy.RecompensasRebirth(r)
 		local tituloR = janelaRebirth:FindFirstChild("Titulo")
 		if tituloR and tituloR:IsA("TextLabel") then
 			tituloR.Text = "ALTAR DE REBIRTH (Atual: R" .. r .. ")"
 		end
-		local okNivel = d.Nivel >= req.Nivel
-		local okOuro = d.Ouro >= req.Ouro
+		local okNivel = d.Nivel >= reqAltar.Nivel
+		local okOuro = d.Ouro >= reqAltar.Ouro
 		local corErro = Color3.fromRGB(235, 90, 90)
 		local labelNivel = janelaRebirth:FindFirstChild("ReqNivel")
 		if labelNivel and labelNivel:IsA("TextLabel") then
-			labelNivel.Text = "Nível: " .. d.Nivel .. " / " .. req.Nivel
+			labelNivel.Text = "Nível: " .. d.Nivel .. " / " .. reqAltar.Nivel
 			labelNivel.TextColor3 = if okNivel then UiTheme.Verde else corErro
 		end
 		local labelOuro = janelaRebirth:FindFirstChild("ReqOuro")
 		if labelOuro and labelOuro:IsA("TextLabel") then
-			labelOuro.Text = "Ouro: " .. UiTheme.numero(d.Ouro) .. " / " .. UiTheme.numero(req.Ouro)
+			labelOuro.Text = "Ouro: " .. UiTheme.numero(d.Ouro) .. " / " .. UiTheme.numero(reqAltar.Ouro)
 			labelOuro.TextColor3 = if okOuro then UiTheme.Verde else corErro
 		end
 		local comparacao = janelaRebirth:FindFirstChild("Comparacao")
@@ -3079,10 +3708,10 @@ function Hud.atualizar(d: { [string]: any })
 		-- Linha de bloqueio: diz exatamente o que falta antes de liberar o botão.
 		local faltas: { string } = {}
 		if not okNivel then
-			faltas[#faltas + 1] = (req.Nivel - d.Nivel) .. " níveis"
+			faltas[#faltas + 1] = (reqAltar.Nivel - d.Nivel) .. " níveis"
 		end
 		if not okOuro then
-			faltas[#faltas + 1] = UiTheme.numero(math.max(0, req.Ouro - d.Ouro)) .. " de Ouro"
+			faltas[#faltas + 1] = UiTheme.numero(math.max(0, reqAltar.Ouro - d.Ouro)) .. " de Ouro"
 		end
 		local falta = janelaRebirth:FindFirstChild("Falta")
 		if falta and falta:IsA("TextLabel") then
