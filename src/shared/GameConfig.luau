@@ -2,7 +2,7 @@
 -- Configuração central do Aether Forge Simulator: todos os números vivem aqui.
 local Config = {
 	NomeJogo = "Aether Forge Simulator",
-	Versao = "2.1.0",
+	Versao = "2.2.0",
 
 	-- Tetos globais: barreira anti-inf/NaN para toda economia.
 	LimiteGlobal = 1000000,
@@ -272,6 +272,25 @@ local Config = {
 		-- Escala de recompensa do meteoro por zona (zona 1, 2, 3).
 		RaioZona = 55,
 		MultiplicadorZona = { 1, 1.5, 2 },
+	},
+
+	-- Evento de mundo da Zona 2: Cristal de Éter Instável.
+	-- Surge no Santuário de Éter, vive 75 s e recompensa com fragmentos + buff de dano.
+	Eter = {
+		Nome = "Cristal de Éter Instável",
+		Zona = 2,
+		Posicao = Vector3.new(0, 1.6, 300),
+		PrimeiroAtraso = 45,
+		Intervalo = 150,
+		Duracao = 75,
+		AvisoQueda = 15,
+		MaxHP = 1800,
+		Recompensa = 300,
+		OuroBonus = 400,
+		RequiredTier = 3,
+		-- Buff pós-quebra: multiplica só o dano de extração.
+		BuffDano = 1.5,
+		BuffDuracao = 45,
 	},
 
 	-- Ferramenta de extração (Extrator Etéreo).

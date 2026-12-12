@@ -79,3 +79,6 @@ desktop.ini
 # Capturas de tela do Studio (locais)
 .opencode/screenshots/
 
+
+# Cache local do Serena / agentes
+.serena/

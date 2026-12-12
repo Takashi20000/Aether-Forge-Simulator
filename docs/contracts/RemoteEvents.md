@@ -78,6 +78,7 @@ Payload de `Estado` (campos consumidos pelo cliente):
 | `FloatText` | `{ Texto, Posicao }` |
 | `Evolucao` | `string` (nome do gear/rebirth) |
 | `Eclosao` | `{ Nome, Raridade }` |
+| `EterBuff` | `{ Duracao, Multiplicador }` — badge do Cristal de Éter Instável |
 
 Efeito nunca altera estado de jogo.
 
@@ -115,6 +116,8 @@ Efeito nunca altera estado de jogo.
 | `resgatarMissao` | `string` (id) | chama `QuestService.Resgatar` e devolve `{ ok, mensagem }` |
 | `vipEstado` | - | devolve `{ HasVIP, Colide }` |
 | `adminCheck` | `number` (UserId) | devolve `{ Admin, OP, Lista }` — somente Studio, para QA da whitelist |
+| `eter` | - | força o Cristal de Éter Instável e devolve `Nome`, `HP`, `MaxHP`, `Tempo`, `Zona`, `RequiredTier`, `Posicao`, `BuffAtivo` |
+| `eterQuebrar` | - | simula o último golpe do Éter (fragmentos + XP + recompensa) e devolve `Ouro`, `Fragmentos`, `BuffSegundos`, `CristalNoMapa` |
 
 Motivo: `execute_luau` do MCP roda em VM isolada, entao `require(DataManager)` nao altera o servidor vivo. Sem esta API, T4B/T6/T7 nao sao determinísticos.
 

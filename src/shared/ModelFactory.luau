@@ -3309,4 +3309,97 @@ function ModelFactory.poeiraEterea(): ParticleEmitter
 	return poeira
 end
 
+-- Cristal de Éter Instável: torre facetada com anéis rúnicos sobre base de pedra.
+-- Contrato: base em y = 0, PrimaryPart "CristalEterInstavel" (parte clicável).
+function ModelFactory.cristalEter(): Model
+	local m = novoModelo("CristalEterInstavel")
+	local pedra = Color3.fromRGB(56, 60, 82)
+	local cristal = Color3.fromRGB(52, 200, 180)
+	local runa = Color3.fromRGB(122, 74, 224)
+
+	-- Base em dois degraus (mesma leitura do asset do Blender).
+	local base = cilindro("BaseEter", Vector3.new(0, 0.35, 0), 0.7, 11.0, pedra, Enum.Material.Slate)
+	base.Parent = m
+	local tampo = cilindro(
+		"BaseEterTopo",
+		Vector3.new(0, 0.95, 0),
+		0.5,
+		9.0,
+		pedra:Lerp(Color3.new(1, 1, 1), 0.1),
+		Enum.Material.Slate
+	)
+	tampo.Parent = m
+
+	-- Oito runas acesas no topo da base.
+	for i = 1, 8 do
+		local ang = (i - 1) * math.pi / 4
+		local r = 4.35
+		local bloco = parte(
+			"RunaEter" .. i,
+			Vector3.new(math.cos(ang) * r, 0.98, math.sin(ang) * r),
+			Vector3.new(0.62, 0.24, 0.2),
+			runa,
+			Enum.Material.Neon,
+			0.1
+		)
+		bloco.CFrame = CFrame.lookAt(bloco.Position, bloco.Position + Vector3.new(math.cos(ang), 0, math.sin(ang)))
+		decorativo(bloco)
+		bloco.Parent = m
+	end
+
+	-- Torre central: três anéis hexagonais afinando até a ponta.
+	-- O lado do hexágono regular é igual ao raio; o painel fica no apótema.
+	local function anelPainel(nome: string, raio: number, altura: number, y: number)
+		local apotema = raio * math.cos(math.pi / 6)
+		for i = 1, 6 do
+			local ang = (i - 1) * math.pi / 3
+			local pos = Vector3.new(math.cos(ang) * apotema, y, math.sin(ang) * apotema)
+			-- Alterna dois tons para o olho ler as facetas mesmo sem textura.
+			local tom = if i % 2 == 0 then cristal else cristal:Lerp(Color3.fromRGB(18, 96, 96), 0.32)
+			local painel =
+				parte(nome .. i, pos, Vector3.new(raio, altura, 0.24), tom, Enum.Material.SmoothPlastic, 0.08)
+			painel.CFrame = CFrame.lookAt(pos, pos + Vector3.new(math.cos(ang), 0, math.sin(ang)))
+			painel.Parent = m
+		end
+	end
+	anelPainel("PainelEterA", 2.35, 2.6, 2.45)
+	anelPainel("PainelEterB", 1.65, 2.2, 4.15)
+	anelPainel("PainelEterC", 1.05, 1.7, 5.65)
+
+	local ponta = esfera(
+		"PontaEter",
+		Vector3.new(0, 7.1, 0),
+		Vector3.new(0.75, 1.7, 0.75),
+		cristal,
+		Enum.Material.SmoothPlastic,
+		0.05
+	)
+	ponta.Parent = m
+
+	-- Três estilhaços inclinados em volta da torre (acima do pedestal).
+	for i = 1, 3 do
+		local ang = (i - 1) * (math.pi * 2) / 3 + math.rad(30)
+		local pos = Vector3.new(math.cos(ang) * 3.35, 3.2, math.sin(ang) * 3.35)
+		local estilhaco =
+			parte("Estilhaco" .. i, pos, Vector3.new(0.95, 3.1, 0.5), cristal, Enum.Material.SmoothPlastic, 0.12)
+		estilhaco.CFrame = CFrame.lookAt(pos, pos + Vector3.new(math.cos(ang), 0, math.sin(ang)))
+			* CFrame.Angles(math.rad(12), 0, 0)
+		estilhaco.Parent = m
+	end
+
+	-- Núcleo: parte clicável e âncora do prompt, visível entre a torre e a ponta.
+	local nucleo = esfera(
+		"CristalEterInstavel",
+		Vector3.new(0, 6.55, 0),
+		Vector3.new(1.05, 1.05, 1.05),
+		Color3.fromRGB(170, 245, 232),
+		Enum.Material.Neon,
+		0.35
+	)
+	nucleo.Parent = m
+	luz(nucleo, cristal, 11, 0.7)
+	m.PrimaryPart = nucleo
+	return m
+end
+
 return ModelFactory

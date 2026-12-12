@@ -54,6 +54,11 @@ local sessaoInicio: { [number]: number } = {}
 local contribuidores: { [number]: boolean } = {}
 local meteorAtual: Part? = nil
 local buffMeteoro: { [number]: number } = {}
+-- Cristal de Éter Instável: instância única do evento e buff de dano por jogador.
+local eterAtual: Model? = nil
+local buffEter: { [number]: number } = {}
+-- Agenda do evento: quebrar o cristal adia o próximo ciclo em vez de ressuscitar na hora.
+local proximoEter = os.clock() + Config.Eter.PrimeiroAtraso
 -- Frenesi Etéreo: x2 por 15 s, recarga de 120 s por jogador.
 local FRENESI = { Duracao = 15, Multiplicador = 2, Cooldown = 120 }
 local frenesiAtivo: { [number]: number } = {}
@@ -574,15 +579,19 @@ local function partesDoCristal(parte: BasePart): { BasePart }
 end
 
 -- Mantém a base do cristal apoiada no chão após qualquer mudança de escala.
--- Preserva rotação e X/Z; só recalcula o Y pelo centro da extensão atual.
+-- Usa o centro real do bounding box: nem todo modelo tem pivô no centro.
 local function fixarBaseCristal(modelo: Model)
-	local ext = modelo:GetExtentsSize()
+	local cf, ext = modelo:GetBoundingBox()
 	local pivo = modelo:GetPivot()
-	local groundY = (modelo:GetAttribute("GroundY") :: number?) or (pivo.Position.Y - ext.Y * 0.5)
+	local groundY = (modelo:GetAttribute("GroundY") :: number?) or (cf.Position.Y - ext.Y * 0.5)
 	if not modelo:GetAttribute("GroundY") then
 		modelo:SetAttribute("GroundY", groundY)
 	end
-	modelo:PivotTo(CFrame.new(pivo.X, groundY + ext.Y * 0.5, pivo.Z) * (pivo - pivo.Position))
+	-- Translada o modelo inteiro; preserva rotação, X/Z e o pivô original.
+	local delta = (groundY + ext.Y * 0.5) - cf.Position.Y
+	if math.abs(delta) > 0.001 then
+		modelo:PivotTo(pivo + Vector3.new(0, delta, 0))
+	end
 end
 
 -- Grava o mesmo dado no Model e na parte clicável.
@@ -619,7 +628,7 @@ local function criarBarraCristal(parte: BasePart)
 	gui.Adornee = parte
 	gui.Parent = parte
 
-	local nome = (modelo and modelo.Name) or parte.Name
+	local nome = (parte:GetAttribute("NomeExibicao") :: string?) or ((modelo and modelo.Name) or parte.Name)
 	local raridade = (parte:GetAttribute("Raridade") :: string?) or "Comum"
 	local titulo = Instance.new("TextLabel")
 	titulo.Name = "Titulo"
@@ -698,7 +707,12 @@ local function atualizarBarra(parte: BasePart)
 	end
 	local tier = gui:FindFirstChild("TierLabel")
 	if tier and tier:IsA("TextLabel") then
-		tier.Text = "Tier " .. ((parte:GetAttribute("RequiredTier") :: number?) or 1) .. "+"
+		if parte:GetAttribute("Eter") == true then
+			local tempo = (parte:GetAttribute("Tempo") :: number?) or 0
+			tier.Text = "Instável · " .. tempo .. "s"
+		else
+			tier.Text = "Tier " .. ((parte:GetAttribute("RequiredTier") :: number?) or 1) .. "+"
+		end
 	end
 end
 
@@ -838,8 +852,153 @@ local function mostrarCristal(cristal: BasePart)
 	atualizarBarra(cristal)
 end
 
+-- ===== Cristal de Éter Instável (evento da Zona 2) =====
+-- Surge no Santuário de Éter, tem HP fixo e vive por tempo limitado.
+
+-- Declaração antecipada: o prompt do Éter chama extrair(), definida abaixo.
+local extrair: (Player, Instance, boolean?, boolean?) -> ()
+
+local function anunciarEter(texto: string)
+	AetherNotify:FireAllClients("Anuncio", texto)
+end
+
+-- Atributos fixos do evento: não sorteia raridade nem escala.
+local function prepararEter(modelo: Model): BasePart?
+	local parte = modelo.PrimaryPart
+	if not parte then
+		return nil
+	end
+	local baseY = (modelo:GetAttribute("GroundY") :: number?) or parte.Position.Y
+	local alvos: { Instance } = { modelo, parte }
+	for _, alvo in ipairs(alvos) do
+		alvo:SetAttribute("NomeExibicao", Config.Eter.Nome)
+		alvo:SetAttribute("Eter", true)
+		alvo:SetAttribute("Raridade", "Lendario")
+		alvo:SetAttribute("Escala", 1)
+		alvo:SetAttribute("MaxHP", Config.Eter.MaxHP)
+		alvo:SetAttribute("MaxVida", Config.Eter.MaxHP)
+		alvo:SetAttribute("Vida", Config.Eter.MaxHP)
+		alvo:SetAttribute("Recompensa", Config.Eter.Recompensa)
+		alvo:SetAttribute("RequiredTier", Config.Eter.RequiredTier)
+		alvo:SetAttribute("Zona", Config.Eter.Zona)
+		alvo:SetAttribute("Depleted", false)
+		alvo:SetAttribute("Tempo", Config.Eter.Duracao)
+		alvo:SetAttribute("GroundY", baseY)
+	end
+	modelo:SetAttribute("EscalaBase", 1)
+	modelo:SetAttribute("EscalaAtual", 1)
+	for _, p in ipairs(partesDoCristal(parte)) do
+		p:SetAttribute("TransparenciaBase", p.Transparency)
+	end
+
+	local clique = Instance.new("ClickDetector")
+	clique.MaxActivationDistance = Config.Extrator.Raio
+	clique.Parent = parte
+	clique.MouseClick:Connect(function(jogador)
+		extrair(jogador, parte, false)
+	end)
+
+	local pp = Instance.new("ProximityPrompt")
+	pp.ActionText = "Extrair Éter"
+	pp.ObjectText = Config.Eter.Nome
+	pp.MaxActivationDistance = Config.Extrator.Raio
+	pp.HoldDuration = 0
+	pp.Parent = parte
+	pp.Triggered:Connect(function(jogador)
+		extrair(jogador, parte, false)
+	end)
+
+	criarBarraCristal(parte)
+	atualizarVisualCristal(parte)
+	return parte
+end
+
+-- Cria o cristal no Santuário. Devolve nil se o ancoradouro não existir.
+local function spawnEter(): Model?
+	if eterAtual and eterAtual.Parent then
+		return eterAtual
+	end
+	local ancora = estacoes:FindFirstChild("AncoraEter")
+	local base = if ancora and ancora:IsA("BasePart") then ancora.Position else Config.Eter.Posicao
+	local modelo = ModelFactory.cristalEter()
+	ModelFactory.assentar(modelo, base, 0)
+	-- O assentar já pousa a base geométrica; fixarBaseCristal refina depois.
+	modelo:SetAttribute("GroundY", base.Y)
+	modelo.Parent = cristaisFolder
+	eterAtual = modelo
+	local parte = prepararEter(modelo)
+	if not parte then
+		modelo:Destroy()
+		eterAtual = nil
+		return nil
+	end
+
+	-- Contagem regressiva visível no billboard; colapso destrói o modelo.
+	task.spawn(function()
+		for t = Config.Eter.Duracao, 0, -1 do
+			if not modelo.Parent or parte:GetAttribute("Depleted") == true then
+				return
+			end
+			parte:SetAttribute("Tempo", t)
+			modelo:SetAttribute("Tempo", t)
+			atualizarBarra(parte)
+			if t == Config.Eter.AvisoQueda then
+				anunciarEter("⚠️ O Cristal de Éter vai colapsar em " .. t .. " s!")
+			end
+			task.wait(1)
+		end
+		if modelo.Parent then
+			modelo:Destroy()
+			if eterAtual == modelo then
+				eterAtual = nil
+			end
+			anunciarEter("💨 O Cristal de Éter colapsou sem ser quebrado.")
+		end
+	end)
+	return modelo
+end
+
+-- Recompensa extra do evento: ouro direto e buff de dano por 45 s.
+local function quebrarEter(parte: BasePart, jogador: Player, quantidade: number)
+	local d = dadosJogador[jogador.UserId]
+	if d then
+		d.Ouro += Config.Eter.OuroBonus
+		buffEter[jogador.UserId] = os.clock() + Config.Eter.BuffDuracao
+		sincronizar(jogador)
+		AetherFx:FireClient(jogador, "EterBuff", {
+			Duracao = Config.Eter.BuffDuracao,
+			Multiplicador = Config.Eter.BuffDano,
+		})
+		notificar(
+			jogador,
+			"Aviso",
+			"💠 Éter quebrado! +"
+				.. quantidade
+				.. " fragmentos, +"
+				.. Economy.Formatar(Config.Eter.OuroBonus)
+				.. " ouro e dano x"
+				.. Config.Eter.BuffDano
+				.. " por "
+				.. Config.Eter.BuffDuracao
+				.. " s"
+		)
+	end
+	anunciarEter("💠 " .. jogador.DisplayName .. " quebrou o Cristal de Éter Instável!")
+	local modelo = modeloDoCristal(parte)
+	if modelo then
+		modelo:Destroy()
+	else
+		parte:Destroy()
+	end
+	if eterAtual and not eterAtual.Parent then
+		eterAtual = nil
+	end
+	-- Adia o próximo ciclo: o evento não renasce no mesmo instante da quebra.
+	proximoEter = os.clock() + Config.Eter.Intervalo
+end
+
 -- Extração autoritativa: trava de tier, dano real e recompensa só na quebra.
-local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, automatico: boolean?)
+extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automatico: boolean?)
 	local d = dadosJogador[jogador.UserId]
 	if not d or not cristal:IsA("BasePart") then
 		return
@@ -955,6 +1114,10 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 	if (frenesiAtivo[jogador.UserId] or 0) > os.clock() then
 		buffMult *= FRENESI.Multiplicador
 	end
+	-- Buff do Cristal de Éter: x1,5 só no dano de extração.
+	if (buffEter[jogador.UserId] or 0) > os.clock() then
+		buffMult *= Config.Eter.BuffDano
+	end
 
 	local danoBase = gear.Dano * Monetization.poderMult(jogador) * buffMult
 	if critico then
@@ -1021,6 +1184,12 @@ local function extrair(jogador: Player, cristal: Instance, noRitmo: boolean?, au
 		Combo = atual[1],
 	})
 	notificar(jogador, "Aviso", "Cristal quebrado: +" .. quantidade .. " fragmentos")
+
+	-- Evento de Éter: recompensa extra e buff, sem respawn automático.
+	if parte:GetAttribute("Eter") == true then
+		quebrarEter(parte, jogador, quantidade)
+		return
+	end
 
 	-- Respawn: raridade fixa, escala e HP re-sorteados.
 	task.delay(Config.Cristais.Respawn, function()
@@ -2232,6 +2401,23 @@ task.spawn(function()
 	end
 end)
 
+-- Cristal de Éter Instável: agenda própria; ciclo de 150 s após cada surgimento.
+task.spawn(function()
+	while true do
+		local espera = proximoEter - os.clock()
+		if espera > 0 then
+			task.wait(espera)
+		end
+		if not (eterAtual and eterAtual.Parent) then
+			local modelo = spawnEter()
+			if modelo then
+				anunciarEter("💠 O Cristal de Éter Instável surgiu no Vale Cristalino!")
+			end
+		end
+		proximoEter = os.clock() + Config.Eter.Intervalo
+	end
+end)
+
 -- Comandos exclusivos de Game Passes, todos validados no servidor.
 Monetization.registrar("VenderAgora", function(jogador)
 	if not Monetization.possui(jogador, "MestreForja") then
@@ -2665,6 +2851,45 @@ if RunService:IsStudio() then
 				Escala = alvo:GetAttribute("Escala"),
 				HP = alvo:GetAttribute("Vida"),
 				RequiredTier = alvo:GetAttribute("RequiredTier"),
+			}
+		elseif acao == "eter" then
+			-- Gancho de QA: força o evento e devolve o estado do cristal.
+			local modelo = spawnEter()
+			if not modelo then
+				return nil
+			end
+			local parte = modelo.PrimaryPart :: BasePart
+			return {
+				Nome = modelo.Name,
+				HP = parte:GetAttribute("Vida"),
+				MaxHP = parte:GetAttribute("MaxHP"),
+				Tempo = parte:GetAttribute("Tempo"),
+				Zona = parte:GetAttribute("Zona"),
+				RequiredTier = parte:GetAttribute("RequiredTier"),
+				Posicao = { X = parte.Position.X, Y = parte.Position.Y, Z = parte.Position.Z },
+				BuffAtivo = (buffEter[jogador.UserId] or 0) > os.clock(),
+			}
+		elseif acao == "eterQuebrar" then
+			-- Gancho de QA: simula o último golpe (fragmentos + XP + prêmio do evento).
+			local modelo = spawnEter()
+			if not modelo then
+				return nil
+			end
+			local parte = modelo.PrimaryPart :: BasePart
+			local perfil = dadosJogador[jogador.UserId]
+			if not perfil then
+				return nil
+			end
+			local qtd = Config.Eter.Recompensa
+			perfil.Fragmentos += qtd
+			adicionarXP(jogador, qtd * Config.XpPorFragmento)
+			parte:SetAttribute("Vida", 0)
+			quebrarEter(parte, jogador, qtd)
+			return {
+				Ouro = perfil.Ouro,
+				Fragmentos = perfil.Fragmentos,
+				BuffSegundos = math.max(0, (buffEter[jogador.UserId] or 0) - os.clock()),
+				CristalNoMapa = eterAtual ~= nil,
 			}
 		elseif acao == "cristalBase" then
 			-- Gancho de QA: prova que a base ficou no chão após escalar.

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Hud = require(script.Hud)
 local Effects = require(script.Effects)
 local PromptController = require(script.ui.CustomPromptController)
+local EterController = require(script.gameplay.EterController)
 
 local jogador = Players.LocalPlayer
 local AetherEvent = ReplicatedStorage:WaitForChild("AetherEvent") :: RemoteEvent
@@ -19,6 +20,7 @@ end)
 
 Effects.iniciar()
 PromptController.iniciar()
+EterController.iniciar()
 Hud.criar(AetherEvent)
 
 -- Estado, avisos, anúncios e abertura de janelas vindos do servidor.
@@ -54,6 +56,8 @@ AetherFx.OnClientEvent:Connect(function(acao, carga)
 		Effects.evolucao(carga)
 	elseif acao == "Popup3D" then
 		Effects.popup3d(carga)
+	elseif acao == "EterBuff" then
+		EterController.ativar(carga)
 	end
 end)
 

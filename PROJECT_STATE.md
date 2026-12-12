@@ -1,12 +1,25 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
-- **Status da Sessão:** `PRONTO_PARA_HANDOFF`
-- **Último Agente:** `01-orquestrador` (delegou `08` na rodada de diagnóstico)
-- **Data/Hora (BRT):** `2026-12-04`
-- **Branch / Último Commit:** `main` (commit da Entrega 13 + rodada de diagnóstico)
-- **Foco Atual:** Entrega 13 fechada e **rodada de diagnóstico 16:9 concluída (7/7)**; diretriz de captura agora é widescreen `16:9` sem `F11`, `1855967753` entrou como Admin (sem OP). Place **publicado manualmente** pelo operador via `File → Publish to Roblox` na Entrega 13; esta rodada **não** publica.
+- **Status da Sessão:** `AGUARDANDO_PUBLISH`
+- **Último Agente:** `01-orquestrador` (asset Blender + Luau + QA)
+- **Data/Hora (BRT):** `2026-12-12`
+- **Branch / Último Commit:** `main` (rodada do Cristal de Éter Instável — v2.2.0)
+- **Foco Atual:** **Cristal de Éter Instável** entregue na Zona 2 (Santuário de Éter): evento de 75 s, HP 1800, 300 fragmentos + 400 ouro e buff x1,5 por 45 s. Gates 5/5 e Gate 2 validado em Studio. **Publish pendente**: o MCP não expõe publish e o place está aberto como `build.rbxlx` local; operador precisa de `File → Publish to Roblox`.
 
 ## 1. Última Sessão & Handoff
+
+### 12/12/2026 — Cristal de Éter Instável (v2.2.0)
+
+Handoff: `docs/handoffs/2026-12-12-eter-instavel.md`. GDD: `docs/gdd/eter-instavel.md`.
+
+- `GameConfig.Eter`: HP 1800, recompensa 300, ouro 400, tier 3, 75/150/45 s, buff x1,5/45 s.
+- `ModelFactory.cristalEter()` + Santuário de Éter em `WorldBuilder` (dais, disco, 4 pilares, placa, âncora).
+- `GameServer`: `prepararEter`/`spawnEter`/`quebrarEter`, buff no dano, agenda própria de 150 s e hooks `eter`/`eterQuebrar`.
+- `EterController.luau` + `AetherFx "EterBuff"` no cliente.
+- **Bug corrigido:** `fixarBaseCristal` agora usa o centro real da bounding box; o cristal de Éter não afunda mais 0,975 studs no dais.
+- Evidências: `assets/screenshots/gate2_eter_{santuario,buff}.png` (1920×1080), `assets/models/cristal_eter/validacao_gate1.png`, `assets/marketing/eter_{thumbnail_1920x1080,icon_512}.png`.
+- Gates: `verify.ps1` 5/5; console sem erros do jogo (só avisos de DataStore por place não publicado).
+- **Publish pendente** — não há tool MCP de publish.
 
 Entrega 13 — 4 fases sequenciais (máx. 3 subagentes paralelos, arquivos disjuntos).
 Handoff: `docs/handoffs/2026-12-04-entrega13-missoes-admin-vip.md`.

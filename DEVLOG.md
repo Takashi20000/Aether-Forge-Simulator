@@ -20,7 +20,26 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
-## Entrega 1 — Protótipo jogavel completo (02/12/2026)
+## v2.2.0 - Cristal de Éter Instável (12/12/2026)
+
+Evento de mundo na Zona 2, no novo **Santuário de Éter** (centro do Vale Cristalino).
+
+- **Asset:** `tools/blender/gerar_cristal_eter.py` gera pedestal hexagonal, torre facetada,
+  estilhaços e anéis rúnicos — 560 triângulos, 2,05 m, pivô na base. Gate 1 aprovado em
+  `assets/models/cristal_eter/validacao_gate1.png`; FBX exportado com `global_scale=0.01`.
+- **Modelo in-game:** `ModelFactory.cristalEter()` (três anéis hexagonais, estilhaços, núcleo Neon,
+  luz teal) e `ModelFactory.assentar` para pousar no dais.
+- **Evento:** HP 1800, 75 s de vida, 150 s de intervalo, aviso aos 15 s. Quebrar rende
+  300 fragmentos, +400 ouro e buff de dano x1,5 por 45 s; colapsar não rende nada.
+- **Servidor:** `prepararEter`/`spawnEter`/`quebrarEter` reutilizam `extrair` (distância, tier,
+  cooldown) e uma agenda própria que adia o próximo ciclo após a quebra.
+- **Cliente:** `EterController` mostra badge com contagem e barra; `AetherFx "EterBuff"`.
+- **Correção:** `fixarBaseCristal` passou a transladar pelo centro real da bounding box —
+  cristais com pivô fora do centro (Éter) não afundam mais no chão.
+- **Gates:** `verify.ps1` 5/5; QA em Studio com `AetherTeste "eter"` e `"eterQuebrar"`.
+- **Publish:** pendente (MCP sem publish; place local `build.rbxlx`).
+
+## Entrega 1 - Protótipo jogavel completo (02/12/2026)
 
 ### O que foi entregue
 

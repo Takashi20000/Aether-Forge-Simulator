@@ -926,6 +926,92 @@ function Builder.build(): Folder
 		luz(pedestal, ovo.Cor, 16, 1.0)
 	end
 
+	-- Santuário de Éter (Z2): dais octogonal no centro do Vale Cristalino.
+	-- O Cristal de Éter Instável nasce aqui a cada ciclo do evento.
+	local centroEter = Vector3.new(Config.Eter.Posicao.X, 0, Config.Eter.Posicao.Z)
+	local dais = cilindro(
+		estacoes,
+		"SantuarioEter",
+		Vector3.new(centroEter.X, 1.1, centroEter.Z),
+		1.0,
+		28,
+		Color3.fromRGB(52, 62, 74),
+		Enum.Material.Slate
+	)
+	dais.CanCollide = true
+	local discoEter = cilindro(
+		estacoes,
+		"DiscoEter",
+		Vector3.new(centroEter.X, 1.63, centroEter.Z),
+		0.08,
+		12,
+		Color3.fromRGB(46, 132, 122),
+		Enum.Material.Neon,
+		0.72
+	)
+	discoEter.CanCollide = false
+	discoEter.CanTouch = false
+	discoEter.CanQuery = false
+	-- Quatro pilares com runa acesa: referência de escala R15 e leitura à distância.
+	for i = 1, 4 do
+		local ang = (i - 1) * math.pi / 2 + math.rad(45)
+		local px = centroEter.X + math.cos(ang) * 12.6
+		local pz = centroEter.Z + math.sin(ang) * 12.6
+		local pilar = parte(
+			estacoes,
+			"PilarEter" .. i,
+			Vector3.new(px, 4.5, pz),
+			Vector3.new(1.3, 7, 1.3),
+			Color3.fromRGB(58, 64, 84),
+			Enum.Material.Slate
+		)
+		pilar.CanCollide = true
+		local runa = parte(
+			estacoes,
+			"RunaPilarEter" .. i,
+			Vector3.new(px, 8.2, pz),
+			Vector3.new(0.9, 0.9, 0.9),
+			Color3.fromRGB(178, 120, 255),
+			Enum.Material.Neon,
+			0.05
+		)
+		runa.CanCollide = false
+		runa.CanTouch = false
+		runa.CanQuery = false
+		luz(runa, Color3.fromRGB(150, 240, 220), 10, 0.7)
+	end
+	-- Placa do santuário: laje deslocada para a lateral, fora do eixo do cristal.
+	local laje = parte(
+		estacoes,
+		"PlacaSantuarioEter",
+		Vector3.new(centroEter.X - 26, 3.4, centroEter.Z),
+		Vector3.new(7, 5, 0.6),
+		Color3.fromRGB(48, 54, 72),
+		Enum.Material.Slate
+	)
+	etiqueta(
+		laje,
+		"SANTUÁRIO DE ÉTER",
+		"Cristal instável · Zona 2",
+		Color3.fromRGB(150, 245, 225),
+		5.2,
+		UDim2.new(0, 360, 0, 96),
+		70
+	)
+	-- Âncora invisível: o GameServer usa a posição como base do cristal.
+	local ancoraEter = parte(
+		estacoes,
+		"AncoraEter",
+		Config.Eter.Posicao,
+		Vector3.new(2, 2, 2),
+		Color3.new(1, 1, 1),
+		Enum.Material.SmoothPlastic,
+		1
+	)
+	ancoraEter.CanCollide = false
+	ancoraEter.CanTouch = false
+	ancoraEter.CanQuery = false
+
 	-- Máquina de fusão: decor direto no piso (y = 1), sem bloco de pedra.
 	for _, info in ipairs(zonasEstacoes) do
 		local p = ponto(info.fusao)
