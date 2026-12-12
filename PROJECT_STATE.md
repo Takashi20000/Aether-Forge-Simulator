@@ -19,7 +19,9 @@ Handoff: `docs/handoffs/2026-12-12-eter-instavel.md`. GDD: `docs/gdd/eter-instav
 - **Bug corrigido:** `fixarBaseCristal` agora usa o centro real da bounding box; o cristal de Éter não afunda mais 0,975 studs no dais.
 - Evidências: `assets/screenshots/gate2_eter_{santuario,buff}.png` (1920×1080), `assets/models/cristal_eter/validacao_gate1.png`, `assets/marketing/eter_{thumbnail_1920x1080,icon_512}.png`.
 - Gates: `verify.ps1` 5/5; console sem erros do jogo (só avisos de DataStore por place não publicado).
-- **Publish pendente** — não há tool MCP de publish.
+- **Publish pendente** — bloqueio exato: o MCP `Roblox_Studio` não expõe tool de publish
+  (`save_place` explicitamente não publica); o place está aberto como `build.rbxlx`
+  (`persistedToCloud: false`). Ação necessária: `File → Publish to Roblox` no Studio aberto.
 
 Entrega 13 — 4 fases sequenciais (máx. 3 subagentes paralelos, arquivos disjuntos).
 Handoff: `docs/handoffs/2026-12-04-entrega13-missoes-admin-vip.md`.
