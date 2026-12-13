@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Sons = require(script.Parent.Parent.Sons)
+local IconeTexto = require(script.Parent.Parent.ui.IconeTexto)
 local RoletaConfig = require(
 	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("config"):WaitForChild("RoletaConfig")
 )
@@ -663,6 +664,8 @@ local function montar()
 	end)
 
 	atualizarBotoes()
+	-- Símbolos do disco e do prêmio viram ImageLabel do IconsConfig.
+	IconeTexto.aplicar(tela)
 end
 
 task.spawn(function()

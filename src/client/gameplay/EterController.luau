@@ -3,6 +3,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local IconeTexto = require(script.Parent.Parent.ui.IconeTexto)
+
 local EterController = {}
 
 local jogador = Players.LocalPlayer
@@ -110,6 +112,9 @@ local function garantirPainel(): Frame
 	barra = fill
 	contagem = tempo
 	subtitulo = descricao
+	-- Título com emoji vira ImageLabel do IconsConfig.
+	IconeTexto.aplicar(gui)
+
 	return frame
 end
 

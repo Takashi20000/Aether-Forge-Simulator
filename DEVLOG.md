@@ -100,6 +100,14 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
   `""`); `UiIcons.luau` usa `ImageLabel` quando existe asset e mantem o desenho em `Frame` como fallback.
 - **Seguranca:** `.env` e `tools/.progresso_icones.json` fora do Git; nenhum segredo em codigo ou log.
 
+## v2.5.2 - 72/72 ícones e emojis zerados (14/12/2026)
+
+- `IconsConfig.luau` fechou em **72/72**: o último PNG (`01_Ouro.png`) passou pelo pipeline e subiu para a Open Cloud (`80976124418206`), preenchendo `Ouro` e `FatiaOuro`.
+- Novo `src/client/ui/IconeTexto.luau` converte emoji em `ImageLabel` do `IconsConfig`; aplicado no HUD, na roleta, nos ovos, no badge de Éter, nos alertas e na placa da Área VIP.
+- `AlertPopupController` trocou o `TextLabel` de ícone por `ImageLabel`, com asset por tipo (aviso/info/ok).
+- `GameServer` deixou de mandar emoji nas mensagens; texto puro agora.
+- Evidência: `assets/screenshots/v251_hud_icones.png` (1920x1080). Gates 5/5 e console limpo.
+
 ## v2.5.1 - Lote final de ícones (13/12/2026)
 
 - **32 ícones** do `.zip` do Gemini processados: fundo branco removido por flood-fill, auto-trim de 6%, `LANCZOS` na resolução do manifesto e upload para a Open Cloud.

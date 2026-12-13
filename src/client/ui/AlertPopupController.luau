@@ -2,6 +2,8 @@
 -- Banner de alerta no topo-centro: uma única superfície reutilizada para todo bloqueio.
 local TweenService = game:GetService("TweenService")
 local UiTheme = require(script.Parent.Parent.UiTheme)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local IconsConfig = require(ReplicatedStorage.Shared.config.IconsConfig)
 
 local AlertPopupController = {}
 
@@ -21,9 +23,9 @@ local atual: Frame? = nil
 
 -- Ícone de cada tipo de alerta.
 local ICONES: { [string]: string } = {
-	erro = "⚠️",
-	aviso = "ℹ️",
-	sucesso = "✅",
+	erro = "AlertaAviso",
+	aviso = "AlertaInfo",
+	sucesso = "AlertaOk",
 }
 
 -- Cor da borda e do ícone por tipo; cai no dourado quando o tipo é desconhecido.
@@ -94,21 +96,14 @@ function AlertPopupController.criar(parent: Instance): ()
 	borda.Parent = frame
 
 	-- Ícone à esquerda: muda junto com o tipo da mensagem.
-	local icone = Instance.new("TextLabel")
+	local icone = Instance.new("ImageLabel")
 	icone.Name = "Icone"
 	icone.Size = UDim2.new(0, 26, 0, 26)
 	icone.Position = UDim2.new(0, 10, 0.5, -13)
 	icone.BackgroundTransparency = 1
-	icone.Text = ICONES.aviso
-	icone.TextColor3 = UiTheme.Dourado
-	icone.TextScaled = true
-	icone.Font = Enum.Font.GothamBold
+	icone.Image = IconsConfig.url(ICONES.aviso)
 	icone.ZIndex = 12
 	icone.Parent = frame
-	local limiteIcone = Instance.new("UITextSizeConstraint")
-	limiteIcone.MinTextSize = 12
-	limiteIcone.MaxTextSize = 22
-	limiteIcone.Parent = icone
 
 	-- Texto: GothamBold com contorno, uma linha e reticências no fim.
 	local textoLabel = Instance.new("TextLabel")
@@ -143,7 +138,7 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 	local etiqueta = frame:FindFirstChild("Texto")
 	local icone = frame:FindFirstChild("Icone")
 	local borda = frame:FindFirstChild("Borda")
-	if not (etiqueta and etiqueta:IsA("TextLabel") and icone and icone:IsA("TextLabel")) then
+	if not (etiqueta and etiqueta:IsA("TextLabel") and icone and icone:IsA("ImageLabel")) then
 		return
 	end
 	-- Texto sem conteúdo real apenas limpa o banner.
@@ -162,8 +157,7 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 	if borda and borda:IsA("UIStroke") then
 		borda.Color = cor
 	end
-	icone.Text = ICONES[tipoFinal] or ICONES.aviso
-	icone.TextColor3 = cor
+	icone.Image = IconsConfig.url(ICONES[tipoFinal] or ICONES.aviso)
 	etiqueta.Text = texto
 
 	-- Token de versão: a mensagem nova cancela a saída da anterior.
@@ -183,7 +177,7 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 	frame.Position = UDim2.new(0.5, 0, 0, Y_FORA)
 	frame.BackgroundTransparency = 0.3
 	etiqueta.TextTransparency = 1
-	icone.TextTransparency = 1
+	icone.ImageTransparency = 1
 	local entradaTween =
 		TweenService:Create(frame, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Position = UDim2.new(0.5, 0, 0, Y_ALVO),

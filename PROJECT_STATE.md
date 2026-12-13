@@ -1,4 +1,20 @@
-# PROJECT_STATE - Memória Compartilhada Multi-Agente
+- **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
+- **Último Agente:** `01-orquestrador` (v2.5.2 - 72/72 ícones e emojis zerados)
+- **Data/Hora (BRT):** `2026-12-14`
+- **Branch / Último Commit:** `main` (v2.5.2 - fechamento dos ícones e IconeTexto)
+- **Foco Atual:** **v2.5.2** entregue: `IconsConfig.luau` chegou a **72/72** (`01_Ouro.png` processado e publicado como `80976124418206`), fila do Gemini zerada e todos os emojis visíveis substituídos por `ImageLabel` via novo `src/client/ui/IconeTexto.luau` (HUD, roleta, ovos, Éter, alertas e placa da Área VIP). Gates 5/5, console limpo e evidência em `assets/screenshots/v251_hud_icones.png`.
+
+## 1. Última Sessão & Handoff
+
+### 14/12/2026 - 72/72 ícones e fim dos emojis (v2.5.2)
+
+- **Último ícone:** `assets/icons/01_Ouro.png` chegaria como PNG 2048x2048 com fundo branco; passou pelo pipeline (flood-fill, trim 6%, LANCZOS 512) e foi enviado à Open Cloud (`80976124418206`). `Ouro` e o alias `FatiaOuro` preenchidos: **72/72** chaves.
+- **Fila:** `--modo gerar-js` respondeu "nenhuma arte pendente" - 54/54 artes concluídas.
+- **Novo módulo `src/client/ui/IconeTexto.luau`:** mapeia emoji para chave do `IconsConfig`, remove o caractere e injeta `ImageLabel` (ícone à esquerda com `UIPadding`, ou preenchendo o rótulo quando o texto era só o emoji). Rótulos centrados apenas perdem o emoji, para o ícone não cobrir a primeira letra.
+- **Aplicado em:** `Hud.luau` (passada final + `DescendantAdded` + 1 passada por `Hud.atualizar`), `RoletaController`, `EggHatchController`, `EterController` e `AlertPopupController` (ícone virou `ImageLabel` e troca de asset por tipo).
+- **Servidor:** `GameServer` não envia mais emoji nas mensagens (Aviso, Anúncio, Éter, meteoro, frenesi) - texto puro, já que o servidor não desenha ícone.
+- **Placa 3D:** `WorldBuilder` desenha a coroa da ÁREA VIP como `ImageLabel` (`CoroaVIP`).
+- **Validação:** `verify.ps1` 5/5, `verificar_handoff.ps1` HANDOFF OK, playtest sem erro no console, evidência `assets/screenshots/v251_hud_icones.png` (1920x1080).
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
 - **Último Agente:** `01-orquestrador` (v2.5.1 - lote final de ícones: 70/72 publicados)

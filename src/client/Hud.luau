@@ -10,6 +10,7 @@ local UiIcons = require(script.Parent.UiIcons)
 local Sons = require(script.Parent.Sons)
 local Preferencias = require(script.Parent.Preferencias)
 local AlertPopupController = require(script.Parent.ui.AlertPopupController)
+local IconeTexto = require(script.Parent.ui.IconeTexto)
 local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
@@ -1529,7 +1530,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	tituloRoleta.BackgroundTransparency = 1
 	tituloRoleta.Position = UDim2.new(0, 14, 0, 8)
 	tituloRoleta.Size = UDim2.new(1, -28, 0, 24)
-	tituloRoleta.Text = "🎡 ROLETA DA SORTE"
+	tituloRoleta.Text = "ROLETA DA SORTE"
 	tituloRoleta.TextSize = 18
 	tituloRoleta.Font = Enum.Font.GothamBlack
 	tituloRoleta.TextXAlignment = Enum.TextXAlignment.Left
@@ -3335,6 +3336,16 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			atualizarPlacaRebirth(estadoAtual)
 		end
 	end)
+
+	-- Última passada: qualquer emoji que sobrou vira ImageLabel do IconsConfig.
+	IconeTexto.aplicar(gui)
+	gui.DescendantAdded:Connect(function(filho)
+		task.defer(function()
+			if filho:IsA("TextLabel") or filho:IsA("TextButton") then
+				IconeTexto.aplicarEm(filho)
+			end
+		end)
+	end)
 end
 
 -- Recebe o estado de monetização do servidor.
@@ -4370,6 +4381,8 @@ function Hud.atualizar(d: { [string]: any })
 	atualizarPlacaRebirth(d)
 	-- Roleta: guarda o timestamp do giro grátis para o selo e o cronômetro.
 	RoletaController.estado(d)
+	-- Textos com emoji (✓, ✗, ⚠) viram ícone do IconsConfig a cada atualização.
+	IconeTexto.aplicar(gui)
 end
 
 return Hud

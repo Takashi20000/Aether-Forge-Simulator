@@ -1,5 +1,6 @@
 # Índice de Prompts
 
+| 14/12/2026 | [[2026-12-14 72 Ícones e Emojis]] | v2.5.2 |
 Cada nota registra o pedido original e o que ele produziu. Espelho de `PROMPTS.md` na raiz.
 
 | Data | Prompt | Versão |

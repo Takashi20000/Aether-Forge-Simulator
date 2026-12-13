@@ -1,6 +1,7 @@
 --!strict
 -- Monta o mundo do Aether Forge com peças nativas: ilhas, vila, pontes e estações.
 local RunService = game:GetService("RunService")
+local IconsConfig = require(game:GetService("ReplicatedStorage").Shared.config.IconsConfig)
 local Config = require(game.ReplicatedStorage.Shared.GameConfig)
 local ModelFactory = require(game.ReplicatedStorage.Shared.ModelFactory)
 local Blueprint = require(game.ReplicatedStorage.Shared.world.Blueprint)
@@ -1312,7 +1313,7 @@ function Builder.build(): Folder
 	tituloVIP.Size = UDim2.new(1, -20, 0.62, 0)
 	tituloVIP.Position = UDim2.new(0, 10, 0, 3)
 	tituloVIP.BackgroundTransparency = 1
-	tituloVIP.Text = "👑 ÁREA VIP"
+	tituloVIP.Text = "ÁREA VIP"
 	tituloVIP.TextColor3 = Color3.fromRGB(255, 214, 120)
 	tituloVIP.TextScaled = true
 	tituloVIP.TextWrapped = false
@@ -1323,6 +1324,15 @@ function Builder.build(): Folder
 	limiteTituloVIP.MaxTextSize = 34
 	limiteTituloVIP.Parent = tituloVIP
 	tituloVIP.Parent = fundoVIP
+	-- Coroa em ImageLabel: a placa 3D não depende de fonte de emoji.
+	local coroaVIP = Instance.new("ImageLabel")
+	coroaVIP.Name = "Coroa"
+	coroaVIP.Position = UDim2.new(0, 8, 0, 6)
+	coroaVIP.Size = UDim2.new(0, 40, 0, 40)
+	coroaVIP.BackgroundTransparency = 1
+	coroaVIP.Image = IconsConfig.url("CoroaVIP")
+	coroaVIP.ZIndex = 2
+	coroaVIP.Parent = fundoVIP
 	local subVIP = Instance.new("TextLabel")
 	subVIP.Name = "Subtitulo"
 	subVIP.Size = UDim2.new(1, -20, 0.3, 0)

@@ -968,7 +968,7 @@ local function spawnEter(): Model?
 			modelo:SetAttribute("Tempo", t)
 			atualizarBarra(parte)
 			if t == Config.Eter.AvisoQueda then
-				anunciarEter("⚠️ O Cristal de Éter vai colapsar em " .. t .. " s!")
+				anunciarEter("Atenção: o Cristal de Éter vai colapsar em " .. t .. " s!")
 			end
 			task.wait(1)
 		end
@@ -977,7 +977,7 @@ local function spawnEter(): Model?
 			if eterAtual == modelo then
 				eterAtual = nil
 			end
-			anunciarEter("💨 O Cristal de Éter colapsou sem ser quebrado.")
+			anunciarEter("O Cristal de Éter colapsou sem ser quebrado.")
 		end
 	end)
 	return modelo
@@ -997,7 +997,7 @@ local function quebrarEter(parte: BasePart, jogador: Player, quantidade: number)
 		notificar(
 			jogador,
 			"Aviso",
-			"💠 Éter quebrado! +"
+			"Éter quebrado! +"
 				.. quantidade
 				.. " fragmentos, +"
 				.. Economy.Formatar(Config.Eter.OuroBonus)
@@ -1008,7 +1008,7 @@ local function quebrarEter(parte: BasePart, jogador: Player, quantidade: number)
 				.. " s"
 		)
 	end
-	anunciarEter("💠 " .. jogador.DisplayName .. " quebrou o Cristal de Éter Instável!")
+	anunciarEter(jogador.DisplayName .. " quebrou o Cristal de Éter Instável!")
 	local modelo = modeloDoCristal(parte)
 	if modelo then
 		modelo:Destroy()
@@ -1063,9 +1063,9 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 		and ferramenta:GetAttribute("AetherTool") == true
 		and tierNaMao == d.GearTier
 	if not segurandoExtrator then
-		notificar(jogador, "Aviso", "⛏️ Equipe o seu Extrator na mão para minerar cristais!")
+		notificar(jogador, "Aviso", "Equipe o seu Extrator na mão para minerar cristais!")
 		AetherFx:FireClient(jogador, "Alerta", {
-			Texto = "⛏️ Equipe o seu Extrator na mão para minerar cristais!",
+			Texto = "Equipe o seu Extrator na mão para minerar cristais!",
 			Motivo = "SemExtrator",
 		})
 		return
@@ -1745,7 +1745,7 @@ local function danificarMeteoro(jogador: Player, dano: number)
 					"+" .. Economy.Formatar(xp) .. " XP",
 					"+" .. Economy.Formatar(recebido) .. " Fragmentos",
 				})
-				notificar(alvo, "Aviso", "☄️ Meteoro quebrado! Você recebeu: " .. resumo)
+				notificar(alvo, "Aviso", "Meteoro quebrado! Você recebeu: " .. resumo)
 				-- Mochila lotada: a recompensa é clampada e o jogador precisa saber.
 				if recebido < ganho then
 					notificar(alvo, "Aviso", "Mochila cheia! Venda na Forja.")
@@ -1754,7 +1754,7 @@ local function danificarMeteoro(jogador: Player, dano: number)
 			end
 		end
 		contribuidores = {}
-		AetherNotify:FireAllClients("Anuncio", "☄️ O meteoro foi destruído pelos mineradores!")
+		AetherNotify:FireAllClients("Anuncio", "O meteoro foi destruído pelos mineradores!")
 		m:Destroy()
 		meteorAtual = nil
 	end
@@ -1786,7 +1786,7 @@ local function spawnMeteor(zonaForcada: number?)
 	alerta.CanTouch = false
 	alerta.CanQuery = false
 	alerta.Parent = workspace
-	AetherNotify:FireAllClients("Anuncio", "☄️ METEORO A CAMINHO! Saia da área de impacto.")
+	AetherNotify:FireAllClients("Anuncio", "METEORO A CAMINHO! Saia da área de impacto.")
 	task.delay(Config.Meteoro.Alerta, function()
 		if alerta.Parent then
 			alerta:Destroy()
@@ -2591,7 +2591,7 @@ task.spawn(function()
 		if not (eterAtual and eterAtual.Parent) then
 			local modelo = spawnEter()
 			if modelo then
-				anunciarEter("💠 O Cristal de Éter Instável surgiu no Vale Cristalino!")
+				anunciarEter("O Cristal de Éter Instável surgiu no Vale Cristalino!")
 			end
 		end
 		proximoEter = os.clock() + Config.Eter.Intervalo
@@ -2654,7 +2654,7 @@ AdminService.RegistrarAcao("frenesi", function(_jogador, carga)
 	frenesiAdmin = { Multiplicador = mult, Expira = os.clock() + minutos * 60 }
 	AetherNotify:FireAllClients(
 		"Anuncio",
-		"⚡ FRENESI ETÉREO x" .. Economy.Formatar(mult) .. " por " .. minutos .. " min! Ouro das vendas turbinado."
+		"FRENESI ETÉREO x" .. Economy.Formatar(mult) .. " por " .. minutos .. " min! Ouro das vendas turbinado."
 	)
 	return true, "Frenesi x" .. Economy.Formatar(mult) .. " ativo por " .. minutos .. " min"
 end)

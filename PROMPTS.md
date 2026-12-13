@@ -83,6 +83,19 @@ vigia E2E e geração do `IconsConfig` com `assetId` real) aprovados.
 
 ---
 
+## v2.5.2 — Fechamento dos 72 ícones e fim dos emojis (14/12/2026)
+
+**Pedido (resumo fiel):** fechar `01_Ouro.png`, confirmar `IconsConfig.luau` em 72/72,
+varrer tudo que ficou fora do HUD (roleta, alertas, modais, ovos, fusão, placas 3D) trocando
+emoji por `ImageLabel` do `IconsConfig`, validar gates e playtest 1920×1080, documentar,
+publicar e subir na `main`.
+
+**Resultado:** 72/72 chaves; `src/client/ui/IconeTexto.luau` converte emoji em ícone;
+`AlertPopupController` usa `ImageLabel`; `GameServer` sem emoji; coroa da Área VIP em
+`ImageLabel`. Gates 5/5, console limpo, `assets/screenshots/v251_hud_icones.png`.
+
+---
+
 ## v2.4.0 — Roleta da Sorte & HUD de alta dopamina (13/12/2026)
 
 **Pedido (resumo fiel):** atuar como Orquestrador sob `KIT_ROBLOX.md` e executar em sequência

@@ -84,6 +84,13 @@ dona, e a moeda (`01_Ouro`) voltou para a fila porque o download recebido era o 
   inspecionar.
 - **Evidências:** `assets/screenshots/v250_admin_alvos.png`, `v250_admin_recursos.png`.
 
+## 14/12/2026 — v2.5.2: 72/72 ícones e emojis zerados
+
+- Último PNG (`01_Ouro.png`) processado e publicado na Open Cloud; `Ouro` e `FatiaOuro` preenchidos, **72/72** chaves.
+- `IconeTexto.luau` troca emoji por `ImageLabel` no HUD, roleta, ovos, Éter, alertas e placa VIP.
+- `GameServer` não envia mais emoji; `AlertPopupController` usa `ImageLabel` por tipo.
+- Evidência `assets/screenshots/v251_hud_icones.png`, gates 5/5.
+
 ## 13/12/2026 — v2.4.0: Roleta da Sorte, HUD de referência e 5 melhorias
 
 **Backend**

@@ -7,7 +7,7 @@ local IconsConfig = {}
 
 -- Mapa chave -> rbxassetid:// pronto para ImageLabel.
 local Assets: { [string]: string } = {
-	["Ouro"] = "",
+	["Ouro"] = "rbxassetid://80976124418206",
 	["Gemas"] = "rbxassetid://119146030613206",
 	["Fragmentos"] = "rbxassetid://98087657092604",
 	["Mochila"] = "rbxassetid://89664548544688",
@@ -34,7 +34,7 @@ local Assets: { [string]: string } = {
 	["FecharModal"] = "rbxassetid://91129999266943",
 	["BadgeGratis"] = "rbxassetid://98612640546759",
 	["BadgeResgatar"] = "rbxassetid://71925696843569",
-	["FatiaOuro"] = "",
+	["FatiaOuro"] = "rbxassetid://80976124418206",
 	["FatiaGemas"] = "rbxassetid://119146030613206",
 	["FatiaPocaoOuro"] = "rbxassetid://79306457998457",
 	["FatiaPocaoDano"] = "rbxassetid://132852428018303",

@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local AutoHatch = require(script.Parent.AutoHatchController)
 local AlertPopupController = require(script.Parent.Parent.ui.AlertPopupController)
+local IconeTexto = require(script.Parent.Parent.ui.IconeTexto)
 
 -- Tipos locais: mantêm o strict feliz e documentam o payload esperado.
 type OvoPet = {
@@ -311,6 +312,8 @@ local function criarInterface()
 	continuar.AnchorPoint = Vector2.new(0.5, 0)
 	continuar.Position = UDim2.new(0.5, 0, 1, -64)
 	ui.continuar = continuar
+	-- Emojis dos botões (cadeado, raio) viram ImageLabel do IconsConfig.
+	IconeTexto.aplicar(gui)
 end
 
 local function atualizarBotoes()
