@@ -1,5 +1,11 @@
 # Linha do Tempo & Devlog
 
+## 13/12/2026 — Extrator da conversa do Gemini e pipeline .zip
+
+- `tools/baixar_conversa_gemini.js` rola o chat, casa imagem x prompt do manifesto e monta um ZIP
+  STORE em JS puro (`aether_icones_gemini.zip`), sem CDN.
+- Pipeline ganhou `--modo gerar-extrator-js` e `--modo zip`; o vigia passou a processar `.zip`.
+
 ## 13/12/2026 — Fila do Gemini: detecção por src novo (fim do travamento)
 
 - `acharParar()` só considera botão realmente renderizado; o botão escondido no DOM não bloqueia mais.

@@ -31,10 +31,12 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,6 +49,8 @@ ARQ_MANIFESTO = RAIZ / "tools" / "manifesto_icones.json"
 ARQ_IDS = RAIZ / "tools" / "ids_roblox_icones.json"
 ARQ_PROGRESSO = RAIZ / "tools" / ".progresso_icones.json"
 ARQ_JS = RAIZ / "tools" / "gemini_auto_fila.js"
+ARQ_EXTRATOR_JS = RAIZ / "tools" / "baixar_conversa_gemini.js"
+NOME_ZIP_GEMINI = "aether_icones_gemini.zip"
 ARQ_ENV = RAIZ / ".env"
 PASTA_ICONES = RAIZ / "assets" / "icons"
 ARQ_ICONS_CONFIG = RAIZ / "src" / "shared" / "config" / "IconsConfig.luau"
@@ -556,7 +560,7 @@ def modo_vigiar(pasta: Path | None, tolerancia: int) -> int:
                     arquivo
                     for arquivo in pasta.iterdir()
                     if arquivo.is_file()
-                    and arquivo.suffix.lower() in EXTENSOES
+                    and (arquivo.suffix.lower() in EXTENSOES or arquivo.suffix.lower() == ".zip")
                     and arquivo.name not in vistos
                     and arquivo.stat().st_mtime >= inicio
                 ),
@@ -577,6 +581,12 @@ def modo_vigiar(pasta: Path | None, tolerancia: int) -> int:
                 time.sleep(0.35)
             vistos.add(arquivo.name)
             if arquivo.stat().st_size == 0:
+                continue
+
+            # Pacote do extrator: processa tudo e retoma a vigia.
+            if arquivo.suffix.lower() == ".zip":
+                extrair_zip(arquivo, tolerancia)
+                progresso = carregar_progresso()
                 continue
 
             item = identificar_arte(arquivo.name, manifesto)
@@ -1164,6 +1174,373 @@ MODELO_JS = r"""/* =============================================================
 """
 
 
+MODELO_EXTRATOR_JS = r"""/* =============================================================================
+ * Aether Forge Simulator -- extrator da conversa do Google Gemini
+ * -----------------------------------------------------------------------------
+ * COMO USAR
+ *   1. Abra https://gemini.google.com/app na conversa onde as 54 imagens foram geradas.
+ *   2. Abra o Console (F12 -> Console).
+ *   3. Cole TODO o conteudo deste arquivo e pressione Enter.
+ *   4. O script rola a conversa ate o fim, casa cada imagem com o prompt do
+ *      manifesto e baixa UM arquivo: aether_icones_gemini.zip.
+ *   5. Em seguida rode o pipeline local:
+ *        python tools/pipeline_icones_gemini.py --modo zip
+ *
+ * O QUE ELE FAZ
+ *   - rolagem completa (400 px a cada 250 ms) para o Gemini renderizar as imagens
+ *     que ficam fora da tela;
+ *   - le a mensagem do usuario imediatamente anterior a cada imagem e escolhe o
+ *     item do manifesto por sobreposicao de palavras (ordem como fallback);
+ *   - baixa os bytes como PNG (fetch com cookies, canvas como plano B);
+ *   - monta um ZIP STORE em JavaScript puro (CRC32 + Central Directory), sem CDN;
+ *   - mostra no console quantas imagens achou, os nomes atribuidos e o que faltou.
+ * ========================================================================== */
+
+(() => {
+	"use strict";
+
+	if (window.__AETHER_EXTRATOR_ATIVO) {
+		console.warn("[Aether Extrator] ja existe uma extracao em andamento.");
+		return;
+	}
+	window.__AETHER_EXTRATOR_ATIVO = true;
+
+	const NOME_ZIP = "aether_icones_gemini.zip";
+	const COMPLETO = __FILA__;
+
+	// Somente artes originais recebem imagem; aliases herdam o asset da chave.
+	const MANIFESTO = COMPLETO.filter((item) => item.gerar !== false);
+	const TOTAL = MANIFESTO.length;
+
+	const dormir = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+
+	const texto = (elemento) =>
+		elemento ? (elemento.innerText || elemento.textContent || "").replace(/\s+/g, " ").trim() : "";
+
+	const visivel = (elemento) => {
+		if (!elemento) return false;
+		const caixa = elemento.getBoundingClientRect();
+		return caixa.width > 0 && caixa.height > 0;
+	};
+
+	// ------------------------------------------------------------- rolagem ---
+
+	// Container do chat: o maior elemento rolavel da pagina.
+	const acharRolavel = () => {
+		const candidatos = [
+			document.querySelector("infinite-scroller"),
+			document.querySelector("#chat-history"),
+			document.querySelector("main"),
+			document.scrollingElement,
+		].filter(Boolean);
+		for (const elemento of candidatos) {
+			if (elemento.scrollHeight > elemento.clientHeight + 80) return elemento;
+		}
+		for (const elemento of document.querySelectorAll("div, section")) {
+			if (elemento.scrollHeight > elemento.clientHeight + 200 && elemento.clientHeight > 200) return elemento;
+		}
+		return document.scrollingElement || document.documentElement;
+	};
+
+	// Rola do topo ao fim em passos suaves, dando tempo ao lazy-load.
+	const rolarConversa = async () => {
+		const area = acharRolavel();
+		area.scrollTop = 0;
+		await dormir(400);
+		let voltas = 0;
+		while (voltas < 400) {
+			const antes = area.scrollTop;
+			area.scrollTop = Math.min(area.scrollTop + 400, area.scrollHeight);
+			await dormir(250);
+			voltas += 1;
+			const chegou = area.scrollTop + area.clientHeight >= area.scrollHeight - 8;
+			if (chegou && area.scrollTop === antes) break;
+		}
+		await dormir(1200);
+		console.log(`[Aether Extrator] conversa rolada ate o fim (${voltas} passos).`);
+	};
+
+	// ------------------------------------------------------------- turnos ---
+
+	const acharTurnos = () => [...document.querySelectorAll("user-query, model-response")];
+
+	const imagensGrandes = (raiz) =>
+		[...raiz.querySelectorAll("img")].filter((img) => {
+			const origem = img.currentSrc || img.src || "";
+			if (!origem) return false;
+			if (/avatar|profile|googleusercontent\.com\/a\//i.test(origem)) return false;
+			return img.naturalWidth >= 256 && img.naturalHeight >= 256;
+		});
+
+	// ---------------------------------------------------------- casamento ---
+
+	const semAcento = (valor) => valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+	const palavras = (valor) =>
+		new Set(
+			semAcento(valor)
+				.split(/[^a-z0-9]+/)
+				.filter((parte) => parte.length > 3)
+		);
+
+	const miolo = (prompt) => {
+		const marca = prompt.indexOf("front view:");
+		return marca >= 0 ? prompt.slice(marca + "front view:".length) : prompt;
+	};
+
+	// Pontua pela parte caracteristica do prompt (o que vem depois de "front view:").
+	const pontuar = (textoUsuario, item) => {
+		const alvo = palavras(miolo(item.prompt));
+		const dito = palavras(textoUsuario);
+		let comuns = 0;
+		for (const palavra of alvo) {
+			if (dito.has(palavra)) comuns += 1;
+		}
+		return comuns;
+	};
+
+	const proximoLivre = (usados) => MANIFESTO.find((item) => !usados.has(item.arquivo)) || null;
+
+	// --------------------------------------------------------------- bytes ---
+
+	const paraPng = async (img) => {
+		const origem = img.currentSrc || img.src || "";
+
+		// 1) fetch com cookies: caminho mais fiel ao arquivo do servidor.
+		if (origem && !origem.startsWith("data:")) {
+			try {
+				const resposta = await fetch(origem, { credentials: "include" });
+				if (resposta.ok) {
+					const tipo = resposta.headers.get("content-type") || "";
+					const dados = new Uint8Array(await resposta.arrayBuffer());
+					if (tipo.includes("png") || (dados[0] === 0x89 && dados[1] === 0x50)) return dados;
+				}
+			} catch (erro) {
+				/* CORS ou rede: cai para o canvas. */
+			}
+		}
+
+		// 2) data URI.
+		if (origem.startsWith("data:")) {
+			const binario = atob(origem.split(",")[1] || "");
+			const bytes = new Uint8Array(binario.length);
+			for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+			return bytes;
+		}
+
+		// 3) canvas com copia anonima.
+		const copia = new Image();
+		copia.crossOrigin = "anonymous";
+		copia.src = origem;
+		if (!copia.complete) {
+			await new Promise((resolver) => {
+				copia.onload = resolver;
+				copia.onerror = resolver;
+				setTimeout(resolver, 8000);
+			});
+		}
+		const tela = document.createElement("canvas");
+		tela.width = copia.naturalWidth || img.naturalWidth;
+		tela.height = copia.naturalHeight || img.naturalHeight;
+		tela.getContext("2d").drawImage(copia, 0, 0);
+		const blob = await new Promise((resolver) => tela.toBlob(resolver, "image/png"));
+		if (!blob) throw new Error("canvas nao gerou PNG");
+		return new Uint8Array(await blob.arrayBuffer());
+	};
+
+	// ----------------------------------------------------------- ZIP STORE ---
+
+	const TABELA_CRC = (() => {
+		const tabela = new Uint32Array(256);
+		for (let n = 0; n < 256; n += 1) {
+			let c = n;
+			for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+			tabela[n] = c >>> 0;
+		}
+		return tabela;
+	})();
+
+	const crc32 = (bytes) => {
+		let crc = 0xffffffff;
+		for (let i = 0; i < bytes.length; i += 1) {
+			crc = TABELA_CRC[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+		}
+		return (crc ^ 0xffffffff) >>> 0;
+	};
+
+	const textoBytes = (valor) => new TextEncoder().encode(valor);
+
+	const dataHoraDos = (data) => {
+		const hora =
+			((data.getHours() << 11) | (data.getMinutes() << 5) | (data.getSeconds() >> 1)) & 0xffff;
+		const dia = (((data.getFullYear() - 1980) << 9) | ((data.getMonth() + 1) << 5) | data.getDate()) & 0xffff;
+		return { hora, dia };
+	};
+
+	const criarZip = () => {
+		const partes = [];
+		const centrais = [];
+		let deslocamento = 0;
+
+		return {
+			adicionar(nome, dados) {
+				const nomeBytes = textoBytes(nome);
+				const { hora, dia } = dataHoraDos(new Date());
+				const crc = crc32(dados);
+
+				// Cabecalho local: 30 bytes fixos + nome.
+				const local = new Uint8Array(30 + nomeBytes.length);
+				const lv = new DataView(local.buffer);
+				lv.setUint32(0, 0x04034b50, true);
+				lv.setUint16(4, 20, true);
+				lv.setUint16(6, 0x0800, true);
+				lv.setUint16(8, 0, true);
+				lv.setUint16(10, hora, true);
+				lv.setUint16(12, dia, true);
+				lv.setUint32(14, crc, true);
+				lv.setUint32(18, dados.length, true);
+				lv.setUint32(22, dados.length, true);
+				lv.setUint16(26, nomeBytes.length, true);
+				lv.setUint16(28, 0, true);
+				local.set(nomeBytes, 30);
+
+				// Entrada do diretorio central: 46 bytes fixos + nome.
+				const central = new Uint8Array(46 + nomeBytes.length);
+				const cv = new DataView(central.buffer);
+				cv.setUint32(0, 0x02014b50, true);
+				cv.setUint16(4, 20, true);
+				cv.setUint16(6, 20, true);
+				cv.setUint16(8, 0x0800, true);
+				cv.setUint16(10, 0, true);
+				cv.setUint16(12, hora, true);
+				cv.setUint16(14, dia, true);
+				cv.setUint32(16, crc, true);
+				cv.setUint32(20, dados.length, true);
+				cv.setUint32(24, dados.length, true);
+				cv.setUint16(28, nomeBytes.length, true);
+				cv.setUint16(30, 0, true);
+				cv.setUint16(32, 0, true);
+				cv.setUint16(34, 0, true);
+				cv.setUint16(36, 0, true);
+				cv.setUint32(38, 0, true);
+				cv.setUint32(42, deslocamento, true);
+				central.set(nomeBytes, 46);
+
+				partes.push(local, dados);
+				centrais.push(central);
+				deslocamento += local.length + dados.length;
+			},
+
+			finalizar() {
+				const tamanhoCentral = centrais.reduce((soma, parte) => soma + parte.length, 0);
+				const eocd = new Uint8Array(22);
+				const ev = new DataView(eocd.buffer);
+				ev.setUint32(0, 0x06054b50, true);
+				ev.setUint16(8, centrais.length, true);
+				ev.setUint16(10, centrais.length, true);
+				ev.setUint32(12, tamanhoCentral, true);
+				ev.setUint32(16, deslocamento, true);
+				return new Blob([...partes, ...centrais, eocd], { type: "application/zip" });
+			},
+		};
+	};
+
+	// ------------------------------------------------------------------ main ---
+
+	(async () => {
+		console.log(`[Aether Extrator] manifesto com ${MANIFESTO.length} artes originais.`);
+		await rolarConversa();
+
+		const turnos = acharTurnos();
+		console.log(`[Aether Extrator] ${turnos.length} turno(s) na conversa.`);
+
+		const zip = criarZip();
+		const usados = new Set();
+		const atribuidos = [];
+		let ultimoTextoUsuario = "";
+
+		for (const turno of turnos) {
+			if (turno.tagName.toLowerCase() === "user-query") {
+				ultimoTextoUsuario = texto(turno);
+				continue;
+			}
+
+			const imagens = imagensGrandes(turno).filter(visivel);
+			if (!imagens.length) continue;
+
+			for (const img of imagens) {
+				let escolhido = null;
+				let melhorNota = 0;
+				if (ultimoTextoUsuario) {
+					for (const item of MANIFESTO) {
+						if (usados.has(item.arquivo)) continue;
+						const nota = pontuar(ultimoTextoUsuario, item);
+						if (nota > melhorNota) {
+							melhorNota = nota;
+							escolhido = item;
+						}
+					}
+				}
+				if (!escolhido) escolhido = proximoLivre(usados);
+				if (!escolhido) {
+					console.warn("[Aether Extrator] imagem extra sem item livre no manifesto.");
+					continue;
+				}
+
+				try {
+					const bytes = await paraPng(img);
+					zip.adicionar(escolhido.arquivo, bytes);
+					usados.add(escolhido.arquivo);
+					atribuidos.push({ arquivo: escolhido.arquivo, nota: melhorNota, bytes: bytes.length });
+					console.log(
+						`[Aether Extrator] ${escolhido.arquivo} <- ${melhorNota} palavra(s) em comum ` +
+							`(${(bytes.length / 1024).toFixed(0)} KB)`
+					);
+				} catch (erro) {
+					console.error(`[Aether Extrator] falhou em ${escolhido.arquivo}:`, erro);
+				}
+				await dormir(300);
+			}
+		}
+
+		const faltando = MANIFESTO.filter((item) => !usados.has(item.arquivo)).map((item) => item.arquivo);
+
+		console.log("=".repeat(62));
+		console.log(`[Aether Extrator] imagens encontradas: ${atribuidos.length} de ${TOTAL}`);
+		console.log(`[Aether Extrator] nomes: ${atribuidos.map((a) => a.arquivo).join(", ") || "nenhum"}`);
+		if (faltando.length) {
+			console.warn(`[Aether Extrator] faltando (${faltando.length}): ${faltando.join(", ")}`);
+		} else {
+			console.log("[Aether Extrator] manifesto completo: nenhuma arte faltando.");
+		}
+		console.log("=".repeat(62));
+
+		if (!atribuidos.length) {
+			console.error("[Aether Extrator] nenhuma imagem extraida; ZIP nao sera gerado.");
+			window.__AETHER_EXTRATOR_ATIVO = false;
+			return;
+		}
+
+		const blob = zip.finalizar();
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = NOME_ZIP;
+		document.body.appendChild(link);
+		link.click();
+		setTimeout(() => {
+			link.remove();
+			URL.revokeObjectURL(url);
+		}, 5000);
+
+		console.log(`[Aether Extrator] ${NOME_ZIP} baixado (${(blob.size / 1024).toFixed(0)} KB).`);
+		console.log("[Aether Extrator] agora rode: python tools/pipeline_icones_gemini.py --modo zip");
+		window.__AETHER_EXTRATOR_ATIVO = false;
+	})();
+})();
+"""
+
+
 def modo_gerar_js(inicio: int, fim: int) -> int:
     manifesto = carregar_manifesto()
     artes = artes_originais(manifesto)
@@ -1196,6 +1573,87 @@ def modo_gerar_js(inicio: int, fim: int) -> int:
     return 0
 
 
+def modo_gerar_extrator_js() -> int:
+    """Gera o extrator que roda na conversa do Gemini e devolve um .zip unico."""
+    manifesto = carregar_manifesto()
+    artes = artes_originais(manifesto)
+    fila = [
+        {
+            "id": item["id"],
+            "chave": item["chave"],
+            "arquivo": item["arquivo"],
+            "resolucao": item["resolucao"],
+            "prompt": item["prompt"],
+            "gerar": bool(item.get("gerar", False)),
+        }
+        for item in manifesto
+    ]
+    bloco = json.dumps(fila, ensure_ascii=False, indent=2).replace("\n", "\n\t")
+    script = MODELO_EXTRATOR_JS.replace("__FILA__", bloco)
+    script = script.replace("__TOTAL__", str(len(artes)))
+    ARQ_EXTRATOR_JS.write_text(script, encoding="utf-8")
+    log(
+        f"[js] {ARQ_EXTRATOR_JS.relative_to(RAIZ)} -> {len(fila)} chaves "
+        f"({len(artes)} artes originais)"
+    )
+    return 0
+
+
+def extrair_zip(caminho: Path, tolerancia: int) -> int:
+    """Le um .zip do extrator e aplica o mesmo tratamento de cada PNG baixado."""
+    manifesto = carregar_manifesto()
+    progresso = carregar_progresso()
+    PASTA_ICONES.mkdir(parents=True, exist_ok=True)
+
+    if not caminho.exists():
+        log(f"[zip] arquivo nao encontrado: {caminho}")
+        return 1
+
+    log("=" * 62)
+    log(f"[zip] abrindo {caminho.name}")
+    tratados = 0
+    with zipfile.ZipFile(caminho) as pacote:
+        # Nomes do pacote em minusculas: o manifesto manda no nome final.
+        nomes = {
+            Path(interno).name.lower(): interno
+            for interno in pacote.namelist()
+            if interno.lower().endswith(".png")
+        }
+        for item in artes_originais(manifesto):
+            arquivo = str(item["arquivo"])
+            interno = nomes.get(arquivo.lower())
+            if interno is None:
+                log(f"[zip] {arquivo} ausente no pacote.")
+                continue
+            with tempfile.TemporaryDirectory() as pasta_temp:
+                origem = Path(pasta_temp) / arquivo
+                origem.write_bytes(pacote.read(interno))
+                processar(origem, item, progresso, tolerancia)
+            tratados += 1
+
+    log(f"[zip] {tratados} imagem(ns) processada(s) de {len(artes_originais(manifesto))}.")
+    gerar_icons_config(manifesto)
+    log("=" * 62)
+    return 0
+
+
+def achar_zip(pasta: Path) -> Path | None:
+    """Zip mais recente da pasta, usado quando o modo zip nao recebe caminho."""
+    candidatos = sorted(pasta.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return candidatos[0] if candidatos else None
+
+
+def modo_zip(arquivo: Path | None, pasta: Path | None, tolerancia: int) -> int:
+    if arquivo is not None:
+        return extrair_zip(arquivo, tolerancia)
+    pasta = pasta or (Path.home() / "Downloads")
+    achado = achar_zip(pasta)
+    if achado is None:
+        log(f"[zip] nenhum .zip em {pasta}. Rode o extrator no Gemini primeiro.")
+        return 1
+    return extrair_zip(achado, tolerancia)
+
+
 # ---------------------------------------------------------------- CLI ---
 
 
@@ -1208,9 +1666,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     analisador.add_argument(
         "--modo",
-        choices=["vigiar", "upload-pendentes", "gerar-js"],
+        choices=["vigiar", "upload-pendentes", "gerar-js", "gerar-extrator-js", "zip"],
         default="vigiar",
-        help="vigiar (padrao): processa downloads; upload-pendentes: envia PNGs salvos; gerar-js: regera a fila do navegador.",
+        help=(
+            "vigiar (padrao): processa downloads; upload-pendentes: envia PNGs salvos; "
+            "gerar-js: regera a fila do navegador; gerar-extrator-js: regera o extrator da conversa; "
+            "zip: processa o .zip do extrator."
+        ),
     )
     analisador.add_argument(
         "--inicio",
@@ -1233,10 +1695,22 @@ def main(argv: list[str] | None = None) -> int:
         default=TOLERANCIA_PADRAO,
         help="tolerancia do branco no flood fill (0..80)",
     )
+    analisador.add_argument(
+        "--arquivo",
+        type=str,
+        default="",
+        help="caminho do .zip no modo zip (padrao: zip mais recente de ~/Downloads)",
+    )
     argumentos = analisador.parse_args(argv)
 
     if argumentos.modo == "gerar-js":
         return modo_gerar_js(argumentos.inicio, argumentos.fim)
+    if argumentos.modo == "gerar-extrator-js":
+        return modo_gerar_extrator_js()
+    if argumentos.modo == "zip":
+        pasta_zip = Path(argumentos.pasta).expanduser() if argumentos.pasta else None
+        arquivo_zip = Path(argumentos.arquivo).expanduser() if argumentos.arquivo else None
+        return modo_zip(arquivo_zip, pasta_zip, max(0, min(80, argumentos.tolerancia)))
     if argumentos.modo == "upload-pendentes":
         return modo_upload_pendentes()
     pasta = Path(argumentos.pasta).expanduser() if argumentos.pasta else None

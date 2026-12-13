@@ -1,12 +1,31 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (fila do Gemini sem travamento pós-geração)
+- **Último Agente:** `01-orquestrador` (extrator da conversa do Gemini + pipeline .zip)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (detecção da imagem por src novo)
-- **Foco Atual:** **fila do Gemini estável**: `acharParar()` ignora botões escondidos (`display`, `visibility`, `opacity`, `offsetParent`); a resposta é detectada por um `Set` de `src` anteriores — primeira `<img>` com `complete`, `naturalWidth`/`naturalHeight >= 256` e `src` novo (varrendo shadow roots) — sem esperar o botão de parar; 1200 ms de folga, log `Imagem detetada, a transferir...` e download imediato. O download revela o botão nativo por `mouseenter`/`mouseover` no card e, falhando em 800 ms, usa `fetch` + `<a download>` com fallback `<canvas crossOrigin>`. Fila gerada de `#02` a `#54` (`--inicio 1` continua válido). Gates 5/5 + HANDOFF OK.
+- **Branch / Último Commit:** `main` (extrator da conversa e modo zip)
+- **Foco Atual:** **captura em lote dos ícones**: `tools/baixar_conversa_gemini.js` extrai as 54 imagens de uma conversa já gerada — rola o chat (400 px/250 ms), casa cada imagem com o prompt do manifesto pela mensagem anterior e empacota em ZIP STORE escrito em JS puro (`aether_icones_gemini.zip`). No pipeline, `--modo gerar-extrator-js` regenera o JS, `--modo zip` processa o pacote (flood fill, trim 6%, LANCZOS, upload Open Cloud) e `--modo vigiar` detecta `.zip` automaticamente. Gates 5/5 + HANDOFF OK.
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Extrator da conversa do Gemini e suporte a `.zip` no pipeline
+
+- **`tools/baixar_conversa_gemini.js`** (gerado por `--modo gerar-extrator-js`): rola a conversa
+  inteira (400 px a cada 250 ms) para renderizar as imagens preguiçosas, percorre os turnos em ordem
+  cronológica, casa cada imagem com o prompt da mensagem do usuário anterior (palavras com mais de 3
+  letras do trecho após `front view:`, com a ordem como fallback) e extrai os bytes como PNG por
+  `fetch(..., { credentials: "include" })` ou `canvas`. Empacota tudo em **ZIP STORE escrito em JS puro**
+  (CRC32 + Central Directory, sem CDN) e baixa **um único** `aether_icones_gemini.zip`, com relatório
+  de quantas imagens achou, nomes atribuídos e itens faltando.
+- **Pipeline:** novos modos `--modo gerar-extrator-js` e `--modo zip` (zip mais recente de
+  `~/Downloads` ou caminho em `--arquivo`), com `extrair_zip` reutilizando `processar` (flood fill,
+  auto-trim 6%, LANCZOS e upload Open Cloud). O `--modo vigiar` agora também detecta `.zip` e o
+  processa antes de seguir.
+- **Teste real:** zip sintético com `01_Ouro.png` → `assets/icons/01_Ouro.png` em `512x512` RGBA,
+  canto `(0,0,0,0)` e centro opaco; sem chave o upload foi pulado com aviso de Bulk Import. Artefatos
+  de teste apagados em seguida.
+- **Validação:** `node --check` OK, `--modo zip` com pasta vazia retorna código 1 com mensagem clara
+  e `verify.ps1` 5/5.
 
 ### 13/12/2026 - Fila do Gemini: deteccao da imagem por src novo (fim do travamento)
 

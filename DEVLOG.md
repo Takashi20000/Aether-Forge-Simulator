@@ -20,6 +20,12 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## Extrator da conversa do Gemini e suporte a .zip (13/12/2026)
+
+- `tools/baixar_conversa_gemini.js`: rolagem completa, casamento imagem x prompt do manifesto e ZIP
+  STORE em JS puro (CRC32 + Central Directory) baixando `aether_icones_gemini.zip`.
+- Pipeline ganhou `--modo gerar-extrator-js` e `--modo zip`; `--modo vigiar` processa `.zip` sozinho.
+
 ## Fila do Gemini: imagem detectada por src novo (13/12/2026)
 
 - `acharParar()` so conta botao realmente renderizado (`display`, `visibility`, `opacity`, `offsetParent`).
