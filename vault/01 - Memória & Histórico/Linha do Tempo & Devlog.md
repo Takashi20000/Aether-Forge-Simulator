@@ -60,6 +60,13 @@ prompts. Achado: `assets/icons/01_Ouro.png` é um SVG com PNG embutido, não um 
 
 **Segurança:** `.env` e `tools/.progresso_icones.json` fora do Git.
 
+## 13/12/2026 — Ícones 2D: 21 artes da triagem na nuvem
+
+`assets/triagem-gemini/` tinha 23 cartões úteis e três inválidos. Depois da inspeção visual, 21 artes
+viraram PNG RGBA em `assets/icons/` e subiram para a Open Cloud. `IconsConfig.luau` ficou com 29/72
+chaves publicadas e a fila do Gemini com 33 artes pendentes. Aliases agora herdam o `assetId` da arte
+dona, e a moeda (`01_Ouro`) voltou para a fila porque o download recebido era o glifo de upload.
+
 ## 13/12/2026 — v2.4.0: Roleta da Sorte, HUD de referência e 5 melhorias
 
 **Backend**

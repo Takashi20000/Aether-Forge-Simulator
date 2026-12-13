@@ -2,6 +2,20 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## Ícones 2D: 21 artes da triagem publicadas na Open Cloud (13/12/2026)
+
+- **Pipeline:** 21 imagens de `assets/triagem-gemini/` foram identificadas por conteúdo, passaram pelo
+  flood-fill de fundo branco, auto-trim de 6% e `LANCZOS` na resolução do manifesto e ficaram em
+  `assets/icons/` como RGBA (512×512 ou 256×256).
+- **Nuvem:** cada PNG subiu pela Open Cloud Assets API; `tools/ids_roblox_icones.json` guarda os 21
+  `assetId` reais e `src/shared/config/IconsConfig.luau` já resolve **29/72** chaves (21 artes + 8 aliases).
+- **Correção:** aliases deixaram de registrar `assetId` próprio e passaram a herdar o da arte dona
+  (`BtnLoja`→`Loja`, `PlacaAltar`→`Rebirth`, `PlacaBauVIP`→`Presentes`, `BtnDiario`→`Missoes`,
+  `FatiaGemas`→`Gemas`, `PlacaFusao`→`Multiplicador`).
+- **Fila:** restam **33 artes**; `tools/gemini_auto_fila.js` foi regenerado só com elas.
+- **Divergências:** uma mochila duplicada e dois glifos de UI (marcador e upload) foram descartados;
+  a moeda (`01_Ouro`) voltou para a fila porque o arquivo recebido era o glifo de upload em SVG.
+
 ## Fila de ícones só com pendentes (13/12/2026)
 
 - 24 ícones das grades manuais foram marcados como prontos no manifesto (`"pendente": false`) e em

@@ -12,10 +12,7 @@
       "categoria": "Recursos & Status",
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a single shiny gold coin with a star stamped in the center. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true,
-      "pendente": false,
-      "origem": "grade_manual (01_Ouro)",
-      "geradoEm": "2026-12-13"
+      "gerar": true
     },
     {
       "id": "02",
@@ -26,7 +23,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a faceted cyan blue diamond gem. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (02_Gemas)",
+      "origem": "triagem gemini_gerado_01",
       "geradoEm": "2026-12-13"
     },
     {
@@ -38,7 +35,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a jagged purple crystal shard. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (03_Fragmentos)",
+      "origem": "triagem gemini_gerado_02",
       "geradoEm": "2026-12-13"
     },
     {
@@ -50,7 +47,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a brown leather adventure backpack. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (04_Mochila)",
+      "origem": "triagem gemini_gerado_03",
       "geradoEm": "2026-12-13"
     },
     {
@@ -62,7 +59,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a glowing green experience star. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (06_XP)",
+      "origem": "triagem gemini_gerado_04",
       "geradoEm": "2026-12-13"
     },
     {
@@ -72,7 +69,10 @@
       "categoria": "Recursos & Status",
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a round level-up badge with an upward chevron. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true
+      "gerar": true,
+      "pendente": false,
+      "origem": "triagem gemini_gerado_05",
+      "geradoEm": "2026-12-13"
     },
     {
       "id": "07",
@@ -81,7 +81,10 @@
       "categoria": "Recursos & Status",
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a golden multiplier token with a curved arrow. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true
+      "gerar": true,
+      "pendente": false,
+      "origem": "triagem gemini_gerado_06",
+      "geradoEm": "2026-12-13"
     },
     {
       "id": "08",
@@ -92,7 +95,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a golden phoenix rising emblem inside a ring. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (09_Rebirth)",
+      "origem": "triagem gemini_gerado_07",
       "geradoEm": "2026-12-13"
     },
     {
@@ -104,7 +107,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a yellow warning triangle with a small backpack inside. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (10_AlertaMochila)",
+      "origem": "triagem gemini_gerado_08",
       "geradoEm": "2026-12-13"
     },
     {
@@ -114,7 +117,10 @@
       "categoria": "Recursos & Status",
       "resolucao": "256x256",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a rolled parchment quest scroll with a pointing arrow. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true
+      "gerar": true,
+      "pendente": false,
+      "origem": "triagem gemini_gerado_09",
+      "geradoEm": "2026-12-13"
     },
     {
       "id": "11",
@@ -123,7 +129,10 @@
       "categoria": "HUD & Navegacao",
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a wooden market stall storefront with a striped awning. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true
+      "gerar": true,
+      "pendente": false,
+      "origem": "triagem gemini_gerado_10",
+      "geradoEm": "2026-12-13"
     },
     {
       "id": "12",
@@ -133,10 +142,7 @@
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a wooden market stall storefront with a striped awning. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": false,
-      "alias": "Loja",
-      "pendente": false,
-      "origem": "grade_manual (12_BtnLoja)",
-      "geradoEm": "2026-12-13"
+      "alias": "Loja"
     },
     {
       "id": "13",
@@ -145,7 +151,10 @@
       "categoria": "HUD & Navegacao",
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a red wrapped gift box with a golden ribbon and bow. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true
+      "gerar": true,
+      "pendente": false,
+      "origem": "triagem gemini_gerado_11",
+      "geradoEm": "2026-12-13"
     },
     {
       "id": "14",
@@ -155,10 +164,7 @@
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a red wrapped gift box with a golden ribbon and bow. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": false,
-      "alias": "Presentes",
-      "pendente": false,
-      "origem": "grade_manual (13_BtnPresentes)",
-      "geradoEm": "2026-12-13"
+      "alias": "Presentes"
     },
     {
       "id": "15",
@@ -167,7 +173,10 @@
       "categoria": "HUD & Navegacao",
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a calendar page with three check marks. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true
+      "gerar": true,
+      "pendente": false,
+      "origem": "triagem gemini_gerado_12",
+      "geradoEm": "2026-12-13"
     },
     {
       "id": "16",
@@ -177,10 +186,7 @@
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a calendar page with three check marks. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": false,
-      "alias": "Missoes",
-      "pendente": false,
-      "origem": "grade_manual (14_BtnDiario)",
-      "geradoEm": "2026-12-13"
+      "alias": "Missoes"
     },
     {
       "id": "17",
@@ -190,10 +196,7 @@
       "resolucao": "512x512",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a golden ticket with a keyhole punched in the middle. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": false,
-      "alias": "PlacaCodigos",
-      "pendente": false,
-      "origem": "grade_manual (15_BtnCodigos)",
-      "geradoEm": "2026-12-13"
+      "alias": "PlacaCodigos"
     },
     {
       "id": "18",
@@ -204,7 +207,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a colorful fortune wheel with a golden rim. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (16_BtnRoleta)",
+      "origem": "triagem gemini_gerado_13",
       "geradoEm": "2026-12-13"
     },
     {
@@ -216,7 +219,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a stopwatch with a red top button. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (17_BtnTempo)",
+      "origem": "triagem gemini_gerado_14",
       "geradoEm": "2026-12-13"
     },
     {
@@ -228,7 +231,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a cute white paw print. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (18_BtnPets)",
+      "origem": "triagem gemini_gerado_15",
       "geradoEm": "2026-12-13"
     },
     {
@@ -240,7 +243,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a round glass potion flask with purple liquid. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (19_BtnPocoes)",
+      "origem": "triagem gemini_gerado_16",
       "geradoEm": "2026-12-13"
     },
     {
@@ -252,7 +255,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a silver gear cog. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (20_BtnConfig)",
+      "origem": "triagem gemini_gerado_17",
       "geradoEm": "2026-12-13"
     },
     {
@@ -264,7 +267,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a burlap coin sack with an upward arrow. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (21_BtnVender)",
+      "origem": "triagem gemini_gerado_18",
       "geradoEm": "2026-12-13"
     },
     {
@@ -276,7 +279,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a blue shield with a golden crown on top. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (22_BtnAdmin)",
+      "origem": "triagem gemini_gerado_19",
       "geradoEm": "2026-12-13"
     },
     {
@@ -288,7 +291,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a thick red round close button with a white cross. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (23_FecharModal)",
+      "origem": "triagem gemini_gerado_20",
       "geradoEm": "2026-12-13"
     },
     {
@@ -308,10 +311,7 @@
       "resolucao": "256x256",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a green round check badge with a white check mark. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": false,
-      "alias": "AlertaOk",
-      "pendente": false,
-      "origem": "grade_manual (25_BadgeResgatar)",
-      "geradoEm": "2026-12-13"
+      "alias": "AlertaOk"
     },
     {
       "id": "28",
@@ -362,7 +362,7 @@
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a cute baby dragon with prismatic rainbow scales and tiny wings. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
       "gerar": true,
       "pendente": false,
-      "origem": "grade_manual (28_FatiaPetDragao)",
+      "origem": "triagem gemini_gerado_22",
       "geradoEm": "2026-12-13"
     },
     {
@@ -381,10 +381,7 @@
       "categoria": "Roleta",
       "resolucao": "256x256",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a downward pointing white triangle pointer with dark outline. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true,
-      "pendente": false,
-      "origem": "grade_manual (30_PonteiroRoleta)",
-      "geradoEm": "2026-12-13"
+      "gerar": true
     },
     {
       "id": "35",
@@ -411,10 +408,7 @@
       "categoria": "Roleta",
       "resolucao": "256x256",
       "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a colorful confetti burst with ribbons and sparkles. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon",
-      "gerar": true,
-      "pendente": false,
-      "origem": "grade_manual (33_ConfeteEstrela)",
-      "geradoEm": "2026-12-13"
+      "gerar": true
     },
     {
       "id": "38",

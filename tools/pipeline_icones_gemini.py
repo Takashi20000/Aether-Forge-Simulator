@@ -587,7 +587,11 @@ def gerar_icons_config(manifesto: list[dict[str, Any]] | None = None) -> Path:
     prontos = 0
     for item in manifesto:
         chave = str(item["chave"])
-        asset = ids.get(chave, "").strip()
+        # Alias nao tem upload proprio: herda o assetId da arte que ele empresta.
+        if item.get("gerar", True):
+            asset = ids.get(chave, "").strip()
+        else:
+            asset = ids.get(str(resolver_arte(item, manifesto)["chave"]), "").strip()
         if asset:
             prontos += 1
             linhas.append(f'\t["{chave}"] = "rbxassetid://{asset}",')
@@ -628,7 +632,8 @@ def gerar_icons_config(manifesto: list[dict[str, Any]] | None = None) -> Path:
         "return IconsConfig\n"
     )
     ARQ_ICONS_CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    ARQ_ICONS_CONFIG.write_text(conteudo, encoding="utf-8")
+    # Fim de linha Unix: o stylua do gate compara byte a byte e recusa CRLF.
+    ARQ_ICONS_CONFIG.write_text(conteudo, encoding="utf-8", newline="\n")
     log(
         f"[config] {ARQ_ICONS_CONFIG.relative_to(RAIZ)} -> {prontos}/{len(manifesto)} icones publicados"
     )
@@ -658,6 +663,9 @@ def identificar_arte(
 def processar(
     origem: Path, item: dict[str, Any], progresso: dict[str, Any], tolerancia: int
 ) -> None:
+    # Alias nunca sobe sozinho: processa sempre a arte dona do PNG.
+    if not item.get("gerar", True):
+        item = resolver_arte(item, carregar_manifesto())
     nome = str(item["arquivo"])
     destino = PASTA_ICONES / nome
     if not tratar_imagem(origem, destino, str(item["resolucao"]), tolerancia):

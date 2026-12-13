@@ -42,9 +42,9 @@
 (() => {
 	"use strict";
 
-	// ===== FAIXA DA FILA (posicao 1..31) =====
+	// ===== FAIXA DA FILA (posicao 1..33) =====
 	const INICIO = 1;
-	const FIM = 31;
+	const FIM = 33;
 
 	// ===== TEMPOS (ms) =====
 	const PREFIXO_IMAGEM = "Generate a 2D image: ";
@@ -56,25 +56,11 @@
 	// ===== MANIFESTO (somente artes originais) =====
 	const MANIFESTO = [
 	  {
-	    "id": "06",
-	    "chave": "Nivel",
-	    "arquivo": "06_Nivel.png",
+	    "id": "01",
+	    "chave": "Ouro",
+	    "arquivo": "01_Ouro.png",
 	    "resolucao": "512x512",
-	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a round level-up badge with an upward chevron. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
-	  },
-	  {
-	    "id": "07",
-	    "chave": "Multiplicador",
-	    "arquivo": "07_Multiplicador.png",
-	    "resolucao": "512x512",
-	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a golden multiplier token with a curved arrow. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
-	  },
-	  {
-	    "id": "10",
-	    "chave": "GuiaObjetivo",
-	    "arquivo": "10_GuiaObjetivo.png",
-	    "resolucao": "256x256",
-	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a rolled parchment quest scroll with a pointing arrow. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
+	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a single shiny gold coin with a star stamped in the center. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
 	  },
 	  {
 	    "id": "26",
@@ -91,6 +77,13 @@
 	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a golden casino spin token with a tiny wheel embossed. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
 	  },
 	  {
+	    "id": "34",
+	    "chave": "PonteiroRoleta",
+	    "arquivo": "34_PonteiroRoleta.png",
+	    "resolucao": "256x256",
+	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a downward pointing white triangle pointer with dark outline. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
+	  },
+	  {
 	    "id": "35",
 	    "chave": "CentroRoleta",
 	    "arquivo": "35_CentroRoleta.png",
@@ -103,6 +96,13 @@
 	    "arquivo": "36_AroRoleta.png",
 	    "resolucao": "1024x1024",
 	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: an ornate golden ring with evenly spaced round light bulbs. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
+	  },
+	  {
+	    "id": "37",
+	    "chave": "Confete",
+	    "arquivo": "37_Confete.png",
+	    "resolucao": "256x256",
+	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a colorful confetti burst with ribbons and sparkles. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
 	  },
 	  {
 	    "id": "39",
@@ -231,6 +231,13 @@
 	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a blue round information badge with three small white dots. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
 	  },
 	  {
+	    "id": "57",
+	    "chave": "AlertaOk",
+	    "arquivo": "57_AlertaOk.png",
+	    "resolucao": "256x256",
+	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a green round check badge with a white check mark. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
+	  },
+	  {
 	    "id": "58",
 	    "chave": "CristalEter",
 	    "arquivo": "58_CristalEter.png",
@@ -271,6 +278,13 @@
 	    "arquivo": "69_PlacaPortal.png",
 	    "resolucao": "512x512",
 	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a glowing purple portal ring with swirling energy. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
+	  },
+	  {
+	    "id": "72",
+	    "chave": "PlacaCodigos",
+	    "arquivo": "72_PlacaCodigos.png",
+	    "resolucao": "512x512",
+	    "prompt": "Roblox simulator game icon in Pet Simulator 99 style, thick dark outline, glossy vibrant colors, soft top-left highlight, front view: a golden ticket with a keyhole punched in the middle. Centered, isolated, plain solid pure white #FFFFFF background, no text, no letters, no numbers, no watermark, 2D game UI icon"
 	  }
 	];
 

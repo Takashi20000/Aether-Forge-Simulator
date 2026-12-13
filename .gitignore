@@ -86,6 +86,9 @@ desktop.ini
 # Progresso local do vigia (quais PNGs já passaram pela máquina)
 tools/.progresso_icones.json
 
+# Triagem crua do Gemini (origem do lote): não versionar os downloads
+assets/triagem-gemini/
+
 # Capturas de tela do Studio (locais)
 .opencode/screenshots/
 

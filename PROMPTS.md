@@ -3,6 +3,20 @@
 Registro dos prompts de trabalho que geraram cada versão. Serve de rastro para repetir,
 revisar ou retomar um ciclo.
 
+## Lote da triagem: 21 ícones processados e publicados (13/12/2026)
+
+**Pedido (resumo fiel):** inspecionar `assets/triagem_gemini/`, tratar a sequência de 23 cartões
+começando pelo diamante mais a moeda avulsa (`01_Ouro.png`), parear cada imagem com o `arquivo`
+do manifesto, processar (flood-fill, trim 6%, `LANCZOS`), enviar à Open Cloud quando houver chave,
+atualizar progresso e fila, validar e commitar.
+
+**Como foi executado:** folhas de contato com rótulo numérico para identificação visual; os 21 cartões
+válidos foram mapeados para `02_Gemas` … `32_FatiaPet`; três cartões (mochila duplicada, marcador azul
+e glifo de upload) e o `01_Ouro.png` inválido foram descartados com registro na entrega. O upload usou
+a chave real do `.env` e gerou `IconsConfig.luau` com 29/72 chaves.
+
+**Resultado:** ver `PROJECT_STATE.md` (sessão de 13/12/2026) e `vault/01 - Memória & Histórico/Prompts/2026-12-13 Lote da Triagem.md`.
+
 ---
 
 ## Fila de ícones só com pendentes (13/12/2026)

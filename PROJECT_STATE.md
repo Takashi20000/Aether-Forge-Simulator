@@ -1,12 +1,24 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (fila de ícones só com pendentes)
+- **Último Agente:** `01-orquestrador` (lote da triagem: 21 ícones publicados)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (fila filtrada por ícones já gerados)
-- **Foco Atual:** **fila de ícones enxuta**: 24 ícones das grades manuais foram marcados como prontos (`"pendente": false` no manifesto + `excluidos_ou_gerados` no progresso), o que deixou **31 artes pendentes** de 54. `--modo gerar-js` regenera `tools/gemini_auto_fila.js` só com o que falta e `--modo vigiar` ignora arte concluída por PNG válido, `assetId` ou marcação; `--apenas <id|chave|arquivo>` refaz um ícone específico. Gates 5/5 + HANDOFF OK.
+- **Branch / Último Commit:** `main` (ícones da triagem processados e publicados)
+- **Foco Atual:** **21 ícones da pasta de triagem** foram identificados visualmente, processados (fundo branco removido, auto-trim de 6%, `LANCZOS`) e **enviados à Open Cloud** (`assetId` real em `tools/ids_roblox_icones.json`), deixando `IconsConfig.luau` com **29/72 chaves** publicadas (21 artes + 8 aliases que herdam o mesmo asset). A fila do Gemini foi regenerada com **33 artes pendentes** de 54. Três cartões da triagem eram inválidos (duplicata de mochila, dois glifos de UI) e cinco marcações antigas sem imagem foram desfeitas. Gates 5/5 + HANDOFF OK.
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Ícones da triagem: 21 artes processadas, publicadas e fila em 33
+
+- **Origem:** `assets/triagem-gemini/` (`01_Ouro.png` + `gemini_gerado_01..24.png`), inspecionada por folhas de contato com rótulo numérico.
+- **Mapeamento visual** (triagem → `assets/icons/`): `01`→`02_Gemas`, `02`→`03_Fragmentos`, `03`→`04_Mochila`, `04`→`05_XP`, `05`→`06_Nivel`, `06`→`07_Multiplicador`, `07`→`08_Rebirth`, `08`→`09_AlertaMochila`, `09`→`10_GuiaObjetivo`, `10`→`11_Loja`, `11`→`13_Presentes`, `12`→`15_Missoes`, `13`→`18_BtnRoleta`, `14`→`19_BtnTempo`, `15`→`20_BtnPets`, `16`→`21_BtnPocoes`, `17`→`22_BtnConfig`, `18`→`23_BtnVender`, `19`→`24_BtnAdmin`, `20`→`25_FecharModal`, `22`→`32_FatiaPet`.
+- **Divergências encontradas:** `21` é uma segunda mochila (duplicata de `04_Mochila`); `23` é um marcador azul chapado (glifo de UI); `24` e `01_Ouro.png` são o **mesmo glifo de upload** em SVG com raster 2048×2048 embutido — a moeda não chegou a ser gerada. Os três cartões foram descartados e `assets/icons/01_Ouro.png` (SVG inválido) foi removido.
+- **Correção de marcações:** `Nivel`, `Multiplicador` e `GuiaObjetivo` estavam pendentes mas vieram na triagem; `Ouro`, `AlertaOk`, `PonteiroRoleta`, `Confete` e `PlacaCodigos` estavam marcados como prontos **sem imagem válida** e voltaram para a fila. Aliases não carregam mais `pendente`.
+- **Bug de upload corrigido:** o lote registrava o `assetId` na chave do alias (`BtnLoja`, `PlacaAltar`, `PlacaBauVIP`, `BtnDiario`, `FatiaGemas`, `PlacaFusao`). `processar` agora resolve o alias para a arte dona, `gerar_icons_config` herda o `assetId` da arte e `ids_roblox_icones.json` foi reapontado para as 21 chaves de arte.
+- **Resultado:** 21 PNGs em `assets/icons/` (512×512 ou 256×256, RGBA com bordas totalmente transparentes), 21 uploads aceitos na Open Cloud e `IconsConfig.luau` em **29/72**.
+- **Fila:** `python tools/pipeline_icones_gemini.py --modo gerar-js` regenerou `tools/gemini_auto_fila.js` com **33** prompts (`INICIO = 1`, `FIM = 33`), começando por `01_Ouro.png`.
+- **CI:** `verify.ps1` 5/5; `node --check tools/gemini_auto_fila.js` OK; `verificar_handoff.ps1` HANDOFF OK.
+
 
 ### 13/12/2026 - Fila de ícones só com pendentes (24 marcados como prontos)
 
