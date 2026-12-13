@@ -1,12 +1,39 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `PRONTO_PARA_PUBLISH_MANUAL`
-- **Último Agente:** `01-orquestrador` (v2.4.0 - Roleta da Sorte + HUD de alta dopamina)
+- **Último Agente:** `01-orquestrador` (v2.4.0 + pipeline de ícones 2D)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (v2.4.0 - roleta da sorte, HUD de referencia e 5 melhorias)
-- **Foco Atual:** **v2.4.0** entregue: **Roleta da Sorte** autoritativa (5 fatias 30/30/24/12/4%, giro gratis de 3 h, pacotes de 1/3/10 giros com Gemas, linha de Robux inteira), HUD redesenhado por referencia (grade 2x2 de cards + banner arco-iris com selo `GRATIS!` + `Tempo`, atalhos Pets/Pocoes/Config na direita), vitrine `GIROS DA SORTE` no topo da Loja com `- POCOES -` e `- PASSES -`, modal da roleta com disco fatiado/pinos de luz/legenda/desfecho animado, alem das 5 melhorias do ciclo noturno (combo com marcos, trilha de progressao em 6 passos, chips de buffs ativos, preferencias persistentes e luz por bioma). Gates 5/5 + HANDOFF OK. **Publish manual pendente** (MCP sem tool de publish).
+- **Branch / Último Commit:** `main` (pipeline de ícones Gemini → Open Cloud)
+- **Foco Atual:** **Pipeline de ícones 2D** entregue: manifesto de **72 chaves / 54 artes** (`tools/manifesto_icones.json`), fila automática no **Google Gemini** (`tools/gemini_auto_fila.js`, 54 prompts embutidos, download com o nome oficial), vigia Python (`tools/pipeline_icones_gemini.py`) que remove fundo branco por *flood fill*, recorta com 6% de margem, redimensiona em `LANCZOS` e envia para a **Open Cloud Assets API** (`x-api-key`, polling da operação até o `assetId`), além do gerador automático de `src/shared/config/IconsConfig.luau` e do `UiIcons.luau` com `ImageLabel` + fallback em `Frame`. Gates 5/5 + HANDOFF OK. **Publish manual pendente** (MCP sem tool de publish).
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Pipeline de ícones 2D: Gemini → tratamento → Open Cloud (ferramentaria)
+
+Handoff: `docs/handoffs/2026-12-13-pipeline-icones-gemini.md`.
+
+- **Segredos:** `.env.example` novo (chave, criador, privacidade opcional); `.gitignore` ganhou bloco com
+  `.env`, `.env.local` e `tools/.progresso_icones.json` (confirmado com `git check-ignore -v`).
+- **Manifesto:** `tools/manifesto_icones.json` com **72 chaves** (`01_Ouro.png` … `72_PlacaCodigos.png`),
+  sendo **54 artes originais** e **18 aliases** (`FatiaOuro→Ouro`, `BtnLoja→Loja`, `PlacaCodigos` é a arte
+  real de `BtnCodigos`, etc.). Cada prompt calibra estilo *Pet Simulator 99*, contorno escuro, fundo branco
+  puro e proíbe texto.
+- **Fila no navegador:** `tools/gemini_auto_fila.js` (gerado por `--modo gerar-js`) acha o
+  `div.ql-editor[contenteditable]`, insere o prompt via `execCommand`/`InputEvent`, clica em enviar,
+  espera o botão de parar desaparecer e a nova `<img>` de `model-response`, baixa com o nome oficial
+  (`data:`/`fetch`/`canvas`/botão nativo) e avança. Controles `window.PAUSAR_GEMINI` e `window.PARAR_GEMINI`.
+- **Vigia:** `tools/pipeline_icones_gemini.py --modo vigiar` monitora `~/Downloads`, espera o arquivo
+  estabilizar, casa com o manifesto (ou usa a próxima arte pendente), remove o branco por *flood fill* das
+  bordas (branco interno preservado), recorta, aplica 6% de margem, redimensiona `LANCZOS` e salva em
+  `assets/icons/`.
+- **Open Cloud:** `POST /assets/v1/assets` multipart (`request` JSON + `fileContent`) com `x-api-key`,
+  depois `GET /assets/v1/operations/<id>` a cada 2,5 s até `done = true`; `assetId` em `response.assetId`.
+  Sem chave, nada é enviado e o PNG fica pronto para Bulk Import.
+- **Código do jogo:** `src/shared/config/IconsConfig.luau` gerado com as 72 chaves (`""` enquanto não
+  publicado) + `UiIcons.luau` reescrito para usar `ImageLabel` quando há asset e cair no desenho em
+  `Frame` quando não há; `Hud.linhaRecurso` passou a aceitar `-> GuiObject`.
+- **CI:** `verify.ps1` 5/5 (selene 0/0, stylua, luau-lsp 0/0, sourcemap, rojo build); `node --check` no JS;
+  testes funcionais do pipeline (flood fill, resize, vigia E2E e geração do `IconsConfig`) aprovados.
 
 ### 13/12/2026 - Roleta da Sorte, HUD de referencia e 5 melhorias (v2.4.0)
 
@@ -114,6 +141,11 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
 - Contratos: `docs/contracts/{DataSchema,GameLoop,RemoteEvents,Admin}.md` — atualizados `[OK]`.
 - Gates: `selene 0/0` · `stylua ok` · `luau-lsp 0/0` · `rojo sourcemap/build ok` — `[OK]` (5/5).
 - Publish: place `109182943303424` publicado manualmente pelo operador (MCP não expõe tool) — `[OK]`.
+- `tools/manifesto_icones.json` (72 chaves / 54 artes) + `tools/pipeline_icones_gemini.py` +
+  `tools/gemini_auto_fila.js` — pipeline de ícones do Gemini à Open Cloud — `[OK]` (upload real depende da
+  chave no `.env`).
+- `src/shared/config/IconsConfig.luau` (gerado) + `src/client/UiIcons.luau` — `ImageLabel` com fallback em
+  `Frame` — `[OK]` (0/72 publicados até o primeiro upload).
 
 ## 3. Ressalvas & Configurações Manuais
 
@@ -144,6 +176,9 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
 4. `[P1]` Manter as capturas em **16:9** (sem F11); usar `-Pasta diagnostico` para evidências de diagnóstico.
 5. `[P2]` Testes unitários de `Economy`/`BigNum` (`tests/unit/`).
 6. `[P2]` RNG por servidor e pity de ovos; integrar FBX; `ViewportFrame` na Fusão.
+7. `[P1]` Rodar a fila do Gemini (54 artes) e `--modo upload-pendentes` para preencher o `IconsConfig`.
+8. `[P2]` Trocar os emojis/`Frame`s restantes da auditoria de 72 itens por `ImageLabel` do `IconsConfig`
+   (botões do HUD, placas 3D e disco da roleta).
 
 ## 5. Ambiente & Ferramentas Conectadas
 

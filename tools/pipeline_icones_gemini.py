@@ -1,0 +1,1008 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Pipeline de icones 2D do Aether Forge Simulator.
+
+Fluxo completo:
+
+    Gemini (navegador)  ->  ~/Downloads  ->  este script  ->  assets/icons/
+                                                          ->  Open Cloud (assetId)
+                                                          ->  IconsConfig.luau
+
+Modos:
+
+    python tools/pipeline_icones_gemini.py --modo vigiar
+        Monitora a pasta de Downloads, trata cada PNG novo (remove fundo branco,
+        recorta, redimensiona) e envia para a Open Cloud quando houver chave.
+
+    python tools/pipeline_icones_gemini.py --modo upload-pendentes
+        Envia em lote tudo o que ja esta em assets/icons/ sem assetId.
+
+    python tools/pipeline_icones_gemini.py --modo gerar-js --inicio 1 --fim 54
+        Regenera tools/gemini_auto_fila.js a partir do manifesto.
+
+Sem chave de API o pipeline continua util: salva os PNGs tratados em
+assets/icons/ para o Bulk Import do Studio.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+from collections import deque
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+# ---------------------------------------------------------------- caminhos ---
+
+RAIZ = Path(__file__).resolve().parent.parent
+ARQ_MANIFESTO = RAIZ / "tools" / "manifesto_icones.json"
+ARQ_IDS = RAIZ / "tools" / "ids_roblox_icones.json"
+ARQ_PROGRESSO = RAIZ / "tools" / ".progresso_icones.json"
+ARQ_JS = RAIZ / "tools" / "gemini_auto_fila.js"
+ARQ_ENV = RAIZ / ".env"
+PASTA_ICONES = RAIZ / "assets" / "icons"
+ARQ_ICONS_CONFIG = RAIZ / "src" / "shared" / "config" / "IconsConfig.luau"
+
+API_BASE = "https://apis.roblox.com/assets/v1"
+EXTENSOES = {".png", ".jpg", ".jpeg", ".webp"}
+TOLERANCIA_PADRAO = 38
+MARGEM_PADRAO = 0.06
+
+# ---------------------------------------------------------------- utilidades ---
+
+
+def preparar_console() -> None:
+    """Console do Windows abre em cp1252: força UTF-8 para nao quebrar acentos."""
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except (AttributeError, ValueError):
+            pass
+
+
+def log(mensagem: str) -> None:
+    print(mensagem, flush=True)
+
+
+def agora_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def ler_json(caminho: Path, padrao: Any) -> Any:
+    if not caminho.exists():
+        return padrao
+    try:
+        return json.loads(caminho.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as erro:
+        log(f"[aviso] {caminho.name} ilegivel ({erro}); usando padrao.")
+        return padrao
+
+
+def escrever_json(caminho: Path, dados: Any) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_text(
+        json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def carregar_env() -> None:
+    """Le .env sem dependencia externa; variaveis ja no ambiente tem prioridade."""
+    if not ARQ_ENV.exists():
+        return
+    for linha in ARQ_ENV.read_text(encoding="utf-8", errors="replace").splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#") or "=" not in linha:
+            continue
+        chave, _, valor = linha.partition("=")
+        chave = chave.strip()
+        valor = valor.strip().strip('"').strip("'")
+        if chave and chave not in os.environ:
+            os.environ[chave] = valor
+
+
+def chave_api() -> str:
+    valor = os.environ.get("ROBLOX_OPEN_CLOUD_API_KEY", "").strip()
+    if valor in {"", "cole_sua_api_key_aqui"}:
+        return ""
+    return valor
+
+
+# ---------------------------------------------------------------- manifesto ---
+
+
+def carregar_manifesto() -> list[dict[str, Any]]:
+    dados = ler_json(ARQ_MANIFESTO, {})
+    icones = dados.get("icones") if isinstance(dados, dict) else None
+    if not isinstance(icones, list) or not icones:
+        raise SystemExit("tools/manifesto_icones.json ausente ou vazio.")
+    return [item for item in icones if isinstance(item, dict)]
+
+
+def artes_originais(manifesto: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Apenas as 54 artes que precisam ser geradas (aliases reaproveitam o PNG)."""
+    return [item for item in manifesto if item.get("gerar")]
+
+
+def carregar_ids() -> dict[str, str]:
+    dados = ler_json(ARQ_IDS, {})
+    if not isinstance(dados, dict):
+        return {}
+    return {
+        str(chave): str(valor) for chave, valor in dados.items() if str(valor).strip()
+    }
+
+
+def salvar_ids(ids: dict[str, str]) -> None:
+    escrever_json(ARQ_IDS, dict(sorted(ids.items())))
+
+
+def carregar_progresso() -> dict[str, Any]:
+    dados = ler_json(ARQ_PROGRESSO, {})
+    if not isinstance(dados, dict) or not isinstance(dados.get("arquivos"), dict):
+        return {"arquivos": {}}
+    return dados
+
+
+def salvar_progresso(progresso: dict[str, Any]) -> None:
+    escrever_json(ARQ_PROGRESSO, progresso)
+
+
+# ---------------------------------------------------------------- imagem ---
+
+
+def garantir_pillow() -> Any:
+    """Importa Pillow; se faltar, instala via pip uma unica vez."""
+    try:
+        from PIL import Image  # noqa: PLC0415
+
+        return Image
+    except ImportError:
+        log("[setup] Pillow ausente; instalando...")
+        subprocess.check_call(
+            [sys.executable, "-m", "pip", "install", "--quiet", "Pillow"]
+        )
+        from PIL import Image  # noqa: PLC0415
+
+        return Image
+
+
+def remover_fundo_branco(imagem: Any, tolerancia: int = TOLERANCIA_PADRAO) -> Any:
+    """Zera o alfa do branco conectado as bordas, preservando brancos internos.
+
+    O preenchimento e por inundacao (flood fill) a partir das bordas: um branco
+    no meio do icone (olho de personagem, reflexo) nao e alcancado e permanece.
+    """
+    imagem = imagem.convert("RGBA")
+    largura, altura = imagem.size
+    pixels = imagem.load()
+    visitado = bytearray(largura * altura)
+    fila: deque[tuple[int, int]] = deque()
+
+    def branco(x: int, y: int) -> bool:
+        r, g, b, a = pixels[x, y]
+        if a == 0:
+            return True
+        return (
+            (255 - r) <= tolerancia
+            and (255 - g) <= tolerancia
+            and (255 - b) <= tolerancia
+        )
+
+    def plantar(x: int, y: int) -> None:
+        indice = y * largura + x
+        if not visitado[indice] and branco(x, y):
+            visitado[indice] = 1
+            fila.append((x, y))
+
+    for x in range(largura):
+        plantar(x, 0)
+        plantar(x, altura - 1)
+    for y in range(altura):
+        plantar(0, y)
+        plantar(largura - 1, y)
+
+    while fila:
+        x, y = fila.popleft()
+        r, g, b, _ = pixels[x, y]
+        pixels[x, y] = (r, g, b, 0)
+        if x > 0:
+            plantar(x - 1, y)
+        if x + 1 < largura:
+            plantar(x + 1, y)
+        if y > 0:
+            plantar(x, y - 1)
+        if y + 1 < altura:
+            plantar(x, y + 1)
+
+    # Suaviza o serrilhado: quem encosta no fundo e quase branco ganha alfa parcial.
+    limite = 255 - tolerancia * 3
+    for y in range(1, altura - 1):
+        base = y * largura
+        for x in range(1, largura - 1):
+            indice = base + x
+            if visitado[indice]:
+                continue
+            if not (
+                visitado[indice - 1]
+                or visitado[indice + 1]
+                or visitado[indice - largura]
+                or visitado[indice + largura]
+            ):
+                continue
+            r, g, b, a = pixels[x, y]
+            claridade = min(r, g, b)
+            if claridade > limite:
+                suave = max(90, int(255 - (255 - claridade) * 6))
+                pixels[x, y] = (r, g, b, min(a, suave))
+
+    return imagem
+
+
+def normalizar(imagem: Any, resolucao: str, margem: float = MARGEM_PADRAO) -> Any:
+    """Recorta o vazio, aplica margem de respiro e entrega o tamanho exato."""
+    Image = garantir_pillow()
+    try:
+        largura_alvo, altura_alvo = (
+            int(parte) for parte in resolucao.lower().split("x")
+        )
+    except ValueError as erro:
+        raise SystemExit(f"resolucao invalida no manifesto: {resolucao}") from erro
+
+    caixa = imagem.getbbox()
+    if caixa:
+        imagem = imagem.crop(caixa)
+
+    lado = max(imagem.size)
+    respiro = max(2, int(lado * margem))
+    tela = Image.new("RGBA", (lado + respiro * 2, lado + respiro * 2), (0, 0, 0, 0))
+    tela.paste(
+        imagem,
+        (respiro + (lado - imagem.width) // 2, respiro + (lado - imagem.height) // 2),
+        imagem,
+    )
+    return tela.resize((largura_alvo, altura_alvo), Image.LANCZOS)
+
+
+def tratar_imagem(
+    origem: Path, destino: Path, resolucao: str, tolerancia: int = TOLERANCIA_PADRAO
+) -> bool:
+    Image = garantir_pillow()
+    try:
+        with Image.open(origem) as bruta:
+            pronta = normalizar(
+                remover_fundo_branco(bruta.copy(), tolerancia), resolucao
+            )
+    except (OSError, ValueError) as erro:
+        log(f"[erro] {origem.name}: {erro}")
+        return False
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    pronta.save(destino, "PNG")
+    return True
+
+
+# ---------------------------------------------------------------- Open Cloud ---
+
+
+def _requisitar(
+    url: str,
+    metodo: str = "GET",
+    corpo: bytes | None = None,
+    cabecalhos: dict[str, str] | None = None,
+    tentativas: int = 3,
+) -> dict[str, Any]:
+    ultimo_erro = ""
+    for tentativa in range(1, tentativas + 1):
+        requisicao = urllib.request.Request(url, data=corpo, method=metodo)
+        for chave, valor in (cabecalhos or {}).items():
+            requisicao.add_header(chave, valor)
+        try:
+            with urllib.request.urlopen(requisicao, timeout=90) as resposta:
+                texto = resposta.read().decode("utf-8", errors="replace")
+                return json.loads(texto) if texto.strip() else {}
+        except urllib.error.HTTPError as erro:
+            detalhe = erro.read().decode("utf-8", errors="replace")[:400]
+            ultimo_erro = f"HTTP {erro.code}: {detalhe}"
+            if erro.code in {429, 500, 502, 503, 504} and tentativa < tentativas:
+                time.sleep(2 * tentativa)
+                continue
+            break
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as erro:
+            ultimo_erro = str(erro)
+            if tentativa < tentativas:
+                time.sleep(2 * tentativa)
+                continue
+    raise RuntimeError(ultimo_erro or "falha desconhecida")
+
+
+def _multipart(
+    campos: list[tuple[str, str, str | None]],
+    nome_arquivo: str,
+    conteudo: bytes,
+    tipo: str = "image/png",
+) -> tuple[bytes, str]:
+    fronteira = "----AetherForge" + uuid.uuid4().hex
+    partes: list[bytes] = []
+    for nome, valor, tipo_campo in campos:
+        cabecalho = (
+            f'--{fronteira}\r\nContent-Disposition: form-data; name="{nome}"\r\n'
+        )
+        if tipo_campo:
+            cabecalho += f"Content-Type: {tipo_campo}\r\n"
+        partes.append(
+            cabecalho.encode("utf-8") + b"\r\n" + valor.encode("utf-8") + b"\r\n"
+        )
+    partes.append(
+        (
+            f'--{fronteira}\r\nContent-Disposition: form-data; name="fileContent"; '
+            f'filename="{nome_arquivo}"\r\nContent-Type: {tipo}\r\n\r\n'
+        ).encode("utf-8")
+        + conteudo
+        + b"\r\n"
+    )
+    partes.append(f"--{fronteira}--\r\n".encode("utf-8"))
+    return b"".join(partes), f"multipart/form-data; boundary={fronteira}"
+
+
+def contexto_criador() -> dict[str, str] | None:
+    grupo = os.environ.get("ROBLOX_CREATOR_GROUP_ID", "").strip()
+    if grupo:
+        return {"groupId": grupo}
+    usuario = os.environ.get("ROBLOX_CREATOR_USER_ID", "").strip() or "186553542"
+    return {"userId": usuario}
+
+
+def enviar_asset(caminho: Path, chave: str) -> str:
+    """Sobe o PNG e devolve o assetId numerico. Lança RuntimeError em falha."""
+    token = chave_api()
+    if not token:
+        return ""
+    criador = contexto_criador()
+    if criador is None:
+        raise RuntimeError("criador indefinido (userId e groupId vazios)")
+
+    requisicao_envio: dict[str, Any] = {
+        "assetType": "Image",
+        "displayName": f"Aether Forge - {chave}",
+        "description": "Icone 2D do Aether Forge Simulator, tratado pela pipeline local.",
+        "creationContext": {"creator": criador},
+    }
+    privacidade = os.environ.get("ROBLOX_ASSET_PRIVACY", "").strip()
+    if privacidade:
+        requisicao_envio["creationContext"]["assetPrivacy"] = privacidade
+
+    corpo, tipo_conteudo = _multipart(
+        [("request", json.dumps(requisicao_envio), "application/json")],
+        caminho.name,
+        caminho.read_bytes(),
+    )
+    cabecalhos = {"x-api-key": token, "Content-Type": tipo_conteudo}
+    inicio = _requisitar(f"{API_BASE}/assets", "POST", corpo, cabecalhos)
+
+    caminho_operacao = str(inicio.get("path", ""))
+    operacao = caminho_operacao.split("/")[-1] if caminho_operacao else ""
+    if not operacao:
+        raise RuntimeError(f"operacao ausente na resposta: {inicio}")
+
+    limite = time.time() + 240
+    while time.time() < limite:
+        estado = _requisitar(
+            f"{API_BASE}/operations/{operacao}", "GET", None, {"x-api-key": token}
+        )
+        if estado.get("done"):
+            erro = estado.get("error")
+            if erro:
+                raise RuntimeError(f"Open Cloud recusou: {erro.get('message') or erro}")
+            asset_id = str(estado.get("response", {}).get("assetId", "")).strip()
+            if not asset_id:
+                raise RuntimeError(f"assetId ausente: {estado}")
+            return asset_id
+        time.sleep(2.5)
+    raise RuntimeError("tempo esgotado aguardando a operacao")
+
+
+# ---------------------------------------------------------------- IconsConfig ---
+
+
+def gerar_icons_config(manifesto: list[dict[str, Any]] | None = None) -> Path:
+    """Reescreve src/shared/config/IconsConfig.luau com os assetIds conhecidos."""
+    manifesto = manifesto or carregar_manifesto()
+    ids = carregar_ids()
+    linhas = []
+    prontos = 0
+    for item in manifesto:
+        chave = str(item["chave"])
+        asset = ids.get(chave, "").strip()
+        if asset:
+            prontos += 1
+            linhas.append(f'\t["{chave}"] = "rbxassetid://{asset}",')
+        else:
+            linhas.append(f'\t["{chave}"] = "",')
+
+    corpo = "\n".join(linhas)
+    conteudo = (
+        "--!strict\n"
+        "-- GERADO AUTOMATICAMENTE por tools/pipeline_icones_gemini.py. Não edite à mão:\n"
+        "-- rode `python tools/pipeline_icones_gemini.py --modo upload-pendentes` para atualizar.\n"
+        '-- Chave ainda sem assetId fica "" e a UI cai no desenho de fallback de UiIcons.luau.\n'
+        "\n"
+        "local IconsConfig = {}\n"
+        "\n"
+        "-- Mapa chave -> rbxassetid:// pronto para ImageLabel.\n"
+        "local Assets: { [string]: string } = {\n"
+        f"{corpo}\n"
+        "}\n"
+        "\n"
+        '-- Devolve o asset do icone, ou "" enquanto o upload nao aconteceu.\n'
+        "function IconsConfig.url(chave: string): string\n"
+        '\treturn Assets[chave] or ""\n'
+        "end\n"
+        "\n"
+        "-- Verdadeiro quando todos os ícones do manifesto já estão na nuvem.\n"
+        "function IconsConfig.completo(): boolean\n"
+        "\tfor _, valor in pairs(Assets) do\n"
+        '\t\tif valor == "" then\n'
+        "\t\t\treturn false\n"
+        "\t\tend\n"
+        "\tend\n"
+        "\treturn true\n"
+        "end\n"
+        "\n"
+        "IconsConfig.Assets = Assets\n"
+        "\n"
+        "return IconsConfig\n"
+    )
+    ARQ_ICONS_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    ARQ_ICONS_CONFIG.write_text(conteudo, encoding="utf-8")
+    log(
+        f"[config] {ARQ_ICONS_CONFIG.relative_to(RAIZ)} -> {prontos}/{len(manifesto)} icones publicados"
+    )
+    return ARQ_ICONS_CONFIG
+
+
+def registrar_asset(chave: str, asset_id: str, arquivo: str) -> None:
+    ids = carregar_ids()
+    ids[chave] = asset_id
+    salvar_ids(ids)
+    log(f"[cloud] {chave} -> rbxassetid://{asset_id} ({arquivo})")
+    gerar_icons_config()
+
+
+# ---------------------------------------------------------------- modos ---
+
+
+def proxima_arte(
+    ids: dict[str, str], progresso: dict[str, Any], manifesto: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Primeira arte original ainda sem assetId e ainda nao tratada nesta maquina."""
+    processados = progresso.get("arquivos", {})
+    for item in artes_originais(manifesto):
+        chave = str(item["chave"])
+        if chave in ids:
+            continue
+        if str(item["arquivo"]) in processados:
+            continue
+        return item
+    return None
+
+
+def identificar_arte(
+    nome_arquivo: str, manifesto: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    for item in manifesto:
+        if str(item["arquivo"]).lower() == nome_arquivo.lower():
+            return item
+    return None
+
+
+def processar(
+    origem: Path, item: dict[str, Any], progresso: dict[str, Any], tolerancia: int
+) -> None:
+    nome = str(item["arquivo"])
+    destino = PASTA_ICONES / nome
+    if not tratar_imagem(origem, destino, str(item["resolucao"]), tolerancia):
+        return
+    log(f"[local] {nome} ({item['resolucao']}) salvo em assets/icons/")
+
+    progresso.setdefault("arquivos", {})[nome] = {
+        "tratadoEm": agora_iso(),
+        "origem": origem.name,
+    }
+    salvar_progresso(progresso)
+
+    if not chave_api():
+        log("[cloud] sem ROBLOX_OPEN_CLOUD_API_KEY: arquivo pronto para Bulk Import.")
+        return
+    try:
+        asset_id = enviar_asset(destino, str(item["chave"]))
+    except RuntimeError as erro:
+        log(f"[erro] upload de {nome}: {erro}")
+        return
+    if asset_id:
+        registrar_asset(str(item["chave"]), asset_id, nome)
+
+
+def modo_vigiar(pasta: Path | None, tolerancia: int) -> int:
+    manifesto = carregar_manifesto()
+    progresso = carregar_progresso()
+    pasta = pasta or (Path.home() / "Downloads")
+    if not pasta.exists():
+        raise SystemExit(f"pasta de downloads inexistente: {pasta}")
+
+    PASTA_ICONES.mkdir(parents=True, exist_ok=True)
+    inicio = time.time() - 2
+    vistos: set[str] = set()
+
+    log("=" * 62)
+    log("Vigia de icones ativo. Pressione Ctrl+C para encerrar.")
+    log(f"Pasta monitorada : {pasta}")
+    log(f"Destino          : {PASTA_ICONES.relative_to(RAIZ)}")
+    log(
+        f"Upload automatico: {'LIGADO' if chave_api() else 'DESLIGADO (sem chave .env)'}"
+    )
+    log("=" * 62)
+
+    while True:
+        try:
+            candidatos = sorted(
+                (
+                    arquivo
+                    for arquivo in pasta.iterdir()
+                    if arquivo.is_file()
+                    and arquivo.suffix.lower() in EXTENSOES
+                    and arquivo.name not in vistos
+                    and arquivo.stat().st_mtime >= inicio
+                ),
+                key=lambda arquivo: arquivo.stat().st_mtime,
+            )
+        except OSError:
+            time.sleep(1.0)
+            continue
+
+        for arquivo in candidatos:
+            # Espera o download estabilizar antes de abrir o arquivo.
+            tamanho = -1
+            for _ in range(20):
+                atual = arquivo.stat().st_size
+                if atual == tamanho and atual > 0:
+                    break
+                tamanho = atual
+                time.sleep(0.35)
+            vistos.add(arquivo.name)
+            if arquivo.stat().st_size == 0:
+                continue
+
+            item = identificar_arte(arquivo.name, manifesto)
+            if item is None or not item.get("gerar"):
+                item = proxima_arte(carregar_ids(), progresso, manifesto)
+            if item is None:
+                log(f"[fila] {arquivo.name} ignorado: nenhuma arte pendente.")
+                continue
+            processar(arquivo, item, progresso, tolerancia)
+
+        time.sleep(1.0)
+
+
+def modo_upload_pendentes() -> int:
+    PASTA_ICONES.mkdir(parents=True, exist_ok=True)
+    manifesto = carregar_manifesto()
+    ids = carregar_ids()
+
+    if not chave_api():
+        log("[cloud] sem ROBLOX_OPEN_CLOUD_API_KEY: nada sera enviado.")
+        gerar_icons_config(manifesto)
+        locais = sorted(PASTA_ICONES.glob("*.png"))
+        log(f"[local] {len(locais)} PNG(s) em assets/icons/ prontos para Bulk Import.")
+        return 0
+
+    pendentes = [
+        item
+        for item in artes_originais(manifesto)
+        if str(item["chave"]) not in ids
+        and (PASTA_ICONES / str(item["arquivo"])).exists()
+    ]
+    if not pendentes:
+        log("[cloud] nenhum PNG pendente de upload.")
+        gerar_icons_config(manifesto)
+        return 0
+
+    falhas = 0
+    for item in pendentes:
+        caminho = PASTA_ICONES / str(item["arquivo"])
+        try:
+            asset_id = enviar_asset(caminho, str(item["chave"]))
+        except RuntimeError as erro:
+            falhas += 1
+            log(f"[erro] {caminho.name}: {erro}")
+            continue
+        if asset_id:
+            registrar_asset(str(item["chave"]), asset_id, caminho.name)
+
+    gerar_icons_config(manifesto)
+    log(f"[cloud] {len(pendentes) - falhas} enviado(s), {falhas} falha(s).")
+    return 0 if falhas == 0 else 1
+
+
+MODELO_JS = r"""/* =============================================================================
+ * Aether Forge Simulator -- fila automatica de icones no Google Gemini
+ * -----------------------------------------------------------------------------
+ * COMO USAR
+ *   1. Abra https://gemini.google.com e faca login na conta com limite maior.
+ *   2. Abra o Console (F12 -> Console).
+ *   3. Cole TODO o conteudo deste arquivo e pressione Enter.
+ *   4. Deixe a aba em primeiro plano; a fila roda sozinha e baixa cada PNG.
+ *   5. Em outro terminal, rode o vigia:
+ *        python tools/pipeline_icones_gemini.py --modo vigiar
+ *
+ * CONTROLES (digite no Console a qualquer momento)
+ *   window.PAUSAR_GEMINI = true    -> pausa depois do item atual
+ *   window.PAUSAR_GEMINI = false   -> retoma a fila
+ *   window.PARAR_GEMINI = true     -> encerra a fila de vez
+ *
+ * O arquivo baixado ja sai com o nome oficial (ex.: 01_Ouro.png), que e a chave
+ * usada pelo pipeline Python para casar o PNG com a entrada do manifesto.
+ * ========================================================================== */
+
+(() => {
+	"use strict";
+
+	// ===== FAIXA DA FILA (posicao 1..__TOTAL__) =====
+	const INICIO = __INICIO__;
+	const FIM = __FIM__;
+
+	// ===== TEMPOS (ms) =====
+	const ESPERA_ENVIO = 1200;
+	const ESPERA_APOS_DOWNLOAD = 4000;
+	const LIMITE_INICIO_GERACAO = 45000;
+	const LIMITE_GERACAO = 240000;
+
+	// ===== MANIFESTO (somente artes originais) =====
+	const MANIFESTO = __FILA__;
+
+	const dormir = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+
+	const texto = (elemento) => (elemento ? (elemento.innerText || elemento.textContent || "").trim() : "");
+
+	const visivel = (elemento) => {
+		if (!elemento) return false;
+		const caixa = elemento.getBoundingClientRect();
+		return caixa.width > 0 && caixa.height > 0;
+	};
+
+	const porRotulo = (raiz, rotulos) => {
+		for (const rotulo of rotulos) {
+			const seletor = [
+				`button[aria-label*="${rotulo}" i]`,
+				`[role="button"][aria-label*="${rotulo}" i]`,
+				`button[data-test-id*="${rotulo}" i]`,
+			].join(",");
+			const achado = raiz.querySelector(seletor);
+			if (visivel(achado)) return achado;
+		}
+		return null;
+	};
+
+	const acharEditor = () =>
+		document.querySelector('div.ql-editor[contenteditable="true"]') ||
+		document.querySelector('rich-textarea [contenteditable="true"]') ||
+		document.querySelector('[contenteditable="true"][role="textbox"]') ||
+		document.querySelector('div[contenteditable="true"]');
+
+	const acharEnviar = () => {
+		const candidatos = [
+			'button[aria-label*="Enviar" i]',
+			'button[aria-label*="Send" i]',
+			"button.send-button",
+			'button[aria-label*="Enviar mensagem" i]',
+		];
+		for (const seletor of candidatos) {
+			for (const botao of document.querySelectorAll(seletor)) {
+				if (!visivel(botao)) continue;
+				const desativado = botao.disabled || botao.getAttribute("aria-disabled") === "true";
+				if (!desativado) return botao;
+			}
+		}
+		return null;
+	};
+
+	const acharParar = () =>
+		porRotulo(document, ["Parar", "Stop", "Cancelar", "Cancel response"]);
+
+	const escreverPrompt = (editor, conteudo) => {
+		editor.focus();
+		const selecao = window.getSelection();
+		if (selecao) {
+			const faixa = document.createRange();
+			faixa.selectNodeContents(editor);
+			selecao.removeAllRanges();
+			selecao.addRange(faixa);
+		}
+		let inseriu = false;
+		try {
+			inseriu = document.execCommand("insertText", false, conteudo);
+		} catch (erro) {
+			inseriu = false;
+		}
+		if (!inseriu || texto(editor).length < 20) {
+			editor.textContent = conteudo;
+			editor.dispatchEvent(
+				new InputEvent("input", {
+					bubbles: true,
+					cancelable: true,
+					inputType: "insertText",
+					data: conteudo,
+				})
+			);
+			editor.dispatchEvent(new Event("change", { bubbles: true }));
+		}
+	};
+
+	const ultimaResposta = () => {
+		const respostas = document.querySelectorAll("model-response");
+		if (respostas.length) return respostas[respostas.length - 1];
+		const mensagens = document.querySelectorAll("[data-test-id*='model']");
+		return mensagens.length ? mensagens[mensagens.length - 1] : null;
+	};
+
+	const imagensGeradas = (raiz) => {
+		if (!raiz) return [];
+		return [...raiz.querySelectorAll("img")].filter((img) => {
+			const origem = img.currentSrc || img.src || "";
+			if (!origem) return false;
+			if (/avatar|profile|googleusercontent\.com\/a\//i.test(origem)) return false;
+			return img.naturalWidth >= 120 || img.width >= 120;
+		});
+	};
+
+	const salvarBlob = (blob, nome) => {
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = nome;
+		document.body.appendChild(link);
+		link.click();
+		setTimeout(() => {
+			link.remove();
+			URL.revokeObjectURL(url);
+		}, 3000);
+	};
+
+	const dataUriParaBlob = (origem) => {
+		const [cabecalho, dados] = origem.split(",");
+		const tipo = (cabecalho.match(/data:(.*?);/) || [, "image/png"])[1];
+		const binario = atob(dados);
+		const bytes = new Uint8Array(binario.length);
+		for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+		return new Blob([bytes], { type: tipo });
+	};
+
+	const baixarImagem = async (img, nome) => {
+		const origem = img.currentSrc || img.src || "";
+
+		if (origem.startsWith("data:")) {
+			salvarBlob(dataUriParaBlob(origem), nome);
+			return "data";
+		}
+
+		try {
+			const resposta = await fetch(origem, { credentials: "include" });
+			if (resposta.ok) {
+				salvarBlob(await resposta.blob(), nome);
+				return "fetch";
+			}
+		} catch (erro) {
+			/* CORS bloqueado: cai para o canvas. */
+		}
+
+		try {
+			const tela = document.createElement("canvas");
+			tela.width = img.naturalWidth || img.width;
+			tela.height = img.naturalHeight || img.height;
+			tela.getContext("2d").drawImage(img, 0, 0);
+			const blob = await new Promise((resolver) => tela.toBlob(resolver, "image/png"));
+			if (blob) {
+				salvarBlob(blob, nome);
+				return "canvas";
+			}
+		} catch (erro) {
+			/* canvas contaminado: cai para o botao nativo. */
+		}
+
+		const resposta = ultimaResposta();
+		const nativo =
+			porRotulo(resposta || document, ["Baixar", "Download", "Save image"]) ||
+			(resposta && resposta.querySelector("button img[alt*='ownload' i]")?.closest("button"));
+		if (nativo) {
+			nativo.click();
+			return "nativo";
+		}
+		return "";
+	};
+
+	const aguardar = async (condicao, limite, passo = 500) => {
+		const fim = Date.now() + limite;
+		while (Date.now() < fim) {
+			if (condicao()) return true;
+			await dormir(passo);
+		}
+		return false;
+	};
+
+	const pausa = async () => {
+		while (window.PAUSAR_GEMINI === true) await dormir(1000);
+	};
+
+	const fila = MANIFESTO.filter((_, indice) => {
+		const posicao = indice + 1;
+		return posicao >= INICIO && posicao <= FIM;
+	});
+
+	const total = fila.length;
+	const relogio = () => new Date().toLocaleTimeString("pt-BR");
+
+	console.log(
+		`[Aether Forge] fila pronta: ${total} icone(s) da posicao ${INICIO} a ${FIM}. ` +
+			"Pause com window.PAUSAR_GEMINI = true."
+	);
+
+	(async () => {
+		for (let indice = 0; indice < total; indice += 1) {
+			if (window.PARAR_GEMINI === true) {
+				console.warn("[Aether Forge] fila encerrada por window.PARAR_GEMINI.");
+				return;
+			}
+			await pausa();
+
+			const item = fila[indice];
+			const etiqueta = String(indice + 1).padStart(2, "0");
+			console.log(`[${etiqueta}/${total}] Gerando e baixando: ${item.arquivo}`);
+
+			const respostasAntes = document.querySelectorAll("model-response").length;
+			const editor = acharEditor();
+			if (!editor) {
+				console.error("[Aether Forge] campo de prompt nao encontrado. A aba esta no Gemini?");
+				return;
+			}
+
+			escreverPrompt(editor, item.prompt);
+			await dormir(ESPERA_ENVIO);
+
+			const enviar = acharEnviar();
+			if (!enviar) {
+				console.error("[Aether Forge] botao de enviar nao encontrado. Abortando.");
+				return;
+			}
+			enviar.click();
+
+			const comecou = await aguardar(
+				() => document.querySelectorAll("model-response").length > respostasAntes || acharParar() !== null,
+				LIMITE_INICIO_GERACAO
+			);
+			if (!comecou) {
+				console.error(`[Aether Forge] o Gemini nao respondeu para ${item.arquivo}. Abortando.`);
+				return;
+			}
+
+			const terminou = await aguardar(() => acharParar() === null, LIMITE_GERACAO, 700);
+			if (!terminou) {
+				console.warn(`[Aether Forge] geracao de ${item.arquivo} demorou demais.`);
+			}
+			await dormir(2500);
+
+			const resposta = ultimaResposta();
+			const imagens = imagensGeradas(resposta);
+			if (!imagens.length) {
+				console.error(`[Aether Forge] nenhuma imagem encontrada para ${item.arquivo}. Pulando.`);
+				await dormir(1500);
+				continue;
+			}
+
+			const caminho = await baixarImagem(imagens[imagens.length - 1], item.arquivo);
+			if (!caminho) {
+				console.error(`[Aether Forge] download de ${item.arquivo} falhou. Pulando.`);
+			} else {
+				console.log(
+					`[${etiqueta}/${total}] OK ${item.arquivo} (${item.resolucao}) via ${caminho} ` +
+						`as ${relogio()} -- aguardando o vigia Python.`
+				);
+			}
+			await dormir(ESPERA_APOS_DOWNLOAD);
+		}
+		console.log("[Aether Forge] fila concluida. Confira assets/icons/ e rode --modo upload-pendentes.");
+	})();
+})();
+"""
+
+
+def modo_gerar_js(inicio: int, fim: int) -> int:
+    manifesto = carregar_manifesto()
+    artes = artes_originais(manifesto)
+    total = len(artes)
+
+    inicio = max(1, min(inicio, total))
+    fim = max(inicio, min(fim, total))
+
+    fila = [
+        {
+            "id": item["id"],
+            "chave": item["chave"],
+            "arquivo": item["arquivo"],
+            "resolucao": item["resolucao"],
+            "prompt": item["prompt"],
+        }
+        for item in artes
+    ]
+
+    bloco = json.dumps(fila, ensure_ascii=False, indent=2)
+    bloco = bloco.replace("\n", "\n\t")
+
+    script = MODELO_JS.replace("__FILA__", bloco)
+    script = script.replace("__INICIO__", str(inicio))
+    script = script.replace("__FIM__", str(fim))
+    script = script.replace("__TOTAL__", str(total))
+
+    ARQ_JS.write_text(script, encoding="utf-8")
+    log(f"[js] {ARQ_JS.relative_to(RAIZ)} -> posicoes {inicio}..{fim} de {total}")
+    return 0
+
+
+# ---------------------------------------------------------------- CLI ---
+
+
+def main(argv: list[str] | None = None) -> int:
+    preparar_console()
+    carregar_env()
+
+    analisador = argparse.ArgumentParser(
+        description="Pipeline de icones 2D do Aether Forge Simulator.",
+    )
+    analisador.add_argument(
+        "--modo",
+        choices=["vigiar", "upload-pendentes", "gerar-js"],
+        default="vigiar",
+        help="vigiar (padrao): processa downloads; upload-pendentes: envia PNGs salvos; gerar-js: regera a fila do navegador.",
+    )
+    analisador.add_argument(
+        "--inicio",
+        type=int,
+        default=1,
+        help="posicao inicial da fila no gerar-js (1..54)",
+    )
+    analisador.add_argument(
+        "--fim", type=int, default=54, help="posicao final da fila no gerar-js (1..54)"
+    )
+    analisador.add_argument(
+        "--pasta",
+        type=str,
+        default="",
+        help="pasta de downloads a monitorar (padrao: ~/Downloads)",
+    )
+    analisador.add_argument(
+        "--tolerancia",
+        type=int,
+        default=TOLERANCIA_PADRAO,
+        help="tolerancia do branco no flood fill (0..80)",
+    )
+    argumentos = analisador.parse_args(argv)
+
+    if argumentos.modo == "gerar-js":
+        return modo_gerar_js(argumentos.inicio, argumentos.fim)
+    if argumentos.modo == "upload-pendentes":
+        return modo_upload_pendentes()
+    pasta = Path(argumentos.pasta).expanduser() if argumentos.pasta else None
+    try:
+        return modo_vigiar(pasta, max(0, min(80, argumentos.tolerancia)))
+    except KeyboardInterrupt:
+        log("\n[info] vigia encerrado pelo usuario.")
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

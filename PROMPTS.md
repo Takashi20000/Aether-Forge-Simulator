@@ -5,6 +5,27 @@ revisar ou retomar um ciclo.
 
 ---
 
+## Pipeline de ícones 2D — Gemini → Open Cloud (13/12/2026)
+
+**Pedido (resumo fiel):** atuar como Engenheiro de Ferramentas e Pipeline de Assets e entregar
+cinco componentes: (1) `.env.example` + `.gitignore` protegendo `ROBLOX_OPEN_CLOUD_API_KEY` e
+`tools/.progresso_icones.json`; (2) `tools/manifesto_icones.json` com todas as entradas de
+`01_Ouro.png` a `72_PlacaCodigos.png`, promps calibrados para o Gemini no estilo *Roblox
+Simulator / Pet Simulator 99*, contorno escuro, centralizado, sem texto, sobre branco puro
+`#FFFFFF`; (3) `tools/gemini_auto_fila.js` para colar no Console do `gemini.google.com`, com
+filtro `INICIO`/`FIM`, envio do prompt, espera da imagem, download automático (fallback
+`canvas.toBlob`), pausa por `window.PAUSAR_GEMINI` e progresso `[01/54]`; (4)
+`tools/pipeline_icones_gemini.py` com os modos `vigiar` (flood fill das bordas com tolerância de
+anti-aliasing, auto-trim 6%, `LANCZOS` na resolução exata, upload Open Cloud com polling e
+geração do `IconsConfig`), `upload-pendentes` e `gerar-js`; (5) `IconsConfig.luau` com as 72
+chaves e aliases (`FatiaOuro → Ouro`, `PlacaOvoPedra → OvoPedra`), `UiIcons.luau` renderizando
+`ImageLabel` quando há `rbxassetid://` e mantendo fallback visual, com `stylua`/`selene`/`verify`
+verdes.
+
+**Resultado:** ver `docs/handoffs/2026-12-13-pipeline-icones-gemini.md`. Gates 5/5, `node --check`
+no JS e testes funcionais do pipeline (flood fill preservando branco interno, resize 512×512,
+vigia E2E e geração do `IconsConfig` com `assetId` real) aprovados.
+
 ## v2.4.0 — Roleta da Sorte & HUD de alta dopamina (13/12/2026)
 
 **Pedido (resumo fiel):** atuar como Orquestrador sob `KIT_ROBLOX.md` e executar em sequência

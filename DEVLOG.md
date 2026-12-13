@@ -20,6 +20,24 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## Pipeline de icones 2D - Gemini, tratamento e Open Cloud (13/12/2026)
+
+- **Manifesto unico:** `tools/manifesto_icones.json` descreve as **72 chaves** da auditoria de UI, sendo
+  **54 artes originais** (`gerar: true`) e **18 aliases** que reaproveitam PNG e prompt. Numeracao de
+  `01_Ouro.png` a `72_PlacaCodigos.png`. Prompt padrao: estilo *Pet Simulator 99*, contorno escuro,
+  fundo branco puro `#FFFFFF` e proibicao explicita de texto.
+- **Fila no Gemini:** `tools/gemini_auto_fila.js` (gerado por `--modo gerar-js`) roda no Console do
+  navegador, injeta o prompt no editor `contenteditable`, envia, espera a imagem terminar e baixa com o
+  nome oficial do arquivo. Pausa e parada por `window.PAUSAR_GEMINI` / `window.PARAR_GEMINI`.
+- **Vigia Python:** `tools/pipeline_icones_gemini.py --modo vigiar` monitora `~/Downloads`, remove o fundo
+  branco por *flood fill* das bordas (preserva branco interno), recorta o vazio, aplica 6% de margem,
+  redimensiona em `LANCZOS` para a resolucao exata e salva em `assets/icons/`.
+- **Open Cloud:** envio multipart com `x-api-key` para `/assets/v1/assets`, polling de
+  `/assets/v1/operations/<id>` ate `done` e gravacao do `assetId` em `tools/ids_roblox_icones.json`.
+- **Codigo do jogo:** `src/shared/config/IconsConfig.luau` e gerado automaticamente (chave sem asset fica
+  `""`); `UiIcons.luau` usa `ImageLabel` quando existe asset e mantem o desenho em `Frame` como fallback.
+- **Seguranca:** `.env` e `tools/.progresso_icones.json` fora do Git; nenhum segredo em codigo ou log.
+
 ## v2.4.0 - Roleta da Sorte, HUD de referencia e 5 melhorias (13/12/2026)
 
 - **Roleta da Sorte:** 5 fatias com pesos 30/30/24/12/4% e premios (Ouro escalado por zona, +15 Gemas, Pocoes de Ouro e Dano de 15 min, Pet Lendario). Giro gratis a cada 3 h (LastFreeSpinTime), pacotes de 1/3/10 giros por 25/70/220 Gemas e linha de Robux inteira (19/49/149 R$). Sorteio e entrega 100% no servidor; o cliente so anima o indice recebido.

@@ -76,6 +76,15 @@ desktop.ini
 .vscode/
 .idea/
 
+# ===== Segredos e estado local da pipeline de ícones =====
+# Chave da Open Cloud: NUNCA versionar.
+.env
+.env.local
+.env.*.local
+
+# Progresso local do vigia (quais PNGs já passaram pela máquina)
+tools/.progresso_icones.json
+
 # Capturas de tela do Studio (locais)
 .opencode/screenshots/
 

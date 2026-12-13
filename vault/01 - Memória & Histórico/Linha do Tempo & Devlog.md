@@ -1,5 +1,20 @@
 # Linha do Tempo & Devlog
 
+## 13/12/2026 — Pipeline de ícones 2D (Gemini → Open Cloud)
+
+**Ferramentaria**
+
+- `tools/manifesto_icones.json`: 72 chaves, 54 artes originais e 18 aliases, prompts no estilo
+  *Pet Simulator 99* com fundo branco puro e sem texto.
+- `tools/gemini_auto_fila.js`: fila no Console do Gemini, download com o nome oficial, pausa e
+  parada por `window.PAUSAR_GEMINI` / `window.PARAR_GEMINI`.
+- `tools/pipeline_icones_gemini.py`: `vigiar` (flood fill das bordas, auto-trim 6%, `LANCZOS`,
+  upload Open Cloud com polling), `upload-pendentes` e `gerar-js`.
+- `src/shared/config/IconsConfig.luau` gerado + `src/client/UiIcons.luau` com `ImageLabel` e
+  fallback em `Frame`.
+
+**Segurança:** `.env` e `tools/.progresso_icones.json` fora do Git.
+
 ## 13/12/2026 — v2.4.0: Roleta da Sorte, HUD de referência e 5 melhorias
 
 **Backend**

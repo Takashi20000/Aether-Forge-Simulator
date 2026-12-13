@@ -260,7 +260,7 @@ local function linhaRecurso(
 	texto: string,
 	y: number,
 	cor: Color3,
-	icone: (Instance, number, number) -> Frame
+	icone: (Instance, number, number) -> GuiObject
 )
 	local pilha = Instance.new("Frame")
 	pilha.Name = "Pilha" .. nome

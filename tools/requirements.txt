@@ -1,0 +1,3 @@
+# Dependências dos scripts em tools/
+# Instale com: python -m pip install -r tools/requirements.txt
+Pillow>=10.0.0
