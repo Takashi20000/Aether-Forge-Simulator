@@ -1,12 +1,32 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
-- **Status da Sessão:** `PRONTO_PARA_PUBLISH_MANUAL`
-- **Último Agente:** `01-orquestrador` (v2.4.0 + pipeline de ícones 2D)
+- **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
+- **Último Agente:** `01-orquestrador` (fila do Gemini na UI atual + Publish automático)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (pipeline de ícones Gemini → Open Cloud)
-- **Foco Atual:** **Pipeline de ícones 2D** entregue: manifesto de **72 chaves / 54 artes** (`tools/manifesto_icones.json`), fila automática no **Google Gemini** (`tools/gemini_auto_fila.js`, 54 prompts embutidos, download com o nome oficial), vigia Python (`tools/pipeline_icones_gemini.py`) que remove fundo branco por *flood fill*, recorta com 6% de margem, redimensiona em `LANCZOS` e envia para a **Open Cloud Assets API** (`x-api-key`, polling da operação até o `assetId`), além do gerador automático de `src/shared/config/IconsConfig.luau` e do `UiIcons.luau` com `ImageLabel` + fallback em `Frame`. Gates 5/5 + HANDOFF OK. **Publish manual pendente** (MCP sem tool de publish).
+- **Branch / Último Commit:** `main` (publicar_roblox.py + fila do Gemini corrigida)
+- **Foco Atual:** **Publish automatizado**: `tools/publicar_roblox.py` roda `rojo build -o build.rbxl` e publica via Open Cloud (`POST /universes/v1/{universe}/places/{place}/versions?versionType=Published`), resolvendo o `universeId` pelo `placeId`. **Publicado agora: versão 174** (universe `10780483876`, place `109182943303424`). A fila do Gemini (`tools/gemini_auto_fila.js`) foi refeita para a interface atual (`gemini.google.com/app` em PT-BR): ativa o modo **Imagens**, prefixa `Generate a 2D image: `, injeta via `execCommand("insertText")` + `InputEvent` (faz o microfone virar **Enviar**), envia por clique com fallback de `Enter`, conta imagens grandes antes do envio e baixa pelo botão nativo com fallback `fetch`/`canvas` usando o nome exato do manifesto. Gates 5/5 + HANDOFF OK.
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Fila do Gemini na interface atual + Publish automático (ferramentaria)
+
+Handoff: `docs/handoffs/2026-12-13-publish-automatico.md`.
+
+- **Fila do Gemini:** `tools/gemini_auto_fila.js` regenerado por `--modo gerar-js`. Ativa o modo
+  **Imagens** (item da barra lateral ou `+` → `Criar imagem`), prefixa cada prompt com
+  `Generate a 2D image: `, injeta no `div[contenteditable][role="textbox"]` / `rich-textarea` via
+  `execCommand("insertText")` + `InputEvent` (sem isso o Gemini mantém o microfone em vez do botão
+  **Enviar**), envia por clique com fallback de `KeyboardEvent Enter`, conta imagens grandes
+  (`naturalWidth >= 256 || altura >= 200`) antes do envio, espera o botão de parar sumir e a nova
+  imagem surgir, e baixa pelo botão nativo (`aria-label`/`mat-icon fonticon="download"`) com fallback
+  `fetch`/`canvas.toBlob` já com o nome oficial do arquivo.
+- **Publish:** `tools/publicar_roblox.py` (só biblioteca padrão) carrega `.env`, roda
+  `rojo build -o build.rbxl`, descobre o `universeId` pelo `placeId` quando necessário e publica com
+  `x-api-key` + `Content-Type: application/octet-stream`. **Versão 174 publicada** nesta sessão.
+- **`AGENTS.md`:** a regra de encerramento passa a exigir `git commit` → `python tools/publicar_roblox.py`
+  → `git push`.
+- **`.env.example`:** ganhou `ROBLOX_UNIVERSE_ID` e `ROBLOX_PLACE_ID`; `.gitignore` ganhou `/build.rbxl`.
+- **CI:** `verify.ps1` 5/5, `node --check` no JS e `verificar_handoff.ps1` HANDOFF OK.
 
 ### 13/12/2026 - Pipeline de ícones 2D: Gemini → tratamento → Open Cloud (ferramentaria)
 
@@ -140,7 +160,7 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
   remodelados, placas 9×2,8, nomes das ilhas — `[OK]`.
 - Contratos: `docs/contracts/{DataSchema,GameLoop,RemoteEvents,Admin}.md` — atualizados `[OK]`.
 - Gates: `selene 0/0` · `stylua ok` · `luau-lsp 0/0` · `rojo sourcemap/build ok` — `[OK]` (5/5).
-- Publish: place `109182943303424` publicado manualmente pelo operador (MCP não expõe tool) — `[OK]`.
+- Publish: automatizado por `tools/publicar_roblox.py` via Open Cloud — versão **174** publicada no place `109182943303424` (universe `10780483876`) — `[OK]`.
 - `tools/manifesto_icones.json` (72 chaves / 54 artes) + `tools/pipeline_icones_gemini.py` +
   `tools/gemini_auto_fila.js` — pipeline de ícones do Gemini à Open Cloud — `[OK]` (upload real depende da
   chave no `.env`).
@@ -149,9 +169,10 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
 
 ## 3. Ressalvas & Configurações Manuais
 
-- **Publish:** MCP `Roblox_Studio` expõe só `execute_luau`, `console`, `tree`, `play`, `screenshot`.
-  O operador confirmou `File → Publish to Roblox` nesta versão; se o Rojo reconnectar com a árvore antiga,
-  republish.
+- **Publish:** agora é comando único (`python tools/publicar_roblox.py`) usando a chave do `.env`
+  (Place Management). O `ROBLOX_PLACE_ID` é o único campo obrigatório; o `universeId` é descoberto pelo
+  endpoint público `GET /universes/v1/places/{placeId}/universe`. Sem `.env`, o script para com
+  instruções (código 2) e o Publish vira manual no Studio.
 - **Tour antigo:** `fase4_ovos` e `fase4_forja_bancada` seguem ausentes do tour; as vistas equivalentes
   estão no diagnóstico (`04_cristal_encolhido_e_ovo_hud`, `06_estacoes_z1_placas`).
 - **Scrim:** abrir modais por `Visible=true` direto não liga o `Escurecimento` (o fluxo real passa por
@@ -177,6 +198,7 @@ Laudos: `docs/qa/2026-12-04-{fase1-quests-admin,fase2-estrutura,entrega-final}.m
 5. `[P2]` Testes unitários de `Economy`/`BigNum` (`tests/unit/`).
 6. `[P2]` RNG por servidor e pity de ovos; integrar FBX; `ViewportFrame` na Fusão.
 7. `[P1]` Rodar a fila do Gemini (54 artes) e `--modo upload-pendentes` para preencher o `IconsConfig`.
+   O Publish já está resolvido (`publicar_roblox.py`, versão 174).
 8. `[P2]` Trocar os emojis/`Frame`s restantes da auditoria de 72 itens por `ImageLabel` do `IconsConfig`
    (botões do HUD, placas 3D e disco da roleta).
 

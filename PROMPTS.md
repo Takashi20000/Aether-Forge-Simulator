@@ -5,6 +5,21 @@ revisar ou retomar um ciclo.
 
 ---
 
+## Fila do Gemini corrigida + Publish automático (13/12/2026)
+
+**Pedido (resumo fiel):** atuar como Engenheiro de Ferramentas e Automação e (1) consertar
+`tools/gemini_auto_fila.js` + o gerador `--modo gerar-js` para a interface atual do
+`gemini.google.com/app` em português — ativar o modo **Imagens**, injetar texto em
+`<rich-textarea>` com `execCommand("insertText")` + `InputEvent`, disparar o envio por clique com
+fallback de `Enter`, detectar a nova imagem grande e baixar pelo botão nativo com fallback
+`fetch`/`canvas.toBlob` no nome exato do manifesto; (2) criar `tools/publicar_roblox.py` com a
+permissão de Place Management para publicar o place via
+`POST /universes/v1/{universe}/places/{place}/versions?versionType=Published`, atualizando
+`.env.example` e `AGENTS.md`; (3) validar com `node --check` e `verify.ps1` e fechar com commit e push.
+
+**Resultado:** fila regenerada (54 prompts), `node --check` OK, `verify.ps1` 5/5, `HANDOFF OK` e
+**Publish executado de verdade: versão 174** do place `109182943303424`.
+
 ## Pipeline de ícones 2D — Gemini → Open Cloud (13/12/2026)
 
 **Pedido (resumo fiel):** atuar como Engenheiro de Ferramentas e Pipeline de Assets e entregar

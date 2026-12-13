@@ -20,6 +20,17 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## Fila do Gemini na UI atual e Publish automatizado (13/12/2026)
+
+- **`tools/gemini_auto_fila.js`:** ativa o modo **Imagens**, prefixa `Generate a 2D image: `, injeta
+  o prompt com `execCommand("insertText")` + `InputEvent` (necessario para o botao **Enviar** aparecer
+  no lugar do microfone), envia por clique com fallback de `Enter`, conta imagens grandes antes do
+  envio e baixa pelo botao nativo com fallback `fetch`/`canvas.toBlob` usando o nome do manifesto.
+- **`tools/publicar_roblox.py`:** `rojo build -o build.rbxl` + `POST
+  /universes/v1/{universe}/places/{place}/versions?versionType=Published` com `x-api-key`; resolve o
+  `universeId` pelo `placeId`. Versao **174** publicada no place `109182943303424`.
+- **`AGENTS.md`:** encerramento passa a ser `git commit` -> `python tools/publicar_roblox.py` -> `git push`.
+
 ## Pipeline de icones 2D - Gemini, tratamento e Open Cloud (13/12/2026)
 
 - **Manifesto unico:** `tools/manifesto_icones.json` descreve as **72 chaves** da auditoria de UI, sendo

@@ -1,5 +1,14 @@
 # Linha do Tempo & Devlog
 
+## 13/12/2026 — Publish automático e fila do Gemini na interface atual
+
+- **Publish:** `tools/publicar_roblox.py` (`rojo build` + Open Cloud Place Management) —
+  **versão 174** publicada no place `109182943303424` (universe `10780483876`).
+- **Fila do Gemini:** modo Imagens, prefixo `Generate a 2D image: `, injeção com `insertText` +
+  `InputEvent`, envio por clique/`Enter`, contagem de imagens grandes e download nativo com fallback
+  `fetch`/`canvas`.
+- **`AGENTS.md`:** `git commit` → `python tools/publicar_roblox.py` → `git push`.
+
 ## 13/12/2026 — Pipeline de ícones 2D (Gemini → Open Cloud)
 
 **Ferramentaria**

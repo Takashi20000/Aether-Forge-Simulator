@@ -634,7 +634,7 @@ MODELO_JS = r"""/* =============================================================
  * Aether Forge Simulator -- fila automatica de icones no Google Gemini
  * -----------------------------------------------------------------------------
  * COMO USAR
- *   1. Abra https://gemini.google.com e faca login na conta com limite maior.
+ *   1. Abra https://gemini.google.com/app e faca login na conta com limite maior.
  *   2. Abra o Console (F12 -> Console).
  *   3. Cole TODO o conteudo deste arquivo e pressione Enter.
  *   4. Deixe a aba em primeiro plano; a fila roda sozinha e baixa cada PNG.
@@ -646,8 +646,17 @@ MODELO_JS = r"""/* =============================================================
  *   window.PAUSAR_GEMINI = false   -> retoma a fila
  *   window.PARAR_GEMINI = true     -> encerra a fila de vez
  *
- * O arquivo baixado ja sai com o nome oficial (ex.: 01_Ouro.png), que e a chave
- * usada pelo pipeline Python para casar o PNG com a entrada do manifesto.
+ * MODO IMAGEM
+ *   O script tenta entrar em "Imagens" (barra lateral) ou em "+" -> "Criar imagem"
+ *   e prefixa cada prompt com "Generate a 2D image: " para o Gemini gerar imagem
+ *   em vez de responder em texto. Se a interface mudar, o prefixo continua
+ *   valendo como pedido explicito de imagem.
+ *
+ * NOME DO ARQUIVO
+ *   O download pelo botao nativo do Gemini usa nome proprio do servico. Quando o
+ *   script baixa via fetch/canvas, ele grava o nome exato do manifesto
+ *   (ex.: 01_Ouro.png). Nos dois casos o vigia Python casa o PNG com a proxima
+ *   arte pendente, entao a fila nao perde o vinculo.
  * ========================================================================== */
 
 (() => {
@@ -658,22 +667,33 @@ MODELO_JS = r"""/* =============================================================
 	const FIM = __FIM__;
 
 	// ===== TEMPOS (ms) =====
-	const ESPERA_ENVIO = 1200;
+	const PREFIXO_IMAGEM = "Generate a 2D image: ";
+	const ESPERA_ENVIO = 500;
 	const ESPERA_APOS_DOWNLOAD = 4000;
-	const LIMITE_INICIO_GERACAO = 45000;
-	const LIMITE_GERACAO = 240000;
+	const LIMITE_INICIO_GERACAO = 60000;
+	const LIMITE_GERACAO = 300000;
+	const LIMITE_SURGIR_IMAGEM = 60000;
 
 	// ===== MANIFESTO (somente artes originais) =====
 	const MANIFESTO = __FILA__;
 
 	const dormir = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
 
-	const texto = (elemento) => (elemento ? (elemento.innerText || elemento.textContent || "").trim() : "");
+	const texto = (elemento) =>
+		elemento ? (elemento.innerText || elemento.textContent || "").replace(/\s+/g, " ").trim() : "";
 
 	const visivel = (elemento) => {
 		if (!elemento) return false;
 		const caixa = elemento.getBoundingClientRect();
 		return caixa.width > 0 && caixa.height > 0;
+	};
+
+	const clicar = (elemento) => {
+		if (!elemento) return false;
+		elemento.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+		elemento.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+		elemento.click();
+		return true;
 	};
 
 	const porRotulo = (raiz, rotulos) => {
@@ -683,37 +703,64 @@ MODELO_JS = r"""/* =============================================================
 				`[role="button"][aria-label*="${rotulo}" i]`,
 				`button[data-test-id*="${rotulo}" i]`,
 			].join(",");
-			const achado = raiz.querySelector(seletor);
+			const achado = (raiz || document).querySelector(seletor);
 			if (visivel(achado)) return achado;
 		}
 		return null;
 	};
 
-	const acharEditor = () =>
-		document.querySelector('div.ql-editor[contenteditable="true"]') ||
-		document.querySelector('rich-textarea [contenteditable="true"]') ||
-		document.querySelector('[contenteditable="true"][role="textbox"]') ||
-		document.querySelector('div[contenteditable="true"]');
+	// ---------------------------------------------------------- modo imagem ---
 
-	const acharEnviar = () => {
+	const acharItemImagens = () => {
 		const candidatos = [
-			'button[aria-label*="Enviar" i]',
-			'button[aria-label*="Send" i]',
-			"button.send-button",
-			'button[aria-label*="Enviar mensagem" i]',
+			...document.querySelectorAll('a, button, [role="button"], [role="link"], [role="listitem"], li'),
 		];
-		for (const seletor of candidatos) {
-			for (const botao of document.querySelectorAll(seletor)) {
-				if (!visivel(botao)) continue;
-				const desativado = botao.disabled || botao.getAttribute("aria-disabled") === "true";
-				if (!desativado) return botao;
-			}
+		const padroes = [/^imagens$/i, /^images$/i, /criar imagem/i, /create image/i];
+		for (const padrao of padroes) {
+			const achado = candidatos.find((elemento) => {
+				if (!visivel(elemento)) return false;
+				const rotulo = texto(elemento) || elemento.getAttribute("aria-label") || "";
+				return padrao.test(rotulo.trim());
+			});
+			if (achado) return achado;
 		}
 		return null;
 	};
 
-	const acharParar = () =>
-		porRotulo(document, ["Parar", "Stop", "Cancelar", "Cancel response"]);
+	const ativarModoImagem = async () => {
+		const item = acharItemImagens();
+		if (item && clicar(item)) {
+			await dormir(2500);
+			console.log("[Aether Forge] modo Imagens ativado pela barra lateral.");
+			return true;
+		}
+
+		const menu = porRotulo(document, ["Mais", "More", "Ferramentas", "Tools", "Adicionar"]);
+		if (menu && clicar(menu)) {
+			await dormir(900);
+			const criar = [...document.querySelectorAll('button, [role="menuitem"], [role="button"], li')].find(
+				(elemento) => visivel(elemento) && /criar imagem|create image/i.test(texto(elemento))
+			);
+			if (criar && clicar(criar)) {
+				await dormir(2500);
+				console.log("[Aether Forge] modo Imagens ativado pelo menu +.");
+				return true;
+			}
+		}
+
+		console.warn("[Aether Forge] item 'Imagens' nao encontrado; seguindo com o prefixo de imagem.");
+		return false;
+	};
+
+	// -------------------------------------------------------------- editor ---
+
+	const acharEditor = () =>
+		document.querySelector('div[contenteditable="true"][role="textbox"]') ||
+		document.querySelector('rich-textarea [contenteditable="true"]') ||
+		document.querySelector('[aria-label*="Peça ao Gemini" i]') ||
+		document.querySelector('[aria-label*="Ask Gemini" i]') ||
+		document.querySelector("div.ql-editor[contenteditable='true']") ||
+		document.querySelector('div[contenteditable="true"]');
 
 	const escreverPrompt = (editor, conteudo) => {
 		editor.focus();
@@ -724,25 +771,85 @@ MODELO_JS = r"""/* =============================================================
 			selecao.removeAllRanges();
 			selecao.addRange(faixa);
 		}
+		try {
+			document.execCommand("delete", false, null);
+		} catch (erro) {
+			/* comando indisponivel: cai no textContent */
+		}
+		if (texto(editor).length > 0) {
+			editor.textContent = "";
+		}
+
 		let inseriu = false;
 		try {
 			inseriu = document.execCommand("insertText", false, conteudo);
 		} catch (erro) {
 			inseriu = false;
 		}
-		if (!inseriu || texto(editor).length < 20) {
+		// Sem o InputEvent o Gemini mantem o microfone no lugar do Enviar.
+		editor.dispatchEvent(
+			new InputEvent("input", {
+				bubbles: true,
+				cancelable: true,
+				inputType: "insertText",
+				data: conteudo,
+			})
+		);
+		if (!inseriu || texto(editor).length < 10) {
 			editor.textContent = conteudo;
-			editor.dispatchEvent(
-				new InputEvent("input", {
-					bubbles: true,
-					cancelable: true,
-					inputType: "insertText",
-					data: conteudo,
-				})
-			);
 			editor.dispatchEvent(new Event("change", { bubbles: true }));
+			editor.dispatchEvent(
+				new InputEvent("input", { bubbles: true, cancelable: true, inputType: "insertText", data: conteudo })
+			);
 		}
 	};
+
+	const acharEnviar = () => {
+		const padroes = [
+			'button[aria-label*="Enviar" i]',
+			'button[aria-label*="Send" i]',
+			"button.send-button",
+			'button[aria-label*="Enviar mensagem" i]',
+			'button[aria-label*="Enviar prompt" i]',
+		];
+		for (const seletor of padroes) {
+			for (const botao of document.querySelectorAll(seletor)) {
+				if (!visivel(botao)) continue;
+				const desativado = botao.disabled || botao.getAttribute("aria-disabled") === "true";
+				if (!desativado) return botao;
+			}
+		}
+		// Variante Angular: button > mat-icon fonticon="send"
+		for (const icone of document.querySelectorAll('mat-icon[fonticon="send"], mat-icon[data-mat-icon-name="send"]')) {
+			const botao = icone.closest("button");
+			if (botao && visivel(botao) && !botao.disabled) return botao;
+		}
+		return null;
+	};
+
+	const acharParar = () => {
+		const direto = porRotulo(document, ["Parar", "Stop", "Cancelar", "Cancel response", "Parar resposta"]);
+		if (direto) return direto;
+		for (const icone of document.querySelectorAll('mat-icon[fonticon="stop"], mat-icon[data-mat-icon-name="stop"]')) {
+			const botao = icone.closest("button");
+			if (botao && visivel(botao)) return botao;
+		}
+		return null;
+	};
+
+	// ------------------------------------------------------------- imagens ---
+
+	const imagensGrandes = (raiz) =>
+		[...(raiz || document).querySelectorAll("img")].filter((img) => {
+			const origem = img.currentSrc || img.src || "";
+			if (!origem) return false;
+			if (/avatar|profile|googleusercontent\.com\/a\//i.test(origem)) return false;
+			const largura = img.naturalWidth || img.width || 0;
+			const altura = img.naturalHeight || img.height || 0;
+			return largura >= 256 || altura >= 200;
+		});
+
+	const contarImagens = () => imagensGrandes(document).length;
 
 	const ultimaResposta = () => {
 		const respostas = document.querySelectorAll("model-response");
@@ -751,14 +858,15 @@ MODELO_JS = r"""/* =============================================================
 		return mensagens.length ? mensagens[mensagens.length - 1] : null;
 	};
 
-	const imagensGeradas = (raiz) => {
-		if (!raiz) return [];
-		return [...raiz.querySelectorAll("img")].filter((img) => {
-			const origem = img.currentSrc || img.src || "";
-			if (!origem) return false;
-			if (/avatar|profile|googleusercontent\.com\/a\//i.test(origem)) return false;
-			return img.naturalWidth >= 120 || img.width >= 120;
-		});
+	const acharBotaoDownload = (raiz) => {
+		const escopo = raiz || document;
+		for (const icone of escopo.querySelectorAll(
+			'mat-icon[fonticon="download"], mat-icon[data-mat-icon-name="download"]'
+		)) {
+			const botao = icone.closest("button");
+			if (botao && visivel(botao)) return botao;
+		}
+		return porRotulo(escopo, ["Baixar", "Download", "Save image", "Baixar imagem"]);
 	};
 
 	const salvarBlob = (blob, nome) => {
@@ -786,11 +894,24 @@ MODELO_JS = r"""/* =============================================================
 	const baixarImagem = async (img, nome) => {
 		const origem = img.currentSrc || img.src || "";
 
+		// 1) Botao nativo do Gemini (preserva o PNG original do servico).
+		const container = img.closest("model-response") || img.parentElement || document;
+		container.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+		img.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+		await dormir(500);
+		const nativo = acharBotaoDownload(container) || acharBotaoDownload(ultimaResposta() || document);
+		if (nativo) {
+			clicar(nativo);
+			return "nativo";
+		}
+
+		// 2) data URI: converte direto, sem rede.
 		if (origem.startsWith("data:")) {
 			salvarBlob(dataUriParaBlob(origem), nome);
 			return "data";
 		}
 
+		// 3) download pela rede com o nome exato do manifesto.
 		try {
 			const resposta = await fetch(origem, { credentials: "include" });
 			if (resposta.ok) {
@@ -801,6 +922,7 @@ MODELO_JS = r"""/* =============================================================
 			/* CORS bloqueado: cai para o canvas. */
 		}
 
+		// 4) canvas como ultimo recurso.
 		try {
 			const tela = document.createElement("canvas");
 			tela.width = img.naturalWidth || img.width;
@@ -812,19 +934,12 @@ MODELO_JS = r"""/* =============================================================
 				return "canvas";
 			}
 		} catch (erro) {
-			/* canvas contaminado: cai para o botao nativo. */
-		}
-
-		const resposta = ultimaResposta();
-		const nativo =
-			porRotulo(resposta || document, ["Baixar", "Download", "Save image"]) ||
-			(resposta && resposta.querySelector("button img[alt*='ownload' i]")?.closest("button"));
-		if (nativo) {
-			nativo.click();
-			return "nativo";
+			/* canvas contaminado: sem saida automatica. */
 		}
 		return "";
 	};
+
+	// --------------------------------------------------------------- apoio ---
 
 	const aguardar = async (condicao, limite, passo = 500) => {
 		const fim = Date.now() + limite;
@@ -853,6 +968,8 @@ MODELO_JS = r"""/* =============================================================
 	);
 
 	(async () => {
+		await ativarModoImagem();
+
 		for (let indice = 0; indice < total; indice += 1) {
 			if (window.PARAR_GEMINI === true) {
 				console.warn("[Aether Forge] fila encerrada por window.PARAR_GEMINI.");
@@ -864,25 +981,40 @@ MODELO_JS = r"""/* =============================================================
 			const etiqueta = String(indice + 1).padStart(2, "0");
 			console.log(`[${etiqueta}/${total}] Gerando e baixando: ${item.arquivo}`);
 
-			const respostasAntes = document.querySelectorAll("model-response").length;
 			const editor = acharEditor();
 			if (!editor) {
 				console.error("[Aether Forge] campo de prompt nao encontrado. A aba esta no Gemini?");
 				return;
 			}
 
-			escreverPrompt(editor, item.prompt);
+			const antes = contarImagens();
+			const respostasAntes = document.querySelectorAll("model-response").length;
+
+			escreverPrompt(editor, PREFIXO_IMAGEM + item.prompt);
 			await dormir(ESPERA_ENVIO);
 
 			const enviar = acharEnviar();
-			if (!enviar) {
-				console.error("[Aether Forge] botao de enviar nao encontrado. Abortando.");
-				return;
+			if (enviar) {
+				clicar(enviar);
+			} else {
+				editor.focus();
+				editor.dispatchEvent(
+					new KeyboardEvent("keydown", {
+						key: "Enter",
+						code: "Enter",
+						keyCode: 13,
+						which: 13,
+						bubbles: true,
+						cancelable: true,
+					})
+				);
 			}
-			enviar.click();
 
 			const comecou = await aguardar(
-				() => document.querySelectorAll("model-response").length > respostasAntes || acharParar() !== null,
+				() =>
+					acharParar() !== null ||
+					document.querySelectorAll("model-response").length > respostasAntes ||
+					contarImagens() > antes,
 				LIMITE_INICIO_GERACAO
 			);
 			if (!comecou) {
@@ -894,17 +1026,21 @@ MODELO_JS = r"""/* =============================================================
 			if (!terminou) {
 				console.warn(`[Aether Forge] geracao de ${item.arquivo} demorou demais.`);
 			}
-			await dormir(2500);
 
-			const resposta = ultimaResposta();
-			const imagens = imagensGeradas(resposta);
-			if (!imagens.length) {
+			const surgiu = await aguardar(() => contarImagens() > antes, LIMITE_SURGIR_IMAGEM, 700);
+			if (!surgiu) {
 				console.error(`[Aether Forge] nenhuma imagem encontrada para ${item.arquivo}. Pulando.`);
 				await dormir(1500);
 				continue;
 			}
+			await dormir(1500);
 
-			const caminho = await baixarImagem(imagens[imagens.length - 1], item.arquivo);
+			const resposta = ultimaResposta();
+			const noBloco = imagensGrandes(resposta);
+			const todas = imagensGrandes(document);
+			const alvo = noBloco.length ? noBloco[noBloco.length - 1] : todas[todas.length - 1];
+
+			const caminho = await baixarImagem(alvo, item.arquivo);
 			if (!caminho) {
 				console.error(`[Aether Forge] download de ${item.arquivo} falhou. Pulando.`);
 			} else {
