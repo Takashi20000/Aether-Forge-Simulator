@@ -20,6 +20,16 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## v2.3.1 - Polimento visual global, presentes e guia (13/12/2026)
+
+- **Texto padrão:** todo `TextLabel`/`TextButton`/`TextBox` do HUD e das placas 3D usa **branco puro + outline preto** (`UIStroke` contextual 1,5–2,5 px + `TextStroke`). `DescendantAdded` cobre textos criados depois e um reforço a 1 Hz neutraliza cores dinâmicas.
+- **Modais:** `Hud.alternar` oculta o frame `Botoes` (atalhos da direita) enquanto qualquer janela está aberta; abre/fecha com som.
+- **Presentes:** cards de 96 px com recompensa, "Libera em" e botão em faixas separadas; janela 500×400; selo "RESGATAR!" pulsante em `BtPresentes` quando há prêmio disponível.
+- **Sons:** novo `src/client/Sons.luau` (2 canais por efeito, só assets `rbxasset://sounds`) para clique, abrir/fechar, impacto, quebra, venda, prêmio, rebirth e erro.
+- **Guia:** linha `GuiaObjetivo` abaixo da barra superior (extrair → vender → melhorar Extrator → mochila cheia).
+- **Evidências:** `assets/screenshots/gate2_outline_codigos.png` e `gate2_presentes_hud.png` (1920×1080).
+- **CI:** `verify.ps1` 5/5 (selene 0/0, stylua, luau-lsp 0, sourcemap, build); `verificar_handoff.ps1` HANDOFF OK.
+
 ## v2.3.0 - Hub de Códigos, Baú 3D e Juice (12/12/2026)
 
 Foco em retenção e "alta dopamina" no Hub Central (Z1).

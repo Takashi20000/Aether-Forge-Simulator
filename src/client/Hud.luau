@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local UiTheme = require(script.Parent.UiTheme)
 local UiIcons = require(script.Parent.UiIcons)
+local Sons = require(script.Parent.Sons)
 local AlertPopupController = require(script.Parent.ui.AlertPopupController)
 local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
@@ -304,22 +305,37 @@ local function textoRecurso(lateral: Instance, nome: string, texto: string)
 	end
 end
 
--- Contorno escuro de 2 px em todo texto: legibilidade sobre qualquer fundo.
+-- Padrão global de texto: branco puro + contorno preto em TODA a interface.
+-- Uma única passagem cobre HUD, modais e o que for criado depois (lista de pets).
 local function aplicarContornos(raiz: Instance)
 	local function em(inst: Instance)
 		if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
-			local alvo = inst :: GuiObject
-			local existente = alvo:FindFirstChildOfClass("UIStroke")
-			if existente then
-				existente.Thickness = 2
-				existente.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			local alvo: any = inst
+			alvo.TextColor3 = Color3.fromRGB(255, 255, 255)
+			alvo.TextStrokeColor3 = Color3.fromRGB(15, 15, 20)
+			alvo.TextStrokeTransparency = 0.35
+			if inst:IsA("TextBox") then
+				inst.PlaceholderColor3 = Color3.fromRGB(214, 218, 228)
+			end
+			local espessura = math.clamp(alvo.TextSize * 0.08, 1.5, 2.5)
+			local achado = alvo:FindFirstChildOfClass("UIStroke")
+			local borda: UIStroke
+			if achado and achado:IsA("UIStroke") then
+				borda = achado
 			else
-				local s = Instance.new("UIStroke")
-				s.Color = Color3.fromRGB(15, 18, 28)
-				s.Thickness = 2
-				s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-				s.Transparency = 0.1
-				s.Parent = alvo
+				borda = Instance.new("UIStroke")
+				borda.Parent = alvo
+			end
+			borda.Color = Color3.fromRGB(15, 15, 20)
+			borda.Thickness = espessura
+			borda.Transparency = 0
+			borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			-- Som de clique: liga uma vez por botão, inclusive nos criados depois.
+			if inst:IsA("GuiButton") and inst:GetAttribute("SomClique") ~= true then
+				inst:SetAttribute("SomClique", true)
+				inst.MouseButton1Click:Connect(function()
+					Sons.tocar("Clique")
+				end)
 			end
 		end
 	end
@@ -698,6 +714,78 @@ local function atualizarCartaoPet(cartao: Frame, chave: string, qtd: number, equ
 	end
 end
 
+-- Selo pulsante "RESGATAR!" no botão Presentes quando algum prêmio fica pronto.
+local badgePresentes: TextLabel? = nil
+local pulsoBadge: Tween? = nil
+
+local function atualizarBadgePresentes()
+	local atalhos = gui and gui:FindFirstChild("Botoes")
+	local bt = atalhos and atalhos:FindFirstChild("BtPresentes")
+	if not (bt and bt:IsA("GuiButton")) then
+		return
+	end
+	local tempo: number = estadoAtual.TempoSessao
+	if type(tempo) ~= "number" then
+		tempo = os.clock() - inicioSessao
+	end
+	local coletados: { [number]: boolean } = estadoAtual.GiftsColetados or {}
+	local prontos = 0
+	for i, info in ipairs(Config.Presentes) do
+		if tempo >= info.Tempo and not coletados[i] then
+			prontos += 1
+		end
+	end
+	if prontos == 0 then
+		if badgePresentes then
+			badgePresentes.Visible = false
+		end
+		if pulsoBadge then
+			pulsoBadge:Cancel()
+			pulsoBadge = nil
+		end
+		return
+	end
+	local selo: TextLabel
+	if badgePresentes then
+		selo = badgePresentes
+	else
+		local novo = Instance.new("TextLabel")
+		novo.Name = "BadgePresentes"
+		novo.AnchorPoint = Vector2.new(0.5, 1)
+		novo.Position = UDim2.new(0.5, 0, 0, -3)
+		novo.Size = UDim2.fromOffset(104, 20)
+		novo.BackgroundColor3 = Color3.fromRGB(232, 62, 72)
+		novo.Text = "RESGATAR!"
+		novo.Font = Enum.Font.GothamBlack
+		novo.TextSize = 12
+		novo.ZIndex = 20
+		novo.Parent = bt
+		local canto = Instance.new("UICorner")
+		canto.CornerRadius = UDim.new(1, 0)
+		canto.Parent = novo
+		local borda = Instance.new("UIStroke")
+		borda.Color = Color3.fromRGB(15, 15, 20)
+		borda.Thickness = 2
+		borda.Parent = novo
+		local escala = Instance.new("UIScale")
+		escala.Name = "Pulso"
+		escala.Parent = novo
+		badgePresentes = novo
+		selo = novo
+	end
+	selo.Visible = true
+	local escala = selo:FindFirstChild("Pulso")
+	if escala and escala:IsA("UIScale") and not pulsoBadge then
+		local tween = TweenService:Create(
+			escala,
+			TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ Scale = 1.16 }
+		)
+		pulsoBadge = tween
+		tween:Play()
+	end
+end
+
 -- Redesenha os rótulos dos presentes; só age com a janela aberta.
 local function atualizarPresentes()
 	local janelaPresentes = gui and gui:FindFirstChild("JanelaPresentes")
@@ -755,8 +843,8 @@ end
 local function criarCartaoPresente(pai: Instance, indice: number, info: { Tempo: number, Ouro: number, Gemas: number })
 	local cartao = Instance.new("Frame")
 	cartao.Name = "Presente" .. indice
-	-- 70 px: seis cards cabem no Canvas calculado pelo container.
-	cartao.Size = UDim2.new(0, 300, 0, 70)
+	-- 96 px: recompensa, cronômetro e botão em três faixas sem colisão.
+	cartao.Size = UDim2.new(0, 300, 0, 96)
 	cartao.BackgroundColor3 = Color3.fromRGB(32, 38, 52)
 	cartao.BackgroundTransparency = 0.03
 	cartao.BorderSizePixel = 0
@@ -786,8 +874,8 @@ local function criarCartaoPresente(pai: Instance, indice: number, info: { Tempo:
 
 	local recompensa = Instance.new("TextLabel")
 	recompensa.Name = "Recompensa"
-	recompensa.Size = UDim2.new(0, 134, 0, 22)
-	recompensa.Position = UDim2.new(0, 58, 0, 4)
+	recompensa.Size = UDim2.new(1, -70, 0, 22)
+	recompensa.Position = UDim2.new(0, 58, 0, 6)
 	recompensa.BackgroundTransparency = 1
 	recompensa.Text = textoRecompensa(info)
 	recompensa.TextColor3 = Color3.fromRGB(235, 240, 250)
@@ -799,8 +887,8 @@ local function criarCartaoPresente(pai: Instance, indice: number, info: { Tempo:
 
 	local libera = Instance.new("TextLabel")
 	libera.Name = "Libera"
-	libera.Size = UDim2.new(0, 62, 0, 20)
-	libera.Position = UDim2.new(0, 58, 0, 30)
+	libera.Size = UDim2.new(0, 70, 0, 20)
+	libera.Position = UDim2.new(0, 58, 0, 32)
 	libera.BackgroundTransparency = 1
 	libera.Text = "Libera em"
 	libera.TextColor3 = Color3.fromRGB(170, 180, 196)
@@ -812,8 +900,8 @@ local function criarCartaoPresente(pai: Instance, indice: number, info: { Tempo:
 
 	local cronometro = Instance.new("TextLabel")
 	cronometro.Name = "Cronometro"
-	cronometro.Size = UDim2.new(0, 74, 0, 22)
-	cronometro.Position = UDim2.new(0, 118, 0, 29)
+	cronometro.Size = UDim2.new(0, 80, 0, 22)
+	cronometro.Position = UDim2.new(0, 130, 0, 31)
 	cronometro.BackgroundTransparency = 1
 	-- Vazio até a primeira atualização: quem escreve é a função de estado única.
 	cronometro.Text = ""
@@ -825,9 +913,9 @@ local function criarCartaoPresente(pai: Instance, indice: number, info: { Tempo:
 	ajustarTexto(cronometro, 13, 18)
 
 	-- Sem selo "✓ Coletado" extra: o próprio cronômetro anuncia "COLETADO".
-	local resgatar = botao(cartao, "Resgatar", "", UDim2.new(1, -104, 0, 18), function()
+	local resgatar = botao(cartao, "Resgatar", "", UDim2.new(1, -108, 0, 58), function()
 		evento:FireServer("Presente", indice)
-	end, UDim2.new(0, 94, 0, 34), Color3.fromRGB(70, 78, 92))
+	end, UDim2.new(0, 100, 0, 30), Color3.fromRGB(70, 78, 92))
 	-- 34 px de altura: teto 18 mantém "RESGATAR!" inteiro no botão.
 	ajustarTexto(resgatar, 11, 18)
 
@@ -1194,7 +1282,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	combo.TextXAlignment = Enum.TextXAlignment.Right
 
 	-- Painel lateral: começa abaixo da PlayerList nativa (topo direito).
-	local lateral = painel("Lateral", UDim2.new(0, 250, 0, 176), UDim2.new(1, -262, 0, 172))
+	local lateral = painel("Lateral", UDim2.new(0, 250, 0, 230), UDim2.new(1, -262, 0, 172))
 	linhaRecurso(lateral, "Ouro", "Ouro  0", 8, UiTheme.Dourado, UiIcons.ouro)
 	linhaRecurso(lateral, "Gemas", "Gemas  0", 38, UiTheme.Ciano, UiIcons.gemas)
 	linhaRecurso(lateral, "Mochila", "Mochila  0 / 100", 68, Color3.fromRGB(200, 170, 255), UiIcons.fragmentos)
@@ -1204,12 +1292,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Retenção: caminho curto para o próximo Rebirth, sempre visível.
 	local retencao = Instance.new("Frame")
 	retencao.Name = "Retencao"
-	retencao.Size = UDim2.new(0, 250, 0, 62)
-	retencao.Position = UDim2.new(0, 16, 0, 96)
+	retencao.Size = UDim2.new(1, -12, 0, 62)
+	retencao.Position = UDim2.new(0, 6, 0, 164)
 	retencao.BackgroundColor3 = UiTheme.Fundo
 	retencao.BackgroundTransparency = 0.12
 	retencao.BorderSizePixel = 0
-	retencao.Parent = gui
+	retencao.Parent = lateral
 	local cantoRet = Instance.new("UICorner")
 	cantoRet.CornerRadius = UDim.new(0, 12)
 	cantoRet.Parent = retencao
@@ -2119,7 +2207,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	resultadoAdmin.Size = UDim2.new(1, -28, 0, 20)
 
 	-- Presentes por tempo online: cards com recompensa exata e cronômetro vivo.
-	local presentes = janela("JanelaPresentes", UDim2.new(0, 440, 0, 300))
+	local presentes = janela("JanelaPresentes", UDim2.new(0, 500, 0, 400))
 	local tituloPresentes =
 		rotulo(presentes, "TituloPresentes", "PRESENTES DE SESSÃO", UDim2.new(0, 14, 0, 10), UiTheme.Dourado, 16)
 	tituloPresentes.Size = UDim2.new(1, -64, 0, 24)
@@ -2136,7 +2224,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	listaPresentes.ScrollingDirection = Enum.ScrollingDirection.Y
 	listaPresentes.Parent = presentes
 	local gradePresentes = Instance.new("UIGridLayout")
-	gradePresentes.CellSize = UDim2.new(0.5, -6, 0, 70)
+	gradePresentes.CellSize = UDim2.new(0.5, -6, 0, 96)
 	gradePresentes.CellPadding = UDim2.new(0, 10, 0, 10)
 	gradePresentes.SortOrder = Enum.SortOrder.LayoutOrder
 	gradePresentes.Parent = listaPresentes
@@ -2234,26 +2322,26 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	local tituloHub = Instance.new("TextLabel")
 	tituloHub.Name = "Titulo"
-	tituloHub.Size = UDim2.new(1, -90, 0, 44)
-	tituloHub.Position = UDim2.new(0, 45, 0, 20)
+	tituloHub.Size = UDim2.new(1, -90, 0, 40)
+	tituloHub.Position = UDim2.new(0, 45, 0, 26)
 	tituloHub.BackgroundTransparency = 1
 	tituloHub.Text = "RESGATAR CÓDIGOS"
 	tituloHub.TextColor3 = Color3.fromRGB(28, 32, 44)
 	tituloHub.Font = Enum.Font.GothamBlack
-	tituloHub.TextSize = 29
-	tituloHub.ZIndex = 12
+	tituloHub.TextSize = 26
+	tituloHub.ZIndex = 20
 	tituloHub.TextStrokeColor3 = Color3.new(1, 1, 1)
 	tituloHub.TextStrokeTransparency = 0.65
 	tituloHub.Parent = hub
 	local subtituloHub = Instance.new("TextLabel")
 	subtituloHub.Size = UDim2.new(1, -90, 0, 20)
-	subtituloHub.Position = UDim2.new(0, 45, 0, 60)
+	subtituloHub.Position = UDim2.new(0, 45, 0, 66)
 	subtituloHub.BackgroundTransparency = 1
 	subtituloHub.Text = "Prêmios de lançamento e bônus da comunidade"
 	subtituloHub.TextColor3 = Color3.fromRGB(120, 124, 138)
 	subtituloHub.Font = Enum.Font.GothamMedium
 	subtituloHub.TextSize = 13
-	subtituloHub.ZIndex = 12
+	subtituloHub.ZIndex = 20
 	subtituloHub.Parent = hub
 
 	-- X vermelho com "sombra" inferior: fecha pelo estado central do Hud.
@@ -2263,7 +2351,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	fecharHub.Position = UDim2.new(1, -16, 0, 16)
 	fecharHub.Size = UDim2.new(0, 44, 0, 44)
 	fecharHub.BackgroundColor3 = Color3.fromRGB(245, 66, 86)
-	fecharHub.Text = "✕"
+	fecharHub.Text = "X"
 	fecharHub.TextColor3 = Color3.new(1, 1, 1)
 	fecharHub.Font = Enum.Font.GothamBlack
 	fecharHub.TextSize = 24
@@ -2288,7 +2376,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	campo.AnchorPoint = Vector2.new(0.5, 0)
 	campo.Position = UDim2.new(0.5, 0, 0, 104)
 	campo.Size = UDim2.new(0, 380, 0, 50)
-	campo.BackgroundColor3 = Color3.fromRGB(232, 230, 224)
+	campo.BackgroundColor3 = Color3.fromRGB(34, 38, 50)
 	campo.Text = ""
 	campo.PlaceholderText = "Digite seu código..."
 	campo.PlaceholderColor3 = Color3.fromRGB(150, 152, 162)
@@ -2729,6 +2817,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Último passo: nenhum texto fica sem contorno.
 	aplicarContornos(gui)
+	-- Guia discreto do objetivo atual: retenção nos primeiros minutos.
+	local guiaObjetivo = rotulo(gui, "GuiaObjetivo", "", UDim2.new(0.5, -230, 0, 94), Color3.new(1, 1, 1), 13)
+	guiaObjetivo.Size = UDim2.new(0, 460, 0, 20)
+	guiaObjetivo.TextXAlignment = Enum.TextXAlignment.Center
+	guiaObjetivo.ZIndex = 4
 	-- Estado inicial do admin: esconde botão/painel de quem não é admin.
 	atualizarAdmin()
 
@@ -2849,9 +2942,29 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		while true do
 			task.wait(1)
 			atualizarPresentes()
+			atualizarBadgePresentes()
 			atualizarBauVip()
 			atualizarViraEm()
 			atualizarAdmin()
+			-- Reforço do padrão global: cores dinâmicas voltam ao branco puro.
+			for _, d in ipairs(gui:GetDescendants()) do
+				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+					(d :: any).TextColor3 = Color3.fromRGB(255, 255, 255)
+				end
+			end
+			-- Guia do objetivo: uma linha curta, derivada do estado atual.
+			local frag = tonumber(estadoAtual.Fragmentos) or 0
+			local cap = tonumber(estadoAtual.Capacidade) or 200
+			local ouro = tonumber(estadoAtual.Ouro) or 0
+			if cap > 0 and frag >= cap * 0.9 then
+				guiaObjetivo.Text = "GUIA · Mochila cheia: venda na Forja"
+			elseif frag > 0 then
+				guiaObjetivo.Text = "GUIA · Venda os fragmentos na Forja"
+			elseif ouro >= 800 then
+				guiaObjetivo.Text = "GUIA · Melhore o Extrator na Bancada de Gear"
+			else
+				guiaObjetivo.Text = "GUIA · Extraia cristais com o Extrator"
+			end
 		end
 	end)
 
@@ -3022,7 +3135,11 @@ local function ocultarRebirth(ocultar: boolean)
 end
 
 function Hud.alternar(nome: string)
+	local antes = janelaAtual
 	janelaAtual = if janelaAtual == nome then "" else nome
+	if janelaAtual ~= antes then
+		Sons.tocar(if janelaAtual == "" then "Fechar" else "Abrir")
+	end
 	-- Admin e Missões suprimem o Altar; qualquer outra janela devolve o estado.
 	ocultarRebirth(janelaAtual == "Admin" or janelaAtual == "Missoes")
 	-- Fecha TODA janela pelo prefixo "Janela", não por lista fixa: nenhum modal
@@ -3060,6 +3177,11 @@ function Hud.alternar(nome: string)
 	-- Abriu Presentes: desenha na hora em vez de esperar o próximo segundo.
 	if janelaAtual == "Presentes" then
 		atualizarPresentes()
+	end
+	-- Modal aberto esconde os atalhos da direita: nada vaza atrás do card.
+	local atalhos = gui:FindFirstChild("Botoes")
+	if atalhos and atalhos:IsA("GuiObject") then
+		atalhos.Visible = janelaAtual == ""
 	end
 end
 
@@ -3209,6 +3331,7 @@ end
 
 -- Sucesso: mola no card, estrelas e prêmio. Chamado pelo evento CodigoOk.
 function Hud.codigoOk(dados: { [string]: any })
+	Sons.tocar("Premio")
 	hubOcupado = false
 	local h = hubCodigos
 	if not (h and h.Parent and h.Visible) then
@@ -3240,6 +3363,7 @@ end
 
 -- Erro: tremida horizontal + flash vermelho no contorno do campo.
 function Hud.codigoErro(motivo: string)
+	Sons.tocar("Erro")
 	hubOcupado = false
 	local h = hubCodigos
 	if not (h and h.Parent) then

@@ -2,7 +2,7 @@
 -- Configuração central do Aether Forge Simulator: todos os números vivem aqui.
 local Config = {
 	NomeJogo = "Aether Forge Simulator",
-	Versao = "2.2.0",
+	Versao = "2.3.1",
 
 	-- Tetos globais: barreira anti-inf/NaN para toda economia.
 	LimiteGlobal = 1000000,

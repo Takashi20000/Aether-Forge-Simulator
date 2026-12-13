@@ -118,7 +118,7 @@ local function etiqueta(
 	pai: Instance,
 	titulo: string,
 	subtitulo: string,
-	cor: Color3,
+	_cor: Color3,
 	altura: number,
 	_tamanho: UDim2?,
 	maxDistancia: number?,
@@ -152,7 +152,9 @@ local function etiqueta(
 	tituloLabel.BackgroundTransparency = 1
 	-- Separador único do mundo: "—" vira "·" (padrão das placas).
 	tituloLabel.Text = string.gsub(titulo, " — ", " · ")
-	tituloLabel.TextColor3 = cor
+	tituloLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	tituloLabel.TextStrokeColor3 = Color3.fromRGB(15, 15, 20)
+	tituloLabel.TextStrokeTransparency = 0.1
 	tituloLabel.TextScaled = true
 	tituloLabel.TextWrapped = false
 	tituloLabel.Font = Enum.Font.GothamBold
@@ -168,7 +170,9 @@ local function etiqueta(
 	subLabel.Position = UDim2.new(0, 8, 0.64, 0)
 	subLabel.BackgroundTransparency = 1
 	subLabel.Text = subtitulo
-	subLabel.TextColor3 = Color3.fromRGB(214, 222, 236)
+	subLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	subLabel.TextStrokeColor3 = Color3.fromRGB(15, 15, 20)
+	subLabel.TextStrokeTransparency = 0.15
 	subLabel.TextScaled = true
 	subLabel.TextWrapped = false
 	subLabel.Font = Enum.Font.Gotham
@@ -1677,7 +1681,7 @@ function Builder.build(): Folder
 	spawn.Parent = root
 
 	-- Hub Central de Códigos (Z1): baú de prêmios entre a praça e a forja.
-	local posBau = Vector3.new(22, 1, 16)
+	local posBau = Vector3.new(6, 1, 10)
 	local modeloBau = ModelFactory.bauCodigos()
 	decorar(estacoes, modeloBau, posBau, math.atan2(posBau.X, posBau.Z))
 	etiqueta(

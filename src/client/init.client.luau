@@ -7,6 +7,7 @@ local Hud = require(script.Hud)
 local Effects = require(script.Effects)
 local PromptController = require(script.ui.CustomPromptController)
 local EterController = require(script.gameplay.EterController)
+local Sons = require(script.Sons)
 
 local jogador = Players.LocalPlayer
 local AetherEvent = ReplicatedStorage:WaitForChild("AetherEvent") :: RemoteEvent
@@ -29,6 +30,10 @@ AetherNotify.OnClientEvent:Connect(function(acao, carga)
 		Hud.atualizar(carga)
 	elseif acao == "Aviso" then
 		Hud.aviso(carga)
+		local texto = string.lower(tostring(carga))
+		if string.find(texto, "vendid", 1, true) then
+			Sons.tocar("Venda")
+		end
 	elseif acao == "Anuncio" then
 		Hud.anunciar(carga)
 	elseif acao == "Nivel" then
@@ -53,13 +58,23 @@ AetherFx.OnClientEvent:Connect(function(acao, carga)
 	if acao == "FloatText" then
 		Effects.flutuante(carga)
 		Effects.swing()
+		local texto = tostring(carga)
+		if string.find(texto, "QUEBROU", 1, true) then
+			Sons.tocar("Quebra")
+		elseif string.find(texto, "CRITICO", 1, true) then
+			Sons.tocar("Premio")
+		else
+			Sons.tocar("Impacto")
+		end
 	elseif acao == "Critico" then
 		Effects.critico(carga)
 		Effects.swing()
 	elseif acao == "Eclosao" then
 		Effects.eclosao(carga)
+		Sons.tocar("Premio")
 	elseif acao == "Evolucao" then
 		Effects.evolucao(carga)
+		Sons.tocar("Rebirth")
 	elseif acao == "Popup3D" then
 		Effects.popup3d(carga)
 	elseif acao == "EterBuff" then

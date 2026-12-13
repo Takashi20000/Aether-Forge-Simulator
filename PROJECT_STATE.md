@@ -1,12 +1,26 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
-- **Status da Sessão:** `AGUARDANDO_GATE2_PUBLISH`
-- **Último Agente:** `01-orquestrador` (v2.3.0 - Hub de Códigos, Baú 3D e Juice)
-- **Data/Hora (BRT):** `2026-12-12`
-- **Branch / Último Commit:** `main` (v2.3.0 - Hub de Códigos & Prêmios)
-- **Foco Atual:** **v2.3.0** entregue no código: modal cartoon de códigos com mola/partículas/prêmio, baú 3D no Hub Central (Gate 1 aprovado, 600 tris) e retenção na HUD (Rebirth + alerta de mochila 90%) + juice de extração (x1,5 no pop-up). Gates 5/5. **Gate 2 e Publish bloqueados**: o MCP do Studio exige ativar "Enable Studio as MCP server" (HTTP 401 / lista vazia) e não há instância conectada.
+- **Status da Sessão:** `PRONTO_PARA_PUBLISH_MANUAL`
+- **Último Agente:** `01-orquestrador` (v2.3.1 - polimento visual global + presentes)
+- **Data/Hora (BRT):** `2026-12-13`
+- **Branch / Último Commit:** `main` (v2.3.1 - texto branco + outline preto, presentes e guia)
+- **Foco Atual:** **v2.3.1** entregue: padrão global **texto branco + outline preto** em todos os textos do HUD e das placas 3D, modais escondem os atalhos da direita, modal de Presentes reorganizado (6 cards sem colisão), selo pulsante "RESGATAR!", sons locais (`rbxasset://sounds`), guia de objetivo na HUD e "Equipar Melhores" já funcional no servidor. Gates 5/5 + HANDOFF OK. **Publish manual pendente** (MCP sem tool de publish).
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Polimento visual global, presentes e guia (v2.3.1)
+
+Handoff: `docs/handoffs/2026-12-13-polimento-visual.md`.
+
+- **Padrão de texto:** `aplicarContornos` em `Hud.luau` agora força `TextColor3 = branco puro`, `TextStroke` preto e `UIStroke` contextual de 1,5–2,5 px em **todo** `TextLabel`/`TextButton`/`TextBox` (inclusive os criados depois, via `DescendantAdded`); reforço a 1 Hz neutraliza cores dinâmicas. Placas 3D (`etiqueta` em `WorldBuilder`) seguem o mesmo padrão.
+- **Modais:** `Hud.alternar` esconde o frame `Botoes` enquanto qualquer modal está aberto e toca som de abrir/fechar.
+- **Presentes:** 6 cards de 96 px com recompensa, "Libera em 0:0X" e botão em três faixas sem sobreposição; janela 500×400; selo "RESGATAR!" pulsante no botão `BtPresentes` quando há prêmio pronto (1 Hz).
+- **Sons:** `src/client/Sons.luau` com 2 canais por efeito e apenas assets locais (`electronicpingshort`, `swoosh`, `impact_water`, `action_falling`, `action_get_up`, `action_jump`): clique, abrir/fechar, impacto, quebra, venda, prêmio, rebirth e erro.
+- **Guia:** linha `GuiaObjetivo` abaixo da barra superior (extrair → vender → melhorar extrator → mochila cheia).
+- **Pets:** botão "Equipar Melhores" já envia `Pet {Acao="Melhores"}`; servidor ordena por `Ouro * MultiplicadorEstagio`.
+- **Evidências:** `assets/screenshots/gate2_outline_codigos.png` e `gate2_presentes_hud.png` (1920×1080, recortados da viewport); diagnósticos em `.opencode/screenshots/diagnostico/v231_*.png`.
+- **CI:** `verify.ps1` 5/5; `verificar_handoff.ps1` HANDOFF OK; log do Studio sem erros de Luau (só flags/fontes do engine).
+- **Publish:** pendente; sem tool no MCP. `File → Publish to Roblox` no Studio aberto.
 
 ### 12/12/2026 - Hub de Códigos, Baú 3D e Juice (v2.3.0)
 
@@ -14,7 +28,7 @@ Handoff: `docs/handoffs/2026-12-12-v230-codigos-juice.md`.
 
 - **Hub de Códigos:** modal `JanelaCodigosHub` em `Hud.luau` com card creme, contorno 4 px, X vermelho, input pílula e CTA ciano com `UIGradient` + profundidade 3D. Sucesso: mola (`UIScale`), 16 partículas, pop-up do prêmio e sombra radial; erro: shake horizontal e flash vermelho. Progresso "X / N códigos" lê `CodigosResgatados` do estado.
 - **Servidor:** `resgatarCodigo` agora responde `CodigoOk` (Ouro/Gemas) ou `CodigoErro` (invalido/usado); cliente trata em `init.client.luau`.
-- **Baú 3D:** `ModelFactory.bauCodigos()` (600 tris no asset Blender, 2,58 m) no Hub Central `(22, 1, 16)`, com anel neon pulsante, etiqueta "CÓDIGOS & PRÊMIOS" e `ProximityPrompt` que dispara `AbrirCodigos`. Gate 1 em `assets/models/v230_bau_codigos/validacao_gate1.png`; FBX com `global_scale=0.01`.
+- **Baú 3D:** `ModelFactory.bauCodigos()` (600 tris no asset Blender, 2,58 m) no Hub Central `(6, 1, 10)`, com anel neon pulsante, etiqueta "CÓDIGOS & PRÊMIOS" e `ProximityPrompt` que dispara `AbrirCodigos`. Gate 1 em `assets/models/v230_bau_codigos/validacao_gate1.png`; FBX com `global_scale=0.01`.
 - **Retenção:** painel `Retencao` (16, 96) com progresso do próximo Rebirth via `Economy.RequisitosRebirth`; alerta "⚠" e borda vermelha na pílula da mochila a partir de 90%.
 - **Juice:** `pulsoImpacto` (brilho + `ParticleEmitter:Emit`) nos golpes e na quebra; pop-ups de dano/fragmentos recebem sufixo `· x1,5` quando o buff de Éter está ativo.
 - **CI:** `verify.ps1` 5/5 (selene 0/0, stylua ok, luau-lsp 0, sourcemap, build).
