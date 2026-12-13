@@ -1,12 +1,30 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (fila do Gemini blindada contra o seletor de arquivos)
+- **Último Agente:** `01-orquestrador` (fila do Gemini sem travamento pós-geração)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (fila do Gemini sem seletor de arquivos)
-- **Foco Atual:** **fila do Gemini blindada**: `input[type="file"]` é bloqueado em fase de captura e no protótipo enquanto a fila roda (`window.__AETHER_FILA_ATIVA`), com restauração ao pausar/abortar/concluir; o envio é escolhido geometricamente — só botões na metade direita da caixa de texto (`left >= editorRect.left + width * 0,45`), rótulos de anexo/arquivo/microfone/menu descartados, preferência por `Enviar`/`Send`/`arrow_upward` e vitória do maior `right` (a seta azul). **Publish automatizado** por `tools/publicar_roblox.py`. Gates 5/5 + HANDOFF OK.
+- **Branch / Último Commit:** `main` (detecção da imagem por src novo)
+- **Foco Atual:** **fila do Gemini estável**: `acharParar()` ignora botões escondidos (`display`, `visibility`, `opacity`, `offsetParent`); a resposta é detectada por um `Set` de `src` anteriores — primeira `<img>` com `complete`, `naturalWidth`/`naturalHeight >= 256` e `src` novo (varrendo shadow roots) — sem esperar o botão de parar; 1200 ms de folga, log `Imagem detetada, a transferir...` e download imediato. O download revela o botão nativo por `mouseenter`/`mouseover` no card e, falhando em 800 ms, usa `fetch` + `<a download>` com fallback `<canvas crossOrigin>`. Fila gerada de `#02` a `#54` (`--inicio 1` continua válido). Gates 5/5 + HANDOFF OK.
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Fila do Gemini: deteccao da imagem por src novo (fim do travamento)
+
+- **Bug:** depois de gerar, o Gemini mantem o botao de parar no HTML com `display: none`; o script
+  esperava `acharParar() === null` e ficava preso, mesmo com a imagem pronta.
+- **`acharParar()`:** agora exige `getComputedStyle` sem `display: none`/`visibility: hidden`/
+  `opacity: 0`, `offsetParent !== null` e caixa com area — botao escondido nao conta.
+- **Deteccao:** antes do envio o script guarda em `srcsGrandes()` o `src` de todas as `<img>` com
+  `complete && naturalWidth/naturalHeight >= 256` (varrendo shadow roots abertos). A resposta e a
+  primeira imagem fora desse conjunto; ao aparecer, aguarda 1200 ms, loga
+  `[idx/total] Imagem detetada, a transferir...` e baixa na hora.
+- **Download:** `mouseenter`/`mouseover` na imagem e no card (`generated-image`, `single-image`,
+  `.image-container`, `figure`) revelam o botao nativo; procura `data-test-id="download-generated-image-button"`,
+  `aria-label` `Baixar`/`Download` e `mat-icon[fonticon="download"]`; sem botao em 800 ms, cai para
+  `fetch(..., { credentials: "include" })` -> `blob()` -> `<a download>` e, se o CORS bloquear,
+  redesenha numa copia `crossOrigin = "anonymous"` em `<canvas>`.
+- **Fila gerada:** `--inicio 2 --fim 54` (o `#01` pode ser salvo manualmente); `--inicio 1` segue
+  funcionando. `node --check` OK nos dois e `verify.ps1` 5/5.
 
 ### 13/12/2026 - Fila do Gemini: input file bloqueado e seta azul escolhida por geometria
 

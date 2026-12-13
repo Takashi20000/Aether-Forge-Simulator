@@ -20,6 +20,13 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## Fila do Gemini: imagem detectada por src novo (13/12/2026)
+
+- `acharParar()` so conta botao realmente renderizado (`display`, `visibility`, `opacity`, `offsetParent`).
+- Deteccao da resposta por conjunto de `src` anteriores + `complete` + 256px, sem esperar o botao de
+  parar; 1200 ms de folga e download imediato com log `Imagem detetada, a transferir...`.
+- Download: hover no card revela o botao nativo; fallback `fetch`/`<canvas crossOrigin>`.
+
 ## Fila do Gemini: input file bloqueado e seta azul por geometria (13/12/2026)
 
 - Listener em captura + `HTMLInputElement.prototype.click` neutralizam `input[type=file]` enquanto a

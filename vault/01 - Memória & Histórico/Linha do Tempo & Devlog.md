@@ -1,5 +1,12 @@
 # Linha do Tempo & Devlog
 
+## 13/12/2026 — Fila do Gemini: detecção por src novo (fim do travamento)
+
+- `acharParar()` só considera botão realmente renderizado; o botão escondido no DOM não bloqueia mais.
+- Resposta detectada por conjunto de `src` anteriores + `complete` + 256 px, com 1200 ms de folga e
+  log `Imagem detetada, a transferir...` antes do download.
+- Download revela o botão nativo por hover no card e cai para `fetch`/`<canvas crossOrigin>`.
+
 ## 13/12/2026 — Fila do Gemini: input file bloqueado e seta azul por geometria
 
 - `input[type="file"]` bloqueado por listener em captura + `HTMLInputElement.prototype.click`

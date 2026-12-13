@@ -20,6 +20,12 @@
  *   aquele botao abre o seletor de arquivos do Windows ("gemini.google.com wants
  *   to open") em vez de enviar o prompt.
  *
+ * DETECCAO DA IMAGEM
+ *   Antes de enviar, o script guarda o src de todas as <img> grandes ja carregadas.
+ *   A imagem nova e a primeira com complete=true, naturalWidth e naturalHeight
+ *   >= 256 cujo src esta fora desse conjunto -- sem depender do botao de parar,
+ *   que continua no DOM escondido depois que a geracao termina.
+ *
  * NOME DO ARQUIVO
  *   O download pelo botao nativo do Gemini usa nome proprio do servico. Quando o
  *   script baixa via fetch/canvas, ele grava o nome exato do manifesto
@@ -31,7 +37,7 @@
 	"use strict";
 
 	// ===== FAIXA DA FILA (posicao 1..54) =====
-	const INICIO = 1;
+	const INICIO = 2;
 	const FIM = 54;
 
 	// ===== TEMPOS (ms) =====
@@ -40,7 +46,6 @@
 	const ESPERA_APOS_DOWNLOAD = 4000;
 	const LIMITE_INICIO_GERACAO = 60000;
 	const LIMITE_GERACAO = 300000;
-	const LIMITE_SURGIR_IMAGEM = 60000;
 
 	// ===== MANIFESTO (somente artes originais) =====
 	const MANIFESTO = [
@@ -598,44 +603,76 @@
 		);
 	};
 
+	// O Gemini mantem o botao de parar no HTML (display:none) apos concluir:
+	// so vale se estiver realmente renderizado na tela.
+	const realmenteVisivel = (elemento) => {
+		if (!elemento) return false;
+		const estilo = getComputedStyle(elemento);
+		if (estilo.display === "none" || estilo.visibility === "hidden" || estilo.opacity === "0") return false;
+		if (elemento.offsetParent === null && estilo.position !== "fixed") return false;
+		const caixa = elemento.getBoundingClientRect();
+		return caixa.width > 0 && caixa.height > 0;
+	};
+
 	const acharParar = () => {
 		const direto = porRotulo(document, ["Parar", "Stop", "Parar resposta"]);
-		if (direto) return direto;
+		if (direto && realmenteVisivel(direto)) return direto;
 		for (const icone of document.querySelectorAll('mat-icon[fonticon="stop"], mat-icon[data-mat-icon-name="stop"]')) {
 			const botao = icone.closest("button");
-			if (botao && visivel(botao)) return botao;
+			if (botao && realmenteVisivel(botao)) return botao;
 		}
 		return null;
 	};
 
 	// ------------------------------------------------------------- imagens ---
 
-	const imagensGrandes = (raiz) =>
-		[...(raiz || document).querySelectorAll("img")].filter((img) => {
-			const origem = img.currentSrc || img.src || "";
-			if (!origem) return false;
-			if (/avatar|profile|googleusercontent\.com\/a\//i.test(origem)) return false;
-			const largura = img.naturalWidth || img.width || 0;
-			const altura = img.naturalHeight || img.height || 0;
-			return largura >= 256 || altura >= 200;
-		});
-
-	const contarImagens = () => imagensGrandes(document).length;
-
-	const ultimaResposta = () => {
-		const respostas = document.querySelectorAll("model-response");
-		if (respostas.length) return respostas[respostas.length - 1];
-		const mensagens = document.querySelectorAll("[data-test-id*='model']");
-		return mensagens.length ? mensagens[mensagens.length - 1] : null;
+	// Todas as <img> da pagina, incluindo shadow roots abertos.
+	const todasImagens = (raiz = document, acumulado = []) => {
+		for (const img of raiz.querySelectorAll("img")) acumulado.push(img);
+		for (const elemento of raiz.querySelectorAll("*")) {
+			if (elemento.shadowRoot) todasImagens(elemento.shadowRoot, acumulado);
+		}
+		return acumulado;
 	};
 
-	// Apenas os botoes de download conhecidos: nada de hover nem lightbox.
+	// Imagem de verdade: carregada e grande (descarta avatares e icones).
+	const imagemGerada = (img) => {
+		if (!img || !img.src) return false;
+		if (/avatar|profile|googleusercontent\.com\/a\//i.test(img.src)) return false;
+		return img.complete && img.naturalWidth >= 256 && img.naturalHeight >= 256;
+	};
+
+	// Conjunto de srcs ja presentes: a nova imagem e a que ficar de fora.
+	const srcsGrandes = () => {
+		const conjunto = new Set();
+		for (const img of todasImagens()) {
+			if (imagemGerada(img)) conjunto.add(img.src);
+		}
+		return conjunto;
+	};
+
+	const acharImagemNova = (srcsAntes) => {
+		for (const img of todasImagens()) {
+			if (!imagemGerada(img)) continue;
+			if (srcsAntes.has(img.src)) continue;
+			return img;
+		}
+		return null;
+	};
+
+	// Botoes de download do card: data-test-id, aria-label e mat-icon.
 	const acharBotaoDownload = (raiz) => {
 		const escopo = raiz || document;
 		const direto = escopo.querySelector('button[data-test-id="download-generated-image-button"]');
 		if (visivel(direto)) return direto;
 		const porAria = porRotulo(escopo, ["Baixar", "Download"]);
 		if (porAria) return porAria;
+		for (const icone of escopo.querySelectorAll(
+			'mat-icon[fonticon="download"], mat-icon[data-mat-icon-name="download"]'
+		)) {
+			const botao = icone.closest("button");
+			if (visivel(botao)) return botao;
+		}
 		return null;
 	};
 
@@ -661,13 +698,27 @@
 		return new Blob([bytes], { type: tipo });
 	};
 
-	// Baixa sem abrir janela: botao de download conhecido e, falhando, fetch direto.
+	// Baixa sem abrir janela: hover revela o botao nativo; senao, fetch direto.
 	const baixarImagem = async (img, nome) => {
 		const origem = img.currentSrc || img.src || "";
+		const container =
+			img.closest("generated-image, single-image, .image-container, figure") || img.parentElement || document;
 
-		// 1) Somente os botoes de download da imagem gerada.
-		const container = img.closest("model-response") || ultimaResposta() || document;
-		const nativo = acharBotaoDownload(container) || acharBotaoDownload(document);
+		// 1) O Gemini esconde o download atras do hover no card.
+		for (const alvoHover of [img, container]) {
+			if (!alvoHover) continue;
+			alvoHover.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+			alvoHover.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+		}
+
+		// Espera no maximo 800 ms pelo botao nativo.
+		let nativo = null;
+		const limite = Date.now() + 800;
+		while (Date.now() < limite) {
+			nativo = acharBotaoDownload(container) || acharBotaoDownload(document);
+			if (nativo) break;
+			await dormir(200);
+		}
 		if (nativo) {
 			clicar(nativo);
 			return "nativo";
@@ -679,7 +730,7 @@
 			return "data";
 		}
 
-		// 3) Fallback imediato: fetch com cookies -> blob -> <a download>.
+		// 3) Fallback: fetch com cookies -> blob -> <a download>.
 		try {
 			const resposta = await fetch(origem, { credentials: "include" });
 			if (resposta.ok) {
@@ -690,12 +741,22 @@
 			/* CORS bloqueado: cai para o canvas. */
 		}
 
-		// 4) canvas como ultimo recurso.
+		// 4) Canvas com copia anonima: ultimo recurso quando o CORS bloqueia.
 		try {
+			const copia = new Image();
+			copia.crossOrigin = "anonymous";
+			copia.src = origem;
+			if (!copia.complete) {
+				await new Promise((resolver) => {
+					copia.onload = resolver;
+					copia.onerror = resolver;
+					setTimeout(resolver, 8000);
+				});
+			}
 			const tela = document.createElement("canvas");
-			tela.width = img.naturalWidth || img.width;
-			tela.height = img.naturalHeight || img.height;
-			tela.getContext("2d").drawImage(img, 0, 0);
+			tela.width = copia.naturalWidth || img.naturalWidth;
+			tela.height = copia.naturalHeight || img.naturalHeight;
+			tela.getContext("2d").drawImage(copia, 0, 0);
 			const blob = await new Promise((resolver) => tela.toBlob(resolver, "image/png"));
 			if (blob) {
 				salvarBlob(blob, nome);
@@ -796,8 +857,8 @@
 				return;
 			}
 
-			const antes = contarImagens();
-			const respostasAntes = document.querySelectorAll("model-response").length;
+			// Guarda os srcs ja carregados: a resposta sera a primeira fora do conjunto.
+			const srcsAntes = srcsGrandes();
 
 			escreverPrompt(editor, PREFIXO_IMAGEM + item.prompt);
 			await dormir(ESPERA_ENVIO);
@@ -810,11 +871,9 @@
 				enviarPorEnter(editor);
 			}
 
+			// Nao depende do botao de parar (ele fica escondido no DOM).
 			const comecou = await aguardar(
-				() =>
-					acharParar() !== null ||
-					document.querySelectorAll("model-response").length > respostasAntes ||
-					contarImagens() > antes,
+				() => acharImagemNova(srcsAntes) !== null || acharParar() !== null,
 				LIMITE_INICIO_GERACAO
 			);
 			if (!comecou) {
@@ -823,23 +882,16 @@
 				return;
 			}
 
-			const terminou = await aguardar(() => acharParar() === null, LIMITE_GERACAO, 700);
-			if (!terminou) {
-				console.warn(`[Aether Forge] geracao de ${item.arquivo} demorou demais.`);
-			}
-
-			const surgiu = await aguardar(() => contarImagens() > antes, LIMITE_SURGIR_IMAGEM, 700);
-			if (!surgiu) {
-				console.error(`[Aether Forge] nenhuma imagem encontrada para ${item.arquivo}. Pulando.`);
+			const gerou = await aguardar(() => acharImagemNova(srcsAntes) !== null, LIMITE_GERACAO, 700);
+			const alvo = gerou ? acharImagemNova(srcsAntes) : null;
+			if (!alvo) {
+				console.error(`[Aether Forge] nenhuma imagem nova para ${item.arquivo}. Pulando.`);
 				await dormir(1500);
 				continue;
 			}
-			await dormir(1500);
 
-			const resposta = ultimaResposta();
-			const noBloco = imagensGrandes(resposta);
-			const todas = imagensGrandes(document);
-			const alvo = noBloco.length ? noBloco[noBloco.length - 1] : todas[todas.length - 1];
+			console.log(`[${etiqueta}/${total}] Imagem detetada, a transferir...`);
+			await dormir(1200);
 
 			const caminho = await baixarImagem(alvo, item.arquivo);
 			if (!caminho) {
