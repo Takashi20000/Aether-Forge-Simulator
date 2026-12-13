@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
+local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
+local Blueprint = require(ReplicatedStorage.Shared.world.Blueprint)
 local DataManager = require(script.Parent.Parent.DataManager)
 
 local AdminService = {}
@@ -277,6 +279,40 @@ local function texto(valor: any): string?
 	return limpo
 end
 
+-- Aceita booleano de verdade e normaliza o legado "1"/"0"/"sim"/"nao".
+local function booleano(valor: any): boolean?
+	if type(valor) == "boolean" then
+		return valor
+	end
+	if type(valor) == "number" then
+		if valor == 1 then
+			return true
+		elseif valor == 0 then
+			return false
+		end
+		return nil
+	end
+	if type(valor) == "string" then
+		local limpo = string.lower(string.match(valor, "^%s*(.-)%s*$") or "")
+		if limpo == "1" or limpo == "true" or limpo == "sim" or limpo == "on" then
+			return true
+		elseif limpo == "0" or limpo == "false" or limpo == "nao" or limpo == "off" then
+			return false
+		end
+	end
+	return nil
+end
+
+-- Ponto do Blueprint por nome: destino de teleporte sem digitar coordenada.
+local function pontoDoMapa(nome: string): Vector3?
+	for _, ponto in ipairs(Blueprint.Pontos) do
+		if ponto.Nome == nome then
+			return Vector3.new(ponto.X, 6, ponto.Z)
+		end
+	end
+	return nil
+end
+
 local function acharJogador(nome: string): Player?
 	local alvo = string.lower(nome)
 	for _, jogador in ipairs(Players:GetPlayers()) do
@@ -336,28 +372,33 @@ function AdminService.Executar(jogador: Player, comando: string, args: any?): (b
 	end
 	local carga: any = if type(args) == "table" then args else {}
 
-	if comando == "virar" then
-		local ativo = carga.Ativo == true
-		local velocidade = math.clamp(
-			math.floor(numero(carga.Velocidade) or 100),
-			AdminConfig.Limites.VelocidadeMin,
-			AdminConfig.Limites.VelocidadeMax
-		)
-		jogador:SetAttribute("AdminFly", ativo)
-		jogador:SetAttribute("AdminVelocidade", velocidade)
-		if ativo then
-			return true, "Voo admin ativado (velocidade " .. velocidade .. ")"
+	if comando == "virar" or comando == "noclip" or comando == "toggle" then
+		-- Aceita { Chave = "Voo"|"Noclip", Ativo } e o formato legado { Ativo }.
+		local chave = texto(carga.Chave) or (if comando == "noclip" then "Noclip" else "Voo")
+		local ativo = booleano(carga.Ativo)
+		if ativo == nil then
+			return false, "Informe Ativo como verdadeiro ou falso"
 		end
-		return true, "Voo admin desativado"
-	end
-
-	if comando == "noclip" then
-		local ativo = carga.Ativo == true
-		jogador:SetAttribute("AdminNoclip", ativo)
-		if ativo then
-			return true, "Noclip ativado"
+		if chave == "Voo" then
+			local velocidade = math.clamp(
+				math.floor(numero(carga.Velocidade) or 100),
+				AdminConfig.Limites.VelocidadeMin,
+				AdminConfig.Limites.VelocidadeMax
+			)
+			jogador:SetAttribute("AdminFly", ativo)
+			jogador:SetAttribute("AdminVelocidade", velocidade)
+			if ativo then
+				return true, "Voo admin ligado (velocidade " .. velocidade .. ")"
+			end
+			return true, "Voo admin desligado"
+		elseif chave == "Noclip" then
+			jogador:SetAttribute("AdminNoclip", ativo)
+			if ativo then
+				return true, "Noclip ligado"
+			end
+			return true, "Noclip desligado"
 		end
-		return true, "Noclip desativado"
+		return false, "Interruptor desconhecido: " .. chave
 	end
 
 	if comando == "velocidade" then
@@ -386,6 +427,18 @@ function AdminService.Executar(jogador: Player, comando: string, args: any?): (b
 	end
 
 	if comando == "teleportar" then
+		-- Ponto nomeado do mapa tem prioridade: a lista da UI nunca erra a coordenada.
+		local nomePonto = texto(carga.Ponto)
+		if nomePonto then
+			local destino = pontoDoMapa(nomePonto)
+			if not destino then
+				return false, "Ponto desconhecido: " .. nomePonto
+			end
+			if not moverPara(jogador, destino) then
+				return false, "Personagem indisponível"
+			end
+			return true, "Teleportado para " .. (AdminConfig.NomesPontos[nomePonto] or nomePonto)
+		end
 		local zona = numero(carga.Zona)
 		if zona then
 			local indice = math.clamp(math.floor(zona), 1, 3)
@@ -410,6 +463,88 @@ function AdminService.Executar(jogador: Player, comando: string, args: any?): (b
 			return false, "Personagem indisponível"
 		end
 		return true, "Teleportado para perto de " .. alvo.Name
+	end
+
+	if comando == "recurso" then
+		-- Lista fechada de campos: nada de nome livre vindo do cliente.
+		local campo = texto(carga.Campo)
+		local valor = numero(carga.Valor)
+		local modo = (texto(carga.Modo) or "Somar") :: string
+		if not campo or not valor then
+			return false, "Informe o recurso e o valor"
+		end
+		if valor < 0 then
+			return false, "O valor deve ser maior ou igual a zero"
+		end
+		if modo ~= "Somar" and modo ~= "Definir" and modo ~= "Multiplicar" then
+			return false, "Modo inválido: use Somar, Definir ou Multiplicar"
+		end
+		local dados = DataManager.obter(jogador)
+		if not dados then
+			return false, "Dados ainda não carregados"
+		end
+		local teto = AdminConfig.Limites.QuantidadeMax
+		local qtd = math.clamp(math.floor(valor), 0, teto)
+		local atual: number
+		local definir: boolean = modo == "Definir"
+		if campo == "Nivel" then
+			atual = dados.Nivel
+		elseif campo == "GearTier" then
+			atual = dados.GearTier
+		elseif campo == "Rebirths" then
+			atual = dados.Rebirths
+		elseif campo == "Ouro" then
+			atual = dados.Ouro
+		elseif campo == "Gemas" then
+			atual = dados.Gemas
+		elseif campo == "Fragmentos" then
+			atual = dados.Fragmentos
+		elseif campo == "XP" then
+			atual = dados.XP
+		else
+			return false, "Recurso desconhecido: " .. tostring(campo)
+		end
+		local final = if definir then qtd elseif modo == "Multiplicar" then math.floor(atual * qtd) else atual + qtd
+		if campo == "Nivel" then
+			final = math.clamp(final, 1, AdminConfig.Limites.NivelMax)
+			dados.Nivel = final
+			dados.XP = 0
+		elseif campo == "GearTier" then
+			final = math.clamp(final, 1, AdminConfig.Limites.GearTierMax)
+			dados.GearTier = final
+		elseif campo == "Rebirths" then
+			final = math.clamp(final, 0, Config.Rebirth.MaxRebirths)
+			dados.Rebirths = final
+		else
+			final = math.clamp(final, 0, teto)
+			if campo == "Ouro" then
+				dados.Ouro = final
+			elseif campo == "Gemas" then
+				dados.Gemas = final
+			elseif campo == "Fragmentos" then
+				dados.Fragmentos = final
+			elseif campo == "XP" then
+				dados.XP = final
+			end
+		end
+		DataManager.sincronizar(jogador)
+		return true, campo .. " agora em " .. final
+	end
+
+	if comando == "pocao" then
+		-- Frascos do inventário: mesma chave usada pela Loja e pela roleta.
+		local chave = texto(carga.Chave)
+		local quantidade = math.clamp(math.floor(numero(carga.Quantidade) or 1), 1, 99)
+		if not chave or not BoostConfig.Itens[chave] then
+			return false, "Poção desconhecida"
+		end
+		local dados = DataManager.obter(jogador)
+		if not dados then
+			return false, "Dados ainda não carregados"
+		end
+		dados.BoostInventory[chave] = (dados.BoostInventory[chave] or 0) + quantidade
+		DataManager.sincronizar(jogador)
+		return true, string.format("%s: +%d frasco(s)", BoostConfig.Itens[chave].Tipo, quantidade)
 	end
 
 	if comando == "dar" then

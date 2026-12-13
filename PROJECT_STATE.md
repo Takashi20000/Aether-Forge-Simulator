@@ -1,10 +1,10 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (lote da triagem: 21 ícones publicados)
+- **Último Agente:** `01-orquestrador` (v2.5.0 - Painel de Admin reformulado)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (ícones da triagem processados e publicados)
-- **Foco Atual:** **21 ícones da pasta de triagem** foram identificados visualmente, processados (fundo branco removido, auto-trim de 6%, `LANCZOS`) e **enviados à Open Cloud** (`assetId` real em `tools/ids_roblox_icones.json`), deixando `IconsConfig.luau` com **29/72 chaves** publicadas (21 artes + 8 aliases que herdam o mesmo asset). A fila do Gemini foi regenerada com **33 artes pendentes** de 54. Três cartões da triagem eram inválidos (duplicata de mochila, dois glifos de UI) e cinco marcações antigas sem imagem foram desfeitas. Gates 5/5 + HANDOFF OK.
+- **Branch / Último Commit:** `main` (v2.5.0 - listas, interruptores ON/OFF e ações contextuais)
+- **Foco Atual:** **v2.5.0** entregue: **Painel de Admin** sem digitar `1`/`0` nem nomes internos. Cinco abas (Ações, Recursos, Itens, Alvos, Whitelist) com listas montadas das configurações reais (`AdminConfig`, `Config.Ovos`, `BoostConfig.Itens`, `Config.Gear`, `Blueprint.Pontos`, jogadores online), interruptores **ON/OFF** sincronizados, chips de quantidade (`+1K`…`+1B`, `x10`), estágios de pet, tiers de Gear e uma **barra de ação contextual** que reflete o item selecionado. O servidor normaliza booleanos legados (`1`/`0`/`sim`/`não`), valida recurso, poção e ponto do mapa, e aplica presets (encher/esvaziar mochila, resetar cooldowns, curar, liberar zonas, inspecionar). Gates 5/5 + HANDOFF OK + Publish Open Cloud.
 
 ## 1. Última Sessão & Handoff
 
@@ -158,6 +158,17 @@ Handoff: `docs/handoffs/2026-12-13-pipeline-icones-gemini.md`.
   `Frame` quando não há; `Hud.linhaRecurso` passou a aceitar `-> GuiObject`.
 - **CI:** `verify.ps1` 5/5 (selene 0/0, stylua, luau-lsp 0/0, sourcemap, rojo build); `node --check` no JS;
   testes funcionais do pipeline (flood fill, resize, vigia E2E e geração do `IconsConfig`) aprovados.
+
+### 13/12/2026 - Painel de Admin reformulado (v2.5.0)
+
+Handoff: `docs/handoffs/2026-12-13-painel-admin.md`.
+
+- **Interruptores ON/OFF:** `AdminConfig.Interruptores` (Voo, Noclip) + comando `toggle`; o servidor aceita booleano e normaliza `1`/`0`/`"true"`/`"sim"`/`"não"` via `booleano()`.
+- **Listas sem digitar nome:** `AdminConfig.Recursos` (7), `Config.Ovos` (pets por ovo), `BoostConfig.Itens` (6 poções), `Config.Gear` (5 tiers), `AdminConfig.Pontos` (20 pontos do `Blueprint`) e jogadores online.
+- **Ação contextual:** `BarraAcao` no rodapé com título do item, chips (quantidade/estágio/tier) e botão primário que muda de texto e cor.
+- **Servidor:** novos comandos `recurso` (Somar/Definir/Multiplicar), `pocao`, `teleportar` por `Ponto` e preset registrado no `GameServer` (EncherMochila, EsvaziarMochila, ResetarCooldowns, Curar, LiberarZonas, Inspecionar).
+- **Evidências 1920x1080:** `assets/screenshots/v250_admin_alvos.png`, `v250_admin_recursos.png`.
+- **CI:** `verify.ps1` 5/5, `verificar_handoff.ps1` HANDOFF OK, Publish Open Cloud.
 
 ### 13/12/2026 - Roleta da Sorte, HUD de referencia e 5 melhorias (v2.4.0)
 

@@ -2730,6 +2730,50 @@ AdminService.RegistrarAcao("pet", function(jogador, carga)
 	return true, "Pet " .. nome .. " (" .. estagio .. ") entregue a " .. alvo.Name
 end)
 
+-- Presets de teste: cada um é uma ação curta, auditada e sincronizada.
+AdminService.RegistrarAcao("preset", function(jogador, carga)
+	local id = tostring(carga.Id or "")
+	local d = dadosJogador[jogador.UserId]
+	if not d then
+		return false, "Dados ainda não carregados"
+	end
+	if id == "EncherMochila" then
+		d.Fragmentos = capacidade(jogador, d)
+		sincronizar(jogador)
+		return true, "Mochila cheia: " .. Economy.Formatar(d.Fragmentos) .. " fragmentos"
+	elseif id == "EsvaziarMochila" then
+		d.Fragmentos = 0
+		sincronizar(jogador)
+		return true, "Mochila esvaziada"
+	elseif id == "ResetarCooldowns" then
+		-- Zera os relógios por jogador: VIP, giro grátis e combo de extração.
+		d.LastVipChestClaim = 0
+		d.LastFreeSpinTime = 0
+		combos[jogador.UserId] = nil
+		sincronizar(jogador)
+		return true, "Cooldowns zerados (VIP, roleta e combo)"
+	elseif id == "Curar" then
+		local personagem = jogador.Character
+		local humanoide = personagem and personagem:FindFirstChildOfClass("Humanoid")
+		if not (humanoide and humanoide:IsA("Humanoid")) then
+			return false, "Personagem indisponível"
+		end
+		humanoide.Health = humanoide.MaxHealth
+		return true, "Vida restaurada"
+	elseif id == "LiberarZonas" then
+		local zona2 = DataManager.marcarZona(jogador, 2)
+		local zona3 = DataManager.marcarZona(jogador, 3)
+		if not (zona2 and zona3) then
+			return false, "Dados ainda não carregados"
+		end
+		notificarZonas(jogador)
+		return true, "Zonas 2 e 3 liberadas"
+	elseif id == "Inspecionar" then
+		return AdminService.Executar(jogador, "inspecionar", {})
+	end
+	return false, "Preset desconhecido: " .. id
+end)
+
 -- Handler único do join: usado pelo evento e pela varredura inicial.
 local function aoEntrar(jogador: Player)
 	-- Idempotência: se a varredura reencontrar o jogador, nada é duplicado.

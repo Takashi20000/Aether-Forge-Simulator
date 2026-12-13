@@ -100,6 +100,15 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
   `""`); `UiIcons.luau` usa `ImageLabel` quando existe asset e mantem o desenho em `Frame` como fallback.
 - **Seguranca:** `.env` e `tools/.progresso_icones.json` fora do Git; nenhum segredo em codigo ou log.
 
+## v2.5.0 - Painel de Admin reformulado (13/12/2026)
+
+- **Sem digitar `1`/`0`:** interruptores **ON/OFF** para Voo admin e Noclip, com estado lido do servidor a 1 Hz; o servidor normaliza booleanos legados (`1`, `0`, `"true"`, `"sim"`, `"não"`).
+- **Sem decorar nomes:** cinco abas com listas montadas do jogo - Recursos (Ouro, Gemas, Fragmentos, XP, Nível, Rebirths, Tier do Gear), Itens (pets por ovo, 6 poções, 5 tiers de Gear), Alvos (20 pontos do Blueprint + jogadores) e Whitelist (apenas OP).
+- **Ação contextual:** barra no rodapé mostra o item escolhido, chips de quantidade (`+1K`, `+10K`, `+100K`, `+1M`, `+1B`, `x10`), estágios de pet ou tiers de Gear, e um botão primário que muda de texto e cor.
+- **Presets:** encher/esvaziar mochila, resetar cooldowns (meteoro, frenesi, baú VIP e roleta), curar, liberar zonas e inspecionar.
+- **Servidor:** comandos `recurso`, `pocao`, `toggle` e `teleportar` por ponto do mapa, todos validados e auditados.
+- **Evidências:** `assets/screenshots/v250_admin_alvos.png`, `v250_admin_recursos.png` (1920x1080).
+
 ## v2.4.0 - Roleta da Sorte, HUD de referencia e 5 melhorias (13/12/2026)
 
 - **Roleta da Sorte:** 5 fatias com pesos 30/30/24/12/4% e premios (Ouro escalado por zona, +15 Gemas, Pocoes de Ouro e Dano de 15 min, Pet Lendario). Giro gratis a cada 3 h (LastFreeSpinTime), pacotes de 1/3/10 giros por 25/70/220 Gemas e linha de Robux inteira (19/49/149 R$). Sorteio e entrega 100% no servidor; o cliente so anima o indice recebido.

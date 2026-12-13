@@ -18,6 +18,7 @@ local RoletaConfig = require(ReplicatedStorage.Shared.config.RoletaConfig)
 local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
 -- Estado do admin chega pelo AetherNotify; o controller só lê e aplica no cliente.
 local AdminController = require(script.Parent.gameplay.AdminController)
+local AdminPanel = require(script.Parent.gameplay.AdminPanel)
 local RoletaController = require(script.Parent.gameplay.RoletaController)
 local monetCmd = ReplicatedStorage:WaitForChild("MonetizationCmd")
 
@@ -1167,16 +1168,15 @@ function Hud.mostrarAbaAdmin(id: string)
 		return
 	end
 	for _, aba in ipairs(AdminConfig.Abas) do
-		local pagina = conteudo:FindFirstChild("Pagina_" .. aba.Id)
-		if pagina and pagina:IsA("ScrollingFrame") then
-			pagina.Visible = aba.Id == id
-		end
 		local bt = janelaAdmin:FindFirstChild("Aba_" .. aba.Id)
 		if bt and bt:IsA("TextButton") then
 			-- Esmeralda no ativo: diferencia as abas do painel das de missões.
 			pintarAba(bt, aba.Id == id, UiTheme.Verde)
+			-- Padrão do projeto: texto sempre branco com o contorno preto.
+			bt.TextColor3 = Color3.new(1, 1, 1)
 		end
 	end
+	AdminPanel.mostrarAba(id)
 end
 
 -- Botão e painel admin: só aparecem com EhAdmin; Whitelist só com EhOP.
@@ -1204,10 +1204,11 @@ local function atualizarAdmin()
 			local conteudo = janelaAdmin:FindFirstChild("Conteudo")
 			local pagina = conteudo and conteudo:FindFirstChild("Pagina_whitelist")
 			if pagina and pagina:IsA("ScrollingFrame") and pagina.Visible then
-				Hud.mostrarAbaAdmin("jogador")
+				Hud.mostrarAbaAdmin("acoes")
 			end
 		end
 	end
+	AdminPanel.atualizar()
 	local res = AdminController.resultado()
 	local label = janelaAdmin:FindFirstChild("Resultado")
 	if label and label:IsA("TextLabel") and type(res) == "table" then
@@ -2358,9 +2359,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	conteudoAdmin.Parent = admin
 	local paginas: { [string]: ScrollingFrame } = {}
 	for i, aba in ipairs(AdminConfig.Abas) do
-		local btAba = botao(admin, "Aba_" .. aba.Id, aba.Titulo, UDim2.new(0.25 * (i - 1), 14, 0, 38), function()
+		local btAba = botao(admin, "Aba_" .. aba.Id, aba.Titulo, UDim2.new(0.2 * (i - 1), 14, 0, 38), function()
 			Hud.mostrarAbaAdmin(aba.Id)
-		end, UDim2.new(0.25, -18, 0, 30), Color3.fromRGB(70, 78, 92))
+		end, UDim2.new(0.2, -18, 0, 30), Color3.fromRGB(70, 78, 92))
 		-- Nome longo ("Gerenciar Whitelist") cabe encolhendo o texto.
 		btAba.TextScaled = true
 		btAba.TextWrapped = false
@@ -2397,94 +2398,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		pilha.Parent = pagina
 		paginas[aba.Id] = pagina
 	end
-	local ordemAdmin = 0
-	for _, cmd in ipairs(AdminConfig.Comandos) do
-		local pagina = paginas[cmd.Aba]
-		if pagina then
-			ordemAdmin += 1
-			local cartao = Instance.new("Frame")
-			cartao.Name = "Cmd_" .. cmd.Nome
-			cartao.Size = UDim2.new(1, -8, 0, 30 + #cmd.Argumentos * 30)
-			cartao.BackgroundColor3 = UiTheme.Cartao
-			cartao.BackgroundTransparency = 0.25
-			cartao.BorderSizePixel = 0
-			cartao.LayoutOrder = ordemAdmin
-			cartao.Parent = pagina
-			local canto = Instance.new("UICorner")
-			canto.CornerRadius = UDim.new(0, 8)
-			canto.Parent = cartao
-			local tituloCmd = Instance.new("TextLabel")
-			tituloCmd.Name = "Titulo"
-			tituloCmd.Size = UDim2.new(1, -96, 0, 22)
-			tituloCmd.Position = UDim2.new(0, 8, 0, 2)
-			tituloCmd.BackgroundTransparency = 1
-			tituloCmd.Text = cmd.Nome .. " — " .. cmd.Descricao
-			tituloCmd.TextColor3 = UiTheme.Dourado
-			tituloCmd.TextSize = 12
-			tituloCmd.Font = UiTheme.Corpo
-			tituloCmd.TextXAlignment = Enum.TextXAlignment.Left
-			tituloCmd.TextTruncate = Enum.TextTruncate.AtEnd
-			tituloCmd.Parent = cartao
-			local campos: { [string]: TextBox } = {}
-			for j, arg in ipairs(cmd.Argumentos) do
-				local caixa = Instance.new("TextBox")
-				caixa.Name = "Arg_" .. arg.Nome
-				caixa.Size = UDim2.new(1, -96, 0, 24)
-				caixa.Position = UDim2.new(0, 8, 0, 24 + (j - 1) * 28)
-				caixa.BackgroundColor3 = Color3.fromRGB(24, 30, 44)
-				caixa.Text = ""
-				caixa.PlaceholderText = arg.Nome .. (if arg.Obrigatorio then " *" else "")
-				caixa.PlaceholderColor3 = Color3.fromRGB(140, 150, 166)
-				caixa.TextColor3 = Color3.new(1, 1, 1)
-				caixa.TextSize = 13
-				caixa.Font = UiTheme.Corpo
-				caixa.TextXAlignment = Enum.TextXAlignment.Left
-				caixa.ClearTextOnFocus = false
-				caixa.Parent = cartao
-				local cantoCaixa = Instance.new("UICorner")
-				cantoCaixa.CornerRadius = UDim.new(0, 6)
-				cantoCaixa.Parent = caixa
-				local padCaixa = Instance.new("UIPadding")
-				padCaixa.PaddingLeft = UDim.new(0, 8)
-				padCaixa.Parent = caixa
-				campos[arg.Nome] = caixa
-			end
-			botao(cartao, "Executar", "Executar", UDim2.new(1, -84, 0, 4), function()
-				local args: { [string]: any } = {}
-				for _, arg in ipairs(cmd.Argumentos) do
-					local caixa = campos[arg.Nome]
-					local texto = if caixa then caixa.Text else ""
-					texto = string.gsub(texto, "^%s*(.-)%s*$", "%1")
-					if texto == "" then
-						if arg.Obrigatorio then
-							Hud.aviso("Preencha " .. arg.Nome .. " em " .. cmd.Nome)
-							return
-						end
-					elseif arg.Tipo == "Numero" or arg.Tipo == "Zona" or arg.Tipo == "UserId" then
-						args[arg.Nome] = tonumber(texto) or texto
-					elseif arg.Tipo == "Booleano" then
-						args[arg.Nome] = texto == "true" or texto == "1" or texto == "sim"
-					else
-						args[arg.Nome] = texto
-					end
-				end
-				evento:FireServer("AdminComando", cmd.Nome, args)
-			end, UDim2.new(0, 76, 0, 22), UiTheme.Verde)
-		end
-	end
-	-- Respiro no fim de cada página: o 11º comando nunca cola na dobra.
-	for _, pagina in paginas do
-		local espaco = Instance.new("Frame")
-		espaco.Name = "EspacoFim"
-		espaco.Size = UDim2.new(1, 0, 0, 14)
-		espaco.BackgroundTransparency = 1
-		espaco.BorderSizePixel = 0
-		espaco.LayoutOrder = 9999
-		espaco.Parent = pagina
-	end
+	-- Painel novo: listas clicáveis, interruptores e ação contextual.
+	AdminPanel.montar(admin, evento, Hud.aviso)
 	-- Aba inicial (esmeralda + negrito) pintada já no primeiro frame.
 	Hud.mostrarAbaAdmin(AdminConfig.Abas[1].Id)
-	local resultadoAdmin = rotulo(admin, "Resultado", "", UDim2.new(0, 14, 1, -30), UiTheme.Verde, 12)
+	local resultadoAdmin = rotulo(admin, "Resultado", "", UDim2.new(0, 14, 1, -38), UiTheme.Verde, 12)
 	resultadoAdmin.Size = UDim2.new(1, -28, 0, 20)
 
 	-- Presentes por tempo online: cards com recompensa exata e cronômetro vivo.

@@ -67,6 +67,16 @@ viraram PNG RGBA em `assets/icons/` e subiram para a Open Cloud. `IconsConfig.lu
 chaves publicadas e a fila do Gemini com 33 artes pendentes. Aliases agora herdam o `assetId` da arte
 dona, e a moeda (`01_Ouro`) voltou para a fila porque o download recebido era o glifo de upload.
 
+## 13/12/2026 — v2.5.0: Painel de Admin com listas e interruptores
+
+- **Interruptores ON/OFF** para Voo admin e Noclip; servidor normaliza `1`/`0`/`sim`/`não`.
+- **Listas** de recursos (7), itens (pets por ovo, 6 poções, 5 tiers de Gear), alvos (20 pontos do
+  Blueprint + jogadores) e whitelist (apenas OP).
+- **Barra de ação contextual** com chips de quantidade, estágio de pet e tier de Gear.
+- **Presets** de teste: encher/esvaziar mochila, resetar cooldowns, curar, liberar zonas e
+  inspecionar.
+- **Evidências:** `assets/screenshots/v250_admin_alvos.png`, `v250_admin_recursos.png`.
+
 ## 13/12/2026 — v2.4.0: Roleta da Sorte, HUD de referência e 5 melhorias
 
 **Backend**
