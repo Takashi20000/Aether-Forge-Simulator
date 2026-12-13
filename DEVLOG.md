@@ -20,6 +20,15 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## v2.4.0 - Roleta da Sorte, HUD de referencia e 5 melhorias (13/12/2026)
+
+- **Roleta da Sorte:** 5 fatias com pesos 30/30/24/12/4% e premios (Ouro escalado por zona, +15 Gemas, Pocoes de Ouro e Dano de 15 min, Pet Lendario). Giro gratis a cada 3 h (LastFreeSpinTime), pacotes de 1/3/10 giros por 25/70/220 Gemas e linha de Robux inteira (19/49/149 R$). Sorteio e entrega 100% no servidor; o cliente so anima o indice recebido.
+- **Modal da roleta:** card 580x620, disco com 5 fatias de 8 blocos, pinos de luz, legenda estatica com pesos, ponteiro fixo, tween de 4,2 s (Quart/Out, 5 voltas) com ticks, confetes e card de vitoria. SORTE fica fora do disco que gira.
+- **HUD:** grade 2x2 (Loja, Presentes, Diario, Codigos), banner ROLETA DA SORTE arco-iris com selo GRATIS! pulsante, Tempo com contagem do proximo presente, Vender Agora e atalhos Pets/Pocoes/Config.
+- **Loja:** vitrine GIROS DA SORTE no topo (chips de porcentagem + ABRIR ROLETA), secao - POCOES - com os tres boosters e - PASSES - com precos inteiros.
+- **Melhorias do ciclo noturno:** marcos de combo (10x/25x/50x pagam fragmentos extras), guia em 6 passos, chips de buffs ativos com contagem regressiva, JanelaConfig com tres preferencias salvas no perfil e luz colorida por bioma.
+- **Evidencias:** ssets/screenshots/v240_hud.png, 240_roleta.png, 240_loja_giros.png, 240_config.png (1920x1080).
+
 ## v2.3.1 - Polimento visual global, presentes e guia (13/12/2026)
 
 - **Texto padrão:** todo `TextLabel`/`TextButton`/`TextBox` do HUD e das placas 3D usa **branco puro + outline preto** (`UIStroke` contextual 1,5–2,5 px + `TextStroke`). `DescendantAdded` cobre textos criados depois e um reforço a 1 Hz neutraliza cores dinâmicas.

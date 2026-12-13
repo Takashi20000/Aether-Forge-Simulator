@@ -1,0 +1,9 @@
+# Índice de Prompts
+
+Cada nota registra o pedido original e o que ele produziu. Espelho de `PROMPTS.md` na raiz.
+
+| Data | Prompt | Versão |
+|---|---|---|
+| 13/12/2026 | [[2026-12-13 v2.4.0 Roleta e HUD]] | v2.4.0 |
+| 13/12/2026 | [[2026-12-13 Ciclo Noturno de Auditoria]] | v2.4.0 |
+| 13/12/2026 | [[2026-12-13 Auditoria de Ícones 2D]] | — |

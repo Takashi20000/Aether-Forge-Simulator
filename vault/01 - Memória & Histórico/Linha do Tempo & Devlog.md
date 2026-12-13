@@ -1,0 +1,40 @@
+# Linha do Tempo & Devlog
+
+## 13/12/2026 — v2.4.0: Roleta da Sorte, HUD de referência e 5 melhorias
+
+**Backend**
+- `src/shared/config/RoletaConfig.luau`: 5 fatias (Ouro 30%, +15 Gemas 30%, Poção de Ouro 24%,
+  Poção de Dano 12%, Pet Lendário 4%), preços 1/3/10 giros = 25/70/220 Gemas e 19/49/149 R$,
+  `IntervaloGratis = 10800`.
+- `src/server/core/RoletaService.luau`: sorteio por peso, ouro escalado por zona (×2 por zona),
+  preço por quantidade de giros.
+- `GameServer.girarRoleta`: cobra, sorteia e entrega no servidor; recusa inventário cheio antes de
+  cobrar; modo Robux recusa até existir produto.
+- `DataManager`: `LastFreeSpinTime`, `BonusSpins` e `Preferencias` no perfil `v2_S1`.
+
+**Cliente**
+- `RoletaController.luau`: modal 580×620, disco de 5 fatias com pinos de luz, legenda de pesos,
+  ponteiro fixo, `SORTE` fora do disco, tween 4,2 s (Quart/Out, 5 voltas) com ticks, confetes e
+  card de vitória.
+- `Hud.luau`: grade 2×2 (Loja, Presentes, Diário, Códigos), banner arco-íris com `GRÁTIS!`
+  pulsante, `Tempo` com contagem, `Vender Agora`, atalhos Pets/Poções/Config.
+- Loja: vitrine `GIROS DA SORTE` com chips de porcentagem, `- POÇÕES -` e `- PASSES -`.
+- 5 melhorias: marcos de combo, guia em 6 passos, `ChipsBuffs`, `JanelaConfig` persistente,
+  `LuzBioma_Z1..Z3`.
+
+**Evidências:** `assets/screenshots/v240_{hud,roleta,loja_giros,config}.png` (1920×1080).
+
+## 13/12/2026 — v2.3.1: polimento visual global
+
+Texto branco + outline preto em 100% da UI e das placas 3D, modais ocultando os atalhos da
+direita, presentes em três faixas com selo `RESGATAR!`, sons locais `rbxasset://sounds` e guia
+de objetivo na HUD.
+
+## 12/12/2026 — v2.3.0: hub de códigos e baú 3D
+
+Modal cartoon de códigos (mola, partículas, shake no erro), baú 3D no Hub Central `(6, 1, 10)`
+e retenção na HUD (barra de Rebirth + alerta de mochila em 90%).
+
+## 12/12/2026 — v2.2.0: Cristal de Éter instável
+
+Cristal com buff `x1,5` temporário, santuário na Zona 2 e pop-up de extração com buff.

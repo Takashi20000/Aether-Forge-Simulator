@@ -44,6 +44,11 @@ export type Dados = {
 	LastVipChestClaim: number,
 	BoostInventory: { [string]: number },
 	ActiveBoosts: { [string]: { Multiplier: number, ExpiresAt: number } },
+	-- Roleta da Sorte: último giro grátis (os.time) e giros extras pagos.
+	LastFreeSpinTime: number,
+	BonusSpins: number,
+	-- Preferências do jogador: persistem entre sessões.
+	Preferencias: { Som: boolean, Popups: boolean, Guia: boolean },
 }
 
 local DataManager = {}
@@ -107,6 +112,9 @@ local function novo(): Dados
 		LastVipChestClaim = 0,
 		BoostInventory = {},
 		ActiveBoosts = {},
+		LastFreeSpinTime = 0,
+		BonusSpins = 0,
+		Preferencias = { Som = true, Popups = true, Guia = true },
 	}
 end
 
@@ -324,6 +332,18 @@ local function normalizar(raw: any): Dados
 	local bruto: any = raw
 	dados.BoostInventory = if type(bruto.BoostInventory) == "table" then bruto.BoostInventory else {}
 	dados.ActiveBoosts = if type(bruto.ActiveBoosts) == "table" then bruto.ActiveBoosts else {}
+	-- Roleta: tolera save antigo sem os campos e limita giros acumulados.
+	dados.LastFreeSpinTime = math.max(0, math.floor(tonumber(bruto.LastFreeSpinTime) or 0))
+	dados.BonusSpins = math.clamp(math.floor(tonumber(bruto.BonusSpins) or 0), 0, 30)
+	-- Preferências: qualquer valor ausente volta a ligado.
+	local prefRaw: any = bruto.Preferencias
+	if type(prefRaw) == "table" then
+		dados.Preferencias = {
+			Som = prefRaw.Som ~= false,
+			Popups = prefRaw.Popups ~= false,
+			Guia = prefRaw.Guia ~= false,
+		}
+	end
 	BoostService.Normalizar(dados)
 	return dados
 end
@@ -416,6 +436,13 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 		UnlockedZones = {},
 		GiftsColetados = {},
 		LastVipChestClaim = perfil.LastVipChestClaim,
+		LastFreeSpinTime = perfil.LastFreeSpinTime,
+		BonusSpins = perfil.BonusSpins,
+		Preferencias = {
+			Som = perfil.Preferencias.Som,
+			Popups = perfil.Preferencias.Popups,
+			Guia = perfil.Preferencias.Guia,
+		},
 	}
 	-- Cópia profunda: swap/rollback nunca compartilha as instâncias.
 	for id, pet in pairs(perfil.Pets) do

@@ -18,8 +18,10 @@ local RebirthService = require(script.Parent.core.RebirthService)
 local BoostService = require(script.Parent.core.BoostService)
 local Monetization = require(script.Parent.MonetizationServer)
 local QuestService = require(script.Parent.core.QuestService)
+local RoletaService = require(script.Parent.core.RoletaService)
 local AdminService = require(script.Parent.core.AdminService)
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
+local RoletaConfig = require(Shared:WaitForChild("config"):WaitForChild("RoletaConfig"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 
 -- Whitelist de admin carregada uma única vez no boot do servidor.
@@ -345,6 +347,11 @@ local function sincronizar(jogador: Player)
 		VipProntoEm = (d.LastVipChestClaim or 0) + Config.VIP.INTERVALO,
 		Capacidade = capacidade(jogador, d),
 		Slots = slots(jogador, d),
+		-- Roleta: timestamp do próximo giro grátis e giros extras pagos.
+		RoletaGratisEm = (d.LastFreeSpinTime or 0) + RoletaConfig.IntervaloGratis,
+		BonusSpins = d.BonusSpins or 0,
+		-- Preferências: a UI reflete o que está salvo no perfil.
+		Preferencias = d.Preferencias,
 		MultOuro = multOuro,
 		MultXp = multXp,
 		Passes = {},
@@ -1088,6 +1095,17 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 	end
 	atual[2] = os.clock()
 	combos[jogador.UserId] = atual
+
+	-- Marcos de combo (10/25/50): bônus imediato de fragmentos, escalado pela zona.
+	local MARCOS_COMBO: { [number]: number } = { [10] = 3, [25] = 8, [50] = 20 }
+	local bonusMarco = MARCOS_COMBO[atual[1]]
+	if bonusMarco then
+		local escala = math.max(1, (parte:GetAttribute("Zona") :: number?) or 1)
+		local ganho = bonusMarco * escala
+		local teto = capacidade(jogador, d)
+		d.Fragmentos = math.min(teto, d.Fragmentos + ganho)
+		notificar(jogador, "Combo", { Nivel = atual[1], Fragmentos = ganho })
+	end
 
 	-- Cooldown do tier com descontos e piso autoritativo de 0,55 s.
 	local desconto = math.min((atual[1] - 1) * Config.Combo.ReducaoPorCombo, Config.Combo.ReducaoMaxima)
@@ -1928,6 +1946,132 @@ local function comprarUpgrade(jogador: Player, chave: string)
 	sincronizar(jogador)
 end
 
+-- Zona mais alta liberada: escala o prêmio de ouro da roleta.
+local function zonaMaisAlta(d: DataManager.Dados): number
+	local maior = 1
+	for zona, liberada in pairs(d.UnlockedZones) do
+		if liberada == true and zona > maior then
+			maior = zona
+		end
+	end
+	return maior
+end
+
+local function contarPetsPerfil(d: DataManager.Dados): number
+	local n = 0
+	for _ in pairs(d.Pets) do
+		n += 1
+	end
+	return n
+end
+
+-- Roleta da Sorte: cobra, sorteia e entrega tudo no servidor.
+-- O cliente recebe apenas o índice sorteado para animar o disco.
+local function girarRoleta(jogador: Player, carga: any)
+	local d = dadosJogador[jogador.UserId]
+	if not d then
+		return
+	end
+	local modo = if type(carga) == "table" and type(carga.Modo) == "string" then carga.Modo else "Gratis"
+	local agora = os.time()
+	local giros = 1
+
+	if modo == "Gratis" then
+		if agora - (d.LastFreeSpinTime or 0) < RoletaConfig.IntervaloGratis then
+			notificar(jogador, "RoletaErro", { Motivo = "espera" })
+			return
+		end
+	elseif modo == "Gemas" or modo == "Robux" then
+		local pedido = if type(carga) == "table" and type(carga.Giros) == "number" then math.floor(carga.Giros) else 1
+		local preco = RoletaService.PrecoPorGiros(pedido)
+		if not preco then
+			notificar(jogador, "RoletaErro", { Motivo = "invalido" })
+			return
+		end
+		if modo == "Robux" then
+			-- Sem produto publicado, o servidor nunca credita giro de graça.
+			notificar(jogador, "RoletaErro", { Motivo = "robux" })
+			return
+		end
+		if (d.Gemas or 0) < preco.Gemas then
+			notificar(jogador, "RoletaErro", { Motivo = "gemas" })
+			return
+		end
+		giros = preco.Giros
+	else
+		return
+	end
+
+	-- Inventário cheio: recusa antes de cobrar ou consumir o giro grátis.
+	if contarPetsPerfil(d) >= capacidadePets(jogador, d) then
+		notificar(jogador, "RoletaErro", { Motivo = "pets" })
+		return
+	end
+
+	if modo == "Gratis" then
+		d.LastFreeSpinTime = agora
+	elseif modo == "Gemas" then
+		local preco = RoletaService.PrecoPorGiros(giros)
+		if preco then
+			d.Gemas -= preco.Gemas
+		end
+	end
+
+	local zona = zonaMaisAlta(d)
+	local resultados: { { Indice: number, Texto: string, Icone: string, Cor: Color3 } } = {}
+	for _ = 1, giros do
+		local indice = RoletaService.Sortear()
+		local fatia = RoletaService.Fatia(indice)
+		if fatia then
+			if fatia.Tipo == "Ouro" then
+				local ouro = RoletaService.OuroDaZona(fatia.OuroBase or 0, zona)
+				d.Ouro += ouro
+				table.insert(resultados, {
+					Indice = indice,
+					Texto = "+" .. Economy.Formatar(ouro) .. " Ouro",
+					Icone = fatia.Icone,
+					Cor = fatia.Cor,
+				})
+			elseif fatia.Tipo == "Gemas" then
+				local gemas = fatia.Gemas or 0
+				d.Gemas += gemas
+				table.insert(resultados, {
+					Indice = indice,
+					Texto = "+" .. gemas .. " Gemas",
+					Icone = fatia.Icone,
+					Cor = fatia.Cor,
+				})
+			elseif fatia.Tipo == "Boost" and fatia.Boost then
+				d.BoostInventory[fatia.Boost] = (d.BoostInventory[fatia.Boost] or 0) + 1
+				table.insert(resultados, {
+					Indice = indice,
+					Texto = fatia.Nome .. " (15 min)",
+					Icone = fatia.Icone,
+					Cor = fatia.Cor,
+				})
+			elseif fatia.Tipo == "Pet" and fatia.Pet then
+				DarPet(d, fatia.Pet)
+				table.insert(resultados, {
+					Indice = indice,
+					Texto = fatia.Nome .. " Lendário",
+					Icone = fatia.Icone,
+					Cor = fatia.Cor,
+				})
+			end
+		end
+	end
+
+	notificar(jogador, "RoletaResultado", {
+		Modo = modo,
+		Giros = giros,
+		Resultados = resultados,
+		GratisEm = agora + RoletaConfig.IntervaloGratis,
+		Gemas = d.Gemas,
+		Ouro = d.Ouro,
+	})
+	sincronizar(jogador)
+end
+
 -- Comandos validados do cliente.
 AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 	if type(acao) ~= "string" or not dadosJogador[jogador.UserId] then
@@ -1958,6 +2102,19 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		resgatarCodigo(jogador, carga)
 	elseif acao == "Presente" and type(carga) == "number" then
 		resgatarPresente(jogador, carga)
+	elseif acao == "Roleta" then
+		girarRoleta(jogador, carga)
+	elseif acao == "Preferencias" and type(carga) == "table" then
+		local d = dadosJogador[jogador.UserId]
+		if d then
+			-- Só chaves conhecidas e só booleanos: nada estranho entra no save.
+			d.Preferencias = {
+				Som = carga.Som ~= false,
+				Popups = carga.Popups ~= false,
+				Guia = carga.Guia ~= false,
+			}
+			sincronizar(jogador)
+		end
 	elseif acao == "ResgatarMissao" and type(carga) == "string" then
 		resgatarMissao(jogador, carga)
 	elseif acao == "VIPComprado" then

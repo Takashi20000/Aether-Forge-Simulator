@@ -8,14 +8,17 @@ local UserInputService = game:GetService("UserInputService")
 local UiTheme = require(script.Parent.UiTheme)
 local UiIcons = require(script.Parent.UiIcons)
 local Sons = require(script.Parent.Sons)
+local Preferencias = require(script.Parent.Preferencias)
 local AlertPopupController = require(script.Parent.ui.AlertPopupController)
 local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
+local RoletaConfig = require(ReplicatedStorage.Shared.config.RoletaConfig)
 local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
 -- Estado do admin chega pelo AetherNotify; o controller só lê e aplica no cliente.
 local AdminController = require(script.Parent.gameplay.AdminController)
+local RoletaController = require(script.Parent.gameplay.RoletaController)
 local monetCmd = ReplicatedStorage:WaitForChild("MonetizationCmd")
 
 local Hud = {}
@@ -1420,33 +1423,164 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Alerta único do topo-centro: todos os bloqueios passam por aqui.
 	AlertPopupController.criar(gui)
 
-	-- Ações rápidas: painel no canto inferior direito, livre da hotbar central.
+	-- Grade de ações (referência de alta dopamina): cards 2×2, banner da Roleta,
+	-- Tempo dos presentes e atalhos rápidos na mesma coluna.
 	local botoes = Instance.new("Frame")
 	botoes.Name, botoes.Size, botoes.Position, botoes.BackgroundTransparency, botoes.Parent =
-		"Botoes", UDim2.new(0, 360, 0, 250), UDim2.new(1, -372, 1, -262), 1, gui
-	-- Camada 0: os botões daqui ficam no nível dos painéis (1), então um modal
-	-- aberto ainda cobre a barra em vez de deixá-la boiando sobre a janela.
+		"Botoes", UDim2.new(0, 360, 0, 300), UDim2.new(1, -372, 1, -312), 1, gui
 	botoes.ZIndex = 2
-	botao(botoes, "BtPets", "Pets", UDim2.new(0, 0, 0, 0), function()
-		Hud.alternar("Pets")
-	end, UDim2.new(0, 172, 0, 42))
-	-- Loja ocupa o lugar do antigo Gear: só Gemas e Game Passes moram aqui.
-	botao(botoes, "BtLoja", "Loja", UDim2.new(0, 180, 0, 0), function()
+
+	local function cardAcao(
+		nome: string,
+		texto: string,
+		icone: string,
+		pos: UDim2,
+		cor: Color3,
+		clique: () -> ()
+	): TextButton
+		local b = Instance.new("TextButton")
+		b.Name = nome
+		b.Size = UDim2.new(0, 142, 0, 64)
+		b.Position = pos
+		b.BackgroundColor3 = cor
+		b.Text = ""
+		b.AutoButtonColor = true
+		b.ZIndex = 3
+		b.Parent = botoes
+		local canto = Instance.new("UICorner")
+		canto.CornerRadius = UDim.new(0, 14)
+		canto.Parent = b
+		local borda = Instance.new("UIStroke")
+		borda.Color = Color3.fromRGB(15, 15, 20)
+		borda.Thickness = 2.5
+		borda.Parent = b
+		local grad = Instance.new("UIGradient")
+		grad.Color = ColorSequence.new(cor:Lerp(Color3.new(1, 1, 1), 0.22), cor)
+		grad.Rotation = 90
+		grad.Parent = b
+		local ic = Instance.new("TextLabel")
+		ic.Name = "Icone"
+		ic.BackgroundTransparency = 1
+		ic.Position = UDim2.new(0, 10, 0, 6)
+		ic.Size = UDim2.new(0, 42, 0, 40)
+		ic.Text = icone
+		ic.TextSize = 25
+		ic.Font = Enum.Font.GothamBold
+		ic.TextXAlignment = Enum.TextXAlignment.Left
+		ic.ZIndex = 4
+		ic.Parent = b
+		local tx = Instance.new("TextLabel")
+		tx.Name = "Rotulo"
+		tx.BackgroundTransparency = 1
+		tx.Position = UDim2.new(0, 10, 0, 42)
+		tx.Size = UDim2.new(1, -16, 0, 18)
+		tx.Text = texto
+		tx.TextSize = 15
+		tx.Font = Enum.Font.GothamBlack
+		tx.TextXAlignment = Enum.TextXAlignment.Left
+		tx.ZIndex = 4
+		tx.Parent = b
+		b.MouseButton1Click:Connect(clique)
+		return b
+	end
+
+	cardAcao("BtLoja", "Loja", "🧺", UDim2.new(0, 0, 0, 0), Color3.fromRGB(255, 196, 64), function()
 		Hud.alternar("Loja")
-	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtMissoes", "Missões", UDim2.new(0, 0, 0, 48), function()
-		Hud.alternar("Missoes")
-	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtPresentes", "Presentes", UDim2.new(0, 180, 0, 48), function()
+	end)
+	cardAcao("BtPresentes", "Presentes", "🎁", UDim2.new(0, 150, 0, 0), Color3.fromRGB(86, 214, 132), function()
 		Hud.alternar("Presentes")
-	end, UDim2.new(0, 172, 0, 42))
-	botao(botoes, "BtCodigos", "Códigos", UDim2.new(0, 0, 0, 96), function()
+	end)
+	cardAcao("BtMissoes", "Diário", "📅", UDim2.new(0, 0, 0, 72), Color3.fromRGB(255, 120, 148), function()
+		Hud.alternar("Missoes")
+	end)
+	cardAcao("BtCodigos", "Códigos", "🎟️", UDim2.new(0, 150, 0, 72), Color3.fromRGB(86, 132, 255), function()
 		Hud.alternar("CodigosHub")
-	end, UDim2.new(0, 172, 0, 40))
-	botao(botoes, "BtPocoes", "Poções", UDim2.new(0, 180, 0, 96), function()
-		Hud.alternar("Pocoes")
-	end, UDim2.new(0, 172, 0, 40))
-	botao(botoes, "BtVenderAgora", rotuloVenda(), UDim2.new(0, 0, 0, 148), function()
+	end)
+
+	-- Banner da Roleta: arco-íris, badge GRÁTIS pulsante e abertura do modal.
+	local btRoleta = Instance.new("TextButton")
+	btRoleta.Name = "BtRoleta"
+	btRoleta.Size = UDim2.new(0, 292, 0, 56)
+	btRoleta.Position = UDim2.new(0, 0, 0, 144)
+	btRoleta.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	btRoleta.Text = ""
+	btRoleta.AutoButtonColor = true
+	btRoleta.ZIndex = 3
+	btRoleta.Parent = botoes
+	local cantoRoleta = Instance.new("UICorner")
+	cantoRoleta.CornerRadius = UDim.new(0, 16)
+	cantoRoleta.Parent = btRoleta
+	local bordaRoleta = Instance.new("UIStroke")
+	bordaRoleta.Color = Color3.fromRGB(15, 15, 20)
+	bordaRoleta.Thickness = 3
+	bordaRoleta.Parent = btRoleta
+	local arcoIris = Instance.new("UIGradient")
+	arcoIris.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 96, 120)),
+		ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 196, 64)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(96, 226, 255)),
+		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(150, 120, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 96, 120)),
+	})
+	arcoIris.Parent = btRoleta
+	local tituloRoleta = Instance.new("TextLabel")
+	tituloRoleta.Name = "Rotulo"
+	tituloRoleta.BackgroundTransparency = 1
+	tituloRoleta.Position = UDim2.new(0, 14, 0, 8)
+	tituloRoleta.Size = UDim2.new(1, -28, 0, 24)
+	tituloRoleta.Text = "🎡 ROLETA DA SORTE"
+	tituloRoleta.TextSize = 18
+	tituloRoleta.Font = Enum.Font.GothamBlack
+	tituloRoleta.TextXAlignment = Enum.TextXAlignment.Left
+	tituloRoleta.ZIndex = 4
+	tituloRoleta.Parent = btRoleta
+	local subRoleta = Instance.new("TextLabel")
+	subRoleta.Name = "Sub"
+	subRoleta.BackgroundTransparency = 1
+	subRoleta.Position = UDim2.new(0, 14, 0, 31)
+	subRoleta.Size = UDim2.new(1, -100, 0, 16)
+	subRoleta.Text = "Gire e ganhe prêmios"
+	subRoleta.TextSize = 12
+	subRoleta.Font = Enum.Font.GothamBold
+	subRoleta.TextXAlignment = Enum.TextXAlignment.Left
+	subRoleta.ZIndex = 4
+	subRoleta.Parent = btRoleta
+	-- Selo GRÁTIS: só aparece quando o giro de 3h está disponível.
+	local seloGratis = Instance.new("TextLabel")
+	seloGratis.Name = "Gratis"
+	seloGratis.AnchorPoint = Vector2.new(1, 0.5)
+	seloGratis.Position = UDim2.new(1, -10, 0.5, 0)
+	seloGratis.Size = UDim2.new(0, 84, 0, 24)
+	seloGratis.BackgroundColor3 = Color3.fromRGB(64, 214, 122)
+	seloGratis.Text = "GRÁTIS!"
+	seloGratis.TextSize = 13
+	seloGratis.Font = Enum.Font.GothamBlack
+	seloGratis.Visible = false
+	seloGratis.ZIndex = 5
+	seloGratis.Parent = btRoleta
+	local cantoBadgeRoleta = Instance.new("UICorner")
+	cantoBadgeRoleta.CornerRadius = UDim.new(1, 0)
+	cantoBadgeRoleta.Parent = seloGratis
+	local bordaSelo = Instance.new("UIStroke")
+	bordaSelo.Color = Color3.fromRGB(15, 15, 20)
+	bordaSelo.Thickness = 2
+	bordaSelo.Parent = seloGratis
+	local escalaSelo = Instance.new("UIScale")
+	escalaSelo.Parent = seloGratis
+	TweenService:Create(escalaSelo, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		Scale = 1.12,
+	}):Play()
+	btRoleta.MouseButton1Click:Connect(function()
+		Hud.alternar("Roleta")
+	end)
+
+	-- Tempo: abre os presentes e mostra o próximo disponível.
+	local btTempo = botao(botoes, "BtTempo", "⏱ TEMPO", UDim2.new(0, 0, 0, 208), function()
+		Hud.alternar("Presentes")
+	end, UDim2.new(0, 142, 0, 36), Color3.fromRGB(86, 110, 160))
+	btTempo.TextSize = 13
+
+	local btVender = botao(botoes, "BtVenderAgora", rotuloVenda(), UDim2.new(0, 0, 0, 252), function()
 		if passesOwned.MestreForja then
 			monetCmd:FireServer("VenderAgora")
 			piscarVenda()
@@ -1460,7 +1594,24 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			end)
 			Hud.aviso(string.format("Mestre da Forja — %d R$", precoMestreForja()))
 		end
-	end, UDim2.new(0, 352, 0, 40), UiTheme.Verde)
+	end, UDim2.new(0, 292, 0, 38), UiTheme.Verde)
+	-- Botão grande sem escala automática: o texto não estoura a pílula.
+	btVender.TextScaled = false
+	btVender.TextSize = 15
+
+	-- Atalhos rápidos: coluna estreita à direita da grade, mesma camada.
+	local atalhosRapidos = {
+		{ Nome = "BtPets", Texto = "🐾\nPets", Y = 0, Acao = "Pets" },
+		{ Nome = "BtPocoes", Texto = "🧪\nPoções", Y = 68, Acao = "Pocoes" },
+		{ Nome = "BtConfig", Texto = "⚙\nConfig", Y = 136, Acao = "Config" },
+	}
+	for _, info in ipairs(atalhosRapidos) do
+		local atalho = botao(botoes, info.Nome, info.Texto, UDim2.new(0, 300, 0, info.Y), function()
+			Hud.alternar(info.Acao)
+		end, UDim2.new(0, 60, 0, 60), Color3.fromRGB(58, 66, 92))
+		atalho.TextSize = 12
+		atalho.TextWrapped = false
+	end
 	-- Admin: botão no canto superior esquerdo, longe da PlayerList e da Hotbar.
 	local btAdmin = botao(gui, "BtAdmin", "🛡️ Admin", UDim2.new(0, 12, 0, 96), function()
 		Hud.alternar("Admin")
@@ -1748,7 +1899,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Loja: runas e Game Passes. Ovos e Rebirth vivem nas estações do mapa.
 	local loja = janela("JanelaLoja", UDim2.fromScale(0.76, 0.80))
 	-- Faixa de título própria: y = 10 e 24 px de altura, nunca sob o topo.
-	local tituloRunas = rotulo(loja, "TituloRunas", "RUNAS COM GEMAS", UDim2.new(0, 14, 0, 10), UiTheme.Ciano, 16)
+	local tituloRunas = rotulo(loja, "TituloRunas", "LOJA", UDim2.new(0, 14, 0, 10), UiTheme.Ciano, 18)
 	tituloRunas.Size = UDim2.new(1, -64, 0, 24)
 	-- X do cabeçalho inteiro dentro da moldura (não encosta na borda direita).
 	local fecharLoja = loja:FindFirstChild("Fechar")
@@ -1756,6 +1907,104 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		fecharLoja.Position = UDim2.new(1, -40, 0, 8)
 		fecharLoja.Size = UDim2.new(0, 32, 0, 32)
 	end
+	-- Vitrine da Roleta no topo: prêmios, porcentagens e acesso rápido.
+	local vitrine = Instance.new("Frame")
+	vitrine.Name = "VitrineRoleta"
+	vitrine.Position = UDim2.new(0, 14, 0, 42)
+	vitrine.Size = UDim2.new(1, -28, 0, 76)
+	vitrine.BackgroundColor3 = Color3.fromRGB(52, 42, 84)
+	vitrine.BorderSizePixel = 0
+	vitrine.ZIndex = 3
+	vitrine.Parent = loja
+	local cantoVitrine = Instance.new("UICorner")
+	cantoVitrine.CornerRadius = UDim.new(0, 14)
+	cantoVitrine.Parent = vitrine
+	local bordaVitrine = Instance.new("UIStroke")
+	bordaVitrine.Color = Color3.fromRGB(15, 15, 20)
+	bordaVitrine.Thickness = 2.5
+	bordaVitrine.Parent = vitrine
+	local brilhoVitrine = Instance.new("UIGradient")
+	brilhoVitrine.Color = ColorSequence.new(Color3.fromRGB(96, 58, 130), Color3.fromRGB(40, 34, 62))
+	brilhoVitrine.Rotation = 35
+	brilhoVitrine.Parent = vitrine
+
+	local tituloVitrine = Instance.new("TextLabel")
+	tituloVitrine.Name = "Titulo"
+	tituloVitrine.BackgroundTransparency = 1
+	tituloVitrine.Position = UDim2.new(0, 14, 0, 6)
+	tituloVitrine.Size = UDim2.new(0, 150, 0, 22)
+	tituloVitrine.Text = "GIROS DA SORTE"
+	tituloVitrine.Font = Enum.Font.GothamBlack
+	tituloVitrine.TextSize = 16
+	tituloVitrine.TextXAlignment = Enum.TextXAlignment.Left
+	tituloVitrine.ZIndex = 4
+	tituloVitrine.Parent = vitrine
+
+	local dicaVitrine = Instance.new("TextLabel")
+	dicaVitrine.Name = "Dica"
+	dicaVitrine.BackgroundTransparency = 1
+	dicaVitrine.Position = UDim2.new(0, 14, 0, 28)
+	dicaVitrine.Size = UDim2.new(0, 150, 0, 16)
+	dicaVitrine.Text = "1 giro grátis a cada 3h"
+	dicaVitrine.Font = Enum.Font.GothamBold
+	dicaVitrine.TextSize = 11
+	dicaVitrine.TextXAlignment = Enum.TextXAlignment.Left
+	dicaVitrine.ZIndex = 4
+	dicaVitrine.Parent = vitrine
+
+	-- Cinco chips com a porcentagem real de cada fatia.
+	local chips = Instance.new("Frame")
+	chips.Name = "Chips"
+	chips.Position = UDim2.new(0, 170, 0, 40)
+	chips.Size = UDim2.new(0, 420, 0, 28)
+	chips.BackgroundTransparency = 1
+	chips.ZIndex = 4
+	chips.Parent = vitrine
+	local linhaChips = Instance.new("UIListLayout")
+	linhaChips.FillDirection = Enum.FillDirection.Horizontal
+	linhaChips.Padding = UDim.new(0, 6)
+	linhaChips.Parent = chips
+	for indice, fatia in ipairs(RoletaConfig.Fatias) do
+		local chip = Instance.new("TextLabel")
+		chip.Name = "Chip" .. indice
+		chip.Size = UDim2.new(0, 78, 0, 28)
+		chip.BackgroundColor3 = fatia.Cor
+		chip.Text = fatia.Peso .. "%"
+		chip.Font = Enum.Font.GothamBlack
+		chip.TextSize = 12
+		chip.ZIndex = 5
+		chip.Parent = chips
+		local cantoChip = Instance.new("UICorner")
+		cantoChip.CornerRadius = UDim.new(1, 0)
+		cantoChip.Parent = chip
+		local bordaChip = Instance.new("UIStroke")
+		bordaChip.Color = Color3.fromRGB(15, 15, 20)
+		bordaChip.Thickness = 2
+		bordaChip.Parent = chip
+	end
+
+	local btVitrine = Instance.new("TextButton")
+	btVitrine.Name = "AbrirRoleta"
+	btVitrine.AnchorPoint = Vector2.new(1, 0.5)
+	btVitrine.Position = UDim2.new(1, -12, 0.5, 0)
+	btVitrine.Size = UDim2.new(0, 150, 0, 46)
+	btVitrine.BackgroundColor3 = Color3.fromRGB(96, 226, 255)
+	btVitrine.Text = "ABRIR ROLETA"
+	btVitrine.Font = Enum.Font.GothamBlack
+	btVitrine.TextSize = 14
+	btVitrine.ZIndex = 5
+	btVitrine.Parent = vitrine
+	local cantoBtVitrine = Instance.new("UICorner")
+	cantoBtVitrine.CornerRadius = UDim.new(0, 12)
+	cantoBtVitrine.Parent = btVitrine
+	local bordaBtVitrine = Instance.new("UIStroke")
+	bordaBtVitrine.Color = Color3.fromRGB(15, 15, 20)
+	bordaBtVitrine.Thickness = 3
+	bordaBtVitrine.Parent = btVitrine
+	btVitrine.MouseButton1Click:Connect(function()
+		Hud.alternar("Roleta")
+	end)
+
 	-- Runas: compra única com Gemas. Magnetica foi removida do config.
 	local DESCRICAO_RUNA: { [string]: string } = {
 		Sorte = "Chance maior de pets raros",
@@ -1774,7 +2023,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			)
 			-- Duas linhas de 52 px: conteúdo começa abaixo do título (44).
 			-- Duas colunas de ~47%: as duas runas cabem na mesma linha.
-			local posRuna = if i == 1 then UDim2.new(0, 14, 0, 42) else UDim2.new(0.5, 6, 0, 42)
+			local posRuna = if i == 1 then UDim2.new(0, 14, 0, 126) else UDim2.new(0.5, 6, 0, 126)
 			local runa = botao(loja, "Runa_" .. chave, textoRuna, posRuna, function()
 				evento:FireServer("Runa", chave)
 			end, UDim2.new(0.5, -20, 0, 52))
@@ -1795,12 +2044,44 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end
 
 	-- Game Passes: título logo abaixo das runas, sem faixa vazia.
-	rotulo(loja, "TituloPasses", "GAME PASSES", UDim2.new(0, 14, 0, 104), UiTheme.Dourado, 16)
+	-- Seção de poções na vitrine: preço fechado em Gemas, sem sair da Loja.
+	rotulo(loja, "TituloPocoes", "- POÇÕES -", UDim2.new(0, 14, 0, 186), UiTheme.Roxo, 14)
+	local vitrinePocoes = Instance.new("Frame")
+	vitrinePocoes.Name = "PocoesLoja"
+	vitrinePocoes.Position = UDim2.new(0, 14, 0, 210)
+	vitrinePocoes.Size = UDim2.new(1, -28, 0, 40)
+	vitrinePocoes.BackgroundTransparency = 1
+	vitrinePocoes.ZIndex = 3
+	vitrinePocoes.Parent = loja
+	local linhaPocoes = Instance.new("UIListLayout")
+	linhaPocoes.FillDirection = Enum.FillDirection.Horizontal
+	linhaPocoes.Padding = UDim.new(0, 8)
+	linhaPocoes.Parent = vitrinePocoes
+	for _, chave in ipairs({ "dano_15", "ouro_15", "vel_15" }) do
+		local item = BoostConfig.Itens[chave]
+		if item then
+			local cardPocao = botao(
+				vitrinePocoes,
+				"Pocao_" .. chave,
+				string.format("%s · %d Gemas", item.Tipo, item.Gemas),
+				UDim2.new(0, 0, 0, 0),
+				function()
+					Hud.alternar("Pocoes")
+				end,
+				UDim2.new(0, 200, 0, 40),
+				UiTheme.Roxo
+			)
+			-- Botão de poção sem escala automática: 13 px caberia em 40 de altura.
+			cardPocao.TextScaled = false
+			cardPocao.TextSize = 13
+		end
+	end
+	rotulo(loja, "TituloPasses", "- PASSES -", UDim2.new(0, 14, 0, 254), UiTheme.Dourado, 14)
 	local grade = Instance.new("ScrollingFrame")
 	grade.Name = "GradePasses"
 	-- Grade em 2 colunas: ocupa toda a altura restante da loja.
-	grade.Size = UDim2.new(1, -28, 1, -142)
-	grade.Position = UDim2.new(0, 14, 0, 134)
+	grade.Size = UDim2.new(1, -28, 1, -292)
+	grade.Position = UDim2.new(0, 14, 0, 282)
 	grade.BackgroundColor3 = UiTheme.Cartao
 	grade.BackgroundTransparency = 0.05
 	grade.BorderSizePixel = 0
@@ -2772,6 +3053,60 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			d.ZIndex = math.max(11, d.ZIndex + 10)
 		end
 	end
+	-- Configurações: preferências persistentes no perfil + versão do jogo.
+	local config = janela("JanelaConfig", UDim2.new(0, 380, 0, 340))
+	local tituloConfig = Instance.new("TextLabel")
+	tituloConfig.Name = "TituloConfig"
+	tituloConfig.BackgroundTransparency = 1
+	tituloConfig.Position = UDim2.new(0, 20, 0, 20)
+	tituloConfig.Size = UDim2.new(1, -60, 0, 30)
+	tituloConfig.Text = "CONFIGURAÇÕES"
+	tituloConfig.Font = Enum.Font.GothamBlack
+	tituloConfig.TextSize = 22
+	tituloConfig.TextXAlignment = Enum.TextXAlignment.Left
+	tituloConfig.Parent = config
+	-- Um botão por preferência: alterna local, avisa o servidor e salva no perfil.
+	local function botaoPreferencia(
+		chave: string,
+		rotuloLigado: string,
+		rotuloDesligado: string,
+		posY: number
+	): TextButton
+		local texto = if Preferencias[chave] then rotuloLigado else rotuloDesligado
+		local b: TextButton = nil :: any
+		b = botao(config, "Bt" .. chave, texto, UDim2.new(0, 20, 0, posY), function()
+			local ligadoAgora = Preferencias.alternar(chave)
+			b.Text = if ligadoAgora then rotuloLigado else rotuloDesligado
+			evento:FireServer("Preferencias", Preferencias.snapshot())
+		end, UDim2.new(1, -40, 0, 42), UiTheme.Roxo)
+		return b
+	end
+	local btSom = botaoPreferencia("Som", "Sons da interface: Ligados", "Sons da interface: Desligados", 70)
+	botaoPreferencia("Popups", "Pop-ups de dano: Ligados", "Pop-ups de dano: Desligados", 118)
+	botaoPreferencia("Guia", "Guia no HUD: Ligado", "Guia no HUD: Desligado", 166)
+	btSom.TextSize = 13
+	local versaoConfig = Instance.new("TextLabel")
+	versaoConfig.Name = "Versao"
+	versaoConfig.BackgroundTransparency = 1
+	versaoConfig.Position = UDim2.new(0, 20, 0, 222)
+	versaoConfig.Size = UDim2.new(1, -40, 0, 20)
+	versaoConfig.Text = "Aether Forge · v" .. Config.Versao
+	versaoConfig.Font = UiTheme.Corpo
+	versaoConfig.TextSize = 14
+	versaoConfig.TextXAlignment = Enum.TextXAlignment.Left
+	versaoConfig.Parent = config
+	local dicaConfig = Instance.new("TextLabel")
+	dicaConfig.Name = "Dica"
+	dicaConfig.BackgroundTransparency = 1
+	dicaConfig.Position = UDim2.new(0, 20, 0, 248)
+	dicaConfig.Size = UDim2.new(1, -40, 0, 40)
+	dicaConfig.Text = "Preferências salvas no seu perfil: valem em qualquer servidor."
+	dicaConfig.Font = UiTheme.Corpo
+	dicaConfig.TextSize = 13
+	dicaConfig.TextWrapped = true
+	dicaConfig.TextXAlignment = Enum.TextXAlignment.Left
+	dicaConfig.Parent = config
+
 	-- HUD (topo, lateral e barra de ações) fica em 2: sob o escurecimento (5).
 	for _, nomePainel in ipairs({ "BarraTopo", "Lateral", "Botoes" }) do
 		local p = gui:FindFirstChild(nomePainel)
@@ -2796,6 +3131,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		"JanelaCodigos",
 		"JanelaPocoes",
 		"JanelaAdmin",
+		"JanelaConfig",
 	}) do
 		local j = gui:FindFirstChild(nomeJanela)
 		if j and j:IsA("Frame") then
@@ -2822,6 +3158,50 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	guiaObjetivo.Size = UDim2.new(0, 460, 0, 20)
 	guiaObjetivo.TextXAlignment = Enum.TextXAlignment.Center
 	guiaObjetivo.ZIndex = 4
+
+	-- Buffs ativos fora do modal: o jogador vê o que está valendo na hora.
+	local chipsBuffs = Instance.new("Frame")
+	chipsBuffs.Name = "ChipsBuffs"
+	chipsBuffs.AnchorPoint = Vector2.new(0.5, 0)
+	chipsBuffs.Position = UDim2.new(0.5, 0, 0, 118)
+	chipsBuffs.Size = UDim2.new(0, 600, 0, 24)
+	chipsBuffs.BackgroundTransparency = 1
+	chipsBuffs.ZIndex = 4
+	chipsBuffs.Parent = gui
+	local linhaBuffs = Instance.new("UIListLayout")
+	linhaBuffs.FillDirection = Enum.FillDirection.Horizontal
+	linhaBuffs.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	linhaBuffs.VerticalAlignment = Enum.VerticalAlignment.Center
+	linhaBuffs.Padding = UDim.new(0, 6)
+	linhaBuffs.Parent = chipsBuffs
+	local CORES_BUFF: { [string]: Color3 } = {
+		Dano = Color3.fromRGB(232, 96, 104),
+		Ouro = Color3.fromRGB(232, 186, 72),
+		Velocidade = Color3.fromRGB(96, 190, 240),
+	}
+	local chipsPorTipo: { [string]: TextLabel } = {}
+	for ordem, tipo in ipairs(BoostConfig.Ordem) do
+		local chip = Instance.new("TextLabel")
+		chip.Name = "Buff" .. tipo
+		chip.LayoutOrder = ordem
+		chip.Size = UDim2.new(0, 168, 0, 22)
+		chip.BackgroundColor3 = CORES_BUFF[tipo] or Color3.fromRGB(90, 96, 112)
+		chip.BackgroundTransparency = 0.12
+		chip.Text = ""
+		chip.Font = Enum.Font.GothamBold
+		chip.TextSize = 12
+		chip.Visible = false
+		chip.ZIndex = 5
+		chip.Parent = chipsBuffs
+		local cantoChip = Instance.new("UICorner")
+		cantoChip.CornerRadius = UDim.new(1, 0)
+		cantoChip.Parent = chip
+		local bordaChip = Instance.new("UIStroke")
+		bordaChip.Color = Color3.fromRGB(15, 15, 20)
+		bordaChip.Thickness = 1.5
+		bordaChip.Parent = chip
+		chipsPorTipo[tipo] = chip
+	end
 	-- Estado inicial do admin: esconde botão/painel de quem não é admin.
 	atualizarAdmin()
 
@@ -2946,22 +3326,80 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			atualizarBauVip()
 			atualizarViraEm()
 			atualizarAdmin()
+			-- Roleta: selo GRÁTIS e relógio do próximo presente na coluna de ações.
+			local gratisEm = tonumber(estadoAtual.RoletaGratisEm) or 0
+			seloGratis.Visible = os.time() >= gratisEm
+			local coletados: any = estadoAtual.GiftsColetados or {}
+			local tempoSessao = tonumber(estadoAtual.TempoSessao) or 0
+			local restante = math.huge
+			for indice, info in ipairs(Config.Presentes) do
+				if not coletados[indice] then
+					restante = math.min(restante, math.max(0, info.Tempo - tempoSessao))
+				end
+			end
+			local btTempoAtual = botoes:FindFirstChild("BtTempo")
+			if btTempoAtual and btTempoAtual:IsA("TextButton") then
+				if restante == math.huge then
+					btTempoAtual.Text = "Tempo"
+				else
+					btTempoAtual.Text =
+						string.format("⏱ %02d:%02d", math.floor(restante / 60), math.floor(restante % 60))
+				end
+			end
 			-- Reforço do padrão global: cores dinâmicas voltam ao branco puro.
 			for _, d in ipairs(gui:GetDescendants()) do
 				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
 					(d :: any).TextColor3 = Color3.fromRGB(255, 255, 255)
 				end
 			end
-			-- Guia do objetivo: uma linha curta, derivada do estado atual.
+
+			-- Chips dos buffs ativos: o mesmo dado do modal, sempre visível.
+			local agoraBuff = os.time()
+			local ativosBuff: { [string]: any } = estadoAtual.ActiveBoosts or {}
+			for tipo, chip in pairs(chipsPorTipo) do
+				local info = ativosBuff[tipo]
+				local resta = if type(info) == "table" and type(info.ExpiresAt) == "number"
+					then math.floor(info.ExpiresAt - agoraBuff)
+					else 0
+				chip.Visible = resta > 0
+				if resta > 0 then
+					local mult = if type(info.Multiplier) == "number" then info.Multiplier else 1
+					chip.Text = string.format(
+						"%s +%d%% · %d:%02d",
+						tipo,
+						math.floor((mult - 1) * 100),
+						resta // 60,
+						resta % 60
+					)
+				end
+			end
+			-- Guia do objetivo: uma linha curta, na ordem real de progressão.
+			guiaObjetivo.Visible = Preferencias.Guia
 			local frag = tonumber(estadoAtual.Fragmentos) or 0
 			local cap = tonumber(estadoAtual.Capacidade) or 200
 			local ouro = tonumber(estadoAtual.Ouro) or 0
+			-- Inventário de Pets vem por chave: soma as quantidades para o guia.
+			local petsTotal = 0
+			local inventarioGuia = estadoAtual.InventarioPets
+			if type(inventarioGuia) == "table" then
+				for _, quantidade in pairs(inventarioGuia) do
+					petsTotal += tonumber(quantidade) or 0
+				end
+			end
+			local nivelAtual = tonumber(estadoAtual.Nivel) or 1
+			local rebirths = tonumber(estadoAtual.Rebirths) or 0
 			if cap > 0 and frag >= cap * 0.9 then
 				guiaObjetivo.Text = "GUIA · Mochila cheia: venda na Forja"
 			elseif frag > 0 then
 				guiaObjetivo.Text = "GUIA · Venda os fragmentos na Forja"
+			elseif petsTotal == 0 and ouro >= 100 then
+				guiaObjetivo.Text = "GUIA · Abra um Ovo para ganhar seu primeiro Pet"
 			elseif ouro >= 800 then
 				guiaObjetivo.Text = "GUIA · Melhore o Extrator na Bancada de Gear"
+			elseif nivelAtual >= 10 then
+				guiaObjetivo.Text = "GUIA · Rebirth liberado: suba no Altar de Rebirth"
+			elseif rebirths == 0 and ouro >= 8000 then
+				guiaObjetivo.Text = "GUIA · Guarde ouro para a próxima zona"
 			else
 				guiaObjetivo.Text = "GUIA · Extraia cristais com o Extrator"
 			end
@@ -3135,6 +3573,13 @@ local function ocultarRebirth(ocultar: boolean)
 end
 
 function Hud.alternar(nome: string)
+	-- A roleta vive em um ScreenGui próprio; abrir/fechar acompanha o estado.
+	local alvoNome = if janelaAtual == nome then "" else nome
+	if alvoNome == "Roleta" then
+		RoletaController.abrir()
+	else
+		RoletaController.fechar()
+	end
 	local antes = janelaAtual
 	janelaAtual = if janelaAtual == nome then "" else nome
 	if janelaAtual ~= antes then
@@ -3493,7 +3938,7 @@ function Hud.atualizar(d: { [string]: any })
 	estadoAtual = d
 	-- Filhos do painel são acessados por nome: cast único para any.
 	local topo = gui:FindFirstChild("BarraTopo") :: any
-	topo.Nivel.Text = "Nv." .. d.Nivel .. " - " .. d.Patente
+	topo.Nivel.Text = "Nv." .. d.Nivel .. " - " .. tostring(d.Patente or "Aprendiz")
 	topo.XpFundo.XpBarra.Size = UDim2.new(math.clamp(d.XP / math.max(1, d.XpNecessario), 0, 1), 0, 1, 0)
 	topo.XpTexto.Text = "XP " .. UiTheme.numero(d.XP) .. " / " .. UiTheme.numero(d.XpNecessario)
 	topo.Combo.Text = d.Combo > 1 and ("COMBO x" .. d.Combo) or ""
@@ -4005,6 +4450,8 @@ function Hud.atualizar(d: { [string]: any })
 	atualizarPresentes()
 	-- Placa física do altar: acompanha o mesmo estado do jogador local.
 	atualizarPlacaRebirth(d)
+	-- Roleta: guarda o timestamp do giro grátis para o selo e o cronômetro.
+	RoletaController.estado(d)
 end
 
 return Hud

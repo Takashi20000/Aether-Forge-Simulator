@@ -7,7 +7,9 @@ local Hud = require(script.Hud)
 local Effects = require(script.Effects)
 local PromptController = require(script.ui.CustomPromptController)
 local EterController = require(script.gameplay.EterController)
+local RoletaController = require(script.gameplay.RoletaController)
 local Sons = require(script.Sons)
+local Preferencias = require(script.Preferencias)
 
 local jogador = Players.LocalPlayer
 local AetherEvent = ReplicatedStorage:WaitForChild("AetherEvent") :: RemoteEvent
@@ -22,11 +24,16 @@ end)
 Effects.iniciar()
 PromptController.iniciar()
 EterController.iniciar()
+RoletaController.iniciar(AetherEvent, function()
+	Hud.alternar("")
+end)
 Hud.criar(AetherEvent)
 
 -- Estado, avisos, anúncios e abertura de janelas vindos do servidor.
 AetherNotify.OnClientEvent:Connect(function(acao, carga)
 	if acao == "Estado" then
+		-- Preferências vêm no estado: aplica antes de qualquer efeito novo.
+		Preferencias.aplicar((carga :: any).Preferencias)
 		Hud.atualizar(carga)
 	elseif acao == "Aviso" then
 		Hud.aviso(carga)
@@ -50,13 +57,25 @@ AetherNotify.OnClientEvent:Connect(function(acao, carga)
 		Hud.codigoOk(carga)
 	elseif acao == "CodigoErro" then
 		Hud.codigoErro(tostring(carga and carga.Motivo or "invalido"))
+	elseif acao == "RoletaResultado" then
+		RoletaController.resultado(carga)
+	elseif acao == "RoletaErro" then
+		RoletaController.erro(tostring(carga and carga.Motivo or "invalido"))
+	elseif acao == "Combo" and type(carga) == "table" then
+		-- Marco de combo: anúncio curto + som de prêmio, sem poluir a tela.
+		local nivelCombo = tonumber(carga.Nivel) or 0
+		local ganhoCombo = tonumber(carga.Fragmentos) or 0
+		Sons.tocar("Premio")
+		Hud.anunciar(string.format("COMBO x%d · +%d fragmentos", nivelCombo, ganhoCombo))
 	end
 end)
 
 -- Feedback visual: números, crítico, swing da ferramenta e eclosão.
 AetherFx.OnClientEvent:Connect(function(acao, carga)
 	if acao == "FloatText" then
-		Effects.flutuante(carga)
+		if Preferencias.Popups then
+			Effects.flutuante(carga)
+		end
 		Effects.swing()
 		local texto = tostring(carga)
 		if string.find(texto, "QUEBROU", 1, true) then

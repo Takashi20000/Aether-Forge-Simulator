@@ -589,6 +589,29 @@ function Builder.build(): Folder
 			24
 		)
 
+		-- Luz de bioma: um halo fixo no centro da ilha dá identidade a cada zona.
+		local CORES_BIOMA = {
+			Color3.fromRGB(255, 214, 150),
+			Color3.fromRGB(150, 220, 255),
+			Color3.fromRGB(170, 130, 255),
+		}
+		local luzBioma = Instance.new("Part")
+		luzBioma.Name = "LuzBioma_Z" .. i
+		luzBioma.Anchored = true
+		luzBioma.CanCollide = false
+		luzBioma.CanQuery = false
+		luzBioma.CanTouch = false
+		luzBioma.Transparency = 1
+		luzBioma.Size = Vector3.new(2, 2, 2)
+		luzBioma.Position = chaoCentro.Position + Vector3.new(0, 14, 0)
+		luzBioma.Parent = root
+		local brilhoBioma = Instance.new("PointLight")
+		brilhoBioma.Color = CORES_BIOMA[i] or Color3.fromRGB(255, 255, 255)
+		brilhoBioma.Brightness = 0.55
+		brilhoBioma.Range = 85
+		brilhoBioma.Shadows = false
+		brilhoBioma.Parent = luzBioma
+
 		-- Raiz rochosa acompanha o raio da ilha: beiral do modelo cobre a grama.
 		-- Hexagono/octogono recuam 4% para nao furar as arestas do piso.
 		local chaoRaio = ilha.Raio * (if i == 1 then 1 else 0.96)

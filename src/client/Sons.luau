@@ -22,6 +22,22 @@ local DEFS: { [string]: Def } = {
 -- Dois canais por som: cliques rápidos não cortam o efeito anterior.
 local canais: { [string]: { Sound } } = {}
 local proximo: { [string]: number } = {}
+local ligado = true
+
+-- Alterna o áudio da interface; devolve o novo estado para o botão.
+function Sons.alternar(): boolean
+	ligado = not ligado
+	return ligado
+end
+
+function Sons.estaLigado(): boolean
+	return ligado
+end
+
+-- Define o estado sem alternar: usado ao carregar o perfil do jogador.
+function Sons.definir(estado: boolean)
+	ligado = estado
+end
 
 local function criar(nome: string, def: Def): { Sound }
 	local lista: { Sound } = {}
@@ -39,6 +55,9 @@ local function criar(nome: string, def: Def): { Sound }
 end
 
 function Sons.tocar(nome: string)
+	if not ligado then
+		return
+	end
 	local def = DEFS[nome]
 	if not def then
 		return

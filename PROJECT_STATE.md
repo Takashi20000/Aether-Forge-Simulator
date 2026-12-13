@@ -1,13 +1,25 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `PRONTO_PARA_PUBLISH_MANUAL`
-- **Último Agente:** `01-orquestrador` (v2.3.1 - polimento visual global + presentes)
+- **Último Agente:** `01-orquestrador` (v2.4.0 - Roleta da Sorte + HUD de alta dopamina)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (v2.3.1 - texto branco + outline preto, presentes e guia)
-- **Foco Atual:** **v2.3.1** entregue: padrão global **texto branco + outline preto** em todos os textos do HUD e das placas 3D, modais escondem os atalhos da direita, modal de Presentes reorganizado (6 cards sem colisão), selo pulsante "RESGATAR!", sons locais (`rbxasset://sounds`), guia de objetivo na HUD e "Equipar Melhores" já funcional no servidor. Gates 5/5 + HANDOFF OK. **Publish manual pendente** (MCP sem tool de publish).
+- **Branch / Último Commit:** `main` (v2.4.0 - roleta da sorte, HUD de referencia e 5 melhorias)
+- **Foco Atual:** **v2.4.0** entregue: **Roleta da Sorte** autoritativa (5 fatias 30/30/24/12/4%, giro gratis de 3 h, pacotes de 1/3/10 giros com Gemas, linha de Robux inteira), HUD redesenhado por referencia (grade 2x2 de cards + banner arco-iris com selo `GRATIS!` + `Tempo`, atalhos Pets/Pocoes/Config na direita), vitrine `GIROS DA SORTE` no topo da Loja com `- POCOES -` e `- PASSES -`, modal da roleta com disco fatiado/pinos de luz/legenda/desfecho animado, alem das 5 melhorias do ciclo noturno (combo com marcos, trilha de progressao em 6 passos, chips de buffs ativos, preferencias persistentes e luz por bioma). Gates 5/5 + HANDOFF OK. **Publish manual pendente** (MCP sem tool de publish).
 
 ## 1. Última Sessão & Handoff
 
+### 13/12/2026 - Roleta da Sorte, HUD de referencia e 5 melhorias (v2.4.0)
+
+Handoff: `docs/handoffs/2026-12-13-v240-roleta-hud.md`.
+
+- **Roleta (backend):** `src/shared/config/RoletaConfig.luau` (pesos 30/30/24/12/4, precos 25/70/220 Gemas e 19/49/149 R$, `IntervaloGratis = 10800`), `src/server/core/RoletaService.luau` (`Sortear`, `OuroDaZona` = base x 2^(zona-1), `PrecoPorGiros`), `GameServer.girarRoleta` (cobra, sorteia e entrega o premio 100% no servidor; recusa inventario cheio antes de cobrar; modo Robux responde `robux` ate existir produto). `DataManager` ganhou `LastFreeSpinTime` e `BonusSpins` (clamp 0..30).
+- **Roleta (cliente):** `src/client/gameplay/RoletaController.luau` - ScreenGui proprio (DisplayOrder 100), card 580x620, disco com 5 fatias de 8 blocos, pinos de luz, legenda estatica com pesos, ponteiro, `SORTE` fora do disco que gira, tween de 4,2 s (Quart/Out, 5 voltas) com ticks, confetes e card de vitoria; botoes `GIRO GRATIS!`/cronometro, 3 pacotes e linha de Robux em pilula escura.
+- **HUD:** grade 2x2 (`Loja`, `Presentes`, `Diario`, `Codigos`), banner `ROLETA DA SORTE` arco-iris com selo `GRATIS!` pulsante, `Tempo` com contagem do proximo presente, `Vender Agora` e atalhos `Pets`/`Pocoes`/`Config`.
+- **Loja:** vitrine `GIROS DA SORTE` (chips 30/30/24/12/4% + `ABRIR ROLETA`), `- POCOES -` com os tres boosters de 15 min e `- PASSES -` com precos inteiros.
+- **Ciclo noturno (5 melhorias):** marcos de combo (10x/25x/50x pagam fragmentos extras), guia em 6 passos derivado do estado real, `ChipsBuffs` com contagem regressiva, `JanelaConfig` com 3 preferencias salvas no perfil (`Som`, `Popups`, `Guia`) e luz colorida por bioma (`LuzBioma_Z1..Z3`).
+- **Evidencias 1920x1080:** `assets/screenshots/v240_hud.png`, `v240_roleta.png`, `v240_loja_giros.png`, `v240_config.png`.
+- **CI:** `verify.ps1` 5/5 (selene 0/0, stylua, luau-lsp 0, sourcemap, rojo build); `verificar_handoff.ps1` HANDOFF OK.
+- **Publish:** pendente; sem tool de publish no MCP nesta sessao.
 ### 13/12/2026 - Polimento visual global, presentes e guia (v2.3.1)
 
 Handoff: `docs/handoffs/2026-12-13-polimento-visual.md`.
