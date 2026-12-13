@@ -1,5 +1,12 @@
 # Linha do Tempo & Devlog
 
+## 13/12/2026 — Fila do Gemini: input file bloqueado e seta azul por geometria
+
+- `input[type="file"]` bloqueado por listener em captura + `HTMLInputElement.prototype.click`
+  enquanto `window.__AETHER_FILA_ATIVA` for `true` (restaurado ao pausar/abortar/concluir).
+- `acharEnviar(editor)` compara geometria: só `button` na metade direita da caixa de texto, rótulos de
+  anexo/arquivo/microfone descartados e o de maior `right` vence (a seta de envio).
+
 ## 13/12/2026 — Fila do Gemini: botão de envio sem seletor de arquivos
 
 - O clique no menu `+` (anexo) abria o seletor de arquivos do Windows; foi removido.

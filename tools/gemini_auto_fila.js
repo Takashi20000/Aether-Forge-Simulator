@@ -534,38 +534,53 @@
 		}
 	};
 
-	// Botoes que NUNCA podem ser clicados: anexo, arquivo, microfone, menu "+".
-	const TEXTO_PROIBIDO = /adicionar|\badd\b|upload|arquivo|file|microfone|\bmic\b|mais|\bmore\b/i;
+	// Rotulos que nunca podem ser clicados: anexo, arquivo, microfone, menus.
+	const PROIBIDOS =
+		/carregar|anexar|adicionar|\badd\b|upload|arquivo|ficheiro|\bfile\b|microfone|\bmic\b|propor[çc][ãa]o|formato|imagens|images|hydrogen|mais|\bmore\b/i;
 
-	const botaoSeguro = (botao) => {
+	const rotuloBotao = (botao) =>
+		[botao.getAttribute("aria-label") || "", botao.getAttribute("data-test-id") || "", texto(botao)]
+			.join(" ")
+			.trim();
+
+	const candidatoValido = (botao) => {
 		if (!botao || !visivel(botao)) return false;
 		if (botao.disabled || botao.getAttribute("aria-disabled") === "true") return false;
-		const rotulo = [botao.getAttribute("aria-label") || "", texto(botao)].join(" ");
-		return !TEXTO_PROIBIDO.test(rotulo);
+		return !PROIBIDOS.test(rotuloBotao(botao));
 	};
 
-	// Mira exclusivamente o botao azul de envio (seta para cima).
-	const acharEnviar = () => {
-		const seletores = [
-			'button[aria-label*="Enviar" i]',
-			'button[aria-label*="Send" i]',
-			"button.send-button",
-			'button[aria-label*="Enviar mensagem" i]',
-			'button[aria-label*="Enviar prompt" i]',
-		];
-		for (const seletor of seletores) {
-			for (const botao of document.querySelectorAll(seletor)) {
-				if (botaoSeguro(botao)) return botao;
-			}
+	// Escolha geometrica: so a metade direita da caixa de texto e o botao mais a direita.
+	const acharEnviar = (editor) => {
+		const caixa = editor.getBoundingClientRect();
+		const limiteEsquerdo = caixa.left + caixa.width * 0.45;
+		const area = editor.closest("fieldset, .input-area, rich-textarea")?.parentElement || document;
+
+		const candidatos = [];
+		for (const botao of area.querySelectorAll("button")) {
+			if (!candidatoValido(botao)) continue;
+			// O "+" fica a esquerda: fora da faixa permitida.
+			if (botao.getBoundingClientRect().left < limiteEsquerdo) continue;
+			candidatos.push(botao);
 		}
-		// Variante Angular: <button> que contem mat-icon fonticon="send".
-		for (const icone of document.querySelectorAll(
-			'mat-icon[fonticon="send"], mat-icon[data-mat-icon-name="send"]'
-		)) {
-			const botao = icone.closest("button");
-			if (botaoSeguro(botao)) return botao;
-		}
-		return null;
+		if (!candidatos.length) return null;
+
+		// Preferencia semantica pelo botao de enviar; sem ele, vale a geometria.
+		const semanticos = candidatos.filter((botao) => {
+			const rotulo = rotuloBotao(botao);
+			if (/enviar|send/i.test(rotulo)) return true;
+			if (botao.classList.contains("send-button")) return true;
+			return Boolean(
+				botao.querySelector(
+					'mat-icon[fonticon="send"], mat-icon[fonticon="arrow_upward"], mat-icon[data-mat-icon-name="send"]'
+				)
+			);
+		});
+		const lista = semanticos.length ? semanticos : candidatos;
+
+		// O mais a direita vence: e a seta azul de envio.
+		return lista.reduce((melhor, atual) =>
+			atual.getBoundingClientRect().right > melhor.getBoundingClientRect().right ? atual : melhor
+		);
 	};
 
 	// Enter no proprio campo: caminho alternativo quando o botao nao aparece.
@@ -703,8 +718,46 @@
 		return false;
 	};
 
+	// Bloqueio em fase de captura: nenhum clique chega a abrir o seletor de arquivos.
+	let restaurarBloqueio = () => {};
+
+	const instalarBloqueio = () => {
+		window.__AETHER_FILA_ATIVA = true;
+		const cliqueOriginal = HTMLInputElement.prototype.click;
+
+		const aoClicar = (evento) => {
+			if (!window.__AETHER_FILA_ATIVA) return;
+			const alvo = evento.target;
+			if (alvo && alvo.tagName === "INPUT" && String(alvo.type).toLowerCase() === "file") {
+				evento.preventDefault();
+				evento.stopImmediatePropagation();
+				console.warn("[Aether Forge] clique em input[type=file] bloqueado.");
+			}
+		};
+
+		document.addEventListener("click", aoClicar, true);
+		HTMLInputElement.prototype.click = function (...argumentos) {
+			if (window.__AETHER_FILA_ATIVA && String(this.type).toLowerCase() === "file") {
+				console.warn("[Aether Forge] input file ignorado durante a fila.");
+				return undefined;
+			}
+			return cliqueOriginal.apply(this, argumentos);
+		};
+
+		restaurarBloqueio = () => {
+			window.__AETHER_FILA_ATIVA = false;
+			document.removeEventListener("click", aoClicar, true);
+			HTMLInputElement.prototype.click = cliqueOriginal;
+			restaurarBloqueio = () => {};
+		};
+	};
+
+	// Pausa: devolve o site ao normal e reinstala o bloqueio ao retomar.
 	const pausa = async () => {
+		if (window.PAUSAR_GEMINI !== true) return;
+		restaurarBloqueio();
 		while (window.PAUSAR_GEMINI === true) await dormir(1000);
+		instalarBloqueio();
 	};
 
 	const fila = MANIFESTO.filter((_, indice) => {
@@ -721,11 +774,13 @@
 	);
 
 	(async () => {
+		instalarBloqueio();
 		await ativarModoImagem();
 
 		for (let indice = 0; indice < total; indice += 1) {
 			if (window.PARAR_GEMINI === true) {
 				console.warn("[Aether Forge] fila encerrada por window.PARAR_GEMINI.");
+				restaurarBloqueio();
 				return;
 			}
 			await pausa();
@@ -737,6 +792,7 @@
 			const editor = acharEditor();
 			if (!editor) {
 				console.error("[Aether Forge] campo de prompt nao encontrado. A aba esta no Gemini?");
+				restaurarBloqueio();
 				return;
 			}
 
@@ -747,7 +803,7 @@
 			await dormir(ESPERA_ENVIO);
 
 			// Botao azul primeiro; Enter no campo como plano B. Nunca o "+".
-			const enviar = acharEnviar();
+			const enviar = acharEnviar(editor);
 			if (enviar) {
 				clicar(enviar);
 			} else {
@@ -763,6 +819,7 @@
 			);
 			if (!comecou) {
 				console.error(`[Aether Forge] o Gemini nao respondeu para ${item.arquivo}. Abortando.`);
+				restaurarBloqueio();
 				return;
 			}
 
@@ -795,6 +852,7 @@
 			}
 			await dormir(ESPERA_APOS_DOWNLOAD);
 		}
+		restaurarBloqueio();
 		console.log("[Aether Forge] fila concluida. Confira assets/icons/ e rode --modo upload-pendentes.");
 	})();
 })();

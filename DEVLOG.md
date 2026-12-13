@@ -20,6 +20,13 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## Fila do Gemini: input file bloqueado e seta azul por geometria (13/12/2026)
+
+- Listener em captura + `HTMLInputElement.prototype.click` neutralizam `input[type=file]` enquanto a
+  fila roda (`window.__AETHER_FILA_ATIVA`), com restauracao ao pausar/abortar/concluir.
+- `acharEnviar(editor)` so aceita botoes na metade direita da caixa de texto, descarta rotulos de
+  anexo/arquivo/microfone/menu e escolhe o de maior `right` (a seta azul).
+
 ## Fila do Gemini: botao de envio sem seletor de arquivos (13/12/2026)
 
 - Removido o clique no menu `+`/anexos que abria o seletor de arquivos do Windows.

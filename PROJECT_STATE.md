@@ -1,12 +1,26 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (bugfix da fila do Gemini + Publish via Open Cloud)
+- **Último Agente:** `01-orquestrador` (fila do Gemini blindada contra o seletor de arquivos)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (fila do Gemini mira só o botão de enviar)
-- **Foco Atual:** **fila do Gemini estável**: o clique no menu `+` (que abria o seletor de arquivos do Windows) foi removido; o chip `Imagens` só é ativado pela barra lateral com texto exato e o envio mira exclusivamente o botão azul (`Enviar`/`Send`/`.send-button`/`mat-icon[fonticon="send"]`) com filtro de rótulos proibidos, cair para `Enter` no campo só quando ele não existe. O download usa `data-test-id="download-generated-image-button"` / `aria-label` e, falhando, `fetch` + `<a download>` sem diálogo. **Publish automatizado** segue por `tools/publicar_roblox.py` (versão 174 no place `109182943303424`). Gates 5/5 + HANDOFF OK.
+- **Branch / Último Commit:** `main` (fila do Gemini sem seletor de arquivos)
+- **Foco Atual:** **fila do Gemini blindada**: `input[type="file"]` é bloqueado em fase de captura e no protótipo enquanto a fila roda (`window.__AETHER_FILA_ATIVA`), com restauração ao pausar/abortar/concluir; o envio é escolhido geometricamente — só botões na metade direita da caixa de texto (`left >= editorRect.left + width * 0,45`), rótulos de anexo/arquivo/microfone/menu descartados, preferência por `Enviar`/`Send`/`arrow_upward` e vitória do maior `right` (a seta azul). **Publish automatizado** por `tools/publicar_roblox.py`. Gates 5/5 + HANDOFF OK.
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Fila do Gemini: input file bloqueado e seta azul escolhida por geometria
+
+- **Bloqueio fisico de anexos:** enquanto `window.__AETHER_FILA_ATIVA = true`, um listener em fase de
+  captura intercepta cliques em `input[type="file"]` (`preventDefault` + `stopImmediatePropagation`) e
+  `HTMLInputElement.prototype.click` é substituído para ignorar `this.type === "file"`. O bloqueio é
+  desfeito ao pausar, ao abortar e ao concluir a fila.
+- **Envio só pela seta azul:** `acharEnviar(editor)` mede a caixa do `[contenteditable]` e aceita apenas
+  `button` visível, habilitado, **com `left >= editorRect.left + width * 0,45`** (elimina o `+` da
+  esquerda) e cujo rótulo não contenha `carregar`, `anexar`, `adicionar`, `add`, `upload`, `arquivo`,
+  `ficheiro`, `file`, `microfone`, `mic`, `proporção`, `formato`, `imagens`, `hydrogen`, `mais` ou `more`.
+  Entre os que sobram, prefere `Enviar`/`Send`/`.send-button`/`mat-icon[fonticon="send"|"arrow_upward"]`
+  e escolhe o de **maior `right`**; sem candidato, cai em `Enter` no campo.
+- **Validação:** `--modo gerar-js` (54 prompts), `node --check` OK e `verify.ps1` 5/5.
 
 ### 13/12/2026 - Fila do Gemini: bug do seletor de arquivos corrigido
 
