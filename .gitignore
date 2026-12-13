@@ -95,3 +95,6 @@ assets/triagem-gemini/
 
 # Cache local do Serena / agentes
 .serena/
+
+# Rascunhos de referencia 3D (material bruto do Gemini)
+/assets/triagem-3d/

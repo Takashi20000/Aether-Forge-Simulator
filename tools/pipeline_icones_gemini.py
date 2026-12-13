@@ -1863,6 +1863,12 @@ def modo_zip(arquivo: Path | None, pasta: Path | None, tolerancia: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     preparar_console()
+    # Fluxo 3D: modo isolado, com manifesto e pasta proprios.
+    argumentos = list(sys.argv[1:] if argv is None else argv)
+    if "--modo" in argumentos and argumentos[argumentos.index("--modo") + 1] == "refs-3d":
+        import pipeline_refs_3d
+
+        return pipeline_refs_3d.main(argumentos[2:])
     carregar_env()
 
     analisador = argparse.ArgumentParser(
@@ -1870,7 +1876,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     analisador.add_argument(
         "--modo",
-        choices=["vigiar", "upload-pendentes", "gerar-js", "gerar-extrator-js", "zip"],
+        choices=["vigiar", "upload-pendentes", "gerar-js", "gerar-extrator-js", "zip", "refs-3d"],
         default="vigiar",
         help=(
             "vigiar (padrao): processa downloads; upload-pendentes: envia PNGs salvos; "

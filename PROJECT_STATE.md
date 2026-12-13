@@ -1,4 +1,21 @@
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
+- **Último Agente:** `01-orquestrador` (v2.5.3 - pipeline de referências 3D)
+- **Data/Hora (BRT):** `2026-12-14`
+- **Branch / Último Commit:** `main` (v2.5.3 - refs 3D no Gemini)
+- **Foco Atual:** **v2.5.3** entregue: fluxo paralelo de **referências 3D** (`tools/manifesto_3d.json`, 28 itens), gerador de fila `tools/gemini_fila_3d.js`, extrator `tools/baixar_3d_gemini.js` (canvas + `toBlob`, `PULAR_INDICES`) e organizador `tools/pipeline_refs_3d.py` que normaliza em `assets/refs-3d/` 1024×1024. O pipeline 2D continua intacto (72/72 ícones).
+
+## 1. Última Sessão & Handoff
+
+### 14/12/2026 - Referências 3D para o Blender (v2.5.3)
+
+- **Manifesto:** `tools/manifesto_3d.json` com **28 referências** (3 ovos, 6 estações, 4 cristais, 3 extratores, 6 pets, 6 cenários), prompt único, fundo cinza neutro `#C8C8C8`, sem texto/marca d'água e nome final `3d_NN_Nome.png`.
+- **Fila:** `tools/gemini_fila_3d.js` gerado por `python tools/pipeline_refs_3d.py --modo gerar-fila` (aceita `--inicio`, `--fim`, `--apenas`), com bloqueio de `input[type=file]`, injeção por `execCommand` + `InputEvent`, envio só pela seta azul (geometria + filtro de rótulos) e detecção por `src` inédito com `naturalWidth >= 256`.
+- **Extrator:** `tools/baixar_3d_gemini.js` rola a conversa, casa por sobreposição de palavras e baixa via `<canvas>.toBlob("image/png")` — nunca `fetch()` em `blob:` — com `PULAR_INDICES`.
+- **Organizador:** `python tools/pipeline_refs_3d.py --modo organizar [--pasta|--arquivo ZIP]` recorta o objeto, encaixa em 1024×1024 com fundo cinza e salva em `assets/refs-3d/`.
+- **Ponte:** `python tools/pipeline_icones_gemini.py --modo refs-3d ...` delega ao script 3D sem tocar no fluxo 2D.
+- **Git:** `assets/triagem-3d/` no `.gitignore`; `assets/refs-3d/` versionada (com `.gitkeep`).
+
+- **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
 - **Último Agente:** `01-orquestrador` (v2.5.2 - 72/72 ícones e emojis zerados)
 - **Data/Hora (BRT):** `2026-12-14`
 - **Branch / Último Commit:** `main` (v2.5.2 - fechamento dos ícones e IconeTexto)

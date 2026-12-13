@@ -100,6 +100,14 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
   `""`); `UiIcons.luau` usa `ImageLabel` quando existe asset e mantem o desenho em `Frame` como fallback.
 - **Seguranca:** `.env` e `tools/.progresso_icones.json` fora do Git; nenhum segredo em codigo ou log.
 
+## v2.5.3 - Referências 3D para o Blender (14/12/2026)
+
+- `tools/manifesto_3d.json`: 28 referências 3D (ovos, estações, cristais, extratores, pets e cenário), fundo neutro e sem texto.
+- `tools/gemini_fila_3d.js`: fila no Gemini com as mesmas proteções dos ícones 2D (sem upload, envio pela seta azul, detecção por `src` inédito).
+- `tools/baixar_3d_gemini.js`: extrator com `<canvas>.toBlob` e `PULAR_INDICES`.
+- `tools/pipeline_refs_3d.py`: gera os dois scripts e organiza as imagens em `assets/refs-3d/` (1024×1024).
+- `--modo refs-3d` no pipeline 2D delega ao fluxo 3D; pipeline de ícones segue em 72/72.
+
 ## v2.5.2 - 72/72 ícones e emojis zerados (14/12/2026)
 
 - `IconsConfig.luau` fechou em **72/72**: o último PNG (`01_Ouro.png`) passou pelo pipeline e subiu para a Open Cloud (`80976124418206`), preenchendo `Ouro` e `FatiaOuro`.

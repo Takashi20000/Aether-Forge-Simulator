@@ -84,6 +84,13 @@ dona, e a moeda (`01_Ouro`) voltou para a fila porque o download recebido era o 
   inspecionar.
 - **Evidências:** `assets/screenshots/v250_admin_alvos.png`, `v250_admin_recursos.png`.
 
+## 14/12/2026 — v2.5.3: referências 3D para o Blender
+
+- `tools/manifesto_3d.json` com 28 referências (ovos, estações, cristais, extratores, pets, cenário).
+- `tools/gemini_fila_3d.js` e `tools/baixar_3d_gemini.js` gerados por `tools/pipeline_refs_3d.py`.
+- Extrator usa `<canvas>.toBlob` e respeita `PULAR_INDICES`.
+- `assets/refs-3d/` recebe as imagens normalizadas em 1024×1024; `assets/triagem-3d/` é rascunho ignorado.
+
 ## 14/12/2026 — v2.5.2: 72/72 ícones e emojis zerados
 
 - Último PNG (`01_Ouro.png`) processado e publicado na Open Cloud; `Ouro` e `FatiaOuro` preenchidos, **72/72** chaves.

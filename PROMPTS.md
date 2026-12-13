@@ -83,6 +83,18 @@ vigia E2E e geração do `IconsConfig` com `assetId` real) aprovados.
 
 ---
 
+## v2.5.3 — Referências 3D para o Blender (14/12/2026)
+
+**Pedido (resumo fiel):** reaproveitar a arquitetura dos ícones 2D para um fluxo isolado de
+imagens de referência 3D (ovos, bancadas, cristais, extratores, pets, fênix), com manifesto
+próprio, fila no Gemini, extrator via canvas e pasta `assets/refs-3d/`, sem quebrar o pipeline 2D.
+
+**Resultado:** `tools/manifesto_3d.json` (28 itens), `tools/gemini_fila_3d.js`,
+`tools/baixar_3d_gemini.js`, `tools/pipeline_refs_3d.py` (`gerar-fila`, `gerar-extrator`,
+`organizar`) e ponte `--modo refs-3d`. Gates 5/5, `node --check` OK.
+
+---
+
 ## v2.5.2 — Fechamento dos 72 ícones e fim dos emojis (14/12/2026)
 
 **Pedido (resumo fiel):** fechar `01_Ouro.png`, confirmar `IconsConfig.luau` em 72/72,
