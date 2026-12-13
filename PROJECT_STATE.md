@@ -4,6 +4,8 @@
 - **Branch / Último Commit:** `main` (v2.5.3 - refs 3D no Gemini)
 - **Foco Atual:** **v2.5.3** entregue: fluxo paralelo de **referências 3D** (`tools/manifesto_3d.json`, 28 itens), gerador de fila `tools/gemini_fila_3d.js`, extrator `tools/baixar_3d_gemini.js` (canvas + `toBlob`, `PULAR_INDICES`) e organizador `tools/pipeline_refs_3d.py` que normaliza em `assets/refs-3d/` 1024×1024. O pipeline 2D continua intacto (72/72 ícones).
 
+- **Publish:** `python tools/publicar_roblox.py` -> **versao 181**. Descoberta operacional: com o place aberto no Studio o endpoint responde `HTTP 400 Save failed. Server is busy...`; fechar o place (`close_place` via MCP) libera a publicacao na hora. Registrado para as proximas sessoes.
+
 ## 1. Última Sessão & Handoff
 
 ### 14/12/2026 - Referências 3D para o Blender (v2.5.3)
