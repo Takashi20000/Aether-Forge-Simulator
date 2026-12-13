@@ -4,6 +4,7 @@ Cada nota registra o pedido original e o que ele produziu. Espelho de `PROMPTS.m
 
 | Data | Prompt | Versão |
 |---|---|---|
+| 13/12/2026 | [[2026-12-13 Fila de Ícones Pendentes]] | ferramentaria |
 | 13/12/2026 | [[2026-12-13 Publish Automático]] | ferramentaria |
 | 13/12/2026 | [[2026-12-13 Pipeline de Ícones 2D]] | ferramentaria |
 | 13/12/2026 | [[2026-12-13 v2.4.0 Roleta e HUD]] | v2.4.0 |

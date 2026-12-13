@@ -1,12 +1,38 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (extrator da conversa do Gemini + pipeline .zip)
+- **Último Agente:** `01-orquestrador` (fila de ícones só com pendentes)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (extrator da conversa e modo zip)
-- **Foco Atual:** **captura em lote dos ícones**: `tools/baixar_conversa_gemini.js` extrai as 54 imagens de uma conversa já gerada — rola o chat (400 px/250 ms), casa cada imagem com o prompt do manifesto pela mensagem anterior e empacota em ZIP STORE escrito em JS puro (`aether_icones_gemini.zip`). No pipeline, `--modo gerar-extrator-js` regenera o JS, `--modo zip` processa o pacote (flood fill, trim 6%, LANCZOS, upload Open Cloud) e `--modo vigiar` detecta `.zip` automaticamente. Gates 5/5 + HANDOFF OK.
+- **Branch / Último Commit:** `main` (fila filtrada por ícones já gerados)
+- **Foco Atual:** **fila de ícones enxuta**: 24 ícones das grades manuais foram marcados como prontos (`"pendente": false` no manifesto + `excluidos_ou_gerados` no progresso), o que deixou **31 artes pendentes** de 54. `--modo gerar-js` regenera `tools/gemini_auto_fila.js` só com o que falta e `--modo vigiar` ignora arte concluída por PNG válido, `assetId` ou marcação; `--apenas <id|chave|arquivo>` refaz um ícone específico. Gates 5/5 + HANDOFF OK.
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Fila de ícones só com pendentes (24 marcados como prontos)
+
+- **Manifesto:** os 24 ícones do lote manual (`01_Ouro` … `65_SacoMoedas`) receberam
+  `"pendente": false`, `"origem": "grade_manual (...)"` e `"geradoEm"`; o mapeamento de **72 chaves**
+  (54 artes + 18 aliases) segue intacto. Nomes do catálogo antigo resolvidos por sinônimo:
+  `FatiaPetDragao → FatiaPet`, `ConfeteEstrela → Confete` e `SacoMoedas → Loja` (não existe chave
+  própria para o saco de moedas no manifesto atual).
+- **`tools/.progresso_icones.json`:** novo bloco `excluidos_ou_gerados` com os 24 registros (estado
+  local, gitignored; o manifesto é a fonte versionada).
+- **Pipeline:** `--modo gerar-js` e `--modo vigiar` filtram por quatro fontes de conclusão —
+  `"pendente": false` no manifesto, `excluidos_ou_gerados` no progresso, `assetId` em
+  `tools/ids_roblox_icones.json` e PNG **com assinatura válida** em `assets/icons/`. Novo
+  `--apenas <id|chave|arquivo>` força uma arte única para refazer. `proxima_arte` foi removida e a
+  fila é recalculada a cada download.
+- **Fila regenerada:** `tools/gemini_auto_fila.js` com **31** prompts (eram 54), `INICIO = 1`,
+  `FIM = 31`, começando por `06_Nivel.png`.
+- **Teste E2E:** vigia recebendo `01_Ouro.png` (concluída) desviou para `06_Nivel.png` em
+  `512x512` RGBA e registrou `[fila] 01_Ouro.png: Ouro ja concluido, usando a proxima pendente.`;
+  artefatos do teste e progresso restaurados em seguida.
+- **Achado:** `assets/icons/01_Ouro.png` é um **SVG** (1,6 MB, `<svg width="1000">` com PNG
+  embutido em base64) salvo com extensão `.png`; o pipeline agora valida a assinatura e **não** conta
+  esse arquivo como ícone pronto. `assets/triagem-gemini/` (23 PNGs 1024×1024 válidos + esse SVG) é
+  material de triagem do usuário e **não foi commitado**.
+- **Validação:** `node --check` OK, `py_compile` OK, `verify.ps1` 5/5 e `verificar_handoff.ps1`
+  HANDOFF OK.
 
 ### 13/12/2026 - Extrator da conversa do Gemini e suporte a `.zip` no pipeline
 

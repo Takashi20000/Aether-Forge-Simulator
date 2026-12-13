@@ -20,6 +20,13 @@ Modos:
     python tools/pipeline_icones_gemini.py --modo gerar-js --inicio 1 --fim 54
         Regenera tools/gemini_auto_fila.js a partir do manifesto.
 
+    python tools/pipeline_icones_gemini.py --modo gerar-js --apenas BtnRoleta
+        Regera a fila com uma unica arte forcada (refazer um icone especifico).
+
+A fila e sempre filtrada: toda arte que ja tem PNG em assets/icons/, assetId em
+tools/ids_roblox_icones.json, registro em tools/.progresso_icones.json ou
+"pendente": false no manifesto sai automaticamente da fila do Gemini.
+
 Sem chave de API o pipeline continua util: salva os PNGs tratados em
 assets/icons/ para o Bulk Import do Studio.
 """
@@ -29,10 +36,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import uuid
@@ -135,6 +144,156 @@ def artes_originais(manifesto: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [item for item in manifesto if item.get("gerar")]
 
 
+# ---------------------------------------------------------------- fila ---
+
+# Nomes do catalogo antigo de auditoria que o manifesto renomeou.
+SINONIMOS_CHAVE = {
+    "fatiapetdragao": "fatiapet",
+    "confeteestrela": "confete",
+    "sacomoedas": "loja",
+}
+
+
+def normalizar_nome(texto: str) -> str:
+    """Minusculas, sem acento, sem extensao, prefixo numerico ou pontuacao."""
+    base = re.sub(r"\.(png|jpe?g|webp)$", "", str(texto).strip(), flags=re.IGNORECASE)
+    base = unicodedata.normalize("NFKD", base)
+    base = "".join(
+        caractere for caractere in base if not unicodedata.combining(caractere)
+    )
+    base = re.sub(r"^\d+[\s_\-]*", "", base.strip())
+    return re.sub(r"[^a-z0-9]", "", base.lower())
+
+
+def indice_chaves(
+    manifesto: list[dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """Indice por chave e por nome de arquivo, ambos normalizados."""
+    indice: dict[str, dict[str, Any]] = {}
+    for item in manifesto:
+        nomes = {str(item.get("chave", "")), Path(str(item.get("arquivo", ""))).stem}
+        for nome in nomes:
+            chave = normalizar_nome(nome)
+            if chave:
+                indice.setdefault(chave, item)
+    return indice
+
+
+def resolver_arte(
+    item: dict[str, Any], manifesto: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Alias devolve a arte original que empresta o PNG."""
+    if item.get("gerar"):
+        return item
+    arquivo = str(item.get("arquivo", ""))
+    for arte in artes_originais(manifesto):
+        if str(arte.get("arquivo", "")) == arquivo:
+            return arte
+    return item
+
+
+def encontrar_arte(
+    manifesto: list[dict[str, Any]], referencia: str
+) -> dict[str, Any] | None:
+    """Aceita id (18), chave (BtnRoleta) ou arquivo (18_BtnRoleta.png)."""
+    texto = str(referencia).strip()
+    if not texto:
+        return None
+    for item in manifesto:
+        if str(item.get("id", "")) == texto:
+            return resolver_arte(item, manifesto)
+    alvo = normalizar_nome(texto)
+    alvo = SINONIMOS_CHAVE.get(alvo, alvo)
+    item = indice_chaves(manifesto).get(alvo)
+    return resolver_arte(item, manifesto) if item else None
+
+
+def imagem_valida(caminho: Path) -> bool:
+    """Confere a assinatura do arquivo: SVG baixado como .png nao conta."""
+    try:
+        with caminho.open("rb") as arquivo:
+            cabecalho = arquivo.read(12)
+    except OSError:
+        return False
+    if cabecalho.startswith(b"\x89PNG\r\n\x1a\n") or cabecalho.startswith(
+        b"\xff\xd8\xff"
+    ):
+        return True
+    if cabecalho.startswith(b"RIFF") and cabecalho[8:12] == b"WEBP":
+        return True
+    return cabecalho.startswith(b"GIF8") or cabecalho.startswith(b"BM")
+
+
+def motivos_conclusao(
+    manifesto: list[dict[str, Any]],
+    ids: dict[str, str],
+    progresso: dict[str, Any],
+) -> dict[str, list[str]]:
+    """Mapa arquivo da arte -> motivos pelos quais ela ja esta pronta."""
+    processados = progresso.get("arquivos", {})
+    brutos = progresso.get("excluidos_ou_gerados", {})
+    if isinstance(brutos, dict):
+        excluidos = {str(chave) for chave in brutos}
+    elif isinstance(brutos, list):
+        excluidos = {str(valor) for valor in brutos}
+    else:
+        excluidos = set()
+
+    motivos: dict[str, list[str]] = {}
+
+    def marcar(arquivo: str, motivo: str) -> None:
+        lista = motivos.setdefault(arquivo, [])
+        if motivo not in lista:
+            lista.append(motivo)
+
+    for item in manifesto:
+        arte = resolver_arte(item, manifesto)
+        arquivo = str(arte.get("arquivo", ""))
+        if not arquivo:
+            continue
+        chave_item = str(item.get("chave", ""))
+        chave_arte = str(arte.get("chave", ""))
+        # Marca manual no manifesto: arte ja produzida fora da fila.
+        if item.get("pendente") is False:
+            marcar(arquivo, f"manual:{chave_item}")
+        # Registro local em .progresso_icones.json.
+        if chave_item and (chave_item in excluidos or arquivo in excluidos):
+            marcar(arquivo, f"progresso:{chave_item}")
+        # assetId publicado na Open Cloud.
+        if chave_arte in ids:
+            marcar(arquivo, "assetId")
+        # PNG tratado ja presente no repositorio (assinatura conferida).
+        caminho_png = PASTA_ICONES / arquivo
+        if caminho_png.exists() and imagem_valida(caminho_png):
+            marcar(arquivo, "png")
+        # Arquivo ja passou pelo tratamento nesta maquina.
+        if arquivo in processados:
+            marcar(arquivo, "tratado")
+    return motivos
+
+
+def artes_pendentes(
+    manifesto: list[dict[str, Any]],
+    ids: dict[str, str] | None = None,
+    progresso: dict[str, Any] | None = None,
+    apenas: str = "",
+) -> list[dict[str, Any]]:
+    """Artes originais que ainda faltam; --apenas forca uma unica arte."""
+    if apenas:
+        forcada = encontrar_arte(manifesto, apenas)
+        if forcada is None:
+            raise SystemExit(f"--apenas: chave/id/arquivo nao encontrado: {apenas}")
+        return [forcada]
+    ids = carregar_ids() if ids is None else ids
+    progresso = carregar_progresso() if progresso is None else progresso
+    concluidas = motivos_conclusao(manifesto, ids, progresso)
+    return [
+        arte
+        for arte in artes_originais(manifesto)
+        if str(arte.get("arquivo", "")) not in concluidas
+    ]
+
+
 def carregar_ids() -> dict[str, str]:
     dados = ler_json(ARQ_IDS, {})
     if not isinstance(dados, dict):
@@ -150,8 +309,13 @@ def salvar_ids(ids: dict[str, str]) -> None:
 
 def carregar_progresso() -> dict[str, Any]:
     dados = ler_json(ARQ_PROGRESSO, {})
-    if not isinstance(dados, dict) or not isinstance(dados.get("arquivos"), dict):
-        return {"arquivos": {}}
+    if not isinstance(dados, dict):
+        return {"arquivos": {}, "excluidos_ou_gerados": {}}
+    # Mantem os dois blocos mesmo quando o arquivo veio incompleto.
+    if not isinstance(dados.get("arquivos"), dict):
+        dados["arquivos"] = {}
+    if not isinstance(dados.get("excluidos_ou_gerados"), dict):
+        dados["excluidos_ou_gerados"] = {}
     return dados
 
 
@@ -482,21 +646,6 @@ def registrar_asset(chave: str, asset_id: str, arquivo: str) -> None:
 # ---------------------------------------------------------------- modos ---
 
 
-def proxima_arte(
-    ids: dict[str, str], progresso: dict[str, Any], manifesto: list[dict[str, Any]]
-) -> dict[str, Any] | None:
-    """Primeira arte original ainda sem assetId e ainda nao tratada nesta maquina."""
-    processados = progresso.get("arquivos", {})
-    for item in artes_originais(manifesto):
-        chave = str(item["chave"])
-        if chave in ids:
-            continue
-        if str(item["arquivo"]) in processados:
-            continue
-        return item
-    return None
-
-
 def identificar_arte(
     nome_arquivo: str, manifesto: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
@@ -533,9 +682,11 @@ def processar(
         registrar_asset(str(item["chave"]), asset_id, nome)
 
 
-def modo_vigiar(pasta: Path | None, tolerancia: int) -> int:
+def modo_vigiar(pasta: Path | None, tolerancia: int, apenas: str = "") -> int:
     manifesto = carregar_manifesto()
     progresso = carregar_progresso()
+    forcada = encontrar_arte(manifesto, apenas) if apenas else None
+    pendentes_iniciais = artes_pendentes(manifesto, carregar_ids(), progresso, apenas)
     pasta = pasta or (Path.home() / "Downloads")
     if not pasta.exists():
         raise SystemExit(f"pasta de downloads inexistente: {pasta}")
@@ -549,6 +700,12 @@ def modo_vigiar(pasta: Path | None, tolerancia: int) -> int:
     log(f"Pasta monitorada : {pasta}")
     log(f"Destino          : {PASTA_ICONES.relative_to(RAIZ)}")
     log(
+        f"Fila             : {len(pendentes_iniciais)} pendente(s) de "
+        f"{len(artes_originais(manifesto))} arte(s)"
+    )
+    if forcada is not None:
+        log(f"Forcada por --apenas: {forcada['arquivo']}")
+    log(
         f"Upload automatico: {'LIGADO' if chave_api() else 'DESLIGADO (sem chave .env)'}"
     )
     log("=" * 62)
@@ -560,7 +717,10 @@ def modo_vigiar(pasta: Path | None, tolerancia: int) -> int:
                     arquivo
                     for arquivo in pasta.iterdir()
                     if arquivo.is_file()
-                    and (arquivo.suffix.lower() in EXTENSOES or arquivo.suffix.lower() == ".zip")
+                    and (
+                        arquivo.suffix.lower() in EXTENSOES
+                        or arquivo.suffix.lower() == ".zip"
+                    )
                     and arquivo.name not in vistos
                     and arquivo.stat().st_mtime >= inicio
                 ),
@@ -590,12 +750,31 @@ def modo_vigiar(pasta: Path | None, tolerancia: int) -> int:
                 continue
 
             item = identificar_arte(arquivo.name, manifesto)
-            if item is None or not item.get("gerar"):
-                item = proxima_arte(carregar_ids(), progresso, manifesto)
-            if item is None:
+            arte_nome = resolver_arte(item, manifesto) if item else None
+            # Fila recalculada a cada arquivo: PNG/assetId novos saem na hora.
+            pendentes = {
+                str(arte["arquivo"]): arte
+                for arte in artes_pendentes(
+                    manifesto, carregar_ids(), progresso, apenas
+                )
+            }
+            if forcada is not None:
+                # --apenas: qualquer download vira a arte forcada.
+                arte = forcada
+            elif arte_nome is not None and str(arte_nome["arquivo"]) in pendentes:
+                arte = pendentes[str(arte_nome["arquivo"])]
+            elif pendentes:
+                if arte_nome is not None:
+                    log(
+                        f"[fila] {arquivo.name}: {arte_nome['chave']} ja concluido, "
+                        "usando a proxima pendente."
+                    )
+                arte = next(iter(pendentes.values()))
+            else:
                 log(f"[fila] {arquivo.name} ignorado: nenhuma arte pendente.")
                 continue
-            processar(arquivo, item, progresso, tolerancia)
+            processar(arquivo, arte, progresso, tolerancia)
+            progresso = carregar_progresso()
 
         time.sleep(1.0)
 
@@ -650,6 +829,12 @@ MODELO_JS = r"""/* =============================================================
  *   4. Deixe a aba em primeiro plano; a fila roda sozinha e baixa cada PNG.
  *   5. Em outro terminal, rode o vigia:
  *        python tools/pipeline_icones_gemini.py --modo vigiar
+ *
+ * FILA FILTRADA
+ *   O gerador remove tudo que ja tem PNG em assets/icons/, assetId publicado em
+ *   tools/ids_roblox_icones.json ou "pendente": false no manifesto. Para refazer
+ *   um icone especifico:
+ *        python tools/pipeline_icones_gemini.py --modo gerar-js --apenas BtnRoleta
  *
  * CONTROLES (digite no Console a qualquer momento)
  *   window.PAUSAR_GEMINI = true    -> pausa depois do item atual
@@ -1541,10 +1726,14 @@ MODELO_EXTRATOR_JS = r"""/* ====================================================
 """
 
 
-def modo_gerar_js(inicio: int, fim: int) -> int:
+def modo_gerar_js(inicio: int, fim: int, apenas: str = "") -> int:
     manifesto = carregar_manifesto()
-    artes = artes_originais(manifesto)
+    todas = artes_originais(manifesto)
+    artes = artes_pendentes(manifesto, apenas=apenas)
     total = len(artes)
+    if total == 0:
+        log("[js] nenhuma arte pendente: manifesto ja concluido.")
+        return 0
 
     inicio = max(1, min(inicio, total))
     fim = max(inicio, min(fim, total))
@@ -1569,7 +1758,10 @@ def modo_gerar_js(inicio: int, fim: int) -> int:
     script = script.replace("__TOTAL__", str(total))
 
     ARQ_JS.write_text(script, encoding="utf-8")
-    log(f"[js] {ARQ_JS.relative_to(RAIZ)} -> posicoes {inicio}..{fim} de {total}")
+    log(
+        f"[js] {ARQ_JS.relative_to(RAIZ)} -> posicoes {inicio}..{fim} de {total} "
+        f"pendente(s) ({len(todas) - total} ja concluida(s) no manifesto)"
+    )
     return 0
 
 
@@ -1631,7 +1823,9 @@ def extrair_zip(caminho: Path, tolerancia: int) -> int:
                 processar(origem, item, progresso, tolerancia)
             tratados += 1
 
-    log(f"[zip] {tratados} imagem(ns) processada(s) de {len(artes_originais(manifesto))}.")
+    log(
+        f"[zip] {tratados} imagem(ns) processada(s) de {len(artes_originais(manifesto))}."
+    )
     gerar_icons_config(manifesto)
     log("=" * 62)
     return 0
@@ -1639,7 +1833,9 @@ def extrair_zip(caminho: Path, tolerancia: int) -> int:
 
 def achar_zip(pasta: Path) -> Path | None:
     """Zip mais recente da pasta, usado quando o modo zip nao recebe caminho."""
-    candidatos = sorted(pasta.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
+    candidatos = sorted(
+        pasta.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True
+    )
     return candidatos[0] if candidatos else None
 
 
@@ -1670,8 +1866,8 @@ def main(argv: list[str] | None = None) -> int:
         default="vigiar",
         help=(
             "vigiar (padrao): processa downloads; upload-pendentes: envia PNGs salvos; "
-            "gerar-js: regera a fila do navegador; gerar-extrator-js: regera o extrator da conversa; "
-            "zip: processa o .zip do extrator."
+            "gerar-js: regera a fila so com as artes pendentes; "
+            "gerar-extrator-js: regera o extrator da conversa; zip: processa o .zip do extrator."
         ),
     )
     analisador.add_argument(
@@ -1696,6 +1892,15 @@ def main(argv: list[str] | None = None) -> int:
         help="tolerancia do branco no flood fill (0..80)",
     )
     analisador.add_argument(
+        "--apenas",
+        type=str,
+        default="",
+        help=(
+            "forca uma unica arte por id, chave ou arquivo "
+            "(ex.: 18, BtnRoleta, 18_BtnRoleta.png) para refazer um icone"
+        ),
+    )
+    analisador.add_argument(
         "--arquivo",
         type=str,
         default="",
@@ -1704,18 +1909,22 @@ def main(argv: list[str] | None = None) -> int:
     argumentos = analisador.parse_args(argv)
 
     if argumentos.modo == "gerar-js":
-        return modo_gerar_js(argumentos.inicio, argumentos.fim)
+        return modo_gerar_js(argumentos.inicio, argumentos.fim, argumentos.apenas)
     if argumentos.modo == "gerar-extrator-js":
         return modo_gerar_extrator_js()
     if argumentos.modo == "zip":
         pasta_zip = Path(argumentos.pasta).expanduser() if argumentos.pasta else None
-        arquivo_zip = Path(argumentos.arquivo).expanduser() if argumentos.arquivo else None
+        arquivo_zip = (
+            Path(argumentos.arquivo).expanduser() if argumentos.arquivo else None
+        )
         return modo_zip(arquivo_zip, pasta_zip, max(0, min(80, argumentos.tolerancia)))
     if argumentos.modo == "upload-pendentes":
         return modo_upload_pendentes()
     pasta = Path(argumentos.pasta).expanduser() if argumentos.pasta else None
     try:
-        return modo_vigiar(pasta, max(0, min(80, argumentos.tolerancia)))
+        return modo_vigiar(
+            pasta, max(0, min(80, argumentos.tolerancia)), argumentos.apenas
+        )
     except KeyboardInterrupt:
         log("\n[info] vigia encerrado pelo usuario.")
         return 0

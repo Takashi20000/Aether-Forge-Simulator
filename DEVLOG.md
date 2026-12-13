@@ -2,6 +2,15 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## Fila de ícones só com pendentes (13/12/2026)
+
+- 24 ícones das grades manuais foram marcados como prontos no manifesto (`"pendente": false`) e em
+  `tools/.progresso_icones.json` (`excluidos_ou_gerados`); 23 artes originais saíram da fila e
+  **31 continuam pendentes** (de 54).
+- `--modo gerar-js` regenera a fila do Gemini só com o que falta e `--modo vigiar` ignora arte que já
+  tem PNG válido, `assetId` ou marcação; `--apenas` refaz um ícone específico.
+- `tools/gemini_auto_fila.js` passou de 54 para **31** prompts (INICIO 1 → FIM 31).
+
 ## Arquitetura
 
 ```

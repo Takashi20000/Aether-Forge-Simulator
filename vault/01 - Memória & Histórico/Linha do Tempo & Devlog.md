@@ -1,5 +1,13 @@
 # Linha do Tempo & Devlog
 
+## 13/12/2026 — Fila de ícones só com pendentes
+
+24 ícones do lote manual marcados como prontos (`"pendente": false` no manifesto +
+`excluidos_ou_gerados` em `tools/.progresso_icones.json`): **23 artes** saem da fila e **31 seguem
+pendentes** de 54. `--modo gerar-js` e `--modo vigiar` filtram por manifesto, progresso, `assetId` e
+PNG válido em `assets/icons/`; `--apenas` força uma arte. `gemini_auto_fila.js` caiu de 54 para 31
+prompts. Achado: `assets/icons/01_Ouro.png` é um SVG com PNG embutido, não um PNG.
+
 ## 13/12/2026 — Extrator da conversa do Gemini e pipeline .zip
 
 - `tools/baixar_conversa_gemini.js` rola o chat, casa imagem x prompt do manifesto e monta um ZIP

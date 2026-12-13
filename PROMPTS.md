@@ -5,6 +5,18 @@ revisar ou retomar um ciclo.
 
 ---
 
+## Fila de ícones só com pendentes (13/12/2026)
+
+**Pedido (resumo fiel):** atualizar `manifesto_icones.json`, `.progresso_icones.json`,
+`pipeline_icones_gemini.py` e `gemini_auto_fila.js` para marcar como concluídos os ícones já gerados
+ou existentes em `assets/icons/` / `ids_roblox_icones.json` — incluindo os 24 do lote manual
+(`01_Ouro` … `65_SacoMoedas`) — mantendo o mapeamento de 72 chaves e fazendo `gerar-js`/`vigiar`
+ignorarem concluídos, com `--apenas <chave_ou_id>` para forçar um ícone, regenerando o JS e validando.
+
+**Resultado:** 24 chaves marcadas (`"pendente": false` + `excluidos_ou_gerados`), 23 artes fora da
+fila e **31 pendentes**; JS regenerado com 31 prompts, `node --check` OK, `verify.ps1` 5/5 e
+`HANDOFF OK`.
+
 ## Fila do Gemini corrigida + Publish automático (13/12/2026)
 
 **Pedido (resumo fiel):** atuar como Engenheiro de Ferramentas e Automação e (1) consertar
