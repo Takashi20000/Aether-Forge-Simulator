@@ -100,6 +100,13 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
   `""`); `UiIcons.luau` usa `ImageLabel` quando existe asset e mantem o desenho em `Frame` como fallback.
 - **Seguranca:** `.env` e `tools/.progresso_icones.json` fora do Git; nenhum segredo em codigo ou log.
 
+## v2.5.1 - Lote final de ícones (13/12/2026)
+
+- **32 ícones** do `.zip` do Gemini processados: fundo branco removido por flood-fill, auto-trim de 6%, `LANCZOS` na resolução do manifesto e upload para a Open Cloud.
+- **`IconsConfig.luau` em 70/72**: roleta (ficha, ponteiro, centro, aro, confete), poções, ovos, gears, passes, cadeado, raridades, alertas, cristal de éter, meteoro, frenesi, extrator, coroa VIP e as placas de portal e códigos.
+- **Faltam** `Ouro` e `FatiaOuro`: a moeda não veio no lote; a fila do Gemini ficou com 1 pendente (`01_Ouro.png`).
+- **Prova visual:** `assets/screenshots/v250_icones_hud.png` (1920x1080).
+
 ## v2.5.0 - Painel de Admin reformulado (13/12/2026)
 
 - **Sem digitar `1`/`0`:** interruptores **ON/OFF** para Voo admin e Noclip, com estado lido do servidor a 1 Hz; o servidor normaliza booleanos legados (`1`, `0`, `"true"`, `"sim"`, `"não"`).

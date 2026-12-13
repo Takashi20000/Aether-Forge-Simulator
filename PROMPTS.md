@@ -67,6 +67,14 @@ verdes.
 no JS e testes funcionais do pipeline (flood fill preservando branco interno, resize 512×512,
 vigia E2E e geração do `IconsConfig` com `assetId` real) aprovados.
 
+## v2.5.1 - Lote final de ícones (13/12/2026)
+
+**Pedido (resumo fiel):** "aqui está o zip com as imagens restantes" - processar o lote do Gemini pelo pipeline, publicar na Open Cloud e atualizar o `IconsConfig`.
+
+**Resultado:** 32 imagens tratadas e publicadas; cobertura em **70/72** (faltam `Ouro` e `FatiaOuro`). Fila do Gemini em 1 pendente. Gates 5/5.
+
+---
+
 ## v2.5.0 - Painel de Admin reformulado (13/12/2026)
 
 **Pedido (resumo fiel):** reformular o Painel de Admin de ponta a ponta para eliminar a digitação de `1`/`0` e de nomes internos: interruptores ON/OFF, listas selecionáveis de recursos, itens e alvos, ação contextual que reflete o item escolhido, presets de teste, tudo autoritativo no servidor, com `--!strict`, textos brancos com contorno, gates, screenshot 1920x1080, docs, Publish e push.

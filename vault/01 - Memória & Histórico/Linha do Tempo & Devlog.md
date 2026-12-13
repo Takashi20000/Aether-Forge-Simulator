@@ -67,6 +67,13 @@ viraram PNG RGBA em `assets/icons/` e subiram para a Open Cloud. `IconsConfig.lu
 chaves publicadas e a fila do Gemini com 33 artes pendentes. Aliases agora herdam o `assetId` da arte
 dona, e a moeda (`01_Ouro`) voltou para a fila porque o download recebido era o glifo de upload.
 
+## 13/12/2026 — v2.5.1: lote final de ícones
+
+- `.zip` com 32 PNGs processado pelo pipeline: flood-fill, trim 6%, `LANCZOS`, upload Open Cloud.
+- `IconsConfig` em **70/72**; restam `Ouro` e `FatiaOuro` (a moeda não veio no lote).
+- Fila do Gemini regenerada com **1 pendente**.
+- Prova visual: `assets/screenshots/v250_icones_hud.png`.
+
 ## 13/12/2026 — v2.5.0: Painel de Admin com listas e interruptores
 
 - **Interruptores ON/OFF** para Voo admin e Noclip; servidor normaliza `1`/`0`/`sim`/`não`.

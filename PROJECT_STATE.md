@@ -1,10 +1,10 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (v2.5.0 - Painel de Admin reformulado)
+- **Último Agente:** `01-orquestrador` (v2.5.1 - lote final de ícones: 70/72 publicados)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (v2.5.0 - listas, interruptores ON/OFF e ações contextuais)
-- **Foco Atual:** **v2.5.0** entregue: **Painel de Admin** sem digitar `1`/`0` nem nomes internos. Cinco abas (Ações, Recursos, Itens, Alvos, Whitelist) com listas montadas das configurações reais (`AdminConfig`, `Config.Ovos`, `BoostConfig.Itens`, `Config.Gear`, `Blueprint.Pontos`, jogadores online), interruptores **ON/OFF** sincronizados, chips de quantidade (`+1K`…`+1B`, `x10`), estágios de pet, tiers de Gear e uma **barra de ação contextual** que reflete o item selecionado. O servidor normaliza booleanos legados (`1`/`0`/`sim`/`não`), valida recurso, poção e ponto do mapa, e aplica presets (encher/esvaziar mochila, resetar cooldowns, curar, liberar zonas, inspecionar). Gates 5/5 + HANDOFF OK + Publish Open Cloud.
+- **Branch / Último Commit:** `main` (v2.5.1 - ícones da roleta, poções, ovos, gears, passes, raridades, alertas e placas)
+- **Foco Atual:** **v2.5.1** entregue: o `.zip` do Gemini com 32 ícones restantes passou pelo pipeline (flood-fill, auto-trim 6%, LANCZOS, upload Open Cloud) e o `IconsConfig` saltou de 29/72 para **70/72**. Só faltam `Ouro` e o alias `FatiaOuro` (a moeda não veio no lote). A fila do Gemini já está em **1 pendente** (`01_Ouro.png`). Gates 5/5 + HANDOFF OK + Publish Open Cloud.
 
 ## 1. Última Sessão & Handoff
 
@@ -158,6 +158,15 @@ Handoff: `docs/handoffs/2026-12-13-pipeline-icones-gemini.md`.
   `Frame` quando não há; `Hud.linhaRecurso` passou a aceitar `-> GuiObject`.
 - **CI:** `verify.ps1` 5/5 (selene 0/0, stylua, luau-lsp 0/0, sourcemap, rojo build); `node --check` no JS;
   testes funcionais do pipeline (flood fill, resize, vigia E2E e geração do `IconsConfig`) aprovados.
+
+### 13/12/2026 - Lote final de ícones do Gemini (v2.5.1)
+
+- **Entrada:** `C:\Users\w\Downloads\aether_icones_gemini.zip` com **32 PNGs** (26 a 72 do manifesto, menos a moeda).
+- **Pipeline:** `python tools/pipeline_icones_gemini.py --modo zip --arquivo ...` processou os 32 (fundo branco removido, trim 6%, LANCZOS na resolução do manifesto), gravou em `assets/icons/` e subiu todos para a Open Cloud.
+- **Cobertura:** `src/shared/config/IconsConfig.luau` agora tem **70/72** chaves com `rbxassetid://`; vazios apenas `Ouro` e `FatiaOuro`.
+- **Fila:** `tools/gemini_auto_fila.js` regenerado com **1 pendente** (`01_Ouro.png`), 53 artes concluídas.
+- **Prova visual:** `assets/screenshots/v250_icones_hud.png` (1920x1080) - o painel de status e os atalhos usam os PNGs reais.
+- **CI:** `verify.ps1` 5/5, `node --check` OK, `verificar_handoff.ps1` HANDOFF OK.
 
 ### 13/12/2026 - Painel de Admin reformulado (v2.5.0)
 
