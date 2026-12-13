@@ -1,5 +1,13 @@
 # Linha do Tempo & Devlog
 
+## 13/12/2026 — Fila do Gemini: botão de envio sem seletor de arquivos
+
+- O clique no menu `+` (anexo) abria o seletor de arquivos do Windows; foi removido.
+- Chip `Imagens` apenas pela barra lateral (`a, button` com texto exato) e envio exclusivo no botão
+  azul, com lista de rótulos proibidos (`Adicionar`, `Add`, `Upload`, `Arquivo`, `File`, `Mic`, `Mais`).
+- Download por `data-test-id="download-generated-image-button"` / `aria-label`, com fallback
+  `fetch(..., { credentials: "include" })` → `<a download="01_Ouro.png">`.
+
 ## 13/12/2026 — Publish automático e fila do Gemini na interface atual
 
 - **Publish:** `tools/publicar_roblox.py` (`rojo build` + Open Cloud Place Management) —

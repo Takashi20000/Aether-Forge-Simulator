@@ -20,6 +20,14 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 (estado e avisos) e `AetherFx` (efeitos). Nenhum valor de dinheiro, nível ou item enviado pelo cliente
 é confiável — o servidor valida distância, cooldown, saldo, posse e limites antes de aplicar qualquer mudança.
 
+## Fila do Gemini: botao de envio sem seletor de arquivos (13/12/2026)
+
+- Removido o clique no menu `+`/anexos que abria o seletor de arquivos do Windows.
+- Chip `Imagens` so pela barra lateral (texto exato); envio apenas no botao azul, com lista de
+  rotulos proibidos (`Adicionar`, `Add`, `Upload`, `Arquivo`, `File`, `Microfone`, `Mic`, `Mais`).
+- Download so por `data-test-id="download-generated-image-button"` / `aria-label` com fallback
+  `fetch` + `<a download>` no nome do manifesto.
+
 ## Fila do Gemini na UI atual e Publish automatizado (13/12/2026)
 
 - **`tools/gemini_auto_fila.js`:** ativa o modo **Imagens**, prefixa `Generate a 2D image: `, injeta

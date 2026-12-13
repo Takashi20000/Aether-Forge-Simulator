@@ -647,10 +647,10 @@ MODELO_JS = r"""/* =============================================================
  *   window.PARAR_GEMINI = true     -> encerra a fila de vez
  *
  * MODO IMAGEM
- *   O script tenta entrar em "Imagens" (barra lateral) ou em "+" -> "Criar imagem"
- *   e prefixa cada prompt com "Generate a 2D image: " para o Gemini gerar imagem
- *   em vez de responder em texto. Se a interface mudar, o prefixo continua
- *   valendo como pedido explicito de imagem.
+ *   O script clica APENAS no item "Imagens" da barra lateral (texto exato) e
+ *   prefixa cada prompt com "Generate a 2D image: ". Nenhum menu "+" e aberto:
+ *   aquele botao abre o seletor de arquivos do Windows ("gemini.google.com wants
+ *   to open") em vez de enviar o prompt.
  *
  * NOME DO ARQUIVO
  *   O download pelo botao nativo do Gemini usa nome proprio do servico. Quando o
@@ -668,7 +668,7 @@ MODELO_JS = r"""/* =============================================================
 
 	// ===== TEMPOS (ms) =====
 	const PREFIXO_IMAGEM = "Generate a 2D image: ";
-	const ESPERA_ENVIO = 500;
+	const ESPERA_ENVIO = 400;
 	const ESPERA_APOS_DOWNLOAD = 4000;
 	const LIMITE_INICIO_GERACAO = 60000;
 	const LIMITE_GERACAO = 300000;
@@ -711,45 +711,28 @@ MODELO_JS = r"""/* =============================================================
 
 	// ---------------------------------------------------------- modo imagem ---
 
+	// Somente a barra lateral, com texto exato: nada de menu "+" nem anexos.
 	const acharItemImagens = () => {
-		const candidatos = [
-			...document.querySelectorAll('a, button, [role="button"], [role="link"], [role="listitem"], li'),
-		];
-		const padroes = [/^imagens$/i, /^images$/i, /criar imagem/i, /create image/i];
-		for (const padrao of padroes) {
-			const achado = candidatos.find((elemento) => {
-				if (!visivel(elemento)) return false;
-				const rotulo = texto(elemento) || elemento.getAttribute("aria-label") || "";
-				return padrao.test(rotulo.trim());
-			});
-			if (achado) return achado;
+		for (const elemento of document.querySelectorAll("a, button")) {
+			if (!visivel(elemento)) continue;
+			const rotulo = texto(elemento);
+			if (/^(imagens|images)$/i.test(rotulo)) return elemento;
 		}
 		return null;
 	};
 
+	// Ativa o chip "Imagens" apenas se existir o item explicito na barra lateral.
+	// Nenhum clique dentro da caixa de texto: ali fica o "+" que abre arquivos.
 	const ativarModoImagem = async () => {
 		const item = acharItemImagens();
-		if (item && clicar(item)) {
-			await dormir(2500);
-			console.log("[Aether Forge] modo Imagens ativado pela barra lateral.");
-			return true;
+		if (!item) {
+			console.warn("[Aether Forge] chip 'Imagens' nao encontrado; o prefixo do prompt ja pede imagem.");
+			return false;
 		}
-
-		const menu = porRotulo(document, ["Mais", "More", "Ferramentas", "Tools", "Adicionar"]);
-		if (menu && clicar(menu)) {
-			await dormir(900);
-			const criar = [...document.querySelectorAll('button, [role="menuitem"], [role="button"], li')].find(
-				(elemento) => visivel(elemento) && /criar imagem|create image/i.test(texto(elemento))
-			);
-			if (criar && clicar(criar)) {
-				await dormir(2500);
-				console.log("[Aether Forge] modo Imagens ativado pelo menu +.");
-				return true;
-			}
-		}
-
-		console.warn("[Aether Forge] item 'Imagens' nao encontrado; seguindo com o prefixo de imagem.");
-		return false;
+		clicar(item);
+		await dormir(2500);
+		console.log("[Aether Forge] chip 'Imagens' ativado pela barra lateral.");
+		return true;
 	};
 
 	// -------------------------------------------------------------- editor ---
@@ -804,31 +787,57 @@ MODELO_JS = r"""/* =============================================================
 		}
 	};
 
+	// Botoes que NUNCA podem ser clicados: anexo, arquivo, microfone, menu "+".
+	const TEXTO_PROIBIDO = /adicionar|\badd\b|upload|arquivo|file|microfone|\bmic\b|mais|\bmore\b/i;
+
+	const botaoSeguro = (botao) => {
+		if (!botao || !visivel(botao)) return false;
+		if (botao.disabled || botao.getAttribute("aria-disabled") === "true") return false;
+		const rotulo = [botao.getAttribute("aria-label") || "", texto(botao)].join(" ");
+		return !TEXTO_PROIBIDO.test(rotulo);
+	};
+
+	// Mira exclusivamente o botao azul de envio (seta para cima).
 	const acharEnviar = () => {
-		const padroes = [
+		const seletores = [
 			'button[aria-label*="Enviar" i]',
 			'button[aria-label*="Send" i]',
 			"button.send-button",
 			'button[aria-label*="Enviar mensagem" i]',
 			'button[aria-label*="Enviar prompt" i]',
 		];
-		for (const seletor of padroes) {
+		for (const seletor of seletores) {
 			for (const botao of document.querySelectorAll(seletor)) {
-				if (!visivel(botao)) continue;
-				const desativado = botao.disabled || botao.getAttribute("aria-disabled") === "true";
-				if (!desativado) return botao;
+				if (botaoSeguro(botao)) return botao;
 			}
 		}
-		// Variante Angular: button > mat-icon fonticon="send"
-		for (const icone of document.querySelectorAll('mat-icon[fonticon="send"], mat-icon[data-mat-icon-name="send"]')) {
+		// Variante Angular: <button> que contem mat-icon fonticon="send".
+		for (const icone of document.querySelectorAll(
+			'mat-icon[fonticon="send"], mat-icon[data-mat-icon-name="send"]'
+		)) {
 			const botao = icone.closest("button");
-			if (botao && visivel(botao) && !botao.disabled) return botao;
+			if (botaoSeguro(botao)) return botao;
 		}
 		return null;
 	};
 
+	// Enter no proprio campo: caminho alternativo quando o botao nao aparece.
+	const enviarPorEnter = (editor) => {
+		editor.focus();
+		editor.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "Enter",
+				code: "Enter",
+				keyCode: 13,
+				which: 13,
+				bubbles: true,
+				cancelable: true,
+			})
+		);
+	};
+
 	const acharParar = () => {
-		const direto = porRotulo(document, ["Parar", "Stop", "Cancelar", "Cancel response", "Parar resposta"]);
+		const direto = porRotulo(document, ["Parar", "Stop", "Parar resposta"]);
 		if (direto) return direto;
 		for (const icone of document.querySelectorAll('mat-icon[fonticon="stop"], mat-icon[data-mat-icon-name="stop"]')) {
 			const botao = icone.closest("button");
@@ -858,15 +867,14 @@ MODELO_JS = r"""/* =============================================================
 		return mensagens.length ? mensagens[mensagens.length - 1] : null;
 	};
 
+	// Apenas os botoes de download conhecidos: nada de hover nem lightbox.
 	const acharBotaoDownload = (raiz) => {
 		const escopo = raiz || document;
-		for (const icone of escopo.querySelectorAll(
-			'mat-icon[fonticon="download"], mat-icon[data-mat-icon-name="download"]'
-		)) {
-			const botao = icone.closest("button");
-			if (botao && visivel(botao)) return botao;
-		}
-		return porRotulo(escopo, ["Baixar", "Download", "Save image", "Baixar imagem"]);
+		const direto = escopo.querySelector('button[data-test-id="download-generated-image-button"]');
+		if (visivel(direto)) return direto;
+		const porAria = porRotulo(escopo, ["Baixar", "Download"]);
+		if (porAria) return porAria;
+		return null;
 	};
 
 	const salvarBlob = (blob, nome) => {
@@ -891,15 +899,13 @@ MODELO_JS = r"""/* =============================================================
 		return new Blob([bytes], { type: tipo });
 	};
 
+	// Baixa sem abrir janela: botao de download conhecido e, falhando, fetch direto.
 	const baixarImagem = async (img, nome) => {
 		const origem = img.currentSrc || img.src || "";
 
-		// 1) Botao nativo do Gemini (preserva o PNG original do servico).
-		const container = img.closest("model-response") || img.parentElement || document;
-		container.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-		img.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-		await dormir(500);
-		const nativo = acharBotaoDownload(container) || acharBotaoDownload(ultimaResposta() || document);
+		// 1) Somente os botoes de download da imagem gerada.
+		const container = img.closest("model-response") || ultimaResposta() || document;
+		const nativo = acharBotaoDownload(container) || acharBotaoDownload(document);
 		if (nativo) {
 			clicar(nativo);
 			return "nativo";
@@ -911,7 +917,7 @@ MODELO_JS = r"""/* =============================================================
 			return "data";
 		}
 
-		// 3) download pela rede com o nome exato do manifesto.
+		// 3) Fallback imediato: fetch com cookies -> blob -> <a download>.
 		try {
 			const resposta = await fetch(origem, { credentials: "include" });
 			if (resposta.ok) {
@@ -993,21 +999,12 @@ MODELO_JS = r"""/* =============================================================
 			escreverPrompt(editor, PREFIXO_IMAGEM + item.prompt);
 			await dormir(ESPERA_ENVIO);
 
+			// Botao azul primeiro; Enter no campo como plano B. Nunca o "+".
 			const enviar = acharEnviar();
 			if (enviar) {
 				clicar(enviar);
 			} else {
-				editor.focus();
-				editor.dispatchEvent(
-					new KeyboardEvent("keydown", {
-						key: "Enter",
-						code: "Enter",
-						keyCode: 13,
-						which: 13,
-						bubbles: true,
-						cancelable: true,
-					})
-				);
+				enviarPorEnter(editor);
 			}
 
 			const comecou = await aguardar(

@@ -1,12 +1,27 @@
 # PROJECT_STATE - Memória Compartilhada Multi-Agente
 
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (fila do Gemini na UI atual + Publish automático)
+- **Último Agente:** `01-orquestrador` (bugfix da fila do Gemini + Publish via Open Cloud)
 - **Data/Hora (BRT):** `2026-12-13`
-- **Branch / Último Commit:** `main` (publicar_roblox.py + fila do Gemini corrigida)
-- **Foco Atual:** **Publish automatizado**: `tools/publicar_roblox.py` roda `rojo build -o build.rbxl` e publica via Open Cloud (`POST /universes/v1/{universe}/places/{place}/versions?versionType=Published`), resolvendo o `universeId` pelo `placeId`. **Publicado agora: versão 174** (universe `10780483876`, place `109182943303424`). A fila do Gemini (`tools/gemini_auto_fila.js`) foi refeita para a interface atual (`gemini.google.com/app` em PT-BR): ativa o modo **Imagens**, prefixa `Generate a 2D image: `, injeta via `execCommand("insertText")` + `InputEvent` (faz o microfone virar **Enviar**), envia por clique com fallback de `Enter`, conta imagens grandes antes do envio e baixa pelo botão nativo com fallback `fetch`/`canvas` usando o nome exato do manifesto. Gates 5/5 + HANDOFF OK.
+- **Branch / Último Commit:** `main` (fila do Gemini mira só o botão de enviar)
+- **Foco Atual:** **fila do Gemini estável**: o clique no menu `+` (que abria o seletor de arquivos do Windows) foi removido; o chip `Imagens` só é ativado pela barra lateral com texto exato e o envio mira exclusivamente o botão azul (`Enviar`/`Send`/`.send-button`/`mat-icon[fonticon="send"]`) com filtro de rótulos proibidos, cair para `Enter` no campo só quando ele não existe. O download usa `data-test-id="download-generated-image-button"` / `aria-label` e, falhando, `fetch` + `<a download>` sem diálogo. **Publish automatizado** segue por `tools/publicar_roblox.py` (versão 174 no place `109182943303424`). Gates 5/5 + HANDOFF OK.
 
 ## 1. Última Sessão & Handoff
+
+### 13/12/2026 - Fila do Gemini: bug do seletor de arquivos corrigido
+
+- **Bug:** o script clicava no menu `+` da caixa de texto para tentar "Criar imagem"; aquele botão é
+  anexo e abria o seletor de arquivos do Windows (`gemini.google.com wants to open`).
+- **Correção:** o menu `+`/anexos foi **removido por completo**. O chip `Imagens` só é clicado se
+  existir `a, button` com texto exato `"Imagens"`/`"Images"` na barra lateral; cada prompt continua
+  saindo com `Generate a 2D image: `.
+- **Envio:** só o botão azul, com filtro `TEXTO_PROIBIDO` que descarta qualquer botão cujo rótulo
+  contenha `Adicionar`, `Add`, `Upload`, `Arquivo`, `File`, `Microfone`, `Mic`, `Mais` ou `More`;
+  fallback `KeyboardEvent("keydown", … Enter …)` no próprio `[contenteditable]` focado.
+- **Download:** apenas `button[data-test-id="download-generated-image-button"]`,
+  `aria-label` `Baixar`/`Download` e, na falta deles, `fetch(img.src, { credentials: "include" })` →
+  `blob()` → `<a download="01_Ouro.png">`. Sem hover e sem lightbox.
+- **Validação:** `node --check` OK, `--modo gerar-js` regenerou 54 prompts e `verify.ps1` 5/5.
 
 ### 13/12/2026 - Fila do Gemini na interface atual + Publish automático (ferramentaria)
 
