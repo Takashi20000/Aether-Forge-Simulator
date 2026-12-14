@@ -2,6 +2,24 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## Rigging e animação dos 36 modelos em FBX (14/12/2026)
+
+- **`tools/riggar_fbx.py`:** riga e anima os 36 de `assets/ready_glb/` e exporta em `assets/rigged_fbx/`
+  (FBX + `textures/` + `relatorio_rig.csv`), com 2 Actions por peça.
+- **6 esqueletos:** voador (Root/Spine/Head/Tail/Wing_L/R), terrestre (Root/Pelvis/Spine/Head/Arm_L/R/Tail/
+  Foot_L/R), baú (Root/Base/Lid), ovo (Root/EggBody/OrbitRing), estação (Root/Base/Core/Accent_L/R) e
+  cristal/ferramenta (Root/Base/Head/OrbitShard).
+- **Pesos para Roblox:** Automatic Weights nos orgânicos com fallback de envelope (o solver de calor desiste
+  na malha partida pela costura de UV), órfãos preenchidos por KD-tree, suavização nas juntas, 4 influências
+  por vértice, `clean(0.01)` e `normalize_all()`. 36/36 com 100% de peso válido.
+- **Baú:** casca única exigiu corte plano na linha da tampa, `split_edges` + `holes_fill` e forro com o UV
+  mais escuro da textura; sem isso a tampa esticava 27× as arestas da junção.
+- **Cristais de casca única:** fallback por altura para o osso Head não ficar vazio (a Action precisa golpear).
+- **Auditoria de estiramento:** pior caso 2,23× (`3d_22_PetCoruja`), p99 1,32 — em arestas de ~1% da maior
+  dimensão; slivers de 0,3 mm esticam 8–31× mas somam ~2 px e não aparecem na tela.
+- **Limitação:** 6 cenários de casca única têm Core vazio e Idle discreto; o esqueleto está pronto para
+  animação manual depois da importação.
+
 ## Cirurgia nas 6 peças com artefato e meteorito reconstruído (14/12/2026)
 
 - **Por que só 6 peças:** os 36 do Hunyuan têm defeitos localizados, não sistêmicos. Backup em

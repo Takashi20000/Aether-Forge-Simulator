@@ -1,10 +1,22 @@
 - **Status da Sessão:** `ENTREGUE_AGUARDANDO_COMMIT` (commit e publish suspensos a pedido do usuário)
-- **Último Agente:** `01-orquestrador` (passada cirúrgica nas 6 peças com artefato + meteorito reconstruído)
+- **Último Agente:** `01-orquestrador` (rigging completo dos 36 + animações em FBX para Skinned Mesh)
 - **Data/Hora (BRT):** `2026-12-14`
-- **Branch / Último Commit:** `main` (v2.5.5 — README, pipelines e automação)
-- **Foco Atual:** **Catálogo fechado em 36**: as 6 peças que tinham artefato foram limpas sem trocar o resto — `3d_03_AltarRebirth` (16 ilhas/151 faces), `3d_08_SantuarioEter` (4/44), `3d_16_PetCristalito` (corte plano do disco ciano), `3d_18_PetCorujaCosmica` (11/20), `3d_19_PetDragaoPrismatico` (chapas brancas presas, 2/447) e **`3d_26_Meteorito` reconstruído do zero** (icosphere 1.364 tris, manifold, bake 1024 projetado da referência). Os 36 seguem `tem_textura=sim`, `min_z=0.000`, maior dimensão 2,00 e dentro do teto; grade refeita em `debug_screenshots/glb_preview/_GRID_36_MODELOS.png`.
+- **Branch / Último Commit:** `main` (v2.5.5 — README, pipelines e automação; `2072d8f` = lote dos 36 GLB)
+- **Foco Atual:** **36 modelos rigados e animados em FBX** (`assets/rigged_fbx/`, 36 texturas em `textures/`, `relatorio_rig.csv`). Seis arquétipos: PET_VOADOR 7, PET_TERRESTRE 5, BAU 2, OVO 3, ESTACAO_CENARIO 10, CRISTAL_FERRAMENTA 9. **36/36** com `peso_valido_pct=100`, `max_influencias=4`, textura embutida e 2 Actions por peça (Idle + Move/Open/Hatch/Action). Grade de poses em `debug_screenshots/rig_preview/_GRID_36_RIGGED.png`.
 
 ## 1. Última Sessão & Handoff
+
+### 14/12/2026 — Rigging e animação dos 36 modelos (FBX para Skinned Mesh)
+
+- **`tools/riggar_fbx.py` (novo):** importa cada `.glb` de `assets/ready_glb/`, solda a costura de UV (`remove_doubles`), cria o esqueleto do arquétipo, pesa, anima, renderiza a pose de pico e exporta FBX com textura embutida.
+- **Arquétipos e esqueletos:** PET_VOADOR (Root, Spine, Head, Tail, Wing_L, Wing_R — Idle 40f + Move 24f), PET_TERRESTRE (Root, Pelvis, Spine, Head, Arm_L/R, Tail, Foot_L/R — Idle 48f + Move 24f), BAU (Root, Base, Lid — Idle 60f + Open 30f/65°), OVO (Root, EggBody, OrbitRing — Idle 60f + Hatch 45f), ESTACAO_CENARIO (Root, Base, Core, Accent_L/R — Idle 60f, moeda 360° linear), CRISTAL_FERRAMENTA (Root, Base, Head, OrbitShard — Idle 48f + Hit 12f/Swing 16f).
+- **Pesos:** `ARMATURE_AUTO` nos orgânicos com fallback de envelope por proximidade (o solver de calor desiste na malha com costura dupla), preenchimento de órfãos por KD-tree, `vertex_group_smooth` nas juntas, `limit_total(4)`, `clean(0.01)`, `normalize_all()`. Peças duras recebem 1.0 por ilha.
+- **Baús:** o GLB vem como casca única (costura soldada), então peso por altura esticava 27× na abertura. A solução final corta a malha no plano da tampa, separa as duas cascas (`split_edges`), fecha as bordas com `holes_fill` e pinta as tampas com o UV mais escuro da textura — tampa gira rígida, forro escuro, `esticamento_max=1.00`.
+- **Cristais de casca única (`3d_07/08`):** sem ilha separada o osso Head ficaria vazio e a Action não animaria. Fallback por altura com faixa de 5%: a ponta inclina e a base fica.
+- **Auditoria `relatorio_rig.csv` (36 linhas):** 36 `ok`, 100% de vértices com peso, máximo 4 influências, textura em todos. `esticamento_max` medido em arestas ≥ 1% da maior dimensão: pior caso `3d_22_PetCoruja` 2,23 e p99 1,32 — as arestas menores são slivers de 0,3 mm e não aparecem na tela.
+- **Renders:** `debug_screenshots/rig_preview/` (36 PNGs, câmera reenquadrada pela caixa deformada) e `_GRID_36_RIGGED.png`.
+- **Limitação conhecida:** 6 peças de cenário são casca única e o Core/Accents não recebem vértices (`3d_01_MesaGear`, `3d_02_ForjaArcana`, `3d_07_MaquinaFusao`, `3d_23_Portal`, `3d_24_PlacaZona`, `3d_28_ArvoreCristal`), então o Idle delas é discreto/estático; o esqueleto completo fica pronto para animação manual. `3d_04_OvoPedra` não tem anel externo (OrbitRing vazio).
+- **Pendente/resíduo:** nada commitado, nada importado no Studio. Texturas em `assets/rigged_fbx/textures/`; FBX com `embed_textures=True`.
 
 ### 14/12/2026 — Cirurgia nas 6 peças com artefato e meteorito reconstruído
 
