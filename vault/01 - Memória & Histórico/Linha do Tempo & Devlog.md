@@ -84,6 +84,12 @@ dona, e a moeda (`01_Ouro`) voltou para a fila porque o download recebido era o 
   inspecionar.
 - **Evidências:** `assets/screenshots/v250_admin_alvos.png`, `v250_admin_recursos.png`.
 
+## 14/12/2026 — v2.5.4: referências 3D v2
+
+- 21 novas referências (`3d_01_MesaGear` … `3d_21_PetEtereo`) substituem os equivalentes antigos.
+- 12 itens fora da lista preservados (fusão, santuário, baú VIP, pets antigos, portal, placas, cenário).
+- `assets/refs-3d/` com 33 PNGs em 1024×1024; fila e extrator 3D regenerados.
+
 ## 14/12/2026 — v2.5.3: referências 3D para o Blender
 
 - `tools/manifesto_3d.json` com 28 referências (ovos, estações, cristais, extratores, pets, cenário).

@@ -1,4 +1,20 @@
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
+- **Último Agente:** `01-orquestrador` (v2.5.4 - referências 3D v2 com 21 itens novos)
+- **Data/Hora (BRT):** `2026-12-14`
+- **Branch / Último Commit:** `main` (v2.5.4 - refs 3D 3d_01..3d_21)
+- **Foco Atual:** **v2.5.4** entregue: `tools/manifesto_3d.json` reordenado com **21 referências novas** (`3d_01_MesaGear` … `3d_21_PetEtereo`) + **12 preservadas** de lotes anteriores (33 no total). Os 21 PNGs foram organizados em `assets/refs-3d/` (1024×1024), os 15 arquivos substituídos foram removidos e a fila/extrator 3D foram regenerados. Pipeline 2D intacto em 72/72.
+
+## 1. Última Sessão & Handoff
+
+### 14/12/2026 - Referências 3D v2 (v2.5.4)
+
+- **21 novos:** MesaGear, ForjaArcana, AltarRebirth, OvoPedra, OvoCristalino, OvoCosmico, CristalPedraAmbar, CristalEsmeraldaTurquesa, CristalCosmicoObsidiana, CristalEterInstavel, ExtratorEnferrujado, BrocaQuartzo, LancaPlasma, ManoplaEstelar, NucleoSingularidade, PetCristalito, PetRaposaCristalina, PetCorujaCosmica, PetDragaoPrismatico, PetDourado, PetEtereo.
+- **Preservados (12):** MaquinaFusao, SantuarioEter, BauVIP, PetGolem, PetGuardiao, PetFenix, Portal, PlacaZona, MoedaGigante, Meteorito, BauCodigos, ArvoreCristal.
+- **Removidos:** 15 PNGs substituídos (ovos antigos, Bancada, Forja, Altar, cristais Comum/Raro/Etéreo/Éter, Extrator Dourado/Etéreo, PetCristalito, PetDragao, PetCoruja, Alem de `3d_14_ExtratorNormal` que nunca existiu em disco).
+- **Scripts:** `gemini_fila_3d.js` regenerado com 33 posições e `baixar_3d_gemini.js` com 33 entradas; `node --check` OK nos dois.
+- **Validação:** `verify.ps1` 5/5 e HANDOFF OK.
+
+- **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
 - **Último Agente:** `01-orquestrador` (v2.5.3 - pipeline de referências 3D)
 - **Data/Hora (BRT):** `2026-12-14`
 - **Branch / Último Commit:** `main` (v2.5.3 - refs 3D no Gemini)

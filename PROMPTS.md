@@ -83,6 +83,17 @@ vigia E2E e geração do `IconsConfig` com `assetId` real) aprovados.
 
 ---
 
+## v2.5.4 — Referências 3D v2: 21 itens novos (14/12/2026)
+
+**Pedido (resumo fiel):** substituir as referências 3D correspondentes aos 21 itens listados
+(`3d_01_MesaGear` a `3d_21_PetEtereo`), preservando todos os itens fora da lista, sincronizar
+manifesto, extrator e fila, validar e subir.
+
+**Resultado:** manifesto com 33 entradas (21 novas + 12 preservadas), `assets/refs-3d/` com 33 PNGs,
+fila/extrator regenerados, `node --check` OK, gates 5/5 e HANDOFF OK.
+
+---
+
 ## v2.5.3 — Referências 3D para o Blender (14/12/2026)
 
 **Pedido (resumo fiel):** reaproveitar a arquitetura dos ícones 2D para um fluxo isolado de

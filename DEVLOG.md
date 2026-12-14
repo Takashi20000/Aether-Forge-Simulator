@@ -100,6 +100,12 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
   `""`); `UiIcons.luau` usa `ImageLabel` quando existe asset e mantem o desenho em `Frame` como fallback.
 - **Seguranca:** `.env` e `tools/.progresso_icones.json` fora do Git; nenhum segredo em codigo ou log.
 
+## v2.5.4 - Referências 3D v2 (14/12/2026)
+
+- Manifesto 3D reordenado: 21 referências novas (`3d_01_MesaGear` … `3d_21_PetEtereo`) + 12 preservadas.
+- 21 PNGs organizados em `assets/refs-3d/` (1024×1024); 15 arquivos substituídos removidos.
+- Fila e extrator 3D regenerados (33 posições), `node --check` OK.
+
 ## v2.5.3 - Referências 3D para o Blender (14/12/2026)
 
 - `tools/manifesto_3d.json`: 28 referências 3D (ovos, estações, cristais, extratores, pets e cenário), fundo neutro e sem texto.

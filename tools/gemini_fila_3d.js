@@ -17,259 +17,304 @@
 	const FILA = [
   {
     "id": "01",
-    "chave": "OvoPedra",
-    "arquivo": "3d_01_OvoPedra.png",
-    "categoria": "Ovos",
+    "chave": "MesaGear",
+    "arquivo": "3d_01_MesaGear.png",
+    "categoria": "Estacoes",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cracked stone egg with mossy patches and warm glowing seams",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: an arcane gear workbench with floating runes, brass tools and a purple crystal vise",
     "gerar": true
   },
   {
     "id": "02",
+    "chave": "ForjaArcana",
+    "arquivo": "3d_02_ForjaArcana.png",
+    "categoria": "Estacoes",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: an arcane forge with a glowing magenta furnace mouth and floating embers",
+    "gerar": true
+  },
+  {
+    "id": "03",
+    "chave": "AltarRebirth",
+    "arquivo": "3d_03_AltarRebirth.png",
+    "categoria": "Estacoes",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a floating stone altar with a levitating orange gem and a runic ring",
+    "gerar": true
+  },
+  {
+    "id": "04",
+    "chave": "OvoPedra",
+    "arquivo": "3d_04_OvoPedra.png",
+    "categoria": "Ovos",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cracked stone egg with mossy patches and warm amber glowing seams",
+    "gerar": true
+  },
+  {
+    "id": "05",
     "chave": "OvoCristalino",
-    "arquivo": "3d_02_OvoCristalino.png",
+    "arquivo": "3d_05_OvoCristalino.png",
     "categoria": "Ovos",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a crystal egg made of translucent blue shards with a bright core",
     "gerar": true
   },
   {
-    "id": "03",
+    "id": "06",
     "chave": "OvoCosmico",
-    "arquivo": "3d_03_OvoCosmico.png",
+    "arquivo": "3d_06_OvoCosmico.png",
     "categoria": "Ovos",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cosmic egg covered in star specks and violet nebula swirls",
     "gerar": true
   },
   {
-    "id": "04",
-    "chave": "BancadaGear",
-    "arquivo": "3d_04_BancadaGear.png",
-    "categoria": "Estacoes",
-    "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a sturdy wooden gear workbench with an anvil and tool rack",
-    "gerar": true
-  },
-  {
-    "id": "05",
-    "chave": "Forja",
-    "arquivo": "3d_05_Forja.png",
-    "categoria": "Estacoes",
-    "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a stone forge with a glowing furnace mouth and chimney",
-    "gerar": true
-  },
-  {
-    "id": "06",
-    "chave": "AltarRebirth",
-    "arquivo": "3d_06_AltarRebirth.png",
-    "categoria": "Estacoes",
-    "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a floating stone altar with a levitating orange gem and runic ring",
-    "gerar": true
-  },
-  {
     "id": "07",
-    "chave": "MaquinaFusao",
-    "arquivo": "3d_07_MaquinaFusao.png",
-    "categoria": "Estacoes",
+    "chave": "CristalPedraAmbar",
+    "arquivo": "3d_07_CristalPedraAmbar.png",
+    "categoria": "Cristais",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a fusion machine with two glass chambers, pipes and purple energy",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cluster of gray stone crystal spikes with glowing amber veins",
     "gerar": true
   },
   {
     "id": "08",
-    "chave": "SantuarioEter",
-    "arquivo": "3d_08_SantuarioEter.png",
-    "categoria": "Estacoes",
+    "chave": "CristalEsmeraldaTurquesa",
+    "arquivo": "3d_08_CristalEsmeraldaTurquesa.png",
+    "categoria": "Cristais",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a small floating shrine with four pillars and a levitating cyan crystal",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a tall emerald and turquoise crystal cluster with faceted faces",
     "gerar": true
   },
   {
     "id": "09",
-    "chave": "BauVIP",
-    "arquivo": "3d_09_BauVIP.png",
-    "categoria": "Estacoes",
+    "chave": "CristalCosmicoObsidiana",
+    "arquivo": "3d_09_CristalCosmicoObsidiana.png",
+    "categoria": "Cristais",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: an ornate golden treasure chest with a crown emblem and gem lock",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a black obsidian crystal cluster with violet cosmic glow inside",
     "gerar": true
   },
   {
     "id": "10",
-    "chave": "CristalComum",
-    "arquivo": "3d_10_CristalComum.png",
+    "chave": "CristalEterInstavel",
+    "arquivo": "3d_10_CristalEterInstavel.png",
     "categoria": "Cristais",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cluster of small gray-blue crystal spikes growing from a rock base",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: an unstable cyan ether crystal with electric arcs and inner glow",
     "gerar": true
   },
   {
     "id": "11",
-    "chave": "CristalRaro",
-    "arquivo": "3d_11_CristalRaro.png",
-    "categoria": "Cristais",
+    "chave": "ExtratorEnferrujado",
+    "arquivo": "3d_11_ExtratorEnferrujado.png",
+    "categoria": "Extratores",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a tall emerald green crystal cluster with faceted faces",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a rusty handheld mining pick with a worn wooden handle and chipped iron head",
     "gerar": true
   },
   {
     "id": "12",
-    "chave": "CristalEtereo",
-    "arquivo": "3d_12_CristalEtereo.png",
-    "categoria": "Cristais",
+    "chave": "BrocaQuartzo",
+    "arquivo": "3d_12_BrocaQuartzo.png",
+    "categoria": "Extratores",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a violet crystal cluster with floating shards orbiting it",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a quartz drill tool with a spiraling crystal bit and metal grip",
     "gerar": true
   },
   {
     "id": "13",
-    "chave": "CristalEter",
-    "arquivo": "3d_13_CristalEter.png",
-    "categoria": "Cristais",
+    "chave": "LancaPlasma",
+    "arquivo": "3d_13_LancaPlasma.png",
+    "categoria": "Extratores",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: an unstable cyan crystal with electric arcs and inner glow",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a plasma lance with a glowing blue energy tip and sleek metal shaft",
     "gerar": true
   },
   {
     "id": "14",
-    "chave": "ExtratorNormal",
-    "arquivo": "3d_14_ExtratorNormal.png",
+    "chave": "ManoplaEstelar",
+    "arquivo": "3d_14_ManoplaEstelar.png",
     "categoria": "Extratores",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a chunky handheld mining pick with a wooden handle and iron head",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a stellar gauntlet with star-shaped knuckles and golden trim",
     "gerar": true
   },
   {
     "id": "15",
-    "chave": "ExtratorDourado",
-    "arquivo": "3d_15_ExtratorDourado.png",
+    "chave": "NucleoSingularidade",
+    "arquivo": "3d_15_NucleoSingularidade.png",
     "categoria": "Extratores",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a golden mining pick with engraved patterns and a gem pommel",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a singularity core tool: a floating dark orb inside a metal ring frame",
     "gerar": true
   },
   {
     "id": "16",
-    "chave": "ExtratorEtereo",
-    "arquivo": "3d_16_ExtratorEtereo.png",
-    "categoria": "Extratores",
+    "chave": "PetCristalito",
+    "arquivo": "3d_16_PetCristalito.png",
+    "categoria": "Pets",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a floating ethereal pick made of translucent violet crystal",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute small amber crystal golem pet with faceted body and big eyes",
     "gerar": true
   },
   {
     "id": "17",
-    "chave": "PetGolem",
-    "arquivo": "3d_17_PetGolem.png",
+    "chave": "PetRaposaCristalina",
+    "arquivo": "3d_17_PetRaposaCristalina.png",
     "categoria": "Pets",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute chubby rock golem pet with glowing moss eyes",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute crystal fox pet with translucent icy tail and big ears",
     "gerar": true
   },
   {
     "id": "18",
-    "chave": "PetCristalito",
-    "arquivo": "3d_18_PetCristalito.png",
+    "chave": "PetCorujaCosmica",
+    "arquivo": "3d_18_PetCorujaCosmica.png",
     "categoria": "Pets",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute small crystal creature with a faceted body and big eyes",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute cosmic owl pet with starry feathers and glowing violet eyes",
     "gerar": true
   },
   {
     "id": "19",
-    "chave": "PetGuardiao",
-    "arquivo": "3d_19_PetGuardiao.png",
-    "categoria": "Pets",
-    "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute armored guardian pet with a magma core and tiny shield",
-    "gerar": true
-  },
-  {
-    "id": "20",
-    "chave": "PetFenix",
-    "arquivo": "3d_20_PetFenix.png",
-    "categoria": "Pets",
-    "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute phoenix pet with fiery orange feathers and spread wings",
-    "gerar": true
-  },
-  {
-    "id": "21",
     "chave": "PetDragaoPrismatico",
-    "arquivo": "3d_21_PetDragaoPrismatico.png",
+    "arquivo": "3d_19_PetDragaoPrismatico.png",
     "categoria": "Pets",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute prismatic dragon pet with rainbow crystal scales and small wings",
     "gerar": true
   },
   {
-    "id": "22",
-    "chave": "PetCoruja",
-    "arquivo": "3d_22_PetCoruja.png",
+    "id": "20",
+    "chave": "PetDourado",
+    "arquivo": "3d_20_PetDourado.png",
     "categoria": "Pets",
     "resolucao": "1024x1024",
-    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute owl pet with crystal eyes and soft blue feathers",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute golden pet variant with shiny gold fur and sparkles",
+    "gerar": true
+  },
+  {
+    "id": "21",
+    "chave": "PetEtereo",
+    "arquivo": "3d_21_PetEtereo.png",
+    "categoria": "Pets",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute ethereal pet variant made of translucent violet energy with floating shards",
+    "gerar": true
+  },
+  {
+    "id": "22",
+    "chave": "MaquinaFusao",
+    "arquivo": "3d_07_MaquinaFusao.png",
+    "categoria": "Preservados",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a fusion machine with two glass chambers, pipes and purple energy",
     "gerar": true
   },
   {
     "id": "23",
+    "chave": "SantuarioEter",
+    "arquivo": "3d_08_SantuarioEter.png",
+    "categoria": "Preservados",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a small floating shrine with four pillars and a levitating cyan crystal",
+    "gerar": true
+  },
+  {
+    "id": "24",
+    "chave": "BauVIP",
+    "arquivo": "3d_09_BauVIP.png",
+    "categoria": "Preservados",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: an ornate golden treasure chest with a crown emblem and gem lock",
+    "gerar": true
+  },
+  {
+    "id": "25",
+    "chave": "PetGolem",
+    "arquivo": "3d_17_PetGolem.png",
+    "categoria": "Preservados",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute chubby rock golem pet with glowing moss eyes",
+    "gerar": true
+  },
+  {
+    "id": "26",
+    "chave": "PetGuardiao",
+    "arquivo": "3d_19_PetGuardiao.png",
+    "categoria": "Preservados",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute armored guardian pet with a magma core and tiny shield",
+    "gerar": true
+  },
+  {
+    "id": "27",
+    "chave": "PetFenix",
+    "arquivo": "3d_20_PetFenix.png",
+    "categoria": "Preservados",
+    "resolucao": "1024x1024",
+    "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cute phoenix pet with fiery orange feathers and spread wings",
+    "gerar": true
+  },
+  {
+    "id": "28",
     "chave": "Portal",
     "arquivo": "3d_23_Portal.png",
-    "categoria": "Cenario",
+    "categoria": "Preservados",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a stone arch portal with a swirling blue energy surface",
     "gerar": true
   },
   {
-    "id": "24",
+    "id": "29",
     "chave": "PlacaZona",
     "arquivo": "3d_24_PlacaZona.png",
-    "categoria": "Cenario",
+    "categoria": "Preservados",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a wooden signpost with a blank board and two stone supports",
     "gerar": true
   },
   {
-    "id": "25",
+    "id": "30",
     "chave": "MoedaGigante",
     "arquivo": "3d_25_MoedaGigante.png",
-    "categoria": "Cenario",
+    "categoria": "Preservados",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a giant shiny gold coin standing upright with a star embossed",
     "gerar": true
   },
   {
-    "id": "26",
+    "id": "31",
     "chave": "Meteorito",
     "arquivo": "3d_26_Meteorito.png",
-    "categoria": "Cenario",
+    "categoria": "Preservados",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a flaming meteor rock with molten cracks and smoke wisps",
     "gerar": true
   },
   {
-    "id": "27",
+    "id": "32",
     "chave": "BauCodigos",
     "arquivo": "3d_27_BauCodigos.png",
-    "categoria": "Cenario",
+    "categoria": "Preservados",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a cartoon wooden code chest with golden trim and a glowing keyhole",
     "gerar": true
   },
   {
-    "id": "28",
+    "id": "33",
     "chave": "ArvoreCristal",
     "arquivo": "3d_28_ArvoreCristal.png",
-    "categoria": "Cenario",
+    "categoria": "Preservados",
     "resolucao": "1024x1024",
     "prompt": "3D game asset reference for a Roblox simulator, chunky low-poly style, single object, clean three-quarter view, soft studio lighting, subtle rim light, plain solid light gray #C8C8C8 background, no ground shadow, no text, no letters, no numbers, no watermark, no logo, centered, 3D game asset reference: a stylized stylized tree with crystal leaves and a thick trunk",
     "gerar": true
   }
 ];
 	const INICIO = 1;
-	const FIM = 28;
+	const FIM = 33;
 	const PREFIXO = "Generate an image: ";
 	const ESPERA_ENVIO = 450;
 	const ESPERA_POS_DOWNLOAD = 4000;
