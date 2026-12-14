@@ -98,3 +98,6 @@ assets/triagem-gemini/
 
 # Rascunhos de referencia 3D (material bruto do Gemini)
 /assets/triagem-3d/
+
+# Pillow vendorizado para o Blender (instalado localmente, nao versionar)
+tools/_vendor/

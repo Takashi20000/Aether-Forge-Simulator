@@ -1,3 +1,6 @@
 # Dependências dos scripts em tools/
 # Instale com: python -m pip install -r tools/requirements.txt
 Pillow>=10.0.0
+# O Blender 5.3 nao traz Pillow: tools/_vendor/ guarda a copia instalada com
+# 'python -m ensurepip' + 'pip install --target tools/_vendor pillow'
+# (pasta ignorada no git). Fora do Blender basta o pip normal.

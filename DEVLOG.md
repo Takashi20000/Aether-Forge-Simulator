@@ -2,6 +2,126 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## Cirurgia nas 6 peças com artefato e meteorito reconstruído (14/12/2026)
+
+- **Por que só 6 peças:** os 36 do Hunyuan têm defeitos localizados, não sistêmicos. Backup em
+  `assets/archive_test/pre_cleanup/` antes de tocar em qualquer uma.
+- **Limpeza em duas etapas:** a superfície vem partida em costuras de UV, então `--listar-ilhas` só
+  faz sentido **depois** da soldagem; mas a limpeza automática (chão/placa branca do gerador) precisa
+  rodar **antes**, senão o chão funde no corpo. Daí `remover_sujeira` (antes) + `remover_ilhas`
+  (depois, com `--tirar-ilhas` por índice).
+- **Bug real em `ilhas()`:** o glTF duplica vértices na mesma posição; sem soldar por posição
+  (KD-tree ≤ 1e-4) cada triângulo de costura virava "ilha" e o filtro de micro-ruído abria buracos
+  (7 faces no meteorito). Corrigido antes da cirurgia.
+- **`tools/limpeza_cirurgica.py` (novo):** para detrito fundido ao corpo. `--tipo corte` faz
+  `bisect_plane` + `edgenet_fill` (disco ciano do PetCristalito em `z=-0.915`); `--tipo chao` remove
+  faces deitadas no plano da base (chapas brancas presas nas patas do dragão); `--tipo manifold` e
+  `--tipo brancas` cobrem tiras e cascas claras.
+- **`tools/reconstruir_meteorito.py` (novo):** o `3d_26` vinha com furos e lascas na origem.
+  Icosphere sub 4 + `noise.turbulence` + `noise.cell` (placas) + 7 cristas cônicas, 1.364 tris,
+  manifold. A textura usa a referência **filtrada por paleta** — só rocha escura (`lum < 0.50`) ou
+  chama quente (`r ≥ g ≥ b`, saturação > 0.45); o fantasma listrado e o halo do gerador são
+  preenchidos pela vizinhança em resolução 8× reduzida (média só de pixels válidos, senão a orla
+  invisível branca contamina o bloco) e voltam ampliados.
+- **Resultado:** 6 peças refeitas, 30 intocadas; 36/36 com `min_z=0.000`, `tem_textura=sim` e dentro
+  do teto. Meteoro caiu de lascas/furos para uma malha fechada de 1.364 tris lendo como rocha
+  escura + chama laranja. Resíduo cosmético: fios de ~2 px no dragão.
+
+## Lote oficial dos 36 .glb Hunyuan3D-2 com PBR Roblox (14/12/2026)
+
+- **Contexto:** os 36 modelos do `modelos_prontos.zip` (Colab/Hunyuan3D-2) chegaram em
+  `assets/raw_glb/` já com textura 360°. `assets/raw_glb/` foi higienizada (só os 36 oficiais; o resto
+  foi para `assets/archive_test/`) e o texturizador por projeção **não** foi rodado.
+- **Categorias com alvo/teto:** moeda 350/500, ferramenta 1200/1800, ovo 1600/2200, cenário
+  3200/4800, pet 2600/3800, cristal 1500/2200, estação 2600/3800. Decimate só acima do **teto**,
+  reduzindo até o **alvo**, com `delimit={"UV","SEAM"}` + `use_collapse_triangulate=True` para as
+  costuras não rasgarem.
+- **Precedência:** `pet` tem de vir **antes** de `cristal` — três pets têm "cristal" no nome
+  (`PetCristalito` ×2, `PetRaposaCristalina`) e caíam no teto 2200, sendo decimados para 1500.
+- **Saneamento antes de decimar:** `remove_doubles` 1e-4 (os vértices vinham partidos por costura de
+  UV: 3445 → 1705 no MesaGear), `dissolve_degenerate`, remoção de soltos e normais recalculadas.
+- **Acabamento:** Shade Smooth + Sharp acima de 38° (32° em moeda, ferramenta e cristal) + Weighted
+  Normal (`keep_sharp`, peso 50) aplicado antes do export: quina nítida sem duplicar vértices.
+- **PBR para Roblox:** `Metallic 0` (o bruto vinha com 1.0 e ficaria preto sem mapa de reflexão),
+  `Roughness 0.82`, `Specular IOR Level 0.15`. Textura 2048 → 1024 com LANCZOS (512 só na moeda),
+  polimento PIL (nitidez 1.18, contraste 1.06, cor 1.08) e reempacote em PNG sem perda.
+- **Pivô:** maior dimensão 2.00, X/Y em 0, base Z = 0.000, transformações aplicadas.
+- **Resultado:** 36/36 `ok`, 41,9 MB, todos `tem_textura=sim`, `min_z=0.000`, nenhum acima do teto
+  (13 decimados). Grade 6×6 em `debug_screenshots/glb_preview/_GRID_36_MODELOS.png`.
+- **Defeito de origem:** `3d_26_Meteorito` já vem quebrado do gerador (lascas soltas e furos) — o
+  render do GLB bruto, sem tratamento, é idêntico. Precisa ser regerado no Colab.
+
+## Texturizador automático de .glb a partir das refs 2D (14/12/2026)
+
+- **Novo `tools/texturizar_glb_blender.py`:** pega os `.glb` sem textura, cria UV automático
+  (Smart UV Project), projeta a referência de `assets/refs-3d-nobg/` pela silhueta, aplica gradiente
+  vertical + Ambient Occlusion e assa 512×512 (bake em **1024**, reduzido depois). Pula quem já tem
+  `TEX_IMAGE` no material, guarda o bruto em `assets/raw_glb/originais/` e escreve
+  `assets/raw_glb/relatorio_textura.csv`.
+- **Bug de orientação:** o escore antigo era a fração de vértices sobre a silhueta — e **o lado
+  estreito do modelo sempre ganha**, porque cabe em qualquer silhueta larga. A `MaquinaFusao` foi
+  projetada pela lateral (0,86 de largura contra 1,27 da referência) e o resultado saiu em mosaico.
+  O escore passou a ser `0,7·correlação(perfil de largura em 24 faixas) + 0,3·cobertura − 0,5·|log
+  (aspecto/aspecto_ref)|`, e a máquina escolheu `X-` com aspecto 1,28 — textura correta.
+- **Atlas:** o mesh tem milhares de ilhas de UV (uma por faceta), então assar em 512 dava poucos
+  pixels por ilha e a margem de bake vazava para as vizinhas. Assar em 1024 e reduzir para 512
+  quadruplicou a amostragem.
+- **`limpar_refs_2d.py`:** a decontaminação de halo dividia por alfa e explodia em RGB aleatório onde
+  `alpha == 0`; agora clampa o divisor e só toca em pixels parcialmente transparentes. Novo
+  `preencher_transparente` alarga a cor do objeto para dentro da área transparente (36/36 refs).
+- **`processar_glb.py`:** micro-ruído passou a exigir **isolamento espacial** (KD-tree de todos os
+  vértices). Sem isso, o mesh com UV seams fatiado em ~1 ilha por face era quase apagado.
+- **Resultado:** 9 texturizados, 4 pulados por já terem textura, 13 `ok` no lote de processamento;
+  previews em `debug_screenshots/glb_preview/`.
+
+## Limpeza de chapas claras de fundo no processar_glb.py (14/12/2026)
+
+- **Problema:** o `MesaGear.glb` trazia uma chapa retangular **branca** atrás do cristal direito que
+  o filtro puramente geométrico não pegava. O modelo é um mesh fatiado com **870 ilhas**
+  desconectadas, e a chapa mede ~1,07 × 0,88 com 3% de espessura — igual aos painéis legítimos.
+- **Bug de ordem:** a soldagem rodava antes da limpeza e fundia as 870 cascas num bloco único,
+  apagando a noção de "peça solta". Agora a ordem é `unir` → `remover_sujeira` → `soldar_e_recalcular`.
+- **Bug do `has_data`:** em `--background`, `imagem.has_data` responde `False` no primeiro acesso — o
+  buffer da imagem empacotada só carrega quando `imagem.size` é tocado. A amostragem caía sempre no
+  `diffuse_color` 0,80 (neutro ⇒ tudo "claro"). Correção: ler `.size` antes de checar `has_data`.
+- **Regra nova:** chapa fina (`achatamento < 6%`) e grande (`≥ 30%` da extensão) só cai se a **cor**
+  amostrada na textura pelas UVs for branca/cinza-clara neutra (`saturação ≤ 0,1`, `luminância ≥ 0,55`).
+  A geometria sozinha apagava o tampo e a base de madeira.
+- **Guarda de micro-ruído:** com a limpeza antes da soldagem, peça real não soldada também parece
+  ilha de poucas faces. O critério virou `faces < 15` **e** `eixo < 8%` da extensão — sem isso o
+  teste sintético perdia o corpo do cubo (6 ilhas de 8 faces).
+- **`fio-claro`:** resíduo da chapa em cascas (hastes brancas curtas) cai com `≤ 60 faces`, `≥ 12%` da
+  extensão e cor clara neutra.
+- **Ferramentas novas:** `--listar-ilhas` (índice, tris, dimensões, centro XYZ, achatamento e cor) e
+  `--tirar-ilhas 3,9` para remover peça específica por índice; coluna `ilhas_claras` no CSV.
+- **Resultado:** `MesaGear` 36.020 → **3.799** tris com a chapa branca fora e o banco intacto; os 3
+  ovos seguem limpos abaixo do teto de 2200. Renders em `debug_screenshots/glb_preview/`.
+
+## Pipeline de assets: refs 2D sem fundo e lote de .glb no Blender (14/12/2026)
+
+- **`tools/limpar_refs_2d.py`:** recorta o fundo das referências sem tocar nos originais. Flood-fill
+  **conectado às bordas** (scanline por runs) em vez de máscara por cor global, porque remover por
+  cor apagaria os cinzas internos de pedra e metal. As refs têm **duas camadas** de fundo — moldura
+  chapada `#C8C8C8` e uma placa de estúdio mais clara (226,230,233) —, então o critério é duplo:
+  `(saturação ≤ 10 e média ≥ média_moldura − 12) | (distância ≤ tol)`. Fecha com anti-alias pela
+  `cor local do fundo` (janela 6 px) e descontaminação de halo (`(rgb − (1−α)·bg)/α`).
+  Resultado: 36/36 em `assets/refs-3d-nobg/`, 58,9% a 94,7% de fundo removido (média 78,7%).
+- **`tools/processar_glb.py`:** pipeline de lote para Meshy/Hunyuan3D-2/TripoSR. Remove câmeras,
+  luzes e empties; assa transformes (matrix_world no mesh); une malhas; solda vértices (1e-4);
+  recalcula normais para fora; joga fora micro-ruído (< 15 faces) e placas de fundo; normaliza a
+  maior dimensão para 2,0 com X/Y centrados e base em Z=0; Decimate COLLAPSE só acima do teto da
+  categoria; exporta GLB + `relatorio_glb.csv`.
+- **A regra de placa estava errada na 1ª versão:** poupar "a ilha com mais faces = o asset" falha
+  justamente no caso que importa — um backdrop subdividido tem mais faces que o modelo. O critério
+  virou geométrico: chapa com achatamento < 6% **e** maior eixo ≥ 60% da extensão do modelo, válido
+  até para a maior ilha, com trava que impede apagar o modelo inteiro.
+- **Prova:** `tools/teste_processar_glb.py` gera um GLB sintético (corpo + placa 20×20×0,02 com mais
+  tris que o corpo + lasca de 2 tris + câmera/luz/empty). Antes da correção sobrava a placa (bbox
+  20×20×2,4, 1 ilha/2 faces removidas); depois sai **2 ilhas/194 faces** e bbox 2×2×2.
+- **Resultado real:** os 3 ovos de `assets/raw_glb/` processados para `assets/ready_glb/` — OvoCosmico
+  (10 ilhas/83 faces de ruído), OvoCristal e OvoPedra limpos; todos abaixo do teto de 2200 tris, então
+  nenhum foi decimado. Renders de conferência 512×512 em `debug_screenshots/glb_preview/`.
+
 ## Cenário de fundo v3: silhueta e altitude das ilhas distantes (14/12/2026)
 
 - **Problema:** na v2 as 10 ilhas distantes liam como discos de topo plano — topo em Y 55–85 contra o
