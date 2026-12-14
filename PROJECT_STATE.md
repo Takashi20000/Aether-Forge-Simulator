@@ -1,10 +1,35 @@
-- **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
-- **Último Agente:** `01-orquestrador` (v2.5.5 — README reescrito e documentação sincronizada)
+- **Status da Sessão:** `ENTREGUE_AGUARDANDO_COMMIT` (commit e publish suspensos a pedido do usuário)
+- **Último Agente:** `01-orquestrador` (cenário de fundo v3 — silhueta e altitude das ilhas distantes)
 - **Data/Hora (BRT):** `2026-12-14`
 - **Branch / Último Commit:** `main` (v2.5.5 — README, pipelines e automação)
-- **Foco Atual:** **v2.5.5** entregue: `README.md` reescrito do zero com a arquitetura real do projeto — zonas/cristais, os 5 extratores, ovos/pets/fusão, rebirth, roleta, eventos de mundo, missões/presentes/códigos, painel de admin, estrutura de pastas, setup com `rokit`, gates, pipelines 2D/3D e publish via Open Cloud. `Config.Versao` sincronizado de `2.4.0` (defasado) para `2.5.5`, refletindo o valor exibido no modal de Configurações. Gates 5/5 + HANDOFF OK.
+- **Foco Atual:** **Cenário de fundo v3**: as 10 `Horizonte.IlhaDistante_*` foram divididas em 6 **emergentes** (topo Y -2..24, base Y -175 mergulhada no `MarDeNuvens`) e 4 **médias com relevo** (topo Y 30..52, mesas rochosas em dois blocos + detalhes 1,7x–2,4x); o corpo virou **3 lóbulos deslocados em 4 anéis decrescentes** (fim do efeito disco/pião) e as `ColunaLuz_*` foram reduzidas de 6 para **2**, centradas nos `AnelEter`. Gates 5/5.
 
 ## 1. Última Sessão & Handoff
+
+### 14/12/2026 — Cenário de fundo v3: silhueta e altitude das ilhas distantes
+
+- **Diagnóstico:** no `debug_screenshots/sky_background_v2/` as ilhas distantes liam como discos de topo plano (topo Y 55–85 contra olho em Y 8 → quase de perfil) e as 6 `ColunaLuz_*` apareciam como riscos brancos soltos no vazio.
+- **Perfis misturados no anel** (`dadosIlhas` ganhou o campo `perfil`): **6 emergentes** com topo Y -2..24 e `baseY = -175` (abaixo do `MarDeNuvens` em -165, sem fundo de ar), raios 95–235; **4 com relevo** com topo Y 30..52 e `baseY` -68..-95, raios 185–260.
+- **`ModelFactory.ilhaDistante(...)` ganhou `perfil: string?`:** corpo montado com **3 lóbulos deslocados** (offsets 0,62 / -0,58 do raio, `queda` de 12% e 7% no topo) em **4 anéis decrescentes** (1,0 → 0,2 do raio, 36/28/22/14% da profundidade) — o último anel é um bico fino porque o `MarDeNuvens` é translúcido e o corte plano da base aparecia de perfil.
+- **Perfil `relevo`:** 3 picos em **mesa de dois blocos** (base larga girada + agulha girada ao contrário, alturas 52/38/24 × fator de raio) com cristal/árvore em escala **1,7x–2,4x** no alto, alternando o tipo por pico.
+- **Perfil `emergente`:** um detalhe único (cristal/árvore) em escala 1,8 no terraço, sem picos.
+- **`ModelFactory.colunaLuz(pos, cor, altura?)`:** altura configurável (`largura = clamp(h*0,045, 2,6, 9)`), `Feixe` com transparência 0,965 e `Nucleo` 0,86. As 6 colunas soltas foram removidas; sobraram **2**, nascendo em Y=-165 e atravessando os `AnelEter_1/2` com 215 studs.
+- **Correções de artefato:** topos de corpo e de grama coplanares geravam z-fighting em fatias radiais (resolvido começando o corpo em `topo - 8`); a textura `Grass` na tampa do cilindro é mapeada em coordenadas polares e desenhava raias (trocado por `SmoothPlastic`).
+- **Capturas de conferência:** `debug_screenshots/sky_background_v3/01_panoramica_geral.png` (câmera recuada para 1750,1100,1950 para caber o anel de 1650), `04_spawn_leste.png` e `08_perfil_altitude.png`, todas 1920×1080. Playtest encerrado e Studio em Edit.
+- **Pendente:** `git commit` + `python tools/publicar_roblox.py` (o usuário pediu para não commitar ainda).
+
+### 14/12/2026 — Cenário de fundo v2: ilhas distantes, satélites e nuvens
+
+- **Diagnóstico de origem:** as capturas em `debug_screenshots/sky_background/` mostraram os 14 cones (`Horizonte.Montanha_1..14`) como cilindros empilhados flutuando 40–65 studs acima do chão, com topos até Y≈229, e a borda quadrada do `MarDeNuvens` aparecendo nas vistas aéreas.
+- **Remoção:** `ModelFactory.montanhaDistante()` apagada por inteiro e as 14 chamadas em `WorldBuilder.build()` substituídas. Nenhuma referência órfã (grep de `montanhaDistante` = 0).
+- **Novo `ModelFactory.ilhaDistante(centro, raio, corTopo, corPedra, corDetalhe, detalhe, baseY)`:** grama principal de 8 studs + terraço deslocado de 5 studs, funil rochoso de 5 camadas decrescentes (0,92 → 0,16 do raio) até `baseY`, e **um** detalhe no topo (cristal neon ou árvore low-poly). Todas as peças com `Anchored=true`, `CanCollide/CanTouch/CanQuery=false` e `CastShadow=false`.
+- **10 ilhas distantes:** anel irregular de raio 1180–1650 em volta de `(0, 0, 300)`, topos Y 55–85 e bases Y -30..-55, raios 128–210. Cor por setor (`zonaMaisProxima`): verde/pedra na Ilha 1, ciano/cristal na Ilha 2 e roxo/éter na Ilha 3, com 50–55% de lerp para o tom do céu (perspectiva aérea).
+- **2 `ModelFactory.anelEter(...)`:** `Horizonte.AnelEter_1/2` em ang 221°/24° (nos vãos do anel de ilhas), raio 96/118, inclinados 34°/-28°, com cristais neon no aro e bancos de nuvem próprios por baixo.
+- **Satélites:** `blueprint.Satelite` ganhou `RotY?` e `Detalhe?`; as 8 entradas foram reescritas com raio 19–31 (0,75x–1,35x do anterior), altitude Y -9..39, giros de 0–300° e alternância cristal/árvore. `ilhaSatelite()` perdeu as 2 estalactites, ganhou ponta cônica em duas camadas e só cria **um** detalhe.
+- **Nuvens:** `MarDeNuvens` não é mais uma Part única (o limite do Roblox é 2048 studs por eixo, o `10000` do código era silenciosamente cortado) — virou uma `Folder` com grade 5×5 de blocos de 2048 encostados, cor (180,204,232) e transparência 0.78. 26 `NuvemBanco` em Y -35..-103 + 4 `NuvemAnel` sob os anéis = **30 bancos**.
+- **Atmosfera:** `Density 0.18 → 0.30`, `Offset 0.15`, `Color (176,216,238)`, `Decay (92,118,136)`, `Glare 0.03`, `Haze 0.28`.
+- **Capturas de comparação:** 6 PNGs 1920×1080 em `debug_screenshots/sky_background_v2/` (01 panorâmica, 02 top-down, 03/04/05 spawn N/L/O, 08 perfil de altitude), mesmo enquadramento da v1. Playtest encerrado e Studio em Edit.
+- **Pendente:** `git commit` + `python tools/publicar_roblox.py` (o usuário pediu para não commitar ainda).
 
 ### 14/12/2026 — README fiel ao código (v2.5.5)
 

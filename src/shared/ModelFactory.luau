@@ -3013,58 +3013,234 @@ function ModelFactory.barreiraPortal(cor: Color3, largura: number, altura: numbe
 	return m
 end
 
--- Silhueta de montanha/ilha monumental para o horizonte: só leitura, zero colisão.
-function ModelFactory.montanhaDistante(pos: Vector3, escala: number, cor: Color3): Model
-	local m = novoModelo("MontanhaDistante")
-	local camadas = {
-		{ y = 6, altura = 12, diametro = 26, desloc = Vector3.new(0, 0, 0) },
-		{ y = 18, altura = 14, diametro = 19, desloc = Vector3.new(2, 0, -1) },
-		{ y = 31, altura = 14, diametro = 13, desloc = Vector3.new(-1.5, 0, 1.5) },
-		{ y = 43, altura = 13, diametro = 8, desloc = Vector3.new(1, 0, 0.5) },
-	}
-	local principal: Part? = nil
-	for i, c in ipairs(camadas) do
-		local rocha = cilindro(
-			"Cume" .. i,
-			(c.desloc + Vector3.new(0, c.y, 0)) * escala,
-			c.altura * escala,
-			c.diametro * escala,
-			cor:Lerp(Color3.new(1, 1, 1), 0.04 * i),
-			Enum.Material.Slate
+-- Detalhe de topo das ilhas distantes: arvore low-poly ou cristal facetado.
+-- `escala` 1 rende um cristal de ~15 studs; os picos usam 1.7 a 2.4.
+local function detalheIlha(pai: Instance, pos: Vector3, tipo: string, escala: number, corDetalhe: Color3)
+	if tipo == "arvore" then
+		local arvore = ModelFactory.arvore(pos, escala, corDetalhe:Lerp(Color3.fromRGB(40, 90, 60), 0.45))
+		arvore.Name = "ArvoreDistante"
+		arvore.Parent = pai
+	else
+		local altura = 15 * escala
+		local largura = 2.2 * escala
+		local cristal = parte(
+			"CristalDistante",
+			pos + Vector3.new(0, altura * 0.34, 0),
+			Vector3.new(largura, altura, largura),
+			corDetalhe,
+			Enum.Material.Neon,
+			0.12
 		)
-		decorativo(rocha)
-		rocha.CastShadow = false
-		rocha.Parent = m
+		cristal.CFrame = CFrame.new(cristal.Position) * CFrame.Angles(math.rad(9), math.rad(35), math.rad(7))
+		cristal.Parent = pai
+	end
+end
+
+-- Ilha distante do horizonte em dois perfis:
+--  "emergente": plataforma baixa cujo penhasco mergulha no MarDeNuvens (Y=-165),
+--               sem fundo solto no ar;
+--  "relevo":    base acima das nuvens com 3 picos rochosos assimetricos e
+--               detalhes grandes, para recortar a silhueta vista de perfil.
+-- O corpo e feito de tres lobulos deslocados: nunca um disco perfeito no top-down.
+function ModelFactory.ilhaDistante(
+	centro: Vector3,
+	raio: number,
+	corTopo: Color3,
+	corPedra: Color3,
+	corDetalhe: Color3,
+	detalhe: string,
+	baseY: number,
+	perfil: string?
+): Model
+	local m = novoModelo("IlhaDistante")
+	local topo = centro.Y
+	local profundidade = math.max(topo - baseY, 28)
+	local comRelevo = perfil == "relevo"
+	local principal: Part? = nil
+
+	-- Lobulos: deslocamento lateral + topo mais baixo em cada um. Os offsets
+	-- precisam passar de ~0,6 do raio para o lobulo aparecer fora do disco
+	-- principal na vista aerea; abaixo disso a silhueta continua circular.
+	local lobulos = {
+		{ dx = 0.0, dz = 0.0, raioF = 1.0, queda = 0.0 },
+		{ dx = 0.62, dz = -0.36, raioF = 0.56, queda = 0.12 },
+		{ dx = -0.58, dz = 0.44, raioF = 0.48, queda = 0.07 },
+	}
+	for i, l in ipairs(lobulos) do
+		local cx = centro.X + raio * l.dx
+		local cz = centro.Z + raio * l.dz
+		local r = raio * l.raioF
+		local t = topo - profundidade * l.queda
+
+		-- Corpo em quatro aneis decrescentes: funil continuo em vez do degrau
+		-- unico que fazia a ilha parecer um piao invertido.
+		-- O ultimo anel e um bico fino: sem ele a base fecha num disco plano e,
+		-- como o MarDeNuvens e translucido (0,78), o corte aparece de perfil.
+		-- Comeca em `t - 8` (base da grama): topo de corpo coplanar com topo de
+		-- grama gera z-fighting e desenha fatias radiais na vista aerea.
+		local segmentos = {
+			{ escala = 1.0, fracao = 0.36, escurecer = 0.0, material = Enum.Material.Slate },
+			{ escala = 0.78, fracao = 0.28, escurecer = 0.12, material = Enum.Material.Basalt },
+			{ escala = 0.5, fracao = 0.22, escurecer = 0.22, material = Enum.Material.Slate },
+			{ escala = 0.2, fracao = 0.14, escurecer = 0.3, material = Enum.Material.Basalt },
+		}
+		local cursor = t - 8
+		for j, s in ipairs(segmentos) do
+			local alturaSeg = profundidade * s.fracao
+			local segmento = cilindro(
+				"Corpo" .. i .. "_" .. j,
+				Vector3.new(cx, cursor - alturaSeg / 2, cz),
+				alturaSeg,
+				r * 2 * s.escala,
+				corPedra:Lerp(Color3.new(0, 0, 0), s.escurecer),
+				s.material
+			)
+			segmento.Parent = m
+			cursor -= alturaSeg
+		end
+
+		-- Grama: 8 studs de espessura. SmoothPlastic porque a tampa de cilindro
+		-- mapeia textura em coordenadas polares: com Grass aparecem fatias radiais.
+		local grama = cilindro(
+			"Grama" .. i,
+			Vector3.new(cx, t - 4, cz),
+			8,
+			r * 2.06,
+			corTopo:Lerp(Color3.new(1, 1, 1), 0.04 * (i - 1)),
+			Enum.Material.SmoothPlastic
+		)
+		grama.Parent = m
 		if principal == nil then
-			principal = rocha
+			principal = grama
 		end
 	end
-	-- Agulha final: fecha a silhueta em pico.
-	local pico = parte(
-		"Pico",
-		Vector3.new(0, 52 * escala, 0),
-		Vector3.new(3 * escala, 8 * escala, 3 * escala),
-		cor:Lerp(Color3.new(1, 1, 1), 0.2),
-		Enum.Material.Slate
-	)
-	pico.CFrame = CFrame.new(pico.Position) * CFrame.Angles(0, math.rad(45), 0)
-	decorativo(pico)
-	pico.CastShadow = false
-	pico.Parent = m
+
+	if comRelevo then
+		-- Tres picos assimetricos: blocos girados, sem a tampa circular do
+		-- cilindro, para a silhueta de perfil ficar recortada.
+		local picos = {
+			{ dx = 0.28, dz = 0.06, raioF = 0.44, altura = 52, tipo = detalhe, escala = 2.4 },
+			{ dx = -0.32, dz = -0.2, raioF = 0.34, altura = 38, tipo = "arvore", escala = 1.9 },
+			{ dx = 0.0, dz = 0.4, raioF = 0.24, altura = 24, tipo = "cristal", escala = 1.7 },
+		}
+		-- Ilhas menores recebem picos proporcionalmente menores.
+		local fator = math.clamp(raio / 180, 0.6, 1.3)
+		for i, p in ipairs(picos) do
+			local px = centro.X + raio * p.dx
+			local pz = centro.Z + raio * p.dz
+			local alturaPico = p.altura * fator
+			local larguraPico = raio * p.raioF * 2
+			-- Mesa em dois blocos (base larga + agulha estreita): um bloco unico
+			-- lia como caixa de carga pousada na grama.
+			local alturaBase = alturaPico * 0.42
+			local base = parte(
+				"Pico" .. i,
+				Vector3.new(px, topo - 4 + (alturaBase + 4) / 2, pz),
+				Vector3.new(larguraPico, alturaBase + 4, larguraPico * 0.78),
+				corPedra:Lerp(Color3.new(1, 1, 1), 0.05 * i),
+				Enum.Material.Slate
+			)
+			-- Giro proprio: nenhum pico alinhado com o outro.
+			base.CFrame = CFrame.new(base.Position) * CFrame.Angles(0, math.rad(18 + i * 23), 0)
+			base.Parent = m
+			local alturaAgulha = alturaPico * 0.58
+			local agulha = parte(
+				"PicoAlto" .. i,
+				Vector3.new(px + larguraPico * 0.06, topo - 4 + alturaBase + alturaAgulha / 2, pz - larguraPico * 0.04),
+				Vector3.new(larguraPico * 0.6, alturaAgulha, larguraPico * 0.54),
+				corPedra:Lerp(Color3.new(1, 1, 1), 0.1 * i),
+				Enum.Material.Basalt
+			)
+			agulha.CFrame = CFrame.new(agulha.Position) * CFrame.Angles(0, math.rad(-12 - i * 17), 0)
+			agulha.Parent = m
+			-- Detalhe no alto do pico, em escala 1.7 a 2.4.
+			detalheIlha(m, Vector3.new(px, topo + alturaPico - 2, pz), p.tipo, p.escala, corDetalhe)
+		end
+	else
+		-- Emergente: um detalhe unico no terraco, sem picos.
+		detalheIlha(m, Vector3.new(centro.X + raio * 0.32, topo - 1, centro.Z - raio * 0.26), detalhe, 1.8, corDetalhe)
+	end
+
+	-- Cenário puro: nada colide, é tocado, entra em raycast ou projeta sombra.
+	for _, peca in ipairs(m:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			peca.Anchored = true
+			peca.CanCollide = false
+			peca.CanTouch = false
+			peca.CanQuery = false
+			peca.CastShadow = false
+		end
+	end
 
 	m.PrimaryPart = principal
-	ModelFactory.assentar(m, pos)
 	return m
 end
 
--- Coluna de luz etérea no céu distante: feixe Neon fino, luz e partículas subindo.
-function ModelFactory.colunaLuz(pos: Vector3, cor: Color3): Model
+-- Anel antigo de Éter: aro segmentado low-poly com cristais neon no aro.
+-- Nasce centrado na origem local e é inclinado/posicionado por :PivotTo.
+function ModelFactory.anelEter(pos: Vector3, raio: number, inclinacao: number, cor: Color3, corLuz: Color3): Model
+	local m = novoModelo("AnelEter")
+	local segmentos = 18
+	local espessura = raio * 0.075
+	local largura = raio * 0.16
+	local principal: Part? = nil
+	for i = 1, segmentos do
+		local angulo = (i - 1) * (math.pi * 2 / segmentos)
+		local comprimento = 2 * raio * math.sin(math.pi / segmentos) * 1.04
+		local segmento = parte(
+			"Aro" .. i,
+			Vector3.new(math.cos(angulo) * raio, 0, math.sin(angulo) * raio),
+			Vector3.new(comprimento, espessura, largura),
+			cor,
+			Enum.Material.Slate
+		)
+		-- Tangente do círculo: o eixo X local acompanha o anel.
+		segmento.CFrame = CFrame.new(segmento.Position) * CFrame.Angles(0, -angulo - math.pi / 2, 0)
+		segmento.Parent = m
+		if principal == nil then
+			principal = segmento
+		end
+	end
+	for i = 1, 6 do
+		local angulo = (i - 1) * (math.pi * 2 / 6) + 0.3
+		local alturaCristal = raio * 0.18
+		local cristal = parte(
+			"CristalAnel" .. i,
+			Vector3.new(math.cos(angulo) * raio, espessura + alturaCristal / 2, math.sin(angulo) * raio),
+			Vector3.new(raio * 0.05, alturaCristal, raio * 0.05),
+			corLuz,
+			Enum.Material.Neon,
+			0.1
+		)
+		cristal.CFrame = CFrame.new(cristal.Position) * CFrame.Angles(math.rad(12), angulo, math.rad(8))
+		cristal.Parent = m
+	end
+	for _, peca in ipairs(m:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			peca.Anchored = true
+			peca.CanCollide = false
+			peca.CanTouch = false
+			peca.CanQuery = false
+			peca.CastShadow = false
+		end
+	end
+	m.PrimaryPart = principal
+	m:PivotTo(CFrame.new(pos) * CFrame.Angles(math.rad(inclinacao), math.rad(12), math.rad(22)))
+	return m
+end
+
+-- Coluna de luz etérea: feixe Neon bem translúcido, luz e partículas subindo.
+-- `altura` permite o feixe alto que atravessa os anéis antigos de Éter.
+function ModelFactory.colunaLuz(pos: Vector3, cor: Color3, altura: number?): Model
 	local m = novoModelo("ColunaLuz")
-	local feixe = cilindro("Feixe", Vector3.new(0, 30, 0), 60, 2.6, cor, Enum.Material.Neon, 0.9)
+	local h = altura or 60
+	-- Largura proporcional: feixe alto e fino lê como luz, não como pilar.
+	local largura = math.clamp(h * 0.045, 2.6, 9)
+	local feixe = cilindro("Feixe", Vector3.new(0, h / 2, 0), h, largura, cor, Enum.Material.Neon, 0.965)
 	decorativo(feixe)
 	feixe.CastShadow = false
 	feixe.Parent = m
-	local nucleo = cilindro("Nucleo", Vector3.new(0, 30, 0), 60, 0.9, cor, Enum.Material.Neon, 0.55)
+	local nucleo = cilindro("Nucleo", Vector3.new(0, h / 2, 0), h, largura * 0.34, cor, Enum.Material.Neon, 0.86)
 	decorativo(nucleo)
 	nucleo.CastShadow = false
 	nucleo.Parent = m
@@ -3133,9 +3309,9 @@ function ModelFactory.pisoPoligonal(
 	return modelo, miolo
 end
 
--- Ilha satélite decorativa: grama no topo em `centro.Y`, três camadas de rocha,
--- duas estalactites, um cristal neon e uma árvore pequena. Cenário intocável.
-function ModelFactory.ilhaSatelite(centro: Vector3, raio: number): Model
+-- Ilha satélite decorativa: grama no topo, três camadas de rocha, ponta cônica
+-- limpa e um único detalhe (cristal ou árvore). Rotação opcional em Y.
+function ModelFactory.ilhaSatelite(centro: Vector3, raio: number, rotY: number?, detalhe: string?): Model
 	local m = novoModelo("IlhaSatelite")
 	local topo = centro.Y
 
@@ -3171,47 +3347,58 @@ function ModelFactory.ilhaSatelite(centro: Vector3, raio: number): Model
 		fundoRocha -= c.altura
 	end
 
-	-- Duas estalactites finas (4 a 10 studs) penduradas sob a última camada.
-	local fundo = fundoRocha
-	for i = 1, 2 do
-		local angulo = math.rad(70 + (i - 1) * 140)
-		local altura = 4 + ((raio + i * 3) % 6)
-		local estalactite = cilindro(
-			"Estalactite" .. i,
-			Vector3.new(
-				centro.X + math.cos(angulo) * raio * 0.3,
-				fundo - altura / 2,
-				centro.Z + math.sin(angulo) * raio * 0.3
-			),
-			altura,
-			1.2,
-			Color3.fromRGB(72, 68, 88),
-			Enum.Material.Basalt
+	-- Ponta rochosa cônica: duas camadas centradas fecham a base sem hastes.
+	local ponta1 = cilindro(
+		"Ponta",
+		Vector3.new(centro.X, fundoRocha - raio * 0.22, centro.Z),
+		raio * 0.45,
+		raio * 0.55,
+		Color3.fromRGB(68, 64, 84),
+		Enum.Material.Basalt
+	)
+	ponta1.Parent = m
+	fundoRocha -= raio * 0.45
+	local ponta2 = cilindro(
+		"PontaFinal",
+		Vector3.new(centro.X, fundoRocha - raio * 0.16, centro.Z),
+		raio * 0.32,
+		raio * 0.28,
+		Color3.fromRGB(60, 56, 76),
+		Enum.Material.Slate
+	)
+	ponta2.Parent = m
+
+	-- Um único detalhe no topo: cristal neon inclinado ou árvore pequena.
+	if detalhe == "arvore" then
+		local arvore = ModelFactory.arvore(
+			Vector3.new(centro.X + raio * 0.3, topo, centro.Z - raio * 0.25),
+			0.45,
+			Color3.fromRGB(58, 138, 76)
 		)
-		estalactite.Parent = m
+		arvore.Name = "ArvoreSatelite"
+		arvore.Parent = m
+	else
+		local cristal = parte(
+			"CristalSatelite",
+			Vector3.new(centro.X - raio * 0.25, topo + 1.6, centro.Z + raio * 0.15),
+			Vector3.new(1.4, 3.2, 1.4),
+			Color3.fromRGB(150, 225, 255),
+			Enum.Material.Neon,
+			0.15
+		)
+		cristal.CFrame = CFrame.new(cristal.Position) * CFrame.Angles(math.rad(8), math.rad(30), math.rad(10))
+		cristal.Parent = m
 	end
 
-	-- Cristal neon pequeno, inclinado: único ponto de cor no topo da ilha.
-	local cristal = parte(
-		"CristalSatelite",
-		Vector3.new(centro.X - raio * 0.25, topo + 1.6, centro.Z + raio * 0.15),
-		Vector3.new(1.4, 3.2, 1.4),
-		Color3.fromRGB(150, 225, 255),
-		Enum.Material.Neon,
-		0.15
-	)
-	cristal.CFrame = CFrame.new(cristal.Position) * CFrame.Angles(math.rad(8), math.rad(30), math.rad(10))
-	cristal.Parent = m
-
-	-- Árvore pequena (escala 0,45) no lado oposto ao cristal.
-	local arvore = ModelFactory.arvore(
-		Vector3.new(centro.X + raio * 0.3, topo, centro.Z - raio * 0.25),
-		0.45,
-		Color3.fromRGB(58, 138, 76)
-	)
-	arvore.Name = "ArvoreSatelite"
-	-- `arvore` já se assentou em coordenada de mundo: só reparenta.
-	arvore.Parent = m
+	-- Rotação em Y ao redor do topo central, sem deslocar a ilha.
+	if rotY and rotY ~= 0 then
+		local giro = CFrame.new(centro) * CFrame.Angles(0, rotY, 0) * CFrame.new(-centro)
+		for _, peca in ipairs(m:GetDescendants()) do
+			if peca:IsA("BasePart") then
+				peca.CFrame = giro * peca.CFrame
+			end
+		end
+	end
 
 	-- Cenário puro: nada colide, é tocado ou entra em raycast.
 	for _, peca in ipairs(m:GetDescendants()) do
@@ -3225,7 +3412,6 @@ function ModelFactory.ilhaSatelite(centro: Vector3, raio: number): Model
 	end
 
 	m.PrimaryPart = grama
-	m.WorldPivot = CFrame.new(centro)
 	return m
 end
 

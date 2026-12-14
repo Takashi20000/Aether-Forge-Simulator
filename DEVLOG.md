@@ -2,6 +2,52 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## Cenário de fundo v3: silhueta e altitude das ilhas distantes (14/12/2026)
+
+- **Problema:** na v2 as 10 ilhas distantes liam como discos de topo plano — topo em Y 55–85 contra o
+  olho do jogador em Y 8, ou seja, quase de perfil, com o fundo cônico escondido e a tampa circular
+  aparecendo como um prato. Na vista aérea eram círculos quase idênticos. As 6 `ColunaLuz_*` também
+  apareciam como riscos brancos verticais soltos no vazio.
+- **Dois perfis misturados no anel:** 6 **emergentes** (topo Y -2..24, `baseY = -175`, abaixo do
+  `MarDeNuvens` em -165) e 4 **médias com relevo** (topo Y 30..52, `baseY` -68..-95). `dadosIlhas`
+  ganhou a coluna `perfil` e os raios variam de 95 a 235.
+- **Fim do "pião invertido":** o corpo agora é feito de **3 lóbulos deslocados** (offsets 0,62 e
+  -0,58 do raio, topo 12% e 7% mais baixo) em **4 anéis decrescentes** (1,0 → 0,2 do raio). O último
+  anel é um bico fino: o `MarDeNuvens` é translúcido (0,78) e o corte plano da base aparecia de perfil.
+- **Relevo:** 3 picos em **mesa de dois blocos** (base larga girada + agulha girada ao contrário)
+  com cristal ou árvore em escala 1,7x–2,4x no alto — a silhueta do perfil do jogador ganha recorte.
+- **Colunas de Éter:** `colunaLuz` ganhou parâmetro de altura; as 6 soltas viraram **2** centradas nos
+  `AnelEter_1/2`, com 215 studs e transparência 0,965/0,86.
+- **Artefatos corrigidos:** topos de corpo e de grama coplanares geravam z-fighting em fatias radiais
+  (corpo começa em `topo - 8`); a textura `Grass` na tampa do cilindro é mapeada em coordenadas
+  polares e desenhava raias — a grama passou a usar `SmoothPlastic`.
+- **Conferência:** `debug_screenshots/sky_background_v3/` com 01 (panorâmica, câmera recuada para
+  caber o anel de 1650), 04 (spawn leste) e 08 (perfil de altitude), todas 1920x1080.
+
+## Cenário de fundo v2: ilhas distantes no lugar dos cones (14/12/2026)
+
+- **Problema:** os 14 `Horizonte.Montanha_*` eram 4 cilindros empilhados por peça, flutuando 40–65
+  studs acima do chão jogável, lidos como "pagodes" soltos no céu. O `MarDeNuvens` declarava 20000
+  de lado, mas o Roblox limita Part a 2048 por eixo — na prática era um quadrado de 2048 com borda
+  visível nas vistas aéreas.
+- **Ilhas distantes:** `ModelFactory.ilhaDistante` monta topo de grama em duas camadas + funil
+  rochoso de 5 degraus até `baseY`, com um cristal neon ou uma árvore no topo. Dez delas ocupam um
+  anel irregular de raio 1180–1650 em volta de `(0,0,300)`, topos Y 55–85 e bases Y -30..-55.
+- **Paleta por setor:** verde/pedra (Ilha 1), ciano/cristal (Ilha 2) e roxo/éter (Ilha 3), sempre
+  com 50–55% de lerp para o tom do céu — é o que faz a silhueta receder em vez de virar um recorte
+  escuro no horizonte.
+- **Anéis de Éter:** `ModelFactory.anelEter` cria um aro de 18 segmentos com cristais neon; dois
+  deles ficam nos vãos do anel de ilhas, inclinados e com bancos de nuvem próprios por baixo.
+- **Satélites:** perderam as estalactites e ganharam ponta cônica em duas camadas. Escala
+  (19–31), altitude (Y -9..39), giro (0–300°) e detalhe (cristal/árvore) agora variam por entrada do
+  `Blueprint.Satelites`, que aceita `RotY?` e `Detalhe?`.
+- **Nuvens:** `MarDeNuvens` é uma `Folder` com grade 5×5 de blocos de 2048 (passo 2048, sem
+  sobreposição — sobrepor duas faces translúcidas desenha uma linha clara na emenda). 26 bancos em
+  Y -35..-103 + 4 sob os anéis.
+- **Atmosfera:** `Density 0.30`, `Offset 0.15`, `Color (176,216,238)`, `Haze 0.28`.
+- **Evidência:** 6 PNGs 1920×1080 em `debug_screenshots/sky_background_v2/` e gates 5/5.
+  Commit e publish ficaram pendentes a pedido do usuário.
+
 ## README fiel ao código e versão sincronizada (14/12/2026)
 
 - **README reescrito:** 8 seções cobrindo visão geral, sistemas (zonas, extratores, ovos/pets/fusão,

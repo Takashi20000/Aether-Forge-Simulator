@@ -36,7 +36,7 @@ export type AnexoVip = {
 
 export type ArcoCivico = { Raio: number, AnguloInicial: number, AnguloFinal: number }
 export type Meteoro = { X: number, Z: number, Raio: number }
-export type Satelite = { X: number, Z: number, Raio: number, Altura: number }
+export type Satelite = { X: number, Z: number, Raio: number, Altura: number, RotY: number?, Detalhe: string? }
 export type Limite = { X: number, Z: number, Largura: number, Profundidade: number }
 
 -- Distancia minima entre estacoes da mesma zona (regra dura da V2).
@@ -226,16 +226,16 @@ local Meteoros: { Meteoro } = {
 	{ X = 92.4, Z = 604.8, Raio = 20 },
 }
 
--- Ilhas satelites decorativas: fora de 151 de toda ilha/anexo, sem sobrepor.
+-- Ilhas satélites decorativas: escala, altitude, giro e detalhe variados.
 local Satelites: { Satelite } = {
-	{ X = -308, Z = 156.8, Raio = 22, Altura = 60 },
-	{ X = 308, Z = 156.8, Raio = 24, Altura = 72 },
-	{ X = -336, Z = 470.4, Raio = 20, Altura = 48 },
-	{ X = 336, Z = 470.4, Raio = 26, Altura = 84 },
-	{ X = -280, Z = -84, Raio = 18, Altura = 54 },
-	{ X = 280, Z = -84, Raio = 28, Altura = 66 },
-	{ X = 0, Z = 856.8, Raio = 24, Altura = 90 },
-	{ X = -364, Z = 784, Raio = 22, Altura = 42 },
+	{ X = -308, Z = 156.8, Raio = 25, Altura = 28, RotY = 0, Detalhe = "cristal" },
+	{ X = 308, Z = 156.8, Raio = 19, Altura = 10, RotY = 40, Detalhe = "arvore" },
+	{ X = -336, Z = 470.4, Raio = 27, Altura = -6, RotY = 80, Detalhe = "cristal" },
+	{ X = 336, Z = 470.4, Raio = 20, Altura = 40, RotY = 120, Detalhe = "arvore" },
+	{ X = -280, Z = -84, Raio = 22, Altura = 20, RotY = 160, Detalhe = "cristal" },
+	{ X = 280, Z = -84, Raio = 25, Altura = 4, RotY = 200, Detalhe = "arvore" },
+	{ X = 0, Z = 856.8, Raio = 31, Altura = 34, RotY = 240, Detalhe = "cristal" },
+	{ X = -364, Z = 784, Raio = 22, Altura = -8, RotY = 300, Detalhe = "arvore" },
 }
 
 -- Portais de zona (GameConfig.Portais): moram no meio das pontes 150 e 450.

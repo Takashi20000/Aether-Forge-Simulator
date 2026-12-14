@@ -294,114 +294,75 @@ local function longeDasIlhas(pos: Vector3, raioMinimo: number?): boolean
 	return true
 end
 
--- Cor da zona mais próxima do ponto: tinge as silhuetas do horizonte.
-local function corZonaMaisProxima(pos: Vector3): Color3
-	local cor = Config.Zonas[1].Cor
+-- Índice da zona mais próxima do ponto: escolhe a paleta das ilhas distantes.
+local function zonaMaisProxima(pos: Vector3): number
+	local indice = 1
 	local menor = math.huge
-	for _, zona in ipairs(Config.Zonas) do
+	for i, zona in ipairs(Config.Zonas) do
 		local dx = pos.X - zona.Centro.X
 		local dz = pos.Z - zona.Centro.Z
 		local d = dx * dx + dz * dz
 		if d < menor then
 			menor = d
-			cor = zona.Cor
+			indice = i
 		end
 	end
-	return cor
+	return indice
 end
 
--- Nuvens: mar único, bem abaixo das ilhas, + tufos achatados que quebram o plano.
+-- Nuvens: mar único bem abaixo das ilhas + bancos achatados entre -35 e -105.
 local function nuvens(root: Instance)
-	-- Camada única: um só plano evita aresta dura entre dois mares sobrepostos.
-	-- 20000 de lado: a borda do mar some muito além do alcance da câmera.
-	local mar = parte(
-		root,
-		"MarDeNuvens",
-		Vector3.new(0, -140, 0),
-		Vector3.new(20000, 4, 20000),
-		Color3.fromRGB(198, 212, 236),
-		Enum.Material.SmoothPlastic,
-		0.72
-	)
-	-- Decorativo: não colide, não é tocado, não entra em raycast e não projeta sombra.
-	mar.CanCollide = false
-	mar.CanQuery = false
-	mar.CanTouch = false
-	mar.CastShadow = false
+	-- Plano base: uma única Part tem limite de 2048 studs por eixo, então o
+	-- "10000 de lado" é montado como grade 5x5 de blocos encostados (passo =
+	-- 2048, sem sobreposição). Sobrepor mancha a emenda: duas faces
+	-- translúcidas empilhadas ficam mais opacas e desenham uma linha clara.
+	local mar = Instance.new("Folder")
+	mar.Name = "MarDeNuvens"
+	mar.Parent = root
+	for ix = -2, 2 do
+		for iz = -2, 2 do
+			local bloco = parte(
+				mar,
+				"Bloco",
+				Vector3.new(ix * 2048, -165, iz * 2048),
+				Vector3.new(2048, 4, 2048),
+				Color3.fromRGB(180, 204, 232),
+				Enum.Material.SmoothPlastic,
+				0.78
+			)
+			-- Decorativo: não colide, não é tocado, não entra em raycast nem deixa sombra.
+			bloco.CanCollide = false
+			bloco.CanQuery = false
+			bloco.CanTouch = false
+			bloco.CastShadow = false
+		end
+	end
 
-	-- Tufos: esferas achatadas em anel, com tamanho/altura variados para dar volume.
+	-- Bancos: 26 esferas achatadas em anel irregular, com altitude alternada.
 	local pasta = Instance.new("Folder")
 	pasta.Name = "Nuvens"
 	pasta.Parent = root
-	for i = 1, 24 do
-		local raio = 380 + (i % 7) * 110
-		local angulo = math.rad((i - 1) * 15)
-		local pos = Vector3.new(math.cos(angulo) * raio, -150 - (i % 5) * 14, math.sin(angulo) * raio)
-		local tufo = parte(
-			pasta,
-			"TufoNuvem" .. i,
-			pos,
-			Vector3.new(240 + (i % 5) * 70, 10 + (i % 3) * 4, 240 + (i % 4) * 60),
-			Color3.fromRGB(226, 236, 250),
-			Enum.Material.SmoothPlastic,
-			0.40 + (i % 3) * 0.07
-		)
-		-- Achatado: Shape Ball com eixo Y baixo simula cúmulo, não bolha.
-		tufo.Shape = Enum.PartType.Ball
-		tufo.CanCollide = false
-		tufo.CanQuery = false
-		tufo.CanTouch = false
-		tufo.CastShadow = false
-	end
-
-	-- Camadas alta e baixa: tufos achatados entre 340 e 900 studs do centro.
-	-- Nada nasce a menos de 100 studs de uma ilha (longeDasIlhas).
-	local camadas = {
-		{ y = -60, raio = 340, passo = 26, giro = 0.6 },
-		{ y = -220, raio = 420, passo = 24, giro = 1.3 },
-	}
-	for c, camada in ipairs(camadas) do
-		for i = 1, camada.passo do
-			local angulo = (i - 1) * (math.pi * 2 / camada.passo) + camada.giro
-			local raio = camada.raio + (i % 7) * 80
-			local pos = Vector3.new(math.cos(angulo) * raio, camada.y, math.sin(angulo) * raio)
-			if longeDasIlhas(pos) then
-				local nuvem = parte(
-					pasta,
-					"NuvemC" .. c .. "_" .. i,
-					pos,
-					Vector3.new(420 + (i % 5) * 90, 12 + (i % 3) * 4, 380 + (i % 4) * 80),
-					Color3.fromRGB(226, 236, 250),
-					Enum.Material.SmoothPlastic,
-					0.55
-				)
-				nuvem.Shape = Enum.PartType.Ball
-				nuvem.CanCollide = false
-				nuvem.CanQuery = false
-				nuvem.CanTouch = false
-				nuvem.CastShadow = false
-			end
+	for i = 1, 26 do
+		local angulo = (i - 1) * (math.pi * 2 / 26) + 0.28 + (i % 3) * 0.05
+		local raio = 320 + (i % 6) * 145
+		local pos = Vector3.new(math.cos(angulo) * raio, -35 - (i % 5) * 17, math.sin(angulo) * raio)
+		if longeDasIlhas(pos, 90) then
+			local nuvem = parte(
+				pasta,
+				"NuvemBanco" .. i,
+				pos,
+				Vector3.new(280 + (i % 5) * 80, 10 + (i % 3) * 4, 240 + (i % 4) * 70),
+				Color3.fromRGB(226, 236, 250),
+				Enum.Material.SmoothPlastic,
+				0.45 + (i % 4) * 0.04
+			)
+			-- Achatado: Shape Ball com eixo Y baixo simula cúmulo, não bolha.
+			nuvem.Shape = Enum.PartType.Ball
+			nuvem.CanCollide = false
+			nuvem.CanQuery = false
+			nuvem.CanTouch = false
+			nuvem.CastShadow = false
 		end
-	end
-
-	-- Anel de nuvens baixas no horizonte: fecha a borda do mundo a 1000+ studs.
-	for i = 1, 20 do
-		local angulo = (i - 1) * (math.pi * 2 / 20) + 0.35
-		local raio = 1000 + (i % 5) * 120
-		local nuvem = parte(
-			pasta,
-			"NuvemHorizonte" .. i,
-			Vector3.new(math.cos(angulo) * raio, -30 + (i % 4) * 12, math.sin(angulo) * raio),
-			Vector3.new(520 + (i % 4) * 110, 16 + (i % 3) * 6, 460 + (i % 5) * 90),
-			Color3.fromRGB(232, 240, 252),
-			Enum.Material.SmoothPlastic,
-			0.55
-		)
-		nuvem.Shape = Enum.PartType.Ball
-		nuvem.CanCollide = false
-		nuvem.CanQuery = false
-		nuvem.CanTouch = false
-		nuvem.CastShadow = false
 	end
 end
 
@@ -452,12 +413,12 @@ function Builder.build(): Folder
 		end
 	end
 	local atmosfera = lighting:FindFirstChild("Atmosphere") :: Atmosphere
-	atmosfera.Density = 0.18
+	atmosfera.Density = 0.3
 	atmosfera.Offset = 0.15
-	atmosfera.Color = Color3.fromRGB(199, 212, 232)
-	atmosfera.Decay = Color3.fromRGB(106, 118, 134)
-	atmosfera.Glare = 0.05
-	atmosfera.Haze = 0.55
+	atmosfera.Color = Color3.fromRGB(176, 216, 238)
+	atmosfera.Decay = Color3.fromRGB(92, 118, 136)
+	atmosfera.Glare = 0.03
+	atmosfera.Haze = 0.28
 	local raios = lighting:FindFirstChild("SunRays") :: SunRaysEffect
 	raios.Intensity = 0.08
 	raios.Spread = 0.6
@@ -500,27 +461,142 @@ function Builder.build(): Folder
 	root.Parent = workspace
 	nuvens(root)
 
-	-- Horizonte: silhuetas monumentais e colunas de luz, sempre fora do raio das ilhas.
+	-- Horizonte: 10 ilhas distantes em anel irregular + 2 anéis de Éter + colunas.
 	local horizonte = Instance.new("Folder")
 	horizonte.Name = "Horizonte"
 	horizonte.Parent = root
-	local ceuEscuro = Color3.fromRGB(40, 44, 64)
-	for i = 1, 14 do
-		local angulo = (i - 1) * (math.pi * 2 / 14)
-		local raio = 900 + (i % 4) * 160
-		local pos = Vector3.new(math.cos(angulo) * raio, 0, math.sin(angulo) * raio)
-		local montanha =
-			ModelFactory.montanhaDistante(pos, 2.2 + (i % 5) * 0.55, corZonaMaisProxima(pos):Lerp(ceuEscuro, 0.55))
-		montanha.Name = "Montanha_" .. i
-		montanha.Parent = horizonte
+	local paletas = {
+		{
+			topo = Color3.fromRGB(96, 148, 98),
+			pedra = Color3.fromRGB(84, 80, 96),
+			detalhe = Color3.fromRGB(132, 228, 164),
+		},
+		{
+			topo = Color3.fromRGB(76, 150, 148),
+			pedra = Color3.fromRGB(64, 92, 108),
+			detalhe = Color3.fromRGB(120, 222, 255),
+		},
+		{
+			topo = Color3.fromRGB(104, 86, 138),
+			pedra = Color3.fromRGB(78, 62, 104),
+			detalhe = Color3.fromRGB(192, 122, 255),
+		},
+	}
+	local centroMapa = Config.Zonas[2].Centro
+	-- Dois perfis misturados no anel: 6 ilhas baixas cujo penhasco mergulha no
+	-- MarDeNuvens (base em -175, sem fundo solto no ar) e 4 ilhas medias com
+	-- picos rochosos no topo, para recortar a silhueta vista de perfil.
+	local dadosIlhas = {
+		{ ang = 8, raio = 1180, topo = 12, base = -175, tamanho = 200, perfil = "emergente", detalhe = "cristal" },
+		{ ang = 41, raio = 1420, topo = 46, base = -70, tamanho = 215, perfil = "relevo", detalhe = "cristal" },
+		{ ang = 77, raio = 1260, topo = -2, base = -175, tamanho = 130, perfil = "emergente", detalhe = "arvore" },
+		{ ang = 108, raio = 1600, topo = 34, base = -88, tamanho = 250, perfil = "relevo", detalhe = "arvore" },
+		{ ang = 139, raio = 1220, topo = 22, base = -175, tamanho = 175, perfil = "emergente", detalhe = "cristal" },
+		{ ang = 172, raio = 1500, topo = 16, base = -175, tamanho = 95, perfil = "emergente", detalhe = "arvore" },
+		{ ang = 205, raio = 1330, topo = 52, base = -68, tamanho = 260, perfil = "relevo", detalhe = "cristal" },
+		{ ang = 238, raio = 1650, topo = 4, base = -175, tamanho = 145, perfil = "emergente", detalhe = "arvore" },
+		{ ang = 271, raio = 1200, topo = 30, base = -95, tamanho = 185, perfil = "relevo", detalhe = "arvore" },
+		{ ang = 306, raio = 1540, topo = 24, base = -175, tamanho = 235, perfil = "emergente", detalhe = "cristal" },
+	}
+
+	for i, dados in ipairs(dadosIlhas) do
+		local angulo = math.rad(dados.ang)
+		local pos = Vector3.new(
+			centroMapa.X + math.cos(angulo) * dados.raio,
+			dados.topo,
+			centroMapa.Z + math.sin(angulo) * dados.raio
+		)
+		local paleta = paletas[zonaMaisProxima(pos)]
+		-- Perspectiva aérea: o que está longe clareia e puxa para o tom do céu,
+		-- mas sem apagar a cor da zona (verde / ciano / roxo).
+		local corLonge = Color3.fromRGB(198, 216, 238)
+		local ilha = ModelFactory.ilhaDistante(
+			pos,
+			dados.tamanho,
+			paleta.topo:Lerp(corLonge, 0.3),
+			paleta.pedra:Lerp(corLonge, 0.42),
+			paleta.detalhe:Lerp(corLonge, 0.1),
+			dados.detalhe,
+			dados.base,
+			dados.perfil
+		)
+		ilha.Name = "IlhaDistante_" .. i
+		ilha.Parent = horizonte
 	end
+
+	-- Dois anéis antigos de Éter: nos vãos do anel de ilhas, meio imersos nas nuvens.
+	-- Cada anel ganha um único feixe de luz atravessando o centro: nada de colunas
+	-- soltas no vazio.
+	local aneis = {
+		{ ang = 221, raio = 1520, y = -72, inclinacao = 34, anelRaio = 96 },
+		{ ang = 24, raio = 1500, y = -88, inclinacao = -28, anelRaio = 118 },
+	}
 	local corLuzEterea = Color3.fromRGB(180, 220, 255)
-	for i = 1, 6 do
-		local angulo = (i - 1) * (math.pi * 2 / 6) + math.rad(25)
-		local pos = Vector3.new(math.cos(angulo) * 1300, -40 - (i % 3) * 18, math.sin(angulo) * 1300)
-		local coluna = ModelFactory.colunaLuz(pos, corLuzEterea)
+	for i, dados in ipairs(aneis) do
+		local angulo = math.rad(dados.ang)
+		local pos = Vector3.new(
+			centroMapa.X + math.cos(angulo) * dados.raio,
+			dados.y,
+			centroMapa.Z + math.sin(angulo) * dados.raio
+		)
+		local anel = ModelFactory.anelEter(
+			pos,
+			dados.anelRaio,
+			dados.inclinacao,
+			Color3.fromRGB(96, 88, 132),
+			Color3.fromRGB(150, 225, 255)
+		)
+		anel.Name = "AnelEter_" .. i
+		anel.Parent = horizonte
+
+		-- Feixe do mar de nuvens para cima, atravessando o anel (transparência suave).
+		local coluna = ModelFactory.colunaLuz(Vector3.new(pos.X, -165, pos.Z), corLuzEterea, 215)
 		coluna.Name = "ColunaLuz_" .. i
 		coluna.Parent = horizonte
+	end
+
+	-- Bancos baixos em volta dos anéis: a metade inferior some na neblina.
+	local pastaNuvens = root:FindFirstChild("Nuvens")
+	if pastaNuvens then
+		local bancosAneis = {
+			{ ang = 221, raio = 1520, y = -88, tam = Vector3.new(680, 18, 520) },
+			{ ang = 221, raio = 1520, y = -104, tam = Vector3.new(560, 14, 440) },
+			{ ang = 24, raio = 1500, y = -96, tam = Vector3.new(720, 20, 560) },
+			{ ang = 24, raio = 1500, y = -112, tam = Vector3.new(600, 14, 460) },
+		}
+		for i, bancoDados in ipairs(bancosAneis) do
+			local a = math.rad(bancoDados.ang + (i % 2) * 4)
+			local raioBanco = bancoDados.raio + (i % 2) * 40
+			local banco = parte(
+				pastaNuvens,
+				"NuvemAnel" .. i,
+				Vector3.new(
+					centroMapa.X + math.cos(a) * raioBanco,
+					bancoDados.y,
+					centroMapa.Z + math.sin(a) * raioBanco
+				),
+				bancoDados.tam,
+				Color3.fromRGB(226, 236, 250),
+				Enum.Material.SmoothPlastic,
+				0.5
+			)
+			banco.Shape = Enum.PartType.Ball
+			banco.CanCollide = false
+			banco.CanQuery = false
+			banco.CanTouch = false
+			banco.CastShadow = false
+		end
+	end
+
+	-- Regra dura do cenário: nada do horizonte colide, é tocado ou entra em raycast.
+	for _, peca in ipairs(horizonte:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			peca.Anchored = true
+			peca.CanCollide = false
+			peca.CanTouch = false
+			peca.CanQuery = false
+			peca.CastShadow = false
+		end
 	end
 
 	-- Poeira etérea: emissor precisa de BasePart, então usa um plano invisível.
@@ -647,7 +723,12 @@ function Builder.build(): Folder
 	satelites.Parent = root
 	for i, sat in ipairs(Blueprint.Satelites) do
 		-- `Altura` é o topo da grama: o modelo já nasce nessa coordenada.
-		local ilha = ModelFactory.ilhaSatelite(Vector3.new(sat.X, sat.Altura, sat.Z), sat.Raio)
+		local ilha = ModelFactory.ilhaSatelite(
+			Vector3.new(sat.X, sat.Altura, sat.Z),
+			sat.Raio,
+			math.rad(sat.RotY or 0),
+			sat.Detalhe
+		)
 		ilha.Name = "Satelite" .. i
 		ilha.Parent = satelites
 	end
