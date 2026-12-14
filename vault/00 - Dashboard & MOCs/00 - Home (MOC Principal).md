@@ -4,7 +4,7 @@ Simulador incremental de extração de cristais na Roblox (Rojo + Luau `--!stric
 
 ## Estado atual
 
-**v2.4.0** — Roleta da Sorte + HUD de alta dopamina. Gates 5/5, HANDOFF OK, Publish manual pendente.
+**v2.5.5** — README fiel ao código, 72/72 ícones publicados e 33 referências 3D. Gates 5/5, HANDOFF OK, Publish automático via Open Cloud.
 
 | Sistema | Nota |
 |---|---|

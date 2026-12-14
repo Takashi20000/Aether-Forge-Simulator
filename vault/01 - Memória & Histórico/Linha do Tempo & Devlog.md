@@ -1,5 +1,14 @@
 # Linha do Tempo & Devlog
 
+## 14/12/2026 — README fiel ao código (v2.5.5)
+
+- `README.md` reescrito em 8 seções: visão geral, sistemas, estrutura, setup com `rokit`, gates,
+  automação de assets 2D/3D, publish via Open Cloud e documentação multi-agente.
+- Dados conferidos no código: zonas Nv.1 / Nv.5 / Nv.15 + Rebirth, 5 extratores, 3 ovos com 4 pets,
+  fusão `Normal → Dourado ×1,65 → Etéreo ×2,50`, rebirth `+50%`, roleta 30/30/24/12/4% e 11 passes.
+- `Config.Versao` passou de `2.4.0` para `2.5.5` (valor exibido no modal de Configurações).
+- Achado registrado: `Config.Combo.Maximo = 10` torna os marcos 25x/50x inalcançáveis.
+
 ## 13/12/2026 — Fila de ícones só com pendentes
 
 24 ícones do lote manual marcados como prontos (`"pendente": false` no manifesto +

@@ -2,6 +2,18 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## README fiel ao código e versão sincronizada (14/12/2026)
+
+- **README reescrito:** 8 seções cobrindo visão geral, sistemas (zonas, extratores, ovos/pets/fusão,
+  rebirth, roleta, eventos, missões, admin), estrutura de pastas, setup com `rokit`, gates,
+  pipelines de assets 2D/3D e publish via Open Cloud.
+- **Correções de fato:** zonas reais (Nv.1 / Nv.5 / Nv.15 + Rebirth), 11 passes com preços atuais,
+  estrutura de `src/` completa e comandos que existem de fato (`verify.ps1`, `format.ps1`,
+  `publicar_roblox.py`, `pipeline_icones_gemini.py`, `pipeline_refs_3d.py`).
+- **`Config.Versao`:** `2.4.0` → `2.5.5`, alinhando o rodapé do modal de Configurações à documentação.
+- **Achado:** `Config.Combo.Maximo = 10` deixa os marcos 25x/50x de `MARCOS_COMBO` inalcançáveis;
+  o README documenta só o marco 10x até que a decisão de balanceamento seja tomada.
+
 ## Ícones 2D: 21 artes da triagem publicadas na Open Cloud (13/12/2026)
 
 - **Pipeline:** 21 imagens de `assets/triagem-gemini/` foram identificadas por conteúdo, passaram pelo

@@ -1,4 +1,20 @@
 - **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
+- **Último Agente:** `01-orquestrador` (v2.5.5 — README reescrito e documentação sincronizada)
+- **Data/Hora (BRT):** `2026-12-14`
+- **Branch / Último Commit:** `main` (v2.5.5 — README, pipelines e automação)
+- **Foco Atual:** **v2.5.5** entregue: `README.md` reescrito do zero com a arquitetura real do projeto — zonas/cristais, os 5 extratores, ovos/pets/fusão, rebirth, roleta, eventos de mundo, missões/presentes/códigos, painel de admin, estrutura de pastas, setup com `rokit`, gates, pipelines 2D/3D e publish via Open Cloud. `Config.Versao` sincronizado de `2.4.0` (defasado) para `2.5.5`, refletindo o valor exibido no modal de Configurações. Gates 5/5 + HANDOFF OK.
+
+## 1. Última Sessão & Handoff
+
+### 14/12/2026 — README fiel ao código (v2.5.5)
+
+- **README:** 8 seções — Visão geral, Sistemas & gameplay, Estrutura do repositório, Setup local, Qualidade e gates, Automação de assets (2D e 3D), Publish automático e Documentação multi-agente. Substituiu a versão antiga que citava zonas Nv.1/3/6, 8 passes e uma estrutura de pastas inexistente.
+- **Zonas corrigidas no texto:** Clareira Inicial (Nv.1), Vale Esmeralda (Nv.5 + 2.500 de Ouro) e Núcleo Abissal (Nv.15 + 50.000 + 1 Rebirth) — antes o README dizia 1/3/6.
+- **Passes:** tabela com os 11 passes reais (Botas Aladas 2 R$ … Imperador VIP 500 R$), incluindo o empilhamento `3,45x` de Ouro e `3,0x` de XP.
+- **`Config.Versao`:** `2.4.0` → `2.5.5`. Era o único ponto do código que ainda anunciava a versão antiga (exibido em `Hud.luau:3012`).
+- **Observação registrada (não corrigida):** `Config.Combo.Maximo = 10` torna inalcançáveis os marcos 25x e 50x de `MARCOS_COMBO` em `GameServer.luau:1100`. O README documenta apenas o marco 10x, que é o que funciona hoje.
+
+- **Status da Sessão:** `ENTREGUE_E_PUBLICADO`
 - **Último Agente:** `01-orquestrador` (v2.5.4 - referências 3D v2 com 21 itens novos)
 - **Data/Hora (BRT):** `2026-12-14`
 - **Branch / Último Commit:** `main` (v2.5.4 - refs 3D 3d_01..3d_21)

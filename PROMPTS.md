@@ -3,6 +3,20 @@
 Registro dos prompts de trabalho que geraram cada versão. Serve de rastro para repetir,
 revisar ou retomar um ciclo.
 
+## README e documentação de release (14/12/2026)
+
+**Pedido (resumo fiel):** atuar como Engenheiro de Documentação e Release sob `KIT_ROBLOX.md`
+e `AGENTS.md`, reescrevendo o `README.md` da raiz para refletir fielmente a arquitetura,
+os sistemas, os pipelines de assets 2D/3D, a automação Open Cloud e os padrões técnicos
+atuais — usando apenas caminhos, comandos e funcionalidades que existem no repositório.
+Sincronizar `PROJECT_STATE.md`, `DEVLOG.md`, `PROMPTS.md` e `vault/`, validar com `verify.ps1`
+e `verificar_handoff.ps1`, commitar com `docs(readme): atualiza documentacao geral, pipelines
+e automacao` e dar push na `main`.
+
+**Resultado:** README com 8 seções e dados conferidos no código (zonas, extratores, ovos,
+passes, roleta, eventos, admin); `Config.Versao` alinhado a `2.5.5`; gates 5/5 e HANDOFF OK.
+Registrado também o achado dos marcos de combo 25x/50x inalcançáveis.
+
 ## Lote da triagem: 21 ícones processados e publicados (13/12/2026)
 
 **Pedido (resumo fiel):** inspecionar `assets/triagem_gemini/`, tratar a sequência de 23 cartões
