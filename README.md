@@ -153,7 +153,7 @@ Os IDs dos passes vivem em `src/shared/MonetizationConfig.luau`. Enquanto estive
 
 ```text
 src/
-  shared/            Config, Economy, BigNum, ModelFactory, MonetizationConfig
+  shared/            Config, Economy, ModelFactory, MonetizationConfig
     config/          AdminConfig, BoostConfig, IconsConfig, QuestConfig, RoletaConfig, PlayerStats
     math/            BigNum (abreviação numérica)
     types/           Tipos compartilhados
@@ -243,8 +243,11 @@ python tools/pipeline_icones_gemini.py --modo vigiar
 # Reenviar PNGs que ainda não têm assetId
 python tools/pipeline_icones_gemini.py --modo upload-pendentes
 
-# Regenerar a fila do Gemini (apenas o que falta)
-python tools/pipeline_icones_gemini.py --modo gerar-js --inicio 1 --fim 31
+# Regenerar a fila do Gemini (só entram as artes ainda pendentes)
+python tools/pipeline_icones_gemini.py --modo gerar-js
+
+# Forçar uma arte específica por id, chave ou arquivo
+python tools/pipeline_icones_gemini.py --modo vigiar --apenas 18
 ```
 
 - `tools/gemini_auto_fila.js` — cola no Console do Gemini e envia os prompts em fila, com bloqueio de upload de arquivos.
@@ -259,7 +262,9 @@ python tools/pipeline_icones_gemini.py --modo gerar-js --inicio 1 --fim 31
 ```powershell
 python tools/pipeline_refs_3d.py --modo gerar-fila --inicio 1 --fim 33
 python tools/pipeline_refs_3d.py --modo gerar-extrator
-python tools/pipeline_refs_3d.py --modo organizar --arquivo "C:\Users\<voce>\Downloads\aether_refs_3d.zip"
+
+# Organizar os PNGs baixados do Gemini (pasta ou ZIP)
+python tools/pipeline_refs_3d.py --modo organizar --pasta "C:\Users\<voce>\Downloads"
 ```
 
 - `tools/gemini_fila_3d.js` e `tools/baixar_3d_gemini.js` são gerados pelo pipeline.
