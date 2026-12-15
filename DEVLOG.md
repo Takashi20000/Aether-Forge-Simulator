@@ -25,8 +25,7 @@ Registro de arquitetura, entregas, testes e ideias futuras.
   T4 0,95 com `Angles(-90°,0,0)` (manopla envolvendo a mão), T5 1,6.
 - **A6:** meteoro com `PivotTo` no modelo inteiro, `CanQuery`/`CanCollide`/`CanTouch` após o pouso, marca
   discreta no chão, 5 lascas de crosta, ClickDetector 40 + prompt 14 e limpeza em `Alerta + 60,7 s`.
-- **Evidência:** playtest sem erro de Luau; gates 5/5; prints em `.opencode/screenshots/etapa_a/` e
-  `debug_screenshots/etapa_a/` (antes em `auditoria_v2/`). Nada commitado/publicado nesta rodada.
+- **Evidência:** playtest sem erro de Luau; gates 5/5; prints em `debug_screenshots/etapa_a/` e laudo em `docs/qa/2026-12-15-etapa-a.md`. Entrega: commit `645f818` → Publish **versão 223** → push. Nada de código novo depois do build publicado.
 
 ## Mapa fixo em Edit + 36 modelos rigados em runtime (14/12/2026)
 

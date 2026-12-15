@@ -1,7 +1,7 @@
-- **Status da Sessão:** `AGUARDANDO_AUTORIZACAO_DE_COMMIT` (nada commitado/pushado/publicado nesta rodada)
+- **Status da Sessão:** `ENTREGUE_E_PUBLICADO` (versão **223** via Open Cloud; commit `645f818`, push OK)
 - **Último Agente:** `01-orquestrador` (Etapa A: A1–A6 no runtime híbrido; validação 08-revisor-qa)
 - **Data/Hora (BRT):** `2026-12-15`
-- **Branch / Último Commit:** `main` (`ca27e5f` = pipeline de rigging, **local, não pushado**)
+- **Branch / Último Commit:** `main` (`645f818` = Etapa A, pushado)
 - **Foco Atual:** **Etapa A (A1–A6)** aplicada em runtime por `WorldBuilder.normalizarMapaFixo` + `GameConfig` + cliente; 52 cristais, 3 ovos no pedestal, portal em pé/perpendicular, altar no piso do santuário (ilha flutuante erguida como dossel), grips por tier e meteoro clicável com limpeza em 60,7 s.
 
 ### 15/12/2026 — Etapa A (A1–A6)
@@ -14,7 +14,8 @@
 - **A5 (ferramentas):** `GameConfig.Gear[].Grip`/`Escala` por tier — T1 1,2 (grip (0,−0,6,0), picareta em pé), T2 1,2 (broca apontada à frente), T3 1,2 (lança em pé), T4 0,95 (`Angles(−90°,0,0)`, manopla envolvendo a mão), T5 1,6 (inalterado). `ModelFactory.ferramenta` usa `Gear[indice].Escala`.
 - **A6 (meteoro):** após o pouso, `PivotTo` no modelo inteiro, `CanQuery`/`CanCollide`/`CanTouch` em todas as peças, `MarcaMeteoro` discreta (10×0,05×10, Slate, 0,55), 5 `CrostaMeteoro`, ClickDetector 40 + ProximityPrompt 14, limpeza em `Alerta + 60,7 s` (observado: meteoro da zona 1 sumiu; o da zona 2 era o novo do ciclo de 180 s).
 - **Evidências:** `debug_screenshots/etapa_a/` com 10 PNGs 16:9 — *antes* (`estacoes_mesa_antes`, `forja_antes`, `fusao_antes`, `portal_antes`, `altar_antes`, `ovo_antes`, de `auditoria_v2/`) e *depois* (`mesa_depois`, `ovo_depois`, `portal_depois`, `altar_depois`). Laudo do QA em `docs/qa/2026-12-15-etapa-a.md` (`[TESTE OK]` em altar, santuário, ovos, portais, atributos e log; 0 `MessageError`). Gates `verify.ps1` 5/5.
-- **Pendente/avisos:** Forja e Fusão ficam a ~100 studs da MesaGear e não têm print "depois" próprio (só os números de base/escala). Nada commitado/pushado/publicado (usuário não autorizou). Studio da nuvem (`2f5b5008…`) segue sem sync do Rojo — a validação roda em `build.rbxlx`. `assets/MapaFixo.rbxm`/`assets/Assets3D.rbxm` **não precisam** ser re-salvos para o jogo (normalização é em runtime); para o visual em Edit bater com o runtime seria preciso reaplicar e re-salvar. Lote 2 (15 modelos) segue externo (Kaggle).
+- **Entrega:** commit `645f818` (114 arquivos) → `Publish` **versão 223** (place `109182943303424`, universe `10780483876`, HTTP 200) → `git push` OK. **Resíduo local:** `assets/refs-3d/refs.zip` e `assets/refs-3d-nobg/ref_lote2.zip` ficaram **staged** no índice (o orquestrador não tem `git restore` na allowlist); rodar `git restore --staged` neles antes do próximo commit.
+- **Pendente/avisos:** Forja e Fusão ficam a ~100 studs da MesaGear e não têm print "depois" próprio (só os números de base/escala). Studio da nuvem (`2f5b5008…`) segue sem sync do Rojo — a validação roda em `build.rbxlx`. `assets/MapaFixo.rbxm`/`assets/Assets3D.rbxm` **não precisam** ser re-salvos para o jogo (normalização é em runtime); para o visual em Edit bater com o runtime seria preciso reaplicar e re-salvar. Lote 2 (15 modelos) segue externo (Kaggle).
 
 ### 14/12/2026 — Pacote ref_lote2 + Plano Técnico v2
 
