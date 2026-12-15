@@ -21,6 +21,7 @@ local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
 local AdminController = require(script.Parent.gameplay.AdminController)
 local AdminPanel = require(script.Parent.gameplay.AdminPanel)
 local RoletaController = require(script.Parent.gameplay.RoletaController)
+local WorldRefs = require(ReplicatedStorage.Shared.world.WorldRefs)
 local monetCmd = ReplicatedStorage:WaitForChild("MonetizationCmd")
 
 local Hud = {}
@@ -929,8 +930,7 @@ end
 
 -- Baú VIP: quadro local acima da estação, com contagem própria de 1 Hz.
 local function atualizarBauVip()
-	local est = workspace:FindFirstChild("AetherForge")
-	local estacoes = est and est:FindFirstChild("Estacoes")
+	local estacoes = WorldRefs.estacoes()
 	local bau: Instance? = estacoes and estacoes:FindFirstChild("BauVIP")
 	if not bau then
 		bau = workspace:FindFirstChild("BauVIP", true)
@@ -3418,8 +3418,7 @@ local function distanciaEstacao(prefixos: { string }): number?
 	if not hrp then
 		return nil
 	end
-	local est = workspace:FindFirstChild("AetherForge")
-	local estacoes = est and est:FindFirstChild("Estacoes")
+	local estacoes = WorldRefs.estacoes()
 	if not estacoes then
 		return nil
 	end
@@ -3566,8 +3565,7 @@ local function guiarForja()
 	end
 	local plr = Players.LocalPlayer
 	local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local est = workspace:FindFirstChild("AetherForge")
-	local estacoes = est and est:FindFirstChild("Estacoes")
+	local estacoes = WorldRefs.estacoes()
 	local forja = estacoes and estacoes:FindFirstChild("Forja")
 	if not (hrp and forja and forja:IsA("BasePart")) then
 		return

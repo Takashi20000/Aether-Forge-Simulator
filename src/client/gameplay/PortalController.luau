@@ -3,7 +3,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MarketplaceService = game:GetService("MarketplaceService")
-local Workspace = game:GetService("Workspace")
 
 local jogador = Players.LocalPlayer
 local AetherNotify = ReplicatedStorage:WaitForChild("AetherNotify") :: RemoteEvent
@@ -11,6 +10,7 @@ local AetherEvent = ReplicatedStorage:WaitForChild("AetherEvent") :: RemoteEvent
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("GameConfig"))
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
+local WorldRefs = require(Shared:WaitForChild("world"):WaitForChild("WorldRefs"))
 
 local PortalController = {}
 
@@ -28,9 +28,7 @@ local passVip: any = (MonetizationConfig :: any).PorChave
 local PASS_VIP: number = if passVip and passVip.ImperadorVIP then tonumber(passVip.ImperadorVIP.GamePassId) or 0 else 0
 
 local function estacoes(): Folder?
-	local raiz = Workspace:FindFirstChild("AetherForge")
-	local pasta = raiz and raiz:FindFirstChild("Estacoes")
-	return if pasta and pasta:IsA("Folder") then pasta else nil
+	return WorldRefs.estacoes()
 end
 
 -- Zona do portal: atributo do modelo (fonte do mapa) ou contrato de Config.Portais.
@@ -133,11 +131,10 @@ function PortalController.iniciar()
 	iniciado = true
 	-- Espera o mapa replicar para as placas existirem antes da primeira troca.
 	task.spawn(function()
-		local raiz = Workspace:WaitForChild("AetherForge", 30)
-		if not raiz then
+		local pasta = WorldRefs.esperarEstacoes(30)
+		if not pasta then
 			return
 		end
-		raiz:WaitForChild("Estacoes", 15)
 		-- Mapa replicou: reaplica o último estado conhecido nas placas recém-chegadas.
 		if ultimoMapa then
 			aplicarZonas(ultimoMapa)

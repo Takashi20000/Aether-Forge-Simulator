@@ -6,6 +6,9 @@
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      },
+      "Assets3D": {
+        "$path": "assets/Assets3D.rbxm"
       }
     },
 
@@ -26,6 +29,10 @@
     "Workspace": {
       "$properties": {
         "FilteringEnabled": true
+      },
+      "$ignoreUnknownInstances": true,
+      "MapaFixo": {
+        "$path": "assets/MapaFixo.rbxm"
       },
       "Baseplate": {
         "$className": "Part",

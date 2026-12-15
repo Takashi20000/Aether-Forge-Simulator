@@ -1,10 +1,55 @@
-- **Status da Sessão:** `ENTREGUE_AGUARDANDO_COMMIT` (commit e publish suspensos a pedido do usuário)
-- **Último Agente:** `01-orquestrador` (rigging completo dos 36 + animações em FBX para Skinned Mesh)
-- **Data/Hora (BRT):** `2026-12-14`
-- **Branch / Último Commit:** `main` (v2.5.5 — README, pipelines e automação; `2072d8f` = lote dos 36 GLB)
-- **Foco Atual:** **36 modelos rigados e animados em FBX** (`assets/rigged_fbx/`, 36 texturas em `textures/`, `relatorio_rig.csv`). Seis arquétipos: PET_VOADOR 7, PET_TERRESTRE 5, BAU 2, OVO 3, ESTACAO_CENARIO 10, CRISTAL_FERRAMENTA 9. **36/36** com `peso_valido_pct=100`, `max_influencias=4`, textura embutida e 2 Actions por peça (Idle + Move/Open/Hatch/Action). Grade de poses em `debug_screenshots/rig_preview/_GRID_36_RIGGED.png`.
+- **Status da Sessão:** `AGUARDANDO_AUTORIZACAO_DE_COMMIT` (nada commitado/pushado/publicado nesta rodada)
+- **Último Agente:** `01-orquestrador` (Etapa A: A1–A6 no runtime híbrido; validação 08-revisor-qa)
+- **Data/Hora (BRT):** `2026-12-15`
+- **Branch / Último Commit:** `main` (`ca27e5f` = pipeline de rigging, **local, não pushado**)
+- **Foco Atual:** **Etapa A (A1–A6)** aplicada em runtime por `WorldBuilder.normalizarMapaFixo` + `GameConfig` + cliente; 52 cristais, 3 ovos no pedestal, portal em pé/perpendicular, altar no piso do santuário (ilha flutuante erguida como dossel), grips por tier e meteoro clicável com limpeza em 60,7 s.
+
+### 15/12/2026 — Etapa A (A1–A6)
+
+- **A1 (estações/altar):** `normalizarEstacoes`/`normalizarAltar` em `src/server/WorldBuilder.luau`. MesaGear 9,5×5,8×5,6 · MaquinaFusao 14,0×10,9×6,0 · ForjaArcana 10,5×11,2×11,2, todas com delta 0 de base no chão. Altar `Visual_3d_03_AltarRebirth` é irmão de `SantuarioRebirth`: assentado sobre a `Plataforma` (topo 3,34 → base 3,36), degraus Slate colidíveis, prompt invisível em topo+1,20 (raio 16, sem LOS). **Novo:** a ilha `Visual_3d_08_SantuarioEter` é erguida para a base ficar 10 studs acima da plataforma — antes ela cobria o altar.
+- **Bug de base corrigido:** off-by-one em `CFrame:GetComponents()` em `minYDe`/`minYDaPeca`/`maxYDaPeca` (liam R11/R12/R20 em vez de R10/R11/R12); `Model:GetBoundingBox()` devolve caixa orientada e não serve de base no mundo — use `Part.Position.Y ± Size.Y/2` quando só há rotação em Y.
+- **A2 (portais):** `aprumar` + `normalizarPortais`: portal em pé (Y=(0,1,0)) e perpendicular à ponte, centrado em `Config.Portais[i].Posicao` → (0, 10,72, 150) e (0, 10,72, 450); geometria antiga removida/oculta; véu 8,4×9,6×0,4 no centro da abertura, ciano (60,230,220) no Mundo 1 e magenta (200,80,255) no Mundo 2.
+- **A3 (ovos):** `VisualOvo` centralizado em XZ sobre `PontoOvo` e assentado (base = PontoOvo.Y + 0,05; medido 2,40 vs 2,35). `BillboardGui` com `Adornee = PontoOvo`, 220×64, offset 3,8, MaxDistance 40. Eclosão: ±8° em X/Z + tremor + pulso de escala 14% (`ClientAnimationController`), agora comparando `workspace:GetServerTimeNow()` (o `os.clock()` de VMs diferentes não é comparável).
+- **A4 (cristais/árvores):** `povoarCristais` com 2 passadas (32 tentativas) → **52/52**; `Extrator.Raio = 15`. Árvores: todas excluídas do raycast, jitter ±1,2 studs, Y aleatório e escala 0,85–1,20 · 39/39 assentadas.
+- **A5 (ferramentas):** `GameConfig.Gear[].Grip`/`Escala` por tier — T1 1,2 (grip (0,−0,6,0), picareta em pé), T2 1,2 (broca apontada à frente), T3 1,2 (lança em pé), T4 0,95 (`Angles(−90°,0,0)`, manopla envolvendo a mão), T5 1,6 (inalterado). `ModelFactory.ferramenta` usa `Gear[indice].Escala`.
+- **A6 (meteoro):** após o pouso, `PivotTo` no modelo inteiro, `CanQuery`/`CanCollide`/`CanTouch` em todas as peças, `MarcaMeteoro` discreta (10×0,05×10, Slate, 0,55), 5 `CrostaMeteoro`, ClickDetector 40 + ProximityPrompt 14, limpeza em `Alerta + 60,7 s` (observado: meteoro da zona 1 sumiu; o da zona 2 era o novo do ciclo de 180 s).
+- **Evidências:** `debug_screenshots/etapa_a/` com 10 PNGs 16:9 — *antes* (`estacoes_mesa_antes`, `forja_antes`, `fusao_antes`, `portal_antes`, `altar_antes`, `ovo_antes`, de `auditoria_v2/`) e *depois* (`mesa_depois`, `ovo_depois`, `portal_depois`, `altar_depois`). Laudo do QA em `docs/qa/2026-12-15-etapa-a.md` (`[TESTE OK]` em altar, santuário, ovos, portais, atributos e log; 0 `MessageError`). Gates `verify.ps1` 5/5.
+- **Pendente/avisos:** Forja e Fusão ficam a ~100 studs da MesaGear e não têm print "depois" próprio (só os números de base/escala). Nada commitado/pushado/publicado (usuário não autorizou). Studio da nuvem (`2f5b5008…`) segue sem sync do Rojo — a validação roda em `build.rbxlx`. `assets/MapaFixo.rbxm`/`assets/Assets3D.rbxm` **não precisam** ser re-salvos para o jogo (normalização é em runtime); para o visual em Edit bater com o runtime seria preciso reaplicar e re-salvar. Lote 2 (15 modelos) segue externo (Kaggle).
+
+### 14/12/2026 — Pacote ref_lote2 + Plano Técnico v2
+
+- **Pacote:** `assets/ref_lote2.zip` (15 PNGs, 10,78 MB) + `assets/refs-3d-nobg/`; conferência em `docs/auditoria/recortes_lote2.md` (15/15 alpha limpo, sem fundo preso, sem halo real). `assets/refs-ui/` com 6 PNGs 1344×756.
+- **Ferramentas:** `tools/limpar_refs_2d.py` agora remove fundo preso e corrige halo; `tools/verificar_recortes.py` novo.
+- **Plano:** `docs/auditoria/plano_execucao_v2.md` cobrindo portais/pontes, estações/marcadores, colisões/escalas/VIP, cristais/árvores/meteoro, ovos/pets/ferramentas, HUDs/Admin, slots do lote 2 e Etapas A/B/C.
+- **Achados novos:** portal antigo = `Pilar1/2`/`Viga` invisíveis + `Montante1/2` visíveis; quadrados brancos = plinth dos meshes v1; círculos verdes/vermelhos vêm do caminho clássico; `PontoOvo` dentro do `Pedestal`; `3d_26` sem `CanQuery`.
+- **Nada foi alterado/commitado/publicado.** Studio em Edit; `MapaFixo` 404 filhos/68 estações.
+
+### 14/12/2026 — Auditoria v2 somente leitura (HUD, cena e UX)
+
+- **Relatório:** `docs/auditoria/auditoria_v2.md` (mapa de causas, Plano A/B/C, dúvidas e riscos).
+- **Prints:** `debug_screenshots/auditoria_v2/` (12 capturas 16:9 da janela do Studio) + capturas limpas de viewport via MCP anexadas no chat.
+- **Achados P0:** path `AetherForge.Estacoes` vs `MapaFixo.Estacoes` em 6 call sites; ovo sem âncora cai; cristal visual 16,8 studs do nó invisível; `Tool.Grip` identidade; meteoro `CanQuery=false`; portal 3D diagonal + peças antigas; spawn sem praça/anel.
+- **Achados P1:** estações flutuando/escala; árvores invisíveis; VIP barreira sólida; HUD `Retencao.Fill` 312 vs 218; `BtAdmin` sempre visível; alerta cobre a barra; Loja/Missões/Pets/Poções/Presentes/Roleta com problemas visuais.
+- **Decisões pendentes:** layout do HUD (refs arcade vs atual), Diário (coleção vs missões), Loja (11 vs 6 passes), spawn com ilha `3d_33`, VIP gate `3d_29`, orçamento do lote 2.
+- **Nada foi alterado/commitado/publicado nesta auditoria.** Studio em Edit; `MapaFixo` com 404 filhos e 68 estações.
 
 ## 1. Última Sessão & Handoff
+
+### 14/12/2026 — Arquitetura híbrida: `MapaFixo` + `Assets3D` com os 36 modelos rigados
+
+- **Importação dos 36 FBX (Open Cloud):** `POST /assets/v1/assets` com `assetType=Model` e `creationContext.creator.userId=186553542`, 36 operações aguardadas até `done`. Modelos inseridos em `ReplicatedStorage.__rigged_import` e promovidos a `ReplicatedStorage.Assets3D` (pasta antiga virou `Assets3D_glb_backup` e foi descartada). **O 3D Importer nativo não foi usado** — nenhuma janela do Windows precisou de clique.
+- **Estrutura importada:** cada Model tem 1 `MeshPart` primário + `Bone`s (2 a 6) + `AnimationController`. O importador **descarta as Actions do FBX**: sobram apenas `InitialPoses` (24 `CFrameValue`), removidas na clonagem. Por isso a animação é **procedural nos ossos** no cliente.
+- **Padronização:** `PrimaryPart` em todos os 36; Pets (7 voadores/5 terrestres), Ferramentas (5), Ovos (3) e Moeda com `Anchored=false`, `CanCollide=false`, `CanTouch=false`, `CanQuery=false`, `Massless=true`; estações/baús/cristais/portal/placas/árvore/meteorito ancorados e colidíveis. Ferramentas têm o `MeshPart` renomeado para `Handle`, `Grip` na origem e `Beam`/`Particulas` nas pontas. `CollectionService`: `PetVoador`, `PetTerrestre`, `Ferramenta3D`, `Ovo3D`, `Cristal3D`, `Bau3D`, `Portal3D`, `PlacaZona3D`, `Arvore3D`, `Estacao3D`, `MoedaGigante`, `Meteorito3D`. Atributo `Categoria3D` em cada um.
+- **`ReplicatedStorage.Assets3D` → `assets/Assets3D.rbxm`** e **`Workspace.MapaFixo` → `assets/MapaFixo.rbxm`** exportados via *Save to File* do Explorer (não existe API de script: `StudioService` só tem `PromptImportFile`/`PromptImportFiles`). `default.project.json` agora aponta `Assets3D` e `MapaFixo` por `$path` e `Workspace` recebeu `$ignoreUnknownInstances: true`.
+- **`rojo build` validado:** `build.rbxl` passou de 0,30 MB para **0,92 MB**, sem conflito de sync. Auditoria do `.rbxlx` gerado: **4.218 instâncias**, 108 `MeshPart`, **425 `Bone`**, 17 `ProximityPrompt`, 24 `BillboardGui`, 3 `PontoOvo`, 72 `Visual_3d_*`, 139 modelos `3d_*` e os blobs `AttributesSerialize`/`Tags` íntegros (`PetVoador` 7, `PetTerrestre` 5, `Cristal3D` 4, `Arvore3D` 53...).
+- **Mapa estático:** `Builder.build()` rodado em Edit, `Cristais` removido, `AetherForge` renomeado para `MapaFixo`, 2.980 `BasePart` ancoradas. Entraram `Visual_3d_03_AltarRebirth` (escala 2,8) e `Visual_3d_24_PlacaZ1/Z2/Z3` (escala 2,2); os outros 8 estáticos já vinham aplicados pelo `ModelFactory`. Estado final: **410 filhos**, `Estacoes` 105, `Jazidas` 9.
+- **Árvores de cristal a 55%:** `Assets3D.aplicar` escala o visual até a caixa da árvore procedural, mas o asset é mais volumoso e a copa engolia o hub (a câmera do jogador entrava nela). `ModelFactory.arvore` agora encolhe o `Visual_3d_28_ArvoreCristal` para 0,55 mantendo a base no chão; as 52 árvores já salvas em `MapaFixo` foram corrigidas no Studio.
+- **Runtime híbrido (`WorldBuilder`):** `Builder.build()` detecta `Workspace.MapaFixo` e chama `construirRuntime`, que destrói o `Baseplate` do place construído, cria `AetherForge` com `Cristais`/`Pets`/`Meteoros`/`Moedas`, distribui a cota de cristais entre as jazidas (`povoarCristais`, `3d_07/08/09` por zona, `Nucleo` invisível com HP + prompt) e clona os ovos visuais nos `PontoOvo` (atributo de QA `OvosVisuais`). Sem `MapaFixo`, o caminho clássico continua valendo.
+- **`GameServer`:** `estacoes` resolve de `MapaFixo.Estacoes` (fallback `AetherForge.Estacoes`), pets e meteorito passam a ser os modelos 3D (`petVisual`, `meteorito`), moeda gigante no hub, e `comprarOvo`/`reclamarBauVIP`/`BauCodigos` marcam `Eclodindo`/`Aberto` para o cliente animar.
+- **`ClientAnimationController.client.luau` (novo):** registra por tag e anima a 60 FPS os ossos (passo dos terrestres, asas dos voadores, tampa do baú), o giro da moeda, o tremor por perda de HP em cristais/meteorito e a eclosão dos ovos.
+- **Bug corrigido:** `AlertPopupController` tweenava `TextTransparency` em um `ImageLabel` (erro em todo aviso) — agora `ImageTransparency`.
+- **Evidência visual:** `.opencode/screenshots/tour/edit_mapa_fixo.png` (MapaFixo selecionado no Explorer em Edit), `play_final_hibrido.png` (hub com baú/forja/santuário/árvores) e `play_final_char.png` (personagem com a ferramenta na mão e 8 pets 3D seguindo). Console do Play sem erro de Luau; só o aviso pré-existente `rbxassetid://203785492`.
+- **Pendente:** HUD tem sobreposições **pré-existentes** (coluna Loja/Presentes sobre os botões Pets/Poções/Config e o rótulo do slot de ferramenta cortado). Nada commitado/pushado/publicado nesta entrega.
 
 ### 14/12/2026 — Rigging e animação dos 36 modelos (FBX para Skinned Mesh)
 

@@ -186,7 +186,7 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 	entrada = entradaTween
 	entradaTween:Play()
 	TweenService:Create(etiqueta, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
-	TweenService:Create(icone, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
+	TweenService:Create(icone, TweenInfo.new(0.2), { ImageTransparency = 0 }):Play()
 
 	-- Fica 3 s e sai em 0,22 s; a versão impede uma saída atrasada de matar a nova.
 	task.delay(0.28 + 3, function()

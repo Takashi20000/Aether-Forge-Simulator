@@ -2,6 +2,61 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## Etapa A (A1–A6) no runtime híbrido (15/12/2026)
+
+- **A1:** `WorldBuilder.normalizarEstacoes`/`normalizarAltar` assentam MesaGear (9,5×5,8×5,6), MaquinaFusao
+  (14,0×10,9×6,0) e ForjaArcana (10,5×11,2×11,2) pela base do mesh (delta 0). O altar
+  `Visual_3d_03_AltarRebirth` é irmão de `SantuarioRebirth` e foi assentado na `Plataforma` (topo 3,34 →
+  base 3,36); degraus viraram Slate colidível. A ilha `Visual_3d_08_SantuarioEter` passou a ser erguida
+  para a base ficar 10 studs acima da plataforma — antes cobria o altar.
+- **Armadilha medida:** `Model:GetBoundingBox()` devolve caixa **orientada** pelo pivô (troca os eixos);
+  para base no mundo use `minYDe` (projeta a linha Y da matriz) ou `Part.Position.Y - Size.Y/2` quando só
+  há rotação em Y. Foi a causa de dois falsos negativos no QA.
+- **Bug de base:** off-by-one em `CFrame:GetComponents()` em `minYDe`/`minYDaPeca`/`maxYDaPeca`
+  (liam R11/R12/R20 em vez de R10/R11/R12).
+- **A2:** portais em pé e perpendiculares à ponte em (0,10,72,150) e (0,10,72,450), véu 8,4×9,6×0,4 no
+  centro da abertura (ciano no Mundo 1, magenta no Mundo 2), geometria antiga oculta.
+- **A3:** ovos centralizados em XZ sobre `PontoOvo` e assentados (+0,05 nos três); `BillboardGui` com
+  `Adornee = PontoOvo` (220×64, offset 3,8); eclosão com ±8° em X/Z, tremor e pulso de escala 14%,
+  usando `workspace:GetServerTimeNow()` em vez de `os.clock()` (relógios de VMs diferentes divergem).
+- **A4:** 52/52 cristais (2 passadas, 32 tentativas), alcance de extração 15; árvores com jitter ±1,2,
+  Y aleatório e escala 0,85–1,20 (39/39 assentadas).
+- **A5:** `GameConfig.Gear[].Grip`/`Escala` por tier: T1 1,2 em pé, T2 1,2 apontada à frente, T3 1,2 em pé,
+  T4 0,95 com `Angles(-90°,0,0)` (manopla envolvendo a mão), T5 1,6.
+- **A6:** meteoro com `PivotTo` no modelo inteiro, `CanQuery`/`CanCollide`/`CanTouch` após o pouso, marca
+  discreta no chão, 5 lascas de crosta, ClickDetector 40 + prompt 14 e limpeza em `Alerta + 60,7 s`.
+- **Evidência:** playtest sem erro de Luau; gates 5/5; prints em `.opencode/screenshots/etapa_a/` e
+  `debug_screenshots/etapa_a/` (antes em `auditoria_v2/`). Nada commitado/publicado nesta rodada.
+
+## Mapa fixo em Edit + 36 modelos rigados em runtime (14/12/2026)
+
+- **Arquitetura híbrida:** `Workspace.MapaFixo` (cenário pré-montado, 410 filhos, 2.980 peças ancoradas) é a
+  fonte do estático; o servidor só cria o `AetherForge` dinâmico (`Cristais`, `Pets`, `Meteoros`, `Moedas`).
+  Sem `MapaFixo`, `WorldBuilder` cai no build clássico — o place continua jogável em qualquer estado.
+- **36 FBX no `ReplicatedStorage.Assets3D`:** subida por Open Cloud (`assetType=Model`), 36 operações
+  concluídas, sem 3D Importer nativo. Cada Model traz `MeshPart` + `Bone`s + `AnimationController`; as
+  Actions do FBX **não** chegam ao Studio, então `ClientAnimationController` anima os ossos a 60 FPS.
+- **Padronização:** `PrimaryPart` em todos; Pets/Ferramentas/Ovos/Moeda com física desligada e `Massless`;
+  cenário ancorado e colidível; `Handle` + `Grip` nas 5 ferramentas; 12 tags de `CollectionService` e o
+  atributo `Categoria3D` para o cliente descobrir o que animar.
+- **Rojo:** `assets/Assets3D.rbxm` (0,50 MB) e `assets/MapaFixo.rbxm` (0,27 MB) salvos pelo Explorer e
+  ligados no `default.project.json` (`$ignoreUnknownInstances: true` no `Workspace`). `rojo build` →
+  **0,92 MB**, e a auditoria do `.rbxlx` confirma 425 `Bone`, 17 `ProximityPrompt`, 24 `BillboardGui`,
+  3 `PontoOvo` e os blobs de Attribute/Tag preservados.
+- **Exportar modelo não é scriptável:** `StudioService` só oferece `PromptImportFile(s)` — não há
+  `SaveAs`/`ExportSelection`. O `Save to File` do Explorer é o caminho oficial e foi o usado aqui.
+- **Árvores a 55%:** o visual de cristal herdava a caixa da árvore procedural e a copa engolia o hub;
+  `ModelFactory.arvore` encolhe o visual mantendo a base no chão (52 árvores já salvas também corrigidas).
+- **Runtime novo:** cristais por zona clonados de `3d_07/08/09` com `Nucleo` invisível de HP; ovos visuais
+  nos `PontoOvo`; pets por `petVisual` (13 nomes → 12 modelos); meteorito 3D com HP compartilhado; moeda
+  gigante no hub; atributos `Eclodindo`/`Aberto` disparam as animações de ovo e baú.
+- **Testes:** Play com 34 cristais, `OvosVisuais=3`, 8 pets 3D seguindo o jogador, ferramenta na mão e
+  caminho clássico validado por renomeação temporária do `MapaFixo`. Console sem erro de Luau.
+- **Correção de UI:** `AlertPopupController` tweenava `TextTransparency` em `ImageLabel`; agora usa
+  `ImageTransparency` (o erro aparecia em todo aviso).
+- **Pendente:** sobreposições do HUD (Loja/Presentes sobre Pets/Poções/Config) são anteriores a esta
+  entrega; map/rbxm/assets **não** foram commitados nem publicados (aguardando revisão).
+
 ## Rigging e animação dos 36 modelos em FBX (14/12/2026)
 
 - **`tools/riggar_fbx.py`:** riga e anima os 36 de `assets/ready_glb/` e exporta em `assets/rigged_fbx/`

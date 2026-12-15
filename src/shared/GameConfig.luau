@@ -49,7 +49,7 @@ local Config = {
 			Centro = Vector3.new(0, 0, 0),
 			Cor = Color3.fromRGB(90, 180, 120),
 			Multiplicador = 1,
-			Cristais = 12,
+			Cristais = 18,
 		},
 		{
 			Nome = "Vale Esmeralda",
@@ -59,7 +59,7 @@ local Config = {
 			Centro = Vector3.new(0, 0, 300),
 			Cor = Color3.fromRGB(60, 220, 160),
 			Multiplicador = 4,
-			Cristais = 10,
+			Cristais = 16,
 		},
 		{
 			Nome = "Núcleo Abissal",
@@ -69,7 +69,7 @@ local Config = {
 			Centro = Vector3.new(0, 0, 600),
 			Cor = Color3.fromRGB(150, 70, 220),
 			Multiplicador = 15,
-			Cristais = 12,
+			Cristais = 18,
 		},
 	},
 
@@ -118,6 +118,9 @@ local Config = {
 			Custo = 0,
 			Poder = 8,
 			Cor = Color3.fromRGB(140, 120, 100),
+			-- Cabo para cima na mão: a picareta fica em pé, sem invadir o rosto.
+			Escala = 1.2,
+			Grip = CFrame.new(0, -0.6, 0),
 		},
 		{
 			Tier = 2,
@@ -128,6 +131,9 @@ local Config = {
 			Custo = 400,
 			Poder = 18,
 			Cor = Color3.fromRGB(80, 230, 255),
+			-- Broca apontada para a frente, alinhada ao braço.
+			Escala = 1.2,
+			Grip = CFrame.new(0, -0.2, 0.35) * CFrame.Angles(0, math.rad(-90), 0),
 		},
 		{
 			Tier = 3,
@@ -138,6 +144,9 @@ local Config = {
 			Custo = 3000,
 			Poder = 42,
 			Cor = Color3.fromRGB(255, 130, 50),
+			-- Lança em pé, como cajado; a mão pega a base do cabo.
+			Escala = 1.2,
+			Grip = CFrame.new(0, -0.5, 0),
 		},
 		{
 			Tier = 4,
@@ -148,6 +157,8 @@ local Config = {
 			Custo = 12000,
 			Poder = 100,
 			Cor = Color3.fromRGB(190, 90, 255),
+			Escala = 0.95,
+			Grip = CFrame.Angles(math.rad(-90), 0, 0),
 		},
 		{
 			Tier = 5,
@@ -158,6 +169,8 @@ local Config = {
 			Custo = 50000,
 			Poder = 240,
 			Cor = Color3.fromRGB(255, 215, 80),
+			Escala = 1.6,
+			Grip = CFrame.new(0, -0.2, -0.45) * CFrame.Angles(0, math.rad(90), 0),
 		},
 	},
 
@@ -295,7 +308,7 @@ local Config = {
 
 	-- Ferramenta de extração (Extrator Etéreo).
 	Extrator = {
-		Raio = 13,
+		Raio = 15,
 		Cooldown = 0.50,
 		BonusFragmentos = 0.5,
 		BonusCritico = 0.15,

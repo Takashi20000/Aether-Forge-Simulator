@@ -27,15 +27,47 @@ local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 -- Whitelist de admin carregada uma única vez no boot do servidor.
 AdminService.Iniciar()
 
--- O código é a fonte da verdade: reconstrói sempre para não herdar mapa salvo antigo.
+-- O código é a fonte da verdade: reconstrói o runtime sem duplicar o mapa fixo.
 Builder.build()
 local root = workspace:WaitForChild("AetherForge") :: Folder
 local cristaisFolder = root:WaitForChild("Cristais") :: Folder
-local estacoes = root:WaitForChild("Estacoes") :: Folder
+-- Mapa híbrido: as estações vêm do cenário fixo; no modo antigo, do runtime.
+local mapaFixo = workspace:FindFirstChild("MapaFixo")
+-- No modo híbrido o runtime não cria Estacoes: elas vêm do cenário fixo.
+local estacoesDoMapa = if mapaFixo then mapaFixo:FindFirstChild("Estacoes") else nil
+local baseEstacoes = estacoesDoMapa or root:FindFirstChild("Estacoes", true)
+assert(baseEstacoes and baseEstacoes:IsA("Folder"), "Estacoes ausente no mapa")
+local estacoes = baseEstacoes :: Folder
 
-local petsFolder = Instance.new("Folder")
-petsFolder.Name = "Pets"
-petsFolder.Parent = root
+local pastaPets = root:FindFirstChild("Pets") :: Folder?
+local petsFolder: Folder
+if pastaPets then
+	petsFolder = pastaPets
+else
+	petsFolder = Instance.new("Folder")
+	petsFolder.Name = "Pets"
+	petsFolder.Parent = root
+end
+
+-- Moeda gigante do hub: o visual 3D nasce aqui; o giro é local no cliente.
+task.spawn(function()
+	local moeda = ModelFactory.moeda()
+	if not moeda then
+		return
+	end
+	local praca = mapaFixo and mapaFixo:FindFirstChild("PracaCentral")
+	local centro = Vector3.new(0, 0, 0)
+	if praca and praca:IsA("BasePart") then
+		centro = praca.Position
+	elseif praca and praca:IsA("Model") then
+		centro = praca:GetPivot().Position
+	end
+	-- Marco lateral do hub: fora do eixo de visão do spawn, sem cobrir o céu.
+	moeda:ScaleTo(3)
+	moeda:PivotTo(CFrame.new(centro + Vector3.new(24, 6.5, -8)))
+	local pasta = root:FindFirstChild("Moedas")
+	moeda.Parent = if pasta then pasta else root
+end)
 
 local AetherEvent = Instance.new("RemoteEvent")
 AetherEvent.Name = "AetherEvent"
@@ -54,7 +86,8 @@ local petCorpos: { [number]: { BasePart } } = {}
 local combos: { [number]: { [number]: number } } = {}
 local sessaoInicio: { [number]: number } = {}
 local contribuidores: { [number]: boolean } = {}
-local meteorAtual: Part? = nil
+local meteorAtual: BasePart? = nil
+local meteorModelo: Model? = nil
 local buffMeteoro: { [number]: number } = {}
 -- Cristal de Éter Instável: instância única do evento e buff de dano por jogador.
 local eterAtual: Model? = nil
@@ -220,6 +253,8 @@ local function darFerramenta(jogador: Player, tier: number)
 	tool:SetAttribute("Dano", gear.Dano)
 	tool.RequiresHandle = true
 	tool.CanBeDropped = false
+	-- Grip calibrado por tier: a manopla envolve a mão; as armas apontam à frente.
+	tool.Grip = gear.Grip or CFrame.new()
 	-- O Handle precisa ser filho direto da Tool e não pode estar ancorado.
 	handle.Anchored = false
 	handle.Parent = tool
@@ -376,6 +411,42 @@ local function criarPetModelo(jogador: Player, chave: string)
 		elseif def.Raridade == "Epico" then Color3.fromRGB(200, 90, 255)
 		elseif def.Raridade == "Raro" then Color3.fromRGB(80, 200, 255)
 		else Color3.fromRGB(190, 200, 210)
+	-- Caminho novo: o pet é o modelo 3D rigado; o servidor move o PrimaryPart.
+	local modelo3D = ModelFactory.petVisual(nome)
+	if modelo3D then
+		local corpo3D = modelo3D.PrimaryPart
+		if corpo3D then
+			modelo3D.Name = "Pet_" .. nome .. "_" .. estagio
+			-- Pets do catálogo têm 2 studs: 2.2x deixa ~4,4 studs, legível ao lado do jogador.
+			modelo3D:ScaleTo(2.2)
+			for _, peca in ipairs(modelo3D:GetDescendants()) do
+				if peca:IsA("BasePart") then
+					peca.Anchored = true
+					peca.CanCollide = false
+					peca.CanTouch = false
+					peca.CanQuery = false
+					peca.Massless = true
+				end
+			end
+			if estagio ~= "Normal" then
+				local brilho = Instance.new("ParticleEmitter")
+				brilho.Color = ColorSequence.new(cor)
+				brilho.Rate = 30
+				brilho.Lifetime = NumberRange.new(0.5, 1.2)
+				brilho.Speed = NumberRange.new(2, 5)
+				brilho.Size = NumberSequence.new(0.4)
+				brilho.LightEmission = 1
+				brilho.Parent = corpo3D
+			end
+			modelo3D.Parent = petsFolder
+			if not petCorpos[jogador.UserId] then
+				petCorpos[jogador.UserId] = {}
+			end
+			table.insert(petCorpos[jogador.UserId] :: { BasePart }, corpo3D)
+			return
+		end
+		modelo3D:Destroy()
+	end
 	local modelo = Instance.new("Model")
 	modelo.Name = "Pet_" .. nome .. "_" .. estagio
 	local corpo = Instance.new("Part")
@@ -1372,6 +1443,12 @@ local function comprarOvo(jogador: Player, chave: string, count: number?)
 		)
 		return
 	end
+	-- Eclosão: o cliente anima o visual 3D do ovo enquanto o prêmio é sorteado.
+	local pedestal = estacoes:FindFirstChild("Ovo_" .. chave)
+	local visualOvo = pedestal and pedestal:FindFirstChild("VisualOvo")
+	if visualOvo then
+		visualOvo:SetAttribute("Eclodindo", workspace:GetServerTimeNow())
+	end
 	-- Validacoes concluidas: so agora grava o cooldown e cobra.
 	ultimaAbertura[jogador.UserId] = agora
 	d.Ouro -= custo
@@ -1755,7 +1832,12 @@ local function danificarMeteoro(jogador: Player, dano: number)
 		end
 		contribuidores = {}
 		AetherNotify:FireAllClients("Anuncio", "O meteoro foi destruído pelos mineradores!")
-		m:Destroy()
+		if meteorModelo then
+			meteorModelo:Destroy()
+			meteorModelo = nil
+		else
+			m:Destroy()
+		end
 		meteorAtual = nil
 	end
 end
@@ -1795,19 +1877,24 @@ local function spawnMeteor(zonaForcada: number?)
 
 	-- Rocha minerável: 7–9 studs, cai do alto e assenta no chão.
 	local tam = math.random(Config.Meteoro.TamanhoMin + 1, Config.Meteoro.TamanhoMax + 1)
-	local m = Instance.new("Part")
-	m.Name = "MeteoroColossal"
-	m.Shape = Enum.PartType.Ball
-	m.Size = Vector3.new(tam, tam, tam)
-	m.Position = Vector3.new(centro.X, 60, centro.Z)
-	m.Color = Color3.fromRGB(58, 50, 48)
-	m.Material = Enum.Material.Slate
-	m.Anchored = true
-	m.CanCollide = false
+	local modeloMeteoro = ModelFactory.meteorito()
+	if not modeloMeteoro then
+		return
+	end
+	modeloMeteoro.Name = "MeteoroColossal"
+	local m = modeloMeteoro.PrimaryPart
+	if not m then
+		modeloMeteoro:Destroy()
+		return
+	end
+	-- O asset tem 2 studs; escala para o tamanho sorteado (7–9 studs).
+	modeloMeteoro:ScaleTo(tam / 2.0)
+	modeloMeteoro:PivotTo(CFrame.new(centro.X, 60, centro.Z))
 	m:SetAttribute("HP", Config.Meteoro.Vida)
 	m:SetAttribute("Zona", indiceZona)
-	m.Parent = workspace
+	modeloMeteoro.Parent = workspace
 	meteorAtual = m
+	meteorModelo = modeloMeteoro
 	-- Brasa interna: luz curta e fumaça, sem tingir a rocha inteira de amarelo.
 	local luz = Instance.new("PointLight")
 	luz.Color, luz.Range, luz.Brightness, luz.Parent = Color3.fromRGB(255, 120, 40), 34, 3, m
@@ -1843,10 +1930,17 @@ local function spawnMeteor(zonaForcada: number?)
 		bg
 	bg.Parent = m
 
+	local cfQueda, _ = modeloMeteoro:GetBoundingBox()
+	local alvoQueda = CFrame.new(centro.X, tam / 2 + 1, centro.Z) * (modeloMeteoro:GetPivot() - cfQueda.Position)
+	local valorQueda = Instance.new("CFrameValue")
+	valorQueda.Value = modeloMeteoro:GetPivot()
+	local conexaoQueda = valorQueda:GetPropertyChangedSignal("Value"):Connect(function()
+		modeloMeteoro:PivotTo(valorQueda.Value)
+	end)
 	local queda = TweenService:Create(
-		m,
+		valorQueda,
 		TweenInfo.new(0.7, Enum.EasingStyle.Quart, Enum.EasingDirection.In),
-		{ Position = Vector3.new(centro.X, tam / 2 + 1, centro.Z) }
+		{ Value = alvoQueda }
 	)
 	task.delay(Config.Meteoro.Alerta, function()
 		if meteorAtual ~= m then
@@ -1854,10 +1948,35 @@ local function spawnMeteor(zonaForcada: number?)
 		end
 		queda:Play()
 		queda.Completed:Wait()
+		conexaoQueda:Disconnect()
+		valorQueda:Destroy()
+		modeloMeteoro:PivotTo(alvoQueda)
 		if meteorAtual ~= m then
 			return
 		end
+		-- Depois de pousar, o corpo inteiro fica clicável e colidível.
 		m.CanCollide = true
+		m.CanQuery = true
+		m.CanTouch = true
+		for _, peca in ipairs(modeloMeteoro:GetDescendants()) do
+			if peca:IsA("BasePart") then
+				peca.CanQuery = true
+				peca.CanTouch = true
+			end
+		end
+		-- Marca discreta no chão: mancha de queimado, sem aro neon.
+		local marca = Instance.new("Part")
+		marca.Name = "MarcaMeteoro"
+		marca.Size = Vector3.new(10, 0.05, 10)
+		marca.CFrame = CFrame.new(centro.X, 1.02, centro.Z)
+		marca.Color = Color3.fromRGB(24, 20, 18)
+		marca.Material = Enum.Material.Slate
+		marca.Transparency = 0.55
+		marca.Anchored = true
+		marca.CanCollide = false
+		marca.CanTouch = false
+		marca.CanQuery = false
+		marca.Parent = modeloMeteoro
 		-- Crosta: lascas de basalto em volta do núcleo, só depois de assentar.
 		for i = 1, 5 do
 			local angulo = i * (math.pi * 2 / 5) + 0.4
@@ -1893,10 +2012,15 @@ local function spawnMeteor(zonaForcada: number?)
 			danificarMeteoro(jogador, 1)
 		end)
 	end)
-	task.delay(Config.Meteoro.Alerta + 60, function()
+	task.delay(Config.Meteoro.Alerta + 60.7, function()
 		if meteorAtual == m then
 			contribuidores = {}
-			m:Destroy()
+			if meteorModelo then
+				meteorModelo:Destroy()
+				meteorModelo = nil
+			else
+				m:Destroy()
+			end
 			meteorAtual = nil
 		end
 	end)
@@ -2276,6 +2400,12 @@ local function reclamarBauVIP(jogador: Player)
 	end
 	d.LastVipChestClaim = os.time()
 	d.Gemas += Config.VIP.GEMAS
+	-- O cliente abre a tampa (osso Lid) ao ver o atributo.
+	local bau = estacoes:FindFirstChild("BauVIP")
+	local visualBau = bau and bau:FindFirstChild("Visual_3d_09_BauVIP")
+	if visualBau then
+		visualBau:SetAttribute("Aberto", os.clock())
+	end
 	AetherFx:FireClient(jogador, "Evolucao", "BAÚ VIP +" .. Config.VIP.GEMAS .. " GEMAS")
 	notificar(jogador, "Aviso", "Baú VIP: +" .. Config.VIP.GEMAS .. " Gemas")
 	sincronizar(jogador)
@@ -2373,20 +2503,22 @@ if barreiraVIP and barreiraVIP:IsA("BasePart") then
 end
 for _, chave in ipairs({ "Pedra", "Cristalino", "Cosmico" }) do
 	local ped = estacoes:FindFirstChild("Ovo_" .. chave)
-	local alvo = ped
-	if ped and not ped:IsA("BasePart") then
-		alvo = ped:FindFirstChild("Pedestal") or ped:FindFirstChildOfClass("BasePart")
-	end
-	local pp = alvo and alvo:FindFirstChildOfClass("ProximityPrompt")
-	if pp then
-		pp.Triggered:Connect(function(j)
-			notificar(j, "AbrirOvo", chave)
-		end)
+	if ped then
+		-- O prompt pode viver no Pedestal, no PontoOvo ou no visual 3D.
+		for _, item in ipairs(ped:GetDescendants()) do
+			if item:IsA("ProximityPrompt") then
+				item.Triggered:Connect(function(j)
+					notificar(j, "AbrirOvo", chave)
+				end)
+			end
+		end
 	end
 end
 
 -- Piso de resgate: quem cair no vazio volta ao spawn.
-local pisoResgate = root:FindFirstChild("PisoResgate")
+local mapaFixoAtual = workspace:FindFirstChild("MapaFixo")
+local pisoResgate = (mapaFixoAtual and mapaFixoAtual:FindFirstChild("PisoResgate"))
+	or root:FindFirstChild("PisoResgate")
 if pisoResgate and pisoResgate:IsA("BasePart") then
 	pisoResgate.Touched:Connect(function(outro)
 		local humanoide = outro.Parent and outro.Parent:FindFirstChildOfClass("Humanoid")
@@ -2403,6 +2535,19 @@ if pisoResgate and pisoResgate:IsA("BasePart") then
 		end
 	end)
 end
+-- Rede de segurança: o piso é invisível e não colide, então também vigia o Y.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, j in ipairs(Players:GetPlayers()) do
+			local char = j.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp.Position.Y < -40 then
+				hrp.CFrame = CFrame.new(Config.Zonas[1].Centro + Vector3.new(0, 4, -28))
+			end
+		end
+	end
+end)
 
 -- Aplica o grupo do jogador em todas as peças do personagem.
 local function aplicarGrupo(jogador: Player)
@@ -2559,9 +2704,9 @@ RunService.Heartbeat:Connect(function(dt)
 				i += 1
 				local x = (i - 1) * 2.6 - (total - 1) * 1.3
 				local alvo = hrp.CFrame * CFrame.new(x, 0, -4)
-				-- Base do pet no chão encontrado + 1,6 (raio do corpo) + flutuação curta.
+				-- Base do pet no chão encontrado: metade da altura + folga curta de flutuação.
 				local chao = alturaDoChao(alvo.Position, filtro)
-				local flutuacao = 1.6 + math.sin(anguloMundo * 2 + i) * 0.25
+				local flutuacao = corpo.Size.Y * 0.5 + 0.5 + math.sin(anguloMundo * 2 + i) * 0.25
 				local destino = CFrame.new(Vector3.new(alvo.Position.X, chao + flutuacao, alvo.Position.Z))
 				-- Mantém a orientação do jogador, sem herdar o pitch do pulo.
 				destino = destino * CFrame.Angles(0, math.atan2(-hrp.CFrame.LookVector.X, -hrp.CFrame.LookVector.Z), 0)
@@ -2606,6 +2751,10 @@ task.spawn(function()
 	if pp then
 		pp.Triggered:Connect(function(jogador)
 			AetherNotify:FireClient(jogador, "AbrirCodigos")
+			local visual = if bau then bau:FindFirstChild("Visual_3d_27_BauCodigos") else nil
+			if visual then
+				visual:SetAttribute("Aberto", os.clock())
+			end
 		end)
 	end
 end)

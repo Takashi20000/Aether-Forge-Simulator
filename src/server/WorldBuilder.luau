@@ -58,11 +58,13 @@ local function estruturaProxima(pos: Vector3): boolean
 end
 
 -- Dois clusters a menos de 9,5 studs se sobrepõem: o candidato é recusado.
-local function longeDeCristais(pos: Vector3, lista: { Vector3 }): boolean
+-- Na segunda passada o limite cai para 7,0 para completar a cota da zona.
+local function longeDeCristais(pos: Vector3, lista: { Vector3 }, minimo: number?): boolean
+	local limite = minimo or 9.5
 	for _, c in ipairs(lista) do
 		local dx = pos.X - c.X
 		local dz = pos.Z - c.Z
-		if math.sqrt(dx * dx + dz * dz) < 9.5 then
+		if math.sqrt(dx * dx + dz * dz) < limite then
 			return false
 		end
 	end
@@ -380,7 +382,674 @@ local function casasTematicas(root: Instance)
 	end
 end
 
+-- Chão sob um ponto no modo híbrido: o mapa fixo já está montado, então o
+-- raycast só precisa ignorar os cristais runtime e as jazidas estáticas.
+local function chaoRuntime(x: number, z: number, pastaCristais: Instance?, pastaJazidas: Instance?): number?
+	local filtro = RaycastParams.new()
+	filtro.FilterType = Enum.RaycastFilterType.Exclude
+	local ignorar: { Instance } = {}
+	if pastaCristais then
+		table.insert(ignorar, pastaCristais)
+	end
+	if pastaJazidas then
+		table.insert(ignorar, pastaJazidas)
+	end
+	filtro.FilterDescendantsInstances = ignorar
+	filtro.IgnoreWater = true
+	local hit = workspace:Raycast(Vector3.new(x, 40, z), Vector3.new(0, -60, 0), filtro)
+	return if hit then hit.Position.Y else nil
+end
+
+-- Cristais dinâmicos: distribui a cota de cada zona entre as jazidas do mapa
+-- fixo e clona o visual 3D correspondente.
+local function povoarCristais(root: Folder, mapa: Folder)
+	local cristais = root:FindFirstChild("Cristais")
+	if not cristais then
+		return
+	end
+	local jazidas = mapa:FindFirstChild("Jazidas")
+	local nomes = {
+		"3d_07_CristalPedraAmbar",
+		"3d_08_CristalEsmeraldaTurquesa",
+		"3d_09_CristalCosmicoObsidiana",
+	}
+	local porZona: { [number]: { any } } = { [1] = {}, [2] = {}, [3] = {} }
+	for _, p in ipairs(Blueprint.Pontos) do
+		if p.Tipo == "jazida" then
+			table.insert(porZona[Blueprint.ZonaDe(p)], p)
+		end
+	end
+	local rng = Random.new()
+	for i = 1, 3 do
+		local zona = Config.Zonas[i]
+		local quantidade = zona.Cristais
+		local por = math.floor(quantidade / 3)
+		local resto = quantidade - por * 3
+		local n = 0
+		local usados: { Vector3 } = {}
+		for j, p in ipairs(porZona[i]) do
+			local alvo = por + (if j <= resto then 1 else 0)
+			for _ = 1, alvo do
+				n += 1
+				-- Tenta até 32 posições: 24 na regra normal e 8 com separação menor
+				-- para fechar a cota da zona sem encostar em estruturas.
+				local escolhido: Vector3? = nil
+				for tentativa = 1, 32 do
+					local raio = if tentativa <= 24 then 8 + rng:NextNumber() * 10 else 8 + rng:NextNumber() * 16
+					local separacao = if tentativa <= 24 then 9.5 else 7.0
+					local angulo = rng:NextNumber() * math.pi * 2
+					local cx = p.X + math.cos(angulo) * raio
+					local cz = p.Z + math.sin(angulo) * raio
+					local candidato = Vector3.new(cx, 0, cz)
+					if not estruturaProxima(candidato) and longeDeCristais(candidato, usados, separacao) then
+						local cy = chaoRuntime(cx, cz, cristais, jazidas)
+						if cy then
+							escolhido = Vector3.new(cx, cy, cz)
+							break
+						end
+					end
+				end
+				if not escolhido then
+					n -= 1
+					continue
+				end
+				local x, y, z = escolhido.X, escolhido.Y, escolhido.Z
+				table.insert(usados, Vector3.new(x, 0, z))
+				local nome = "Cristal_Z" .. i .. "_" .. n
+				local cluster = ModelFactory.cristal(zona.Cor:Lerp(Color3.new(1, 1, 1), 0.05), 1, nomes[i])
+				cluster.Name = nome
+				ModelFactory.assentar(cluster, Vector3.new(x, y, z), rng:NextNumber() * math.pi * 2)
+				local nucleo = cluster:FindFirstChild("Nucleo")
+				if nucleo and nucleo:IsA("BasePart") then
+					nucleo.Name = nome
+					nucleo:SetAttribute("Vida", Config.CristalVida)
+					nucleo:SetAttribute("MaxVida", Config.CristalVida)
+					nucleo:SetAttribute("Zona", i)
+					nucleo:SetAttribute("GroundY", y)
+					cluster:SetAttribute("GroundY", y)
+					local clique = Instance.new("ClickDetector")
+					clique.MaxActivationDistance = Config.Extrator.Raio
+					clique.Parent = nucleo
+					prompt(nucleo, "Extrair Fragmentos", Config.Extrator.Raio)
+					local pp = nucleo:FindFirstChildOfClass("ProximityPrompt")
+					if pp then
+						pp.RequiresLineOfSight = false
+						pp.MaxActivationDistance = Config.Extrator.Raio
+					end
+				end
+				cluster.Parent = cristais
+			end
+		end
+	end
+end
+
+-- ===== Normalização do mapa fixo (Etapa A) =====
+-- O MapaFixo vem do .rbxm com peças antigas e escalas do lote 1. Ajustamos em
+-- runtime para a correção valer no Play e no rojo build sem re-salvar o modelo.
+
+local function caixaDe(inst: Instance): (CFrame, Vector3)
+	if inst:IsA("Model") then
+		return inst:GetBoundingBox()
+	end
+	if inst:IsA("BasePart") then
+		return inst.CFrame, inst.Size
+	end
+	return CFrame.new(), Vector3.zero
+end
+
+local function minYDe(inst: Instance): number
+	local menor = math.huge
+	local function considerar(p: BasePart)
+		-- A linha Y da matriz de rotação projeta a altura real no mundo.
+		local _, _, _, _, _, _, r10, r11, r12 = p.CFrame:GetComponents()
+		local meia = math.abs(r10) * p.Size.X * 0.5 + math.abs(r11) * p.Size.Y * 0.5 + math.abs(r12) * p.Size.Z * 0.5
+		menor = math.min(menor, p.Position.Y - meia)
+	end
+	if inst:IsA("BasePart") then
+		considerar(inst)
+	elseif inst:IsA("Model") then
+		for _, p in ipairs(inst:GetDescendants()) do
+			if p:IsA("BasePart") then
+				considerar(p)
+			end
+		end
+	end
+	return if menor == math.huge then 0 else menor
+end
+
+local function moverY(inst: Instance, delta: number)
+	if math.abs(delta) < 1e-4 then
+		return
+	end
+	if inst:IsA("Model") then
+		inst:PivotTo(inst:GetPivot() + Vector3.new(0, delta, 0))
+	elseif inst:IsA("BasePart") then
+		inst.Position += Vector3.new(0, delta, 0)
+	end
+end
+
+local function assentar(inst: Instance, y: number)
+	moverY(inst, y - minYDe(inst))
+end
+
+-- A Model pode ter peças invisíveis giradas que inflam a AABB. Para assentar
+-- o visual, medimos o maior MeshPart visível e movemos o Model inteiro por ele.
+local function meshPrincipal(inst: Instance): BasePart?
+	local escolhido: BasePart? = nil
+	local maior = 0
+	local function considerar(p: BasePart)
+		if p.Transparency >= 1 then
+			return
+		end
+		local volume = p.Size.X * p.Size.Y * p.Size.Z
+		if volume > maior then
+			maior = volume
+			escolhido = p
+		end
+	end
+	if inst:IsA("BasePart") then
+		considerar(inst)
+	elseif inst:IsA("Model") then
+		for _, p in ipairs(inst:GetDescendants()) do
+			if p:IsA("BasePart") then
+				considerar(p)
+			end
+		end
+	end
+	return escolhido
+end
+
+local function minYDaPeca(p: BasePart): number
+	local _, _, _, _, _, _, r10, r11, r12 = p.CFrame:GetComponents()
+	local meia = math.abs(r10) * p.Size.X * 0.5 + math.abs(r11) * p.Size.Y * 0.5 + math.abs(r12) * p.Size.Z * 0.5
+	return p.Position.Y - meia
+end
+
+local function maxYDaPeca(p: BasePart): number
+	local _, _, _, _, _, _, r10, r11, r12 = p.CFrame:GetComponents()
+	local meia = math.abs(r10) * p.Size.X * 0.5 + math.abs(r11) * p.Size.Y * 0.5 + math.abs(r12) * p.Size.Z * 0.5
+	return p.Position.Y + meia
+end
+
+local function assentarMesh(inst: Instance, y: number)
+	local mesh = meshPrincipal(inst)
+	if not mesh then
+		assentar(inst, y)
+		return
+	end
+	moverY(inst, y - minYDaPeca(mesh))
+end
+
+local function escalar(inst: Instance, fator: number)
+	if math.abs(fator - 1) < 1e-4 then
+		return
+	end
+	if inst:IsA("Model") then
+		inst:ScaleTo(inst:GetScale() * fator)
+	elseif inst:IsA("BasePart") then
+		inst.Size *= fator
+	end
+end
+
+local function girarY(inst: Instance, angulo: number)
+	if inst:IsA("Model") then
+		inst:PivotTo(inst:GetPivot() * CFrame.Angles(0, angulo, 0))
+	elseif inst:IsA("BasePart") then
+		inst.CFrame *= CFrame.Angles(0, angulo, 0)
+	end
+end
+
+local function chaoSob(x: number, z: number, ignorar: { Instance }): number?
+	local filtro = RaycastParams.new()
+	filtro.FilterType = Enum.RaycastFilterType.Exclude
+	filtro.FilterDescendantsInstances = ignorar
+	filtro.IgnoreWater = true
+	local hit = workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -120, 0), filtro)
+	return if hit then hit.Position.Y else nil
+end
+
+local function removerFilho(pai: Instance, nome: string)
+	local item = pai:FindFirstChild(nome)
+	if item then
+		item:Destroy()
+	end
+end
+
+-- MesaGear, Forja e Fusão: escala uniforme pela largura, base no chão e uma
+-- caixa invisível de colisão no lugar das placas antigas.
+local function normalizarEstacoes(estacoes: Folder)
+	type Alvo = { Estacao: string, Visual: string, Largura: number, Hitbox: string }
+	local alvos: { Alvo } = {
+		{ Estacao = "BancadaDecor", Visual = "Visual_3d_01_MesaGear", Largura = 9.5, Hitbox = "ColisaoMesaGear" },
+		{ Estacao = "ForjaDecor", Visual = "Visual_3d_02_ForjaArcana", Largura = 10.5, Hitbox = "ColisaoForja" },
+		{ Estacao = "FusaoDecor", Visual = "Visual_3d_07_MaquinaFusao", Largura = 14.0, Hitbox = "ColisaoFusao" },
+	}
+	for _, alvo in ipairs(alvos) do
+		for _, estacao in ipairs(estacoes:GetChildren()) do
+			if estacao.Name == alvo.Estacao and estacao:IsA("Model") then
+				local visual = estacao:FindFirstChild(alvo.Visual, true)
+				if visual and (visual:IsA("Model") or visual:IsA("BasePart")) then
+					local _, tamAntes = caixaDe(visual)
+					local fator = alvo.Largura / math.max(tamAntes.X, 1e-3)
+					escalar(visual, fator)
+					local cf, tam = caixaDe(visual)
+					local chao = chaoSob(cf.Position.X, cf.Position.Z, { estacao }) or (cf.Position.Y - tam.Y * 0.5)
+					assentarMesh(visual, chao)
+					local meshFinal = meshPrincipal(visual)
+					local cfFinal: CFrame, tamFinal: Vector3
+					if meshFinal then
+						cfFinal, tamFinal = caixaDe(meshFinal)
+					else
+						cfFinal, tamFinal = caixaDe(visual)
+					end
+					local tamanho = Vector3.new(tamFinal.X * 0.82, tamFinal.Y * 0.9, tamFinal.Z * 0.82)
+					local existente = estacao:FindFirstChild(alvo.Hitbox)
+					local hitbox: BasePart
+					if existente and existente:IsA("BasePart") then
+						hitbox = existente
+					else
+						local novo = Instance.new("Part")
+						novo.Name = alvo.Hitbox
+						novo.Anchored = true
+						novo.Transparency = 1
+						novo.CanCollide = true
+						novo.CanTouch = true
+						novo.CanQuery = true
+						novo.Parent = estacao
+						hitbox = novo
+					end
+					hitbox.Size = tamanho
+					hitbox.CFrame = CFrame.new(cfFinal.Position.X, chao + tamanho.Y * 0.5, cfFinal.Position.Z)
+					for _, p in ipairs(estacao:GetDescendants()) do
+						if p:IsA("BasePart") and p ~= hitbox then
+							p.CanCollide = false
+							p.CanTouch = false
+							p.CanQuery = false
+						end
+					end
+					estacao:SetAttribute("EtapaA", true)
+				end
+			end
+		end
+	end
+end
+
+-- O altar 3D é irmão do santuário dentro de Estacoes. A plataforma central é o
+-- piso real: assentamos o mesh nela e deixamos o prompt acima do tampo.
+local function normalizarAltar(estacoes: Folder)
+	local altar = estacoes:FindFirstChild("Visual_3d_03_AltarRebirth")
+		or estacoes:FindFirstChild("3d_03_AltarRebirth", true)
+	if not altar or not (altar:IsA("Model") or altar:IsA("BasePart")) then
+		return
+	end
+	-- Degraus e plataforma do santuário: o piso é o topo da plataforma.
+	local piso: number? = nil
+	local sant = estacoes:FindFirstChild("SantuarioRebirth")
+	if sant and sant:IsA("Model") then
+		for _, nome in ipairs({ "Degrau1", "Degrau2", "Degrau3", "Plataforma" }) do
+			local degrau = sant:FindFirstChild(nome, true)
+			if degrau and degrau:IsA("BasePart") then
+				degrau.Transparency = 0
+				degrau.Color = Color3.fromRGB(118, 112, 104)
+				degrau.Material = Enum.Material.Slate
+				degrau.CanCollide = true
+				degrau.CanTouch = true
+				degrau.CanQuery = true
+				degrau.CastShadow = true
+				if nome == "Plataforma" then
+					piso = degrau.Position.Y + degrau.Size.Y * 0.5
+				end
+			end
+		end
+	end
+	local cf, tam = caixaDe(altar)
+	local pisoFinal: number = piso or chaoSob(cf.Position.X, cf.Position.Z, { altar }) or (cf.Position.Y - tam.Y * 0.5)
+	assentarMesh(altar, pisoFinal + 0.02)
+	-- O santuário é uma ilha flutuante: sobe para virar dossel e não cobrir o
+	-- altar. A base fica 10 studs acima do piso da plataforma.
+	if sant and sant:IsA("Model") then
+		local ilha = sant:FindFirstChild("Visual_3d_08_SantuarioEter", true)
+		if ilha and (ilha:IsA("Model") or ilha:IsA("BasePart")) then
+			-- minYDe projeta a linha Y da matriz: a caixa orientada do Model
+			-- (GetBoundingBox) troca os eixos e erra a base no mundo.
+			moverY(ilha, (pisoFinal + 10) - minYDe(ilha))
+			ilha:SetAttribute("EtapaA", true)
+		end
+	end
+	-- O prompt flutua acima do tampo, sem colisão para não prender o jogador.
+	local meshAltar = meshPrincipal(altar)
+	local topo = if meshAltar then maxYDaPeca(meshAltar) else pisoFinal + tam.Y
+	local promptPart = estacoes:FindFirstChild("AltarRebirth")
+	if promptPart and promptPart:IsA("BasePart") then
+		promptPart.Transparency = 1
+		promptPart.CanCollide = false
+		promptPart.CanTouch = false
+		promptPart.CanQuery = false
+		local cfFinal, _ = caixaDe(altar)
+		promptPart.Position = Vector3.new(cfFinal.Position.X, topo + 1.2, cfFinal.Position.Z)
+		local pp = promptPart:FindFirstChildOfClass("ProximityPrompt")
+		if pp then
+			pp.MaxActivationDistance = 16
+			pp.RequiresLineOfSight = false
+			pp.ActionText = "Rebirth"
+			pp.ObjectText = "Altar de Rebirth"
+		end
+	end
+	altar:SetAttribute("EtapaA", true)
+end
+
+-- Ovos: PontoOvo no topo do tampo, billboard ancorado no ponto e prompt único.
+local function normalizarOvos(estacoes: Folder)
+	for _, ovo in ipairs(estacoes:GetChildren()) do
+		if ovo.Name:sub(1, 4) == "Ovo_" then
+			local pedestal = ovo:FindFirstChild("Pedestal", true)
+			local pontoOvo = ovo:FindFirstChild("PontoOvo", true)
+			if pedestal and pedestal:IsA("BasePart") and pontoOvo and pontoOvo:IsA("BasePart") then
+				local topo = pedestal.Position.Y + pedestal.Size.X * 0.5
+				pontoOvo.Position = Vector3.new(pedestal.Position.X, topo + 0.15, pedestal.Position.Z)
+				pontoOvo.Transparency = 1
+				pontoOvo.CanCollide = false
+				pontoOvo.CanTouch = true
+				pontoOvo.CanQuery = true
+				for _, bg in ipairs(ovo:GetDescendants()) do
+					if bg:IsA("BillboardGui") then
+						bg.Adornee = pontoOvo
+						bg.StudsOffsetWorldSpace = Vector3.new(0, 3.8, 0)
+						bg.Size = UDim2.fromOffset(220, 64)
+						bg.MaxDistance = 40
+						bg.AlwaysOnTop = false
+						bg.LightInfluence = 0.2
+						for _, txt in ipairs(bg:GetDescendants()) do
+							if txt:IsA("TextLabel") then
+								txt.TextScaled = true
+								txt.Font = Enum.Font.GothamBold
+								txt.TextStrokeTransparency = 0.4
+							end
+						end
+					end
+				end
+				local temPrompt = false
+				for _, item in ipairs(ovo:GetDescendants()) do
+					if item:IsA("ProximityPrompt") then
+						temPrompt = true
+						item.MaxActivationDistance = 16
+						item.RequiresLineOfSight = false
+						item.ActionText = "Abrir Ovo"
+					end
+				end
+				if not temPrompt then
+					local pp = Instance.new("ProximityPrompt")
+					pp.ActionText = "Abrir Ovo"
+					pp.ObjectText = ovo.Name
+					pp.MaxActivationDistance = 16
+					pp.RequiresLineOfSight = false
+					pp.Parent = pontoOvo
+				end
+				ovo:SetAttribute("EtapaA", true)
+			end
+		end
+	end
+end
+
+-- Deixa a peça em pé: topo no Y mundo e frente na direção pedida.
+-- O asset do portal vem com +35,7° no aro; mirar a frente em +Z desfaz o giro
+-- e deixa o portal perpendicular à ponte.
+local function aprumar(inst: Instance, frenteAlvo: Vector3?)
+	local mesh = meshPrincipal(inst)
+	if not mesh then
+		return
+	end
+	local frente = mesh.CFrame:VectorToWorldSpace(Vector3.zAxis)
+	local plana = Vector3.new(frente.X, 0, frente.Z)
+	if frenteAlvo then
+		plana = Vector3.new(frenteAlvo.X, 0, frenteAlvo.Z)
+	end
+	if plana.Magnitude < 1e-3 then
+		plana = Vector3.zAxis
+	end
+	plana = plana.Unit
+	local alvo = CFrame.lookAt(mesh.Position, mesh.Position - plana, Vector3.yAxis)
+	local delta = alvo * mesh.CFrame:Inverse()
+	if inst:IsA("Model") then
+		inst:PivotTo(delta * inst:GetPivot())
+	elseif inst:IsA("BasePart") then
+		inst.CFrame = delta * inst.CFrame
+	end
+end
+
+-- Portais: remove arco/véu antigos, apruma o mesh no eixo da ponte e recria o
+-- véu centrado na abertura, com cor própria de cada mundo.
+local function normalizarPortais(estacoes: Folder)
+	for i = 1, 2 do
+		local arco = estacoes:FindFirstChild("ArcoPortal_" .. i)
+		local visual = arco and arco:FindFirstChild("Visual_3d_23_Portal", true)
+		if not visual then
+			visual = estacoes:FindFirstChild("Portal3D_" .. i, true)
+		end
+		if visual and (visual:IsA("Model") or visual:IsA("BasePart")) then
+			local inst: Instance = visual
+			inst.Parent = estacoes
+			inst.Name = "Portal3D_" .. i
+			if not inst:GetAttribute("YawCorrigido") then
+				aprumar(inst, Vector3.zAxis)
+				inst:SetAttribute("YawCorrigido", true)
+			end
+			-- Centra o aro no eixo da ponte definido em Config.Portais.
+			local referencia = Config.Portais[i] and Config.Portais[i].Posicao
+			local mesh = meshPrincipal(inst)
+			if referencia and mesh then
+				local delta = Vector3.new(referencia.X - mesh.Position.X, 0, referencia.Z - mesh.Position.Z)
+				if delta.Magnitude > 1e-3 then
+					if inst:IsA("Model") then
+						inst:PivotTo(inst:GetPivot() + delta)
+					elseif inst:IsA("BasePart") then
+						inst.Position += delta
+					end
+				end
+			end
+			local cf = caixaDe(inst)
+			-- Exclui Estacoes inteiro: arcos e lintéis antigos ficam acima da
+			-- ponte e dariam um "chão" falso para o raio.
+			local chao = chaoSob(
+				referencia and referencia.X or cf.Position.X,
+				referencia and referencia.Z or cf.Position.Z,
+				{ estacoes }
+			) or (mesh and minYDaPeca(mesh)) or 1
+			assentarMesh(inst, chao + 0.05)
+		end
+		if arco then
+			arco:Destroy()
+		end
+		removerFilho(estacoes, "BarreiraPortal_" .. i)
+		removerFilho(estacoes, "PortalSapata_" .. i)
+		removerFilho(estacoes, "PortalLintel_" .. i)
+		removerFilho(estacoes, "PortalAro_" .. i .. "_1")
+		removerFilho(estacoes, "PortalAro_" .. i .. "_2")
+		removerFilho(estacoes, "VeioPortal" .. i)
+		if visual and (visual:IsA("Model") or visual:IsA("BasePart")) then
+			local inst: Instance = visual
+			local mesh = meshPrincipal(inst)
+			local cf = caixaDe(inst)
+			local centro = if mesh then mesh.Position else cf.Position
+			local info = Config.Portais[i]
+			local zona = if info then info.Zona else i + 1
+			local cor = if i == 1 then Color3.fromRGB(60, 230, 220) else Color3.fromRGB(200, 80, 255)
+			local frente = if mesh then mesh.CFrame:VectorToWorldSpace(Vector3.zAxis) else Vector3.zAxis
+			local plana = Vector3.new(frente.X, 0, frente.Z)
+			if plana.Magnitude < 1e-3 then
+				plana = Vector3.zAxis
+			end
+			local modelo = Instance.new("Model")
+			modelo.Name = "BarreiraPortal_" .. i
+			local veio = Instance.new("Part")
+			veio.Name = "VeioPortal" .. i
+			veio.Size = Vector3.new(8.4, 9.6, 0.4)
+			veio.CFrame = CFrame.lookAt(centro, centro - plana.Unit, Vector3.yAxis)
+			veio.Color = cor
+			veio.Material = Enum.Material.ForceField
+			veio.Transparency = 0.35
+			veio.Anchored = true
+			veio.CanCollide = true
+			veio.CanTouch = true
+			veio.CanQuery = true
+			veio:SetAttribute("Zona", zona)
+			veio:SetAttribute("Portal", i)
+			if info then
+				veio:SetAttribute("NivelRequerido", info.Nivel)
+				veio:SetAttribute("OuroRequerido", info.Ouro)
+				veio:SetAttribute("RebirthRequerido", info.Rebirth)
+			end
+			veio.Parent = modelo
+			luz(veio, cor, 14, 1.0)
+			modelo.PrimaryPart = veio
+			modelo:SetAttribute("Zona", zona)
+			local requisitos = if info then "Nível " .. info.Nivel else "Nível 5"
+			etiqueta(veio, "PORTAL\n" .. Config.Zonas[zona].Nome, requisitos, cor, 6.5, nil, 220)
+			modelo.Parent = estacoes
+		end
+	end
+end
+
+-- Espalha os cristais com keep-out de estruturas e sem dois clusters colados.
+local function normalizarSpawn(mapa: Folder)
+	local spawn = mapa:FindFirstChild("SpawnAether")
+	if spawn and spawn:IsA("SpawnLocation") then
+		spawn.Transparency = 1
+		spawn.CanCollide = false
+		spawn.CanQuery = false
+		spawn.CanTouch = false
+	end
+	local piso = mapa:FindFirstChild("PisoResgate")
+	if piso and piso:IsA("BasePart") then
+		piso.Transparency = 1
+		piso.CanCollide = false
+		piso.CanTouch = true
+		piso.CanQuery = false
+	end
+	for _, nome in ipairs({ "PracaCentral", "AroPraca", "Jazidas", "MarcasMeteoro" }) do
+		removerFilho(mapa, nome)
+	end
+end
+
+local function normalizarArvores(mapa: Folder)
+	local rng = Random.new(20261214)
+	-- Exclui todas as árvores do raycast: a copa de uma não pode servir de chão
+	-- para outra. Sem isso, metade das árvores fica flutuando.
+	local arvores: { Instance } = {}
+	for _, item in ipairs(mapa:GetDescendants()) do
+		if item:IsA("Model") and item.Name:sub(1, 7) == "Arvore_" then
+			table.insert(arvores, item)
+		end
+	end
+	for _, item in ipairs(arvores) do
+		local visual = item:FindFirstChild("Visual_3d_28_ArvoreCristal", true)
+			or item:FindFirstChild("3d_28_ArvoreCristal", true)
+		if visual and (visual:IsA("Model") or visual:IsA("BasePart")) then
+			local _, tam = caixaDe(visual)
+			local alvoAltura = 6.0 * (0.85 + rng:NextNumber() * 0.35)
+			escalar(visual, alvoAltura / math.max(tam.Y, 1e-3))
+			girarY(visual, rng:NextNumber() * math.pi * 2)
+			local cf, _ = caixaDe(visual)
+			-- Sorteia um novo ponto no chão para variar a posição sem sair da ilha.
+			local jx = cf.Position.X + rng:NextNumber(-1.2, 1.2)
+			local jz = cf.Position.Z + rng:NextNumber(-1.2, 1.2)
+			local chao = chaoSob(jx, jz, arvores)
+			if chao then
+				local delta = Vector3.new(jx - cf.Position.X, 0, jz - cf.Position.Z)
+				if visual:IsA("Model") then
+					visual:PivotTo(visual:GetPivot() + delta)
+				elseif visual:IsA("BasePart") then
+					visual.Position += delta
+				end
+				assentarMesh(visual, chao)
+			else
+				chao = chaoSob(cf.Position.X, cf.Position.Z, arvores)
+				if chao then
+					assentarMesh(visual, chao)
+				end
+			end
+		end
+	end
+end
+
+local function normalizarMapaFixo(mapa: Folder)
+	if mapa:GetAttribute("EtapaA") then
+		return
+	end
+	mapa:SetAttribute("EtapaA", true)
+	local estacoes = mapa:FindFirstChild("Estacoes")
+	if estacoes and estacoes:IsA("Folder") then
+		normalizarEstacoes(estacoes)
+		normalizarAltar(estacoes)
+		normalizarOvos(estacoes)
+		normalizarPortais(estacoes)
+	end
+	normalizarSpawn(mapa)
+	normalizarArvores(mapa)
+end
+
+-- Runtime do modo híbrido: o mapa fixo fica intacto; só os dinâmicos nascem.
+local function construirRuntime(mapa: Folder): Folder
+	-- O place construído pelo Rojo ainda traz o Baseplate do projeto.
+	local baseplate = workspace:FindFirstChild("Baseplate")
+	if baseplate then
+		baseplate:Destroy()
+	end
+	local antigo = workspace:FindFirstChild("AetherForge")
+	if antigo then
+		antigo:Destroy()
+	end
+	local root = Instance.new("Folder")
+	root.Name = "AetherForge"
+	root.Parent = workspace
+	for _, nome in ipairs({ "Cristais", "Pets", "Meteoros", "Moedas" }) do
+		local pasta = Instance.new("Folder")
+		pasta.Name = nome
+		pasta.Parent = root
+	end
+	normalizarMapaFixo(mapa)
+	povoarCristais(root, mapa)
+
+	-- Ovos: o pedestal estático tem o PontoOvo; o visual 3D nasce no runtime.
+	-- Códigos de QA: -1 sem Estacoes, -2 pedestal/ponto faltando, >=0 criados.
+	local ovosCriados = -1
+	local estacoes = mapa:FindFirstChild("Estacoes")
+	if estacoes then
+		ovosCriados = 0
+		for _, chave in ipairs({ "Pedra", "Cristalino", "Cosmico" }) do
+			local pedestal = estacoes:FindFirstChild("Ovo_" .. chave)
+			local pontoOvo = pedestal and pedestal:FindFirstChild("PontoOvo")
+			if pontoOvo and pontoOvo:IsA("BasePart") then
+				local visual = ModelFactory.ovoVisual(chave)
+				if visual then
+					-- O clone nasce na origem do asset: centraliza no pedestal em XZ
+					-- antes de assentar, senão todos os ovos caem no mesmo ponto.
+					local cfOvo = caixaDe(visual)
+					local deltaXZ =
+						Vector3.new(pontoOvo.Position.X - cfOvo.Position.X, 0, pontoOvo.Position.Z - cfOvo.Position.Z)
+					visual:PivotTo(visual:GetPivot() + deltaXZ)
+					assentarMesh(visual, pontoOvo.Position.Y + 0.05)
+					visual.Name = "VisualOvo"
+					visual.Parent = pedestal
+					ovosCriados += 1
+				end
+			elseif ovosCriados >= 0 then
+				ovosCriados = -2
+			end
+		end
+	end
+	root:SetAttribute("OvosVisuais", ovosCriados)
+	return root
+end
+
 function Builder.build(): Folder
+	-- Modo híbrido: se o cenário fixo já está no Workspace, ele é a fonte do
+	-- mapa. Só nascem aqui os elementos dinâmicos (cristais, ovos, pets, etc.).
+	local mapaPronto = workspace:FindFirstChild("MapaFixo")
+	if mapaPronto and mapaPronto:IsA("Folder") then
+		return construirRuntime(mapaPronto)
+	end
+
 	-- Remove o Baseplate padrão e configura iluminação equilibrada.
 	local baseplate = workspace:FindFirstChild("Baseplate")
 	if baseplate then
@@ -1867,8 +2536,12 @@ function Builder.posicaoAleatoriaCristal(zona: number): Vector3?
 		return nil
 	end
 	local raiz = workspace:FindFirstChild("AetherForge")
+	local mapa = workspace:FindFirstChild("MapaFixo")
 	local pastaCristais = if raiz then raiz:FindFirstChild("Cristais") else nil
-	local pastaJazidas = if raiz then raiz:FindFirstChild("Jazidas") else nil
+	local pastaJazidas = if mapa
+		then mapa:FindFirstChild("Jazidas")
+		elseif raiz then raiz:FindFirstChild("Jazidas")
+		else nil
 	-- Posições vivas do workspace: o respawn não cai sobre um cluster existente.
 	local existentes: { Vector3 } = {}
 	if pastaCristais then

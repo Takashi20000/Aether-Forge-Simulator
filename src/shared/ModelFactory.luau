@@ -6,6 +6,9 @@ local ModelFactory = {}
 
 -- Cores de assinatura dos extratores vivem em `GameConfig.Gear[tier].Cor`.
 local GameConfig = require(script.Parent:WaitForChild("GameConfig"))
+-- Modelos 3D do Blender: quando existem em ReplicatedStorage.Assets3D, entram
+-- no lugar das primitivas mantendo a caixa, prompts e atributos originais.
+local Assets3D = require(script.Parent:WaitForChild("world"):WaitForChild("Assets3D"))
 
 local function parte(
 	nome: string,
@@ -110,7 +113,47 @@ function ModelFactory.assentar(modelo: Model, pos: Vector3, rotY: number?): Mode
 end
 
 -- Aglomerado de cristais: base de pedra, seis pontas inclinadas e núcleo neon.
-function ModelFactory.cristal(cor: Color3, escala: number): Model
+-- Com `asset`, o visual é o modelo 3D rigado da zona e o Núcleo vira o proxy
+-- invisível de HP/prompt.
+function ModelFactory.cristal(cor: Color3, escala: number, asset: string?): Model
+	if asset then
+		local visual = Assets3D.clonar(asset)
+		if visual then
+			local m = novoModelo("CrystalCluster")
+			-- Escala 2.6 leva o asset de 2 studs para ~5,2, o volume do cluster antigo.
+			local s = escala * 2.6
+			visual:ScaleTo(s)
+			-- Centraliza a bbox no nó e assenta a base em y=0; o pivô do asset
+			-- nem sempre fica no centro, então medimos a caixa real.
+			local cfVisual, tam = visual:GetBoundingBox()
+			local centroBase = Vector3.new(0, tam.Y * 0.5, 0)
+			visual:PivotTo(visual:GetPivot() + (centroBase - cfVisual.Position))
+			visual.Parent = m
+			for _, peca in ipairs(visual:GetDescendants()) do
+				if peca:IsA("BasePart") then
+					peca.CanCollide = false
+					peca.CanTouch = false
+					peca.CanQuery = false
+				end
+			end
+			local nucleo = esfera(
+				"Nucleo",
+				Vector3.new(0, 2.1 * escala, 0),
+				Vector3.new(1.7, 2.3, 1.7) * escala,
+				cor,
+				Enum.Material.Neon,
+				0.5
+			)
+			nucleo.Transparency = 1
+			nucleo.CanCollide = false
+			nucleo.CanTouch = true
+			nucleo.CanQuery = true
+			nucleo.Parent = m
+			luz(nucleo, cor, 12, 1.1)
+			m.PrimaryPart = nucleo
+			return m
+		end
+	end
 	local m = novoModelo("CrystalCluster")
 	local base = cilindro(
 		"Base",
@@ -536,12 +579,40 @@ end
 -- Despacha a identidade do ovo pelo nome; `cor` é opcional (chamadas antigas ok).
 function ModelFactory.ovo(cor: Color3?, nome: string): Model
 	local chave = string.lower(nome)
+	local modelo: Model
 	if string.find(chave, "cristal") then
-		return ovoCristalino(cor or Color3.fromRGB(96, 226, 214))
+		modelo = ovoCristalino(cor or Color3.fromRGB(96, 226, 214))
 	elseif string.find(chave, "cosm") then
-		return ovoCosmico(cor or Color3.fromRGB(168, 96, 232))
+		modelo = ovoCosmico(cor or Color3.fromRGB(168, 96, 232))
+	else
+		modelo = ovoPedra(cor or Color3.fromRGB(146, 138, 124))
 	end
-	return ovoPedra(cor or Color3.fromRGB(146, 138, 124))
+
+	-- O visual rigado do ovo entra em runtime no PontoOvo. A casca procedural
+	-- fica invisível só para manter a caixa da etiqueta e o apoio no pedestal.
+	for _, p in ipairs(modelo:GetDescendants()) do
+		if
+			p:IsA("BasePart")
+			and not string.match(p.Name, "^Pedestal")
+			and not string.match(p.Name, "^RunaPedestal")
+		then
+			p.Transparency = 1
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+		end
+	end
+	local ponto = Instance.new("Part")
+	ponto.Name = "PontoOvo"
+	ponto.Size = Vector3.new(2, 2, 2)
+	ponto.Transparency = 1
+	ponto.Anchored = true
+	ponto.CanCollide = false
+	ponto.CanTouch = false
+	ponto.CanQuery = false
+	ponto.CFrame = CFrame.new(0, 1.46, 0)
+	ponto.Parent = modelo
+	return modelo
 end
 
 -- Árvore de escala real: tronco em três segmentos, quatro raízes e copa de cinco esferas.
@@ -612,7 +683,18 @@ function ModelFactory.arvore(pos: Vector3, escala: number, corCopa: Color3): Mod
 	m.PrimaryPart = troncoPrincipal
 	-- Base geométrica (raiz mais baixa) exatamente no chão.
 	ModelFactory.assentar(m, pos)
-	return m
+	local aplicado = Assets3D.aplicar(m, "3d_28_ArvoreCristal")
+	-- A árvore de cristal é mais volumosa que a procedural: a 100% da caixa ela
+	-- engole o hub (a câmera do jogador entrava na copa). 55% mantém a silhueta
+	-- com a base no mesmo lugar, descendo metade do encurtamento em Y.
+	local visual = aplicado:FindFirstChild("Visual_3d_28_ArvoreCristal")
+	if visual and visual:IsA("Model") then
+		local _, antes = visual:GetBoundingBox()
+		visual:ScaleTo(0.55)
+		local _, depois = visual:GetBoundingBox()
+		visual:PivotTo(visual:GetPivot() - Vector3.new(0, (antes.Y - depois.Y) * 0.5, 0))
+	end
+	return aplicado
 end
 
 -- Arbusto de sub-bosque: duas esferas de grama com base assentada em y = 0.
@@ -1366,7 +1448,7 @@ function ModelFactory.arcoPortal(pos: Vector3, cor: Color3): Model
 	m.PrimaryPart = viga
 	-- Base do bounding box exatamente em `pos`: nada afunda no chão.
 	ModelFactory.assentar(m, pos)
-	return m
+	return Assets3D.aplicar(m, "3d_23_Portal")
 end
 
 -- Raiz rochosa em seis camadas escalonadas: beiral largo sob a ilha, funil até -66.
@@ -1544,7 +1626,7 @@ function ModelFactory.cristalRei(): Model
 	luzRei.Brightness = 0.6 -- 0,6: realça o roxo sem estourar o interior
 	luzRei.Parent = nucleo
 	m.PrimaryPart = anel
-	return m
+	return Assets3D.aplicar(m, "3d_09_CristalCosmicoObsidiana")
 end
 
 -- Forja Arcana (~15 studs): base rúnica octogonal em dois níveis, fornalha
@@ -1795,7 +1877,7 @@ function ModelFactory.forjaDecor(cor: Color3?): Model
 	fumaca.Parent = topoChamine
 
 	m.PrimaryPart = tampoBase
-	return m
+	return Assets3D.aplicar(m, "3d_02_ForjaArcana")
 end
 
 -- Bancada de Artífice (~7 studs): tampo rúnico rente ao chão, painel com tubos
@@ -1943,7 +2025,7 @@ function ModelFactory.bancadaDecor(cor: Color3?): Model
 	extrator.Parent = m
 
 	m.PrimaryPart = tampo
-	return m
+	return Assets3D.aplicar(m, "3d_01_MesaGear")
 end
 
 -- Baú VIP com faixas douradas.
@@ -1985,7 +2067,7 @@ function ModelFactory.bauDecor(): Model
 	)
 	fecho.Parent = m
 	m.PrimaryPart = corpo
-	return m
+	return Assets3D.aplicar(m, "3d_09_BauVIP")
 end
 
 -- Altar de rebirth em escadaria (~18 studs): três degraus, plataforma de mármore,
@@ -2075,7 +2157,7 @@ function ModelFactory.altarDecor(): Model
 	luz(cristal, Color3.fromRGB(205, 150, 255), 14, 0.9)
 
 	m.PrimaryPart = degrau1
-	return m
+	return Assets3D.aplicar(m, "3d_03_AltarRebirth")
 end
 
 -- Anel de 12 segmentos Neon do santuário de Rebirth: cada segmento é tangente.
@@ -2276,7 +2358,7 @@ function ModelFactory.santuarioRebirth(corBrilho: Color3?): Model
 	placa.Parent = plataforma
 
 	m.PrimaryPart = degrau1
-	return m
+	return Assets3D.aplicar(m, "3d_08_SantuarioEter")
 end
 
 -- Máquina de fusão: deck, pilares, câmara de vidro, núcleo e anéis orbitais.
@@ -2397,7 +2479,7 @@ function ModelFactory.fusaoDecor(): Model
 		tubo.Parent = m
 	end
 
-	return m
+	return Assets3D.aplicar(m, "3d_07_MaquinaFusao")
 end
 
 -- Vitrine de passe: pedestal, cúpula de vidro e item flutuante.
@@ -2466,6 +2548,52 @@ end
 -- como PrimaryPart. A cor de destaque vem de `GameConfig.Gear[tier].Cor`.
 function ModelFactory.ferramenta(tier: number): Model
 	local indice = math.clamp(math.floor(tier), 1, #GameConfig.Gear)
+	-- Caminho novo: a ferramenta é o próprio modelo 3D rigado de Assets3D.
+	local nomes3D = {
+		"3d_11_ExtratorEnferrujado",
+		"3d_12_BrocaQuartzo",
+		"3d_13_LancaPlasma",
+		"3d_14_ManoplaEstelar",
+		"3d_15_NucleoSingularidade",
+	}
+	local modelo3D = Assets3D.clonar(nomes3D[indice] or nomes3D[1])
+	if modelo3D then
+		local handle3D = modelo3D.PrimaryPart
+		if handle3D then
+			handle3D.Name = "Handle"
+			modelo3D.PrimaryPart = handle3D
+			handle3D.Anchored = false
+			handle3D.Massless = true
+			handle3D.CanCollide = false
+			handle3D.CanTouch = false
+			handle3D.CanQuery = false
+			for _, peca in ipairs(modelo3D:GetDescendants()) do
+				if peca:IsA("BasePart") then
+					peca.Anchored = false
+					peca.Massless = true
+					peca.CanCollide = false
+					peca.CanTouch = false
+					peca.CanQuery = false
+				end
+			end
+			-- Ponto de empunhadura explícito no centro do cabo.
+			local existente = handle3D:FindFirstChild("Grip") :: Attachment?
+			local grip: Attachment
+			if existente then
+				grip = existente
+			else
+				grip = Instance.new("Attachment")
+				grip.Name = "Grip"
+				grip.Parent = handle3D
+			end
+			grip.Position = Vector3.new(0, 0, 0)
+			-- Escala por tier: ferramentas longas 2,2; manopla e núcleo menores.
+			modelo3D:ScaleTo(GameConfig.Gear[indice].Escala or 2.2)
+			modelo3D.Name = "Ferramenta_" .. indice
+			return modelo3D
+		end
+		modelo3D:Destroy()
+	end
 	local cor = GameConfig.Gear[indice].Cor
 	local m = novoModelo("Ferramenta_" .. indice)
 	local handle: Part
@@ -2668,7 +2796,16 @@ function ModelFactory.ferramenta(tier: number): Model
 		ponta.Parent = m
 	end
 
-	return fecharFerramenta(m, handle)
+	-- Ferramenta fica solta na mão: malha sem âncora e sem colisão, com o
+	-- Handle (invisível) ainda servindo de pivô e ponto de empunhadura.
+	local nomes = {
+		"3d_11_ExtratorEnferrujado",
+		"3d_12_BrocaQuartzo",
+		"3d_13_LancaPlasma",
+		"3d_14_ManoplaEstelar",
+		"3d_15_NucleoSingularidade",
+	}
+	return Assets3D.aplicar(fecharFerramenta(m, handle), nomes[indice] or nomes[1], false)
 end
 
 -- Versão "assinatura" da ferramenta: núcleo etéreo, aletas douradas e feixe pulsável.
@@ -3585,7 +3722,7 @@ function ModelFactory.cristalEter(): Model
 	nucleo.Parent = m
 	luz(nucleo, cristal, 11, 0.7)
 	m.PrimaryPart = nucleo
-	return m
+	return Assets3D.aplicar(m, "3d_10_CristalEterInstavel")
 end
 
 -- Baú de Códigos & Prêmios (Hub Central da Z1): leitura cartoon, dourado + vermelho.
@@ -3674,6 +3811,84 @@ function ModelFactory.bauCodigos(): Model
 
 	luz(corpo, ciano, 12, 0.75)
 	m.PrimaryPart = corpo
+	return Assets3D.aplicar(m, "3d_27_BauCodigos")
+end
+
+-- ===== Acessos aos assets 3D para os spawns dinâmicos =====
+
+-- Visual do ovo: o pedestal estático guarda o PontoOvo e o servidor clona aqui.
+function ModelFactory.ovoVisual(chave: string): Model?
+	local nomes = {
+		Pedra = "3d_04_OvoPedra",
+		Cristalino = "3d_05_OvoCristalino",
+		Cosmico = "3d_06_OvoCosmico",
+	}
+	local visual = Assets3D.clonar(nomes[chave] or "")
+	if visual then
+		-- O clone nasce solto e cai; o ovo é estático e fica no pedestal.
+		for _, peca in ipairs(visual:GetDescendants()) do
+			if peca:IsA("BasePart") then
+				peca.Anchored = true
+				peca.CanCollide = false
+				peca.CanTouch = false
+				peca.CanQuery = false
+			end
+		end
+	end
+	return visual
+end
+
+-- Mapa dos 13 pets do catálogo para os 12 modelos ativos.
+function ModelFactory.petVisual(nome: string): Model?
+	local nomes = {
+		["Golem de Rocha"] = "3d_17_PetGolem",
+		["Cristalito"] = "3d_18_PetCristalito",
+		["Guardião de Magma"] = "3d_19_PetGuardiao",
+		["Titã Ancestral"] = "3d_20_PetDourado",
+		["Sprite Azul"] = "3d_17_PetRaposaCristalina",
+		["Prisma Vivo"] = "3d_16_PetCristalito",
+		["Fênix de Quartzo"] = "3d_20_PetFenix",
+		["Dragão Prismático"] = "3d_19_PetDragaoPrismatico",
+		["Orbe Astral"] = "3d_18_PetCorujaCosmica",
+		["Cometa"] = "3d_21_PetDragaoPrismatico",
+		["Nebulosa"] = "3d_21_PetEtereo",
+		["Entidade Celestial"] = "3d_22_PetCoruja",
+		["Fragmento Estelar"] = "3d_18_PetCorujaCosmica",
+	}
+	return Assets3D.clonar(nomes[nome] or "")
+end
+
+-- Meteorito 3D: o servidor usa o PrimaryPart como a "pedra" com HP.
+function ModelFactory.meteorito(): Model?
+	local m = Assets3D.clonar("3d_26_Meteorito")
+	if not m then
+		return nil
+	end
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+		end
+	end
+	return m
+end
+
+-- Moeda gigante do hub: visual 3D ancorado; o giro é do controlador do cliente.
+function ModelFactory.moeda(): Model?
+	local m = Assets3D.clonar("3d_25_MoedaGigante")
+	if not m then
+		return nil
+	end
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+		end
+	end
 	return m
 end
 

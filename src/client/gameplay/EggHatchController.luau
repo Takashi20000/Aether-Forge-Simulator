@@ -13,6 +13,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local AutoHatch = require(script.Parent.AutoHatchController)
 local AlertPopupController = require(script.Parent.Parent.ui.AlertPopupController)
 local IconeTexto = require(script.Parent.Parent.ui.IconeTexto)
+local WorldRefs = require(ReplicatedStorage.Shared.world.WorldRefs)
 
 -- Tipos locais: mantêm o strict feliz e documentam o payload esperado.
 type OvoPet = {
@@ -399,8 +400,7 @@ local function criarViewport(
 	rot: number,
 	corRachadura: Color3
 ): ViewportInfo?
-	local raiz = workspace:FindFirstChild("AetherForge")
-	local estacoes = raiz and raiz:FindFirstChild("Estacoes")
+	local estacoes = WorldRefs.estacoes()
 	local original = estacoes and estacoes:FindFirstChild("Ovo_" .. chave)
 	if not original or not original:IsA("Model") then
 		return nil
@@ -834,8 +834,7 @@ function EggHatch.iniciar(cfg: ConfigIniciar)
 			local raiz = personagem and personagem:FindFirstChild("HumanoidRootPart")
 			local chave = chaveAtual
 			if chave and raiz and raiz:IsA("BasePart") then
-				local mundo = workspace:FindFirstChild("AetherForge")
-				local estacoes = mundo and mundo:FindFirstChild("Estacoes")
+				local estacoes = WorldRefs.estacoes()
 				local estacao = estacoes and estacoes:FindFirstChild("Ovo_" .. chave)
 				if estacao and estacao:IsA("Model") then
 					local alvo = estacao.PrimaryPart or estacao:FindFirstChild("Pedestal")
