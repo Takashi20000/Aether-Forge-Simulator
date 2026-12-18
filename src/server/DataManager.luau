@@ -49,6 +49,9 @@ export type Dados = {
 	BonusSpins: number,
 	-- Preferências do jogador: persistem entre sessões.
 	Preferencias: { Som: boolean, Popups: boolean, Guia: boolean },
+	-- Diário de coleção (B4): descobertos e marcos resgatados (idempotente).
+	PetsDescobertos: { [string]: boolean },
+	DiarioMarcosResgatados: { [string]: boolean },
 }
 
 local DataManager = {}
@@ -115,6 +118,8 @@ local function novo(): Dados
 		LastFreeSpinTime = 0,
 		BonusSpins = 0,
 		Preferencias = { Som = true, Popups = true, Guia = true },
+		PetsDescobertos = {},
+		DiarioMarcosResgatados = {},
 	}
 end
 
@@ -345,6 +350,29 @@ local function normalizar(raw: any): Dados
 		}
 	end
 	BoostService.Normalizar(dados)
+	-- Diário (B4): normaliza e faz backfill dos pets já possuídos.
+	if type(bruto.PetsDescobertos) == "table" then
+		for nome, valor in pairs(bruto.PetsDescobertos) do
+			if type(nome) == "string" and valor == true then
+				local def = Economy.Pet(nome)
+				if def then
+					dados.PetsDescobertos[nome] = true
+				end
+			end
+		end
+	end
+	if type(bruto.DiarioMarcosResgatados) == "table" then
+		for id, valor in pairs(bruto.DiarioMarcosResgatados) do
+			if type(id) == "string" and valor == true then
+				dados.DiarioMarcosResgatados[id] = true
+			end
+		end
+	end
+	for _, pet in pairs(dados.Pets) do
+		if type(pet.Nome) == "string" and pet.Nome ~= "" then
+			dados.PetsDescobertos[pet.Nome] = true
+		end
+	end
 	return dados
 end
 
@@ -443,6 +471,8 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 			Popups = perfil.Preferencias.Popups,
 			Guia = perfil.Preferencias.Guia,
 		},
+		PetsDescobertos = {},
+		DiarioMarcosResgatados = {},
 	}
 	-- Cópia profunda: swap/rollback nunca compartilha as instâncias.
 	for id, pet in pairs(perfil.Pets) do
@@ -483,6 +513,12 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 	end
 	for i, valor in pairs(perfil.GiftsColetados) do
 		copia.GiftsColetados[i] = valor
+	end
+	for nome, valor in pairs(perfil.PetsDescobertos) do
+		copia.PetsDescobertos[nome] = valor
+	end
+	for id, valor in pairs(perfil.DiarioMarcosResgatados) do
+		copia.DiarioMarcosResgatados[id] = valor
 	end
 	local ok, err = pcall(function()
 		Store:SetAsync(tostring(userId), copia)

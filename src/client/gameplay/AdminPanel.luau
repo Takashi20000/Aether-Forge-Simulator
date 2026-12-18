@@ -1,6 +1,6 @@
 --!strict
--- Painel de admin: listas clicáveis, interruptores ON/OFF e ação contextual.
--- O cliente só escolhe; todo efeito é validado e aplicado pelo servidor.
+-- Painel de admin (B7): 4 grupos clicaveis + acao contextual.
+-- O cliente so escolhe; todo efeito e validado no servidor.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,13 +34,11 @@ local chipsFrame: Frame? = nil
 local ORDEM_OVOS: { string } = { "Pedra", "Cristalino", "Cosmico" }
 local ORDEM_POCOES: { string } = { "dano_15", "dano_30", "ouro_15", "ouro_30", "vel_15", "vel_30" }
 
--- Rótulo do chip -> valor enviado ao servidor (fonte única: AdminConfig).
 local VALORES_QTD: { [string]: { Valor: number, Modo: string } } = {}
 for _, q in ipairs(AdminConfig.Quantidades) do
 	VALORES_QTD[q.Rotulo] = { Valor = q.Valor, Modo = q.Modo }
 end
 
--- Estilo base: cantos arredondados, texto branco e contorno preto.
 local function estilizarTexto(rotulo: TextLabel, tamanho: number)
 	rotulo.TextColor3 = Color3.new(1, 1, 1)
 	rotulo.Font = UiTheme.Corpo
@@ -86,7 +84,6 @@ local function criarLinha(pagina: ScrollingFrame, texto: string, ordem: number):
 	return linha
 end
 
--- Marca visualmente a linha escolhida (fundo ciano + borda clara).
 local function marcar(pagina: ScrollingFrame, alvo: TextButton)
 	for _, filho in ipairs(pagina:GetChildren()) do
 		if filho:IsA("TextButton") then
@@ -138,7 +135,6 @@ local function definirChips(rotulos: { string }, padrao: string)
 	end
 end
 
--- Envia o comando com o rótulo escolhido; o servidor responde por AdminResultado.
 local function enviar(comando: string, args: { [string]: any })
 	local remoto = evento
 	if not remoto then
@@ -177,6 +173,15 @@ local function aplicarEscolha()
 		enviar("teleportar", { Ponto = atual.Chave })
 	elseif tipo == "Jogador" then
 		enviar("teleportar", { Jogador = atual.Chave })
+	elseif tipo == "Meteoro" then
+		local zona = tonumber(chipAtual)
+		enviar("meteoro", { Zona = zona })
+	elseif tipo == "Frenesi" then
+		local mult = if chipAtual == "x5" then 5 else 2
+		enviar("frenesi", { Multiplicador = mult, Minutos = 5 })
+	elseif tipo == "Cristais" then
+		local zona = tonumber(chipAtual)
+		enviar("cristais", { Acao = atual.Chave, Zona = zona })
 	elseif tipo == "WhitelistAdd" then
 		enviar("whitelist", { Acao = "Adicionar", UserId = atual.UserId })
 	elseif tipo == "WhitelistRemove" then
@@ -184,7 +189,6 @@ local function aplicarEscolha()
 	end
 end
 
--- Texto e chips mudam com o tipo escolhido: o botão nunca é genérico.
 local function refletirEscolha()
 	local atual = escolha
 	local botao = botaoPrincipal
@@ -195,7 +199,7 @@ local function refletirEscolha()
 	end
 	if not atual then
 		titulo.Text = "Selecione um item da lista"
-		dica.Text = "A lista é montada do próprio jogo: nada de decorar nomes"
+		dica.Text = "Lista montada do jogo: nada de decorar nomes"
 		botao.Text = "Aguardando"
 		botao.BackgroundColor3 = Color3.fromRGB(60, 66, 82)
 		limparChips()
@@ -211,7 +215,7 @@ local function refletirEscolha()
 		botao.BackgroundColor3 = if ligado then UiTheme.Vermelho else UiTheme.Verde
 		definirChips({}, "")
 	elseif tipo == "Preset" then
-		dica.Text = "Ação imediata, auditada no servidor"
+		dica.Text = "Acao imediata, auditada no servidor"
 		botao.Text = "Executar"
 		botao.BackgroundColor3 = UiTheme.Verde
 		definirChips({}, "")
@@ -225,13 +229,13 @@ local function refletirEscolha()
 		botao.BackgroundColor3 = UiTheme.Verde
 		definirChips(rotulos, if chipAtual ~= "" then chipAtual else "+1K")
 	elseif tipo == "Pet" then
-		dica.Text = "Pet entra no inventário com estágio escolhido"
+		dica.Text = "Pet entra no inventario com estagio escolhido"
 		botao.Text = "Conceder pet"
 		botao.BackgroundColor3 = UiTheme.Roxo
 		definirChips(AdminConfig.Estagios, if chipAtual ~= "" then chipAtual else "Normal")
 	elseif tipo == "Pocao" then
-		dica.Text = "Frascos vão para o inventário de boosts"
-		botao.Text = "Conceder poção"
+		dica.Text = "Frascos vao para o inventario de boosts"
+		botao.Text = "Conceder pocao"
 		botao.BackgroundColor3 = UiTheme.Roxo
 		definirChips({ "1", "5", "10" }, if chipAtual ~= "" then chipAtual else "1")
 	elseif tipo == "Gear" then
@@ -249,6 +253,21 @@ local function refletirEscolha()
 		botao.Text = "Teleportar"
 		botao.BackgroundColor3 = UiTheme.Ciano
 		definirChips({}, "")
+	elseif tipo == "Meteoro" then
+		dica.Text = "Dispara meteoro na zona escolhida (ou aleatoria)"
+		botao.Text = "Disparar meteoro"
+		botao.BackgroundColor3 = UiTheme.Dourado
+		definirChips({ "1", "2", "3" }, if chipAtual ~= "" then chipAtual else "1")
+	elseif tipo == "Frenesi" then
+		dica.Text = "Ativa frenesi global por 5 min"
+		botao.Text = "Ativar frenesi"
+		botao.BackgroundColor3 = UiTheme.Dourado
+		definirChips({ "x2", "x5" }, if chipAtual ~= "" then chipAtual else "x2")
+	elseif tipo == "Cristais" then
+		dica.Text = "Quebra ou respawna cristais da zona"
+		botao.Text = "Executar"
+		botao.BackgroundColor3 = UiTheme.Verde
+		definirChips({ "1", "2", "3" }, if chipAtual ~= "" then chipAtual else "1")
 	elseif tipo == "WhitelistAdd" then
 		dica.Text = "Somente o OP pode alterar a whitelist"
 		botao.Text = "Adicionar"
@@ -288,46 +307,48 @@ local function pagina(id: string): ScrollingFrame?
 	return nil
 end
 
--- Aba Recursos: uma linha por campo do AdminConfig.
-local function montarRecursos()
-	local alvo = pagina("recursos")
-	if not alvo then
-		return
-	end
-	local ordem = 0
-	for _, recurso in ipairs(AdminConfig.Recursos) do
-		ordem += 1
-		local linha = criarLinha(alvo, recurso.Nome, ordem)
-		linha.Activated:Connect(function()
-			escolher({ Tipo = "Recurso", Chave = recurso.Chave, Rotulo = recurso.Nome }, linha)
-		end)
-	end
+local function criarTituloSecao(paginaAlvo: ScrollingFrame, texto: string, ordem: number)
+	local lbl = Instance.new("TextLabel")
+	lbl.Name = "Secao_" .. ordem
+	lbl.Size = UDim2.new(1, -8, 0, 20)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = texto
+	lbl.TextColor3 = UiTheme.Dourado
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.LayoutOrder = ordem
+	lbl.Parent = paginaAlvo
 end
 
--- Aba Itens: pets por ovo, poções e tiers de Gear.
-local function montarItens()
-	local alvo = pagina("itens")
+local function montarPetsOvos()
+	local alvo = pagina("pets_ovos")
 	if not alvo then
 		return
 	end
 	local ordem = 0
+	criarTituloSecao(alvo, "PETS", ordem)
+	ordem += 1
 	for _, chaveOvo in ipairs(ORDEM_OVOS) do
 		local ovo = Config.Ovos[chaveOvo]
 		if ovo then
 			for _, pet in ipairs(ovo.Pets) do
 				ordem += 1
-				local linha = criarLinha(alvo, pet.Nome .. "  ·  " .. ovo.Nome, ordem)
+				local linha = criarLinha(alvo, pet.Nome .. "  -  " .. ovo.Nome, ordem)
 				linha.Activated:Connect(function()
 					escolher({ Tipo = "Pet", Chave = pet.Nome, Rotulo = pet.Nome }, linha)
 				end)
 			end
 		end
 	end
+	criarTituloSecao(alvo, "POCOES / GEAR", ordem)
+	ordem += 1
 	for _, chave in ipairs(ORDEM_POCOES) do
 		local item = BoostConfig.Itens[chave]
 		if item then
 			ordem += 1
-			local linha = criarLinha(alvo, item.Tipo .. " · " .. item.Bonus * 100 .. "% · " .. chave, ordem)
+			local linha =
+				criarLinha(alvo, item.Tipo .. " +" .. math.floor(item.Bonus * 100) .. "% (" .. chave .. ")", ordem)
 			linha.Activated:Connect(function()
 				escolher({ Tipo = "Pocao", Chave = chave, Rotulo = item.Tipo .. " (" .. chave .. ")" }, linha)
 			end)
@@ -335,75 +356,124 @@ local function montarItens()
 	end
 	for _, gear in ipairs(Config.Gear) do
 		ordem += 1
-		local linha = criarLinha(alvo, "Gear " .. gear.Tier .. " · " .. gear.Nome, ordem)
+		local linha = criarLinha(alvo, "Gear " .. gear.Tier .. " - " .. gear.Nome, ordem)
 		linha.Activated:Connect(function()
 			escolher({ Tipo = "Gear", Chave = tostring(gear.Tier), Rotulo = gear.Nome }, linha)
 		end)
 	end
 end
 
--- Aba Alvos: pontos do mapa e jogadores online (sem digitar nome).
-local function montarAlvos()
-	local alvo = pagina("alvos")
+local function montarEventos()
+	local alvo = pagina("eventos")
 	if not alvo then
 		return
 	end
 	local ordem = 0
+	criarTituloSecao(alvo, "EVENTOS / METEORO", ordem)
+	ordem += 1
+	local linhaMeteoro = criarLinha(alvo, "Disparar meteoro (zona)", ordem + 1)
+	linhaMeteoro.Activated:Connect(function()
+		escolher({ Tipo = "Meteoro", Chave = "meteoro", Rotulo = "Meteoro" }, linhaMeteoro)
+	end)
+	ordem += 2
+	local linhaFrenesi = criarLinha(alvo, "Ativar frenesi global (5 min)", ordem)
+	linhaFrenesi.Activated:Connect(function()
+		escolher({ Tipo = "Frenesi", Chave = "frenesi", Rotulo = "Frenesi" }, linhaFrenesi)
+	end)
+	ordem += 1
+	local linhaQuebrar = criarLinha(alvo, "Quebrar cristais da zona", ordem)
+	linhaQuebrar.Activated:Connect(function()
+		escolher({ Tipo = "Cristais", Chave = "Quebrar", Rotulo = "Quebrar cristais" }, linhaQuebrar)
+	end)
+	ordem += 1
+	local linhaRespawn = criarLinha(alvo, "Respawnar cristais da zona", ordem)
+	linhaRespawn.Activated:Connect(function()
+		escolher({ Tipo = "Cristais", Chave = "Respawnar", Rotulo = "Respawnar cristais" }, linhaRespawn)
+	end)
+	ordem += 1
+	for _, preset in ipairs(AdminConfig.Presets) do
+		if preset.Grupo == "eventos" then
+			ordem += 1
+			local linha = criarLinha(alvo, preset.Nome .. " - " .. preset.Descricao, ordem)
+			linha.Activated:Connect(function()
+				escolher({ Tipo = "Preset", Chave = preset.Id, Rotulo = preset.Nome }, linha)
+			end)
+		end
+	end
+end
+
+local function montarTeleporte()
+	local alvo = pagina("teleporte")
+	if not alvo then
+		return
+	end
+	local ordem = 0
+	criarTituloSecao(alvo, "PONTOS", ordem)
+	ordem += 1
 	for _, chave in ipairs(AdminConfig.Pontos) do
 		ordem += 1
-		local linha = criarLinha(alvo, AdminConfig.NomesPontos[chave] or chave, ordem)
+		local nome = AdminConfig.NomesPontos[chave] or chave
+		local linha = criarLinha(alvo, nome, ordem)
 		linha.Activated:Connect(function()
-			escolher({ Tipo = "Ponto", Chave = chave, Rotulo = AdminConfig.NomesPontos[chave] or chave }, linha)
+			escolher({ Tipo = "Ponto", Chave = chave, Rotulo = nome }, linha)
 		end)
 	end
+	criarTituloSecao(alvo, "JOGADORES", ordem)
+	ordem += 1
 	for _, jogador in ipairs(Players:GetPlayers()) do
 		ordem += 1
-		local linha = criarLinha(alvo, "Jogador · " .. jogador.Name, ordem)
+		local linha = criarLinha(alvo, "Jogador - " .. jogador.Name, ordem)
 		linha.Activated:Connect(function()
 			escolher({ Tipo = "Jogador", Chave = jogador.Name, Rotulo = jogador.Name }, linha)
 		end)
 	end
+	criarTituloSecao(alvo, "UTILIDADES", ordem)
+	ordem += 1
+	for _, preset in ipairs(AdminConfig.Presets) do
+		if preset.Grupo == "teleporte" then
+			ordem += 1
+			local linha = criarLinha(alvo, preset.Nome .. " - " .. preset.Descricao, ordem)
+			linha.Activated:Connect(function()
+				escolher({ Tipo = "Preset", Chave = preset.Id, Rotulo = preset.Nome }, linha)
+			end)
+		end
+	end
+	if AdminController.estado().OP then
+		criarTituloSecao(alvo, "WHITELIST (OP)", ordem)
+		ordem += 1
+		for _, jogador in ipairs(Players:GetPlayers()) do
+			ordem += 1
+			local linha = criarLinha(alvo, "Adicionar - " .. jogador.Name .. " (" .. jogador.UserId .. ")", ordem)
+			linha.Activated:Connect(function()
+				escolher(
+					{ Tipo = "WhitelistAdd", Chave = jogador.Name, Rotulo = jogador.Name, UserId = jogador.UserId },
+					linha
+				)
+			end)
+		end
+		for _, userId in ipairs(AdminController.estado().Whitelist) do
+			ordem += 1
+			local linha = criarLinha(alvo, "Remover - UserId " .. userId, ordem)
+			linha.Activated:Connect(function()
+				escolher({
+					Tipo = "WhitelistRemove",
+					Chave = tostring(userId),
+					Rotulo = "UserId " .. userId,
+					UserId = userId,
+				}, linha)
+			end)
+		end
+	end
 end
 
--- Aba Whitelist (OP): adicionar jogadores online e remover ids em um clique.
-local function montarWhitelist()
-	local alvo = pagina("whitelist")
-	if not alvo then
-		return
-	end
-	local ordem = 0
-	for _, jogador in ipairs(Players:GetPlayers()) do
-		ordem += 1
-		local linha = criarLinha(alvo, "Adicionar · " .. jogador.Name .. " (" .. jogador.UserId .. ")", ordem)
-		linha.Activated:Connect(function()
-			escolher(
-				{ Tipo = "WhitelistAdd", Chave = jogador.Name, Rotulo = jogador.Name, UserId = jogador.UserId },
-				linha
-			)
-		end)
-	end
-	for _, userId in ipairs(AdminController.estado().Whitelist) do
-		ordem += 1
-		local linha = criarLinha(alvo, "Remover · UserId " .. userId, ordem)
-		linha.Activated:Connect(function()
-			escolher(
-				{ Tipo = "WhitelistRemove", Chave = tostring(userId), Rotulo = "UserId " .. userId, UserId = userId },
-				linha
-			)
-		end)
-	end
-end
-
--- Aba Ações: interruptores ON/OFF e presets de conveniência.
-local function montarAcoes()
-	local alvo = pagina("acoes")
-	if not alvo then
-		return
-	end
-	local ordem = 0
+-- Interruptores ficam no topo da aba Economia.
+local function montarInterruptoresNoTopo(paginaAlvo: ScrollingFrame, ordemInicio: number): number
+	local ordem = ordemInicio
+	criarTituloSecao(paginaAlvo, "INTERRUPTORES", ordem)
+	ordem += 1
 	for _, item in ipairs(AdminConfig.Interruptores) do
 		ordem += 1
-		local linha = criarLinha(alvo, item.Nome .. " · ...", ordem)
+		local linha = criarLinha(paginaAlvo, item.Nome .. " - ...", ordem)
 		linhasToggle[item.Id] = linha
 		linha.Activated:Connect(function()
 			escolher(
@@ -412,31 +482,52 @@ local function montarAcoes()
 			)
 		end)
 	end
-	for _, preset in ipairs(AdminConfig.Presets) do
+	return ordem
+end
+
+local function montarEconomiaCompleta()
+	local alvo = pagina("economia")
+	if not alvo then
+		return
+	end
+	local ordem = 0
+	ordem = montarInterruptoresNoTopo(alvo, ordem)
+	criarTituloSecao(alvo, "RECURSOS", ordem)
+	ordem += 1
+	for _, recurso in ipairs(AdminConfig.Recursos) do
 		ordem += 1
-		local linha = criarLinha(alvo, preset.Nome .. " · " .. preset.Descricao, ordem)
+		local linha = criarLinha(alvo, recurso.Nome, ordem)
 		linha.Activated:Connect(function()
-			escolher({ Tipo = "Preset", Chave = preset.Id, Rotulo = preset.Nome }, linha)
+			escolher({ Tipo = "Recurso", Chave = recurso.Chave, Rotulo = recurso.Nome }, linha)
 		end)
+	end
+	criarTituloSecao(alvo, "UTILIDADES", ordem)
+	ordem += 1
+	for _, preset in ipairs(AdminConfig.Presets) do
+		if preset.Grupo == "economia" then
+			ordem += 1
+			local linha = criarLinha(alvo, preset.Nome .. " - " .. preset.Descricao, ordem)
+			linha.Activated:Connect(function()
+				escolher({ Tipo = "Preset", Chave = preset.Id, Rotulo = preset.Nome }, linha)
+			end)
+		end
 	end
 end
 
 local MONTADORES: { [string]: () -> () } = {
-	acoes = montarAcoes,
-	recursos = montarRecursos,
-	itens = montarItens,
-	alvos = montarAlvos,
-	whitelist = montarWhitelist,
+	economia = montarEconomiaCompleta,
+	pets_ovos = montarPetsOvos,
+	eventos = montarEventos,
+	teleporte = montarTeleporte,
 }
 
--- Reconstrói uma página só quando ela é aberta: listas sempre frescas.
 local function reconstruir(id: string)
 	local alvo = pagina(id)
 	if not alvo then
 		return
 	end
 	for _, filho in ipairs(alvo:GetChildren()) do
-		if filho:IsA("TextButton") then
+		if filho:IsA("TextButton") or filho:IsA("TextLabel") then
 			filho:Destroy()
 		end
 	end
@@ -464,9 +555,8 @@ function AdminPanel.mostrarAba(id: string)
 		end
 	end
 	if not abaValida then
-		return
+		id = AdminConfig.Abas[1].Id
 	end
-	-- Pinta as abas aqui também: a troca pode vir de um atalho ou do QA.
 	for _, aba in ipairs(AdminConfig.Abas) do
 		local bt = frame:FindFirstChild("Aba_" .. aba.Id)
 		if bt and bt:IsA("TextButton") then
@@ -481,10 +571,8 @@ function AdminPanel.mostrarAba(id: string)
 	AdminPanel.atualizar()
 end
 
--- Relógio de 1 Hz: mantém ON/OFF e whitelist fiéis ao estado do servidor.
 function AdminPanel.atualizar()
 	local st = AdminController.estado()
-	-- Contorno do Hud pode repintar fundos: a página fica sempre transparente.
 	for _, aba in ipairs(AdminConfig.Abas) do
 		local alvo = pagina(aba.Id)
 		if alvo then
@@ -494,7 +582,7 @@ function AdminPanel.atualizar()
 	for id, linha in pairs(linhasToggle) do
 		local ligado = if id == "Voo" then st.Fly else st.Noclip
 		linha.Text = (if id == "Voo" then "Voo admin" else "Noclip")
-			.. " · "
+			.. " - "
 			.. (if ligado then "LIGADO" else "DESLIGADO")
 		linha.TextColor3 = if ligado then UiTheme.Verde else Color3.fromRGB(200, 205, 215)
 	end
@@ -503,7 +591,6 @@ function AdminPanel.atualizar()
 	end
 end
 
--- Monta o painel dentro da janela já criada pelo Hud.
 function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (string) -> ())
 	if painel then
 		return
@@ -516,14 +603,12 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	end
 	conteudo.Size = UDim2.new(1, -24, 1, -190)
 
-	-- O Hud cria as páginas junto com as abas: recria para garantir lista vazia.
 	for _, filho in ipairs(conteudo:GetChildren()) do
 		if filho:IsA("ScrollingFrame") then
 			filho:Destroy()
 		end
 	end
 
-	-- Uma página rolável por aba, criada da configuração.
 	for _, aba in ipairs(AdminConfig.Abas) do
 		local alvo = Instance.new("ScrollingFrame")
 		alvo.Name = "Pagina_" .. aba.Id
@@ -549,7 +634,6 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 		pilha.Parent = alvo
 	end
 
-	-- Barra de ação contextual no rodapé do painel.
 	local barra = Instance.new("Frame")
 	barra.Name = "BarraAcao"
 	barra.Position = UDim2.new(0, 12, 1, -108)
@@ -579,7 +663,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	dica.Name = "AcaoDica"
 	dica.Position = UDim2.new(0, 12, 0, 44)
 	dica.Size = UDim2.new(1, -230, 0, 16)
-	dica.Text = "A lista vem do próprio jogo: nada de decorar nomes"
+	dica.Text = "Lista vem do proprio jogo"
 	dica.TextXAlignment = Enum.TextXAlignment.Left
 	dica.TextTruncate = Enum.TextTruncate.AtEnd
 	dica.Parent = barra
@@ -608,8 +692,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	tituloAcao, dicaAcao, chipsFrame, botaoPrincipal = titulo, dica, chips, principal
 	painel = janela
 
-	-- As abas já chamam Hud.mostrarAbaAdmin: aqui só a primeira página.
-	AdminPanel.mostrarAba("acoes")
+	AdminPanel.mostrarAba(AdminConfig.Abas[1].Id)
 end
 
 return AdminPanel

@@ -5,6 +5,8 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local Workspace = game:GetService("Workspace")
 local UiTheme = require(script.Parent.Parent.UiTheme)
 
+local UserInputService = game:GetService("UserInputService")
+
 local Controller = {}
 
 local DISTANCIA_ESTACAO = 12
@@ -79,6 +81,8 @@ local function construir(prompt: ProximityPrompt)
 	-- 4,8 x 1,4 px deixava o balão invisível. 210 x 58 px acomoda a tecla e a
 	-- ação agora que o piso tipográfico subiu de 8 para 16.
 	balao.Size = UDim2.new(0, 210, 0, 58)
+	-- Evita invadir ícones nativos do topo esquerdo (chat/menu Roblox) em câmeras próximas.
+	balao.StudsOffsetWorldSpace = Vector3.new(1.2, parte.Size.Y * 0.5 + 3.4, 0)
 	-- PlayerGui direto: BillboardGui dentro de Folder/ScreenGui não renderiza.
 	balao.Parent = jogador:WaitForChild("PlayerGui")
 
@@ -127,6 +131,19 @@ local function construir(prompt: ProximityPrompt)
 	acao.TextXAlignment = Enum.TextXAlignment.Left
 	acao.Size = UDim2.new(0.64, 0, 1, 0)
 	acao.Position = UDim2.new(0.3, 0, 0, 0)
+
+	-- B8 mobile: sem teclado físico, esconde "[E]" e mostra ação em toque amigável.
+	local touchSemTeclado = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	tecla.Visible = not touchSemTeclado
+	if touchSemTeclado then
+		acao.Position = UDim2.new(0.08, 0, 0, 0)
+		acao.Size = UDim2.new(0.84, 0, 1, 0)
+		acao.TextXAlignment = Enum.TextXAlignment.Center
+		acao.Text = (prompt.ActionText ~= "" and prompt.ActionText or "Interagir")
+		-- Alvo maior para toque.
+		balao.Size = UDim2.new(0, 240, 0, 64)
+		pilula.BackgroundTransparency = 0.02
+	end
 
 	ativo = balao
 	promptAtivo = prompt

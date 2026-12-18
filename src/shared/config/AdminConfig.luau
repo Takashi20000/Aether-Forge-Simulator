@@ -1,6 +1,6 @@
 --!strict
--- Configuração do painel de admin: identidade, abas e catálogos da UI.
--- A UI só monta listas; o servidor valida cada campo antes de aplicar.
+-- Configuracao do painel de admin (B7): 4 grupos fixos + catalogos da UI.
+-- A UI so monta listas; o servidor valida cada campo antes de aplicar.
 
 export type Aba = {
 	Id: string,
@@ -19,6 +19,7 @@ export type Preset = {
 	Id: string,
 	Nome: string,
 	Descricao: string,
+	Grupo: string,
 }
 
 export type Interruptor = {
@@ -27,9 +28,9 @@ export type Interruptor = {
 	Descricao: string,
 }
 
--- Identidade fixa: o OP é a âncora de recuperação e nunca sai da whitelist.
+-- Identidade fixa: o OP e a ancora de recuperacao e nunca sai da whitelist.
 local OP = 186553542
--- Admins fixos do projeto: entram na whitelist na leitura, mas não ganham OP.
+-- Admins fixos do projeto: entram na whitelist na leitura, mas nao ganham OP.
 local Admins = { 890676801, 1855967753 }
 local WhitelistPadrao = { 186553542, 890676801, 1855967753 }
 
@@ -45,41 +46,61 @@ local Limites = {
 	WhitelistMax = 20,
 }
 
+-- B7: exatamente 4 grupos visiveis.
 local Abas: { Aba } = {
-	{ Id = "acoes", Titulo = "Ações" },
-	{ Id = "recursos", Titulo = "Recursos" },
-	{ Id = "itens", Titulo = "Itens" },
-	{ Id = "alvos", Titulo = "Alvos" },
-	{ Id = "whitelist", Titulo = "Whitelist", SomenteOP = true },
+	{ Id = "economia", Titulo = "Economia" },
+	{ Id = "pets_ovos", Titulo = "Pets/Ovos" },
+	{ Id = "eventos", Titulo = "Eventos/Meteoro" },
+	{ Id = "teleporte", Titulo = "Teleporte" },
 }
 
 -- Interruptores ON/OFF: substituem os campos de "1" e "0".
 local Interruptores: { Interruptor } = {
-	{ Id = "Voo", Nome = "Voo admin", Descricao = "WASD para voar, Espaço sobe e Ctrl desce" },
-	{ Id = "Noclip", Nome = "Noclip", Descricao = "Atravessa paredes sem colisão" },
+	{ Id = "Voo", Nome = "Voo admin", Descricao = "WASD para voar, Espaco sobe e Ctrl desce" },
+	{ Id = "Noclip", Nome = "Noclip", Descricao = "Atravessa paredes sem colisao" },
 }
 
 local Presets: { Preset } = {
-	{ Id = "EncherMochila", Nome = "Encher mochila", Descricao = "Fragmentos no teto da capacidade" },
-	{ Id = "EsvaziarMochila", Nome = "Esvaziar mochila", Descricao = "Zera os fragmentos sem vender" },
-	{ Id = "ResetarCooldowns", Nome = "Resetar cooldowns", Descricao = "Meteoro, frenesi, baú VIP e giro da roleta" },
-	{ Id = "Curar", Nome = "Curar", Descricao = "Vida cheia no personagem do executor" },
-	{ Id = "LiberarZonas", Nome = "Liberar zonas", Descricao = "Abre as Zonas 2 e 3 para o executor" },
-	{ Id = "Inspecionar", Nome = "Inspecionar", Descricao = "Relatório do jogador selecionado" },
+	{
+		Id = "EncherMochila",
+		Nome = "Encher mochila",
+		Descricao = "Fragmentos no teto da capacidade",
+		Grupo = "economia",
+	},
+	{
+		Id = "EsvaziarMochila",
+		Nome = "Esvaziar mochila",
+		Descricao = "Zera os fragmentos sem vender",
+		Grupo = "economia",
+	},
+	{
+		Id = "ResetarCooldowns",
+		Nome = "Resetar cooldowns",
+		Descricao = "Meteoro, frenesi, bau VIP e giro da roleta",
+		Grupo = "eventos",
+	},
+	{ Id = "Curar", Nome = "Curar", Descricao = "Vida cheia no personagem do executor", Grupo = "economia" },
+	{
+		Id = "LiberarZonas",
+		Nome = "Liberar zonas",
+		Descricao = "Abre as Zonas 2 e 3 para o executor",
+		Grupo = "teleporte",
+	},
+	{ Id = "Inspecionar", Nome = "Inspecionar", Descricao = "Relatorio do jogador selecionado", Grupo = "teleporte" },
 }
 
--- Catálogo de recursos: a lista da UI nasce daqui, sem nome digitado.
+-- Catalogo de recursos: a lista da UI nasce daqui, sem nome digitado.
 local Recursos: { Recurso } = {
 	{ Chave = "Ouro", Nome = "Ouro", Modo = "Somar" },
 	{ Chave = "Gemas", Nome = "Gemas", Modo = "Somar" },
 	{ Chave = "Fragmentos", Nome = "Fragmentos", Modo = "Somar" },
 	{ Chave = "XP", Nome = "XP", Modo = "Somar" },
-	{ Chave = "Nivel", Nome = "Nível", Modo = "Definir" },
+	{ Chave = "Nivel", Nome = "Nivel", Modo = "Definir" },
 	{ Chave = "Rebirths", Nome = "Rebirths", Modo = "Definir" },
 	{ Chave = "GearTier", Nome = "Tier do Gear", Modo = "Definir" },
 }
 
--- Quantidades rápidas: o admin nunca digita número.
+-- Quantidades rapidas: o admin nunca digita numero.
 local Quantidades = {
 	{ Rotulo = "+1K", Valor = 1e3, Modo = "Somar" },
 	{ Rotulo = "+10K", Valor = 1e4, Modo = "Somar" },
@@ -89,11 +110,11 @@ local Quantidades = {
 	{ Rotulo = "x10", Valor = 10, Modo = "Multiplicar" },
 }
 
--- Estágios de pet oferecidos como chips.
-local Estagios = { "Normal", "Dourado", "Etéreo" }
+-- Estagios de pet oferecidos como chips.
+local Estagios = { "Normal", "Dourado", "Etereo" }
 
 -- Pontos do mapa que fazem sentido como destino de teleporte.
--- A lista é filtrada do Blueprint pela UI; o servidor confere o nome.
+-- A lista e filtrada do Blueprint pela UI; o servidor confere o nome.
 local Pontos = {
 	"Clareira Inicial",
 	"Vale Esmeralda",
@@ -117,27 +138,27 @@ local Pontos = {
 	"SalaVIP",
 }
 
--- Nome amigável de cada ponto: a lista mostra isto, não a chave interna.
+-- Nome amigavel de cada ponto: a lista mostra isto, nao a chave interna.
 local NomesPontos: { [string]: string } = {
-	["Clareira Inicial"] = "Zona 1 · Clareira Inicial",
-	["Vale Esmeralda"] = "Zona 2 · Vale Esmeralda",
-	["Nucleo Abissal"] = "Zona 3 · Núcleo Abissal",
-	PracaCentral = "Praça Central",
-	Forja = "Forja · Zona 1",
-	Bancada = "Bancada de Gear · Zona 1",
-	Fusao = "Máquina de Fusão · Zona 1",
-	AltarRebirth = "Altar de Rebirth · Zona 1",
-	OvoPedra = "Ovos de Pedra · Zona 1",
-	ForjaZ2 = "Forja · Zona 2",
-	BancadaZ2 = "Bancada de Gear · Zona 2",
-	FusaoZ2 = "Máquina de Fusão · Zona 2",
-	AltarZ2 = "Altar de Rebirth · Zona 2",
-	OvoCristalino = "Ovos Cristalinos · Zona 2",
-	ForjaZ3 = "Forja · Zona 3",
-	BancadaZ3 = "Bancada de Gear · Zona 3",
-	FusaoZ3 = "Máquina de Fusão · Zona 3",
-	AltarZ3 = "Altar de Rebirth · Zona 3",
-	OvoCosmico = "Ovos Cósmicos · Zona 3",
+	["Clareira Inicial"] = "Zona 1 - Clareira Inicial",
+	["Vale Esmeralda"] = "Zona 2 - Vale Esmeralda",
+	["Nucleo Abissal"] = "Zona 3 - Nucleo Abissal",
+	PracaCentral = "Praca Central",
+	Forja = "Forja - Zona 1",
+	Bancada = "Bancada de Gear - Zona 1",
+	Fusao = "Maquina de Fusao - Zona 1",
+	AltarRebirth = "Altar de Rebirth - Zona 1",
+	OvoPedra = "Ovos de Pedra - Zona 1",
+	ForjaZ2 = "Forja - Zona 2",
+	BancadaZ2 = "Bancada de Gear - Zona 2",
+	FusaoZ2 = "Maquina de Fusao - Zona 2",
+	AltarZ2 = "Altar de Rebirth - Zona 2",
+	OvoCristalino = "Ovos Cristalinos - Zona 2",
+	ForjaZ3 = "Forja - Zona 3",
+	BancadaZ3 = "Bancada de Gear - Zona 3",
+	FusaoZ3 = "Maquina de Fusao - Zona 3",
+	AltarZ3 = "Altar de Rebirth - Zona 3",
+	OvoCosmico = "Ovos Cosmicos - Zona 3",
 	SalaVIP = "Sala VIP",
 }
 

@@ -101,10 +101,10 @@ AetherFx.OnClientEvent:Connect(function(acao, carga)
 	end
 end)
 
--- Balanço também ao ativar a Tool na mão.
+-- Balanço também ao ativar a Tool na mão (por atributo, sem depender do nome de hotbar).
 jogador.CharacterAdded:Connect(function(personagem)
 	personagem.ChildAdded:Connect(function(filho)
-		if filho:IsA("Tool") and filho.Name == "Extrator Etéreo" then
+		if filho:IsA("Tool") and filho:GetAttribute("AetherTool") == true then
 			filho.Activated:Connect(function()
 				Effects.swing()
 			end)

@@ -101,3 +101,16 @@ assets/triagem-gemini/
 
 # Pillow vendorizado para o Blender (instalado localmente, nao versionar)
 tools/_vendor/
+
+# Zips grandes de referencias (lote 2)
+assets/refs-3d/refs.zip
+assets/refs-3d-nobg/ref_lote2.zip
+assets/ref_lote2.zip
+# Artefatos temporarios / capturas locais (nao versionar)
+debug_screenshots/
+.opencode/*.log
+.opencode/_*.py
+.opencode/_*.txt
+assets/raw_glb/
+assets/rigged_fbx/
+assets/archive_test/

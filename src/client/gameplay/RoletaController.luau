@@ -1,6 +1,5 @@
 --!strict
--- Modal da Roleta da Sorte: disco animado, prêmios e giros.
--- O servidor sorteia; aqui só giramos até o índice recebido.
+-- Modal da Roleta da Sorte: 8 fatias, giro com desaceleracao e resultado vindo do servidor.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
@@ -17,7 +16,6 @@ local evento: RemoteEvent? = nil
 local aoFechar: (() -> ())? = nil
 
 local gui: ScreenGui? = nil
-local card: Frame? = nil
 local disco: Frame? = nil
 local status: TextLabel? = nil
 local botaoGratis: TextButton? = nil
@@ -25,15 +23,13 @@ local botaoRobux: TextButton? = nil
 local premioCard: Frame? = nil
 local premioIcone: TextLabel? = nil
 local premioTexto: TextLabel? = nil
-local particulas: Frame? = nil
+local botoesCompra: { [number]: TextButton } = {}
 
 local girando = false
 local gratisEm = 0
 local bonusSpins = 0
 
 local ESCURO = Color3.fromRGB(15, 15, 20)
-local CIANO = Color3.fromRGB(96, 226, 255)
-local VERMELHO = Color3.fromRGB(245, 66, 86)
 
 local function contorno(alvo: GuiObject, espessura: number?)
 	local stroke = Instance.new("UIStroke")
@@ -63,26 +59,47 @@ local function formatarTempo(segundos: number): string
 	return string.format("%02d:%02d:%02d", math.floor(s / 3600), math.floor((s % 3600) / 60), s % 60)
 end
 
-local function atualizarBotoes()
-	if not botaoGratis or not botaoRobux then
-		return
-	end
-	local livre = os.time() >= gratisEm
-	local rotulo = botaoGratis:FindFirstChild("Rotulo") :: TextLabel?
-	if rotulo then
-		rotulo.Text = if livre then "GIRO GRÁTIS!" else "⏳ " .. formatarTempo(gratisEm - os.time())
-	end
-	botaoGratis.BackgroundColor3 = if livre then Color3.fromRGB(64, 214, 122) else Color3.fromRGB(90, 96, 112)
-	botaoGratis.AutoButtonColor = livre
-	botaoRobux.Text = string.format(
-		"R$ %d · %d · %d (em breve)",
-		RoletaConfig.Precos[1].Robux,
-		RoletaConfig.Precos[2].Robux,
-		RoletaConfig.Precos[3].Robux
-	)
+local function fatiaAngulo(): number
+	local total = math.max(1, #RoletaConfig.Fatias)
+	return 360 / total
 end
 
--- Disco: 5 fatias de 8 blocos cada; gira inteiro até o índice sorteado.
+local function atualizarBotoes()
+	if not botaoGratis then
+		return
+	end
+	local livre = os.time() >= gratisEm or bonusSpins > 0
+	local rotulo = botaoGratis:FindFirstChild("Rotulo") :: TextLabel?
+	if rotulo then
+		if bonusSpins > 0 then
+			rotulo.Text = "GIRAR GRÁTIS (" .. bonusSpins .. ")"
+		elseif livre then
+			rotulo.Text = "GIRAR GRÁTIS"
+		else
+			rotulo.Text = "⏳ " .. formatarTempo(gratisEm - os.time())
+		end
+	end
+	botaoGratis.BackgroundColor3 = if livre then Color3.fromRGB(64, 214, 122) else Color3.fromRGB(90, 96, 112)
+	botaoGratis.AutoButtonColor = (livre and not girando)
+	botaoGratis.Active = not girando
+	if botaoRobux then
+		botaoRobux.Text = string.format(
+			"Robux: %d/%d/%d (em breve)",
+			RoletaConfig.Precos[1].Robux,
+			RoletaConfig.Precos[2].Robux,
+			RoletaConfig.Precos[3].Robux
+		)
+	end
+	for _, preco in ipairs(RoletaConfig.Precos) do
+		local bt = botoesCompra[preco.Giros]
+		if bt then
+			bt.Text = string.format("Comprar %dx (%d Gemas)", preco.Giros, preco.Gemas)
+			bt.AutoButtonColor = not girando
+			bt.Active = not girando
+		end
+	end
+end
+
 local function montarDisco(pai: Frame)
 	local d = Instance.new("Frame")
 	d.Name = "Disco"
@@ -112,7 +129,7 @@ local function montarDisco(pai: Frame)
 	cantoCentro.CornerRadius = UDim.new(1, 0)
 	cantoCentro.Parent = centro
 	contorno(centro, 3)
-	-- "SORTE" mora no container, não no disco: o texto não gira com as fatias.
+
 	local marca = texto(pai, "Marca", "SORTE", 17, Color3.fromRGB(255, 255, 255))
 	marca.AnchorPoint = Vector2.new(0.5, 0.5)
 	marca.Position = UDim2.new(0.5, 0, 0.5, 0)
@@ -121,15 +138,16 @@ local function montarDisco(pai: Frame)
 	marca.TextXAlignment = Enum.TextXAlignment.Center
 
 	local fatias = RoletaConfig.Fatias
-	local porFatia = 8
+	local ang = fatiaAngulo()
+	local porFatia = 6
 	for i, fatia in ipairs(fatias) do
 		for j = 1, porFatia do
-			local angulo = math.rad((i - 1) * 72 + (j - 1) * (72 / porFatia))
+			local angulo = math.rad((i - 1) * ang + (j - 1) * (ang / porFatia))
 			local raio = 108
 			local bloco = Instance.new("Frame")
 			bloco.Name = "Fatia" .. i .. "_" .. j
 			bloco.AnchorPoint = Vector2.new(0.5, 0.5)
-			bloco.Size = UDim2.new(0, 64, 0, 46)
+			bloco.Size = UDim2.new(0, 56, 0, 42)
 			bloco.Position = UDim2.new(0.5, math.cos(angulo) * raio, 0.5, math.sin(angulo) * raio)
 			bloco.Rotation = math.deg(angulo) + 90
 			bloco.BackgroundColor3 = fatia.Cor
@@ -140,12 +158,12 @@ local function montarDisco(pai: Frame)
 			c.CornerRadius = UDim.new(0, 5)
 			c.Parent = bloco
 		end
-		-- Pino de luz no fim da fatia: marca a divisão sem texto girando.
-		local anguloLuz = math.rad((i - 1) * 72 + 36)
+		-- divisor luminoso
+		local anguloLuz = math.rad((i - 1) * ang + (ang / 2))
 		local luz = Instance.new("Frame")
 		luz.Name = "Luz" .. i
 		luz.AnchorPoint = Vector2.new(0.5, 0.5)
-		luz.Size = UDim2.new(0, 12, 0, 12)
+		luz.Size = UDim2.new(0, 10, 0, 10)
 		luz.Position = UDim2.new(0.5, math.cos(anguloLuz) * 118, 0.5, math.sin(anguloLuz) * 118)
 		luz.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		luz.BorderSizePixel = 0
@@ -154,70 +172,71 @@ local function montarDisco(pai: Frame)
 		local cantoLuz = Instance.new("UICorner")
 		cantoLuz.CornerRadius = UDim.new(1, 0)
 		cantoLuz.Parent = luz
-		local brilhoLuz = Instance.new("UIStroke")
-		brilhoLuz.Color = Color3.fromRGB(15, 15, 20)
-		brilhoLuz.Thickness = 2
-		brilhoLuz.Parent = luz
-	end
 
-	disco = d
+		-- rotulo curto da fatia
+		local anguloTexto = math.rad((i - 1) * ang)
+		local lbl = Instance.new("TextLabel")
+		lbl.Name = "Rotulo" .. i
+		lbl.AnchorPoint = Vector2.new(0.5, 0.5)
+		lbl.Size = UDim2.new(0, 72, 0, 28)
+		lbl.Position = UDim2.new(0.5, math.cos(anguloTexto) * 74, 0.5, math.sin(anguloTexto) * 74)
+		lbl.Rotation = math.deg(anguloTexto) + 90
+		lbl.BackgroundTransparency = 1
+		lbl.Text = fatia.Nome
+		lbl.TextColor3 = Color3.fromRGB(20, 20, 28)
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.TextScaled = true
+		lbl.ZIndex = 9
+		lbl.Parent = d
+		local lim = Instance.new("UITextSizeConstraint")
+		lim.MinTextSize = 8
+		lim.MaxTextSize = 12
+		lim.Parent = lbl
+	end
+	return d
 end
 
-local function explodirParticulas()
-	if not particulas then
-		return
-	end
-	for indice = 1, 22 do
-		local simbolo = if indice % 3 == 0 then "✦" elseif indice % 3 == 1 then "★" else "🪙"
-		local p = Instance.new("TextLabel")
-		p.Name = "Faisca"
-		p.AnchorPoint = Vector2.new(0.5, 0.5)
-		p.Size = UDim2.new(0, 28, 0, 28)
-		p.BackgroundTransparency = 1
-		p.Text = simbolo
-		p.TextSize = 24
-		p.Font = Enum.Font.GothamBlack
-		p.TextColor3 = Color3.fromRGB(255, 226, 120)
-		p.TextStrokeColor3 = ESCURO
-		p.TextStrokeTransparency = 0.2
-		p.Position = UDim2.new(0.5, 0, 0.5, 0)
-		p.ZIndex = 30
-		p.Parent = particulas
-		local angulo = math.rad((indice / 22) * 360)
-		local destino =
-			UDim2.new(0.5, math.cos(angulo) * math.random(120, 210), 0.5, math.sin(angulo) * math.random(90, 170))
-		TweenService:Create(p, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = destino,
-			Rotation = math.random(-180, 180),
-			TextTransparency = 1,
-			TextStrokeTransparency = 1,
-		}):Play()
-		task.delay(0.8, function()
-			p:Destroy()
-		end)
+local function montarLegenda(pai: Frame)
+	local frame = Instance.new("Frame")
+	frame.Name = "Legenda"
+	frame.BackgroundTransparency = 1
+	frame.Position = UDim2.new(0, 24, 0, 424)
+	frame.Size = UDim2.new(1, -48, 0, 96)
+	frame.ZIndex = 6
+	frame.Parent = pai
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.5, -6, 0, 20)
+	layout.CellPadding = UDim2.new(0, 8, 0, 4)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	for i, fatia in ipairs(RoletaConfig.Fatias) do
+		local item = Instance.new("TextLabel")
+		item.Name = "Item" .. i
+		item.LayoutOrder = i
+		item.BackgroundTransparency = 1
+		item.Text = string.format("%s %s", fatia.Icone or "•", fatia.Nome)
+		item.TextColor3 = Color3.fromRGB(40, 44, 58)
+		item.Font = Enum.Font.GothamBold
+		item.TextScaled = true
+		item.TextXAlignment = Enum.TextXAlignment.Left
+		item.ZIndex = 7
+		item.Parent = frame
+		local lim = Instance.new("UITextSizeConstraint")
+		lim.MinTextSize = 9
+		lim.MaxTextSize = 13
+		lim.Parent = item
 	end
 end
 
 local function mostrarPremio(indice: number, textoPremio: string)
 	local fatia = RoletaConfig.Fatias[indice]
-	if not (premioCard and premioIcone and premioTexto) then
+	if not premioCard or not premioIcone or not premioTexto then
 		return
 	end
 	premioCard.Visible = true
-	premioIcone.Text = if fatia then fatia.Icone else "🎁"
-	premioTexto.Text = textoPremio
-	premioTexto.TextColor3 = if fatia then fatia.Cor else Color3.new(1, 1, 1)
-	-- Enquanto o prêmio aparece, a legenda de chances sai de cena.
-	local legendaAtual = premioCard.Parent and premioCard.Parent:FindFirstChild("Legenda")
-	if legendaAtual and legendaAtual:IsA("GuiObject") then
-		legendaAtual.Visible = false
-	end
-	premioCard.Size = UDim2.new(0, 320, 0, 40)
-	TweenService:Create(premioCard, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0, 420, 0, 48),
-	}):Play()
-	explodirParticulas()
-	Sons.tocar("Premio")
+	premioCard.BackgroundColor3 = (fatia and fatia.Cor) or Color3.fromRGB(24, 28, 42)
+	premioIcone.Text = (fatia and fatia.Icone) or "🎁"
+	premioTexto.Text = textoPremio ~= "" and textoPremio or ((fatia and fatia.Nome) or "Prêmio")
 end
 
 local function girar(indice: number, textoPremio: string)
@@ -225,166 +244,90 @@ local function girar(indice: number, textoPremio: string)
 		return
 	end
 	girando = true
-	local alvo = -90 - (indice - 1) * 72
-	local final = alvo - 360 * 5
-	local tween = TweenService:Create(
-		disco,
-		TweenInfo.new(4.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-		{ Rotation = final }
-	)
-	tween:Play()
-	-- Ticks com espaçamento crescente: o disco "desacelera" no som também.
-	for passo = 1, 10 do
-		local atraso = 0.12 * passo + 0.05 * passo * passo
-		task.delay(atraso, function()
-			if girando then
-				Sons.tocar("Clique")
-			end
-		end)
+	atualizarBotoes()
+	if status then
+		status.Text = "Girando..."
+		status.TextColor3 = Color3.fromRGB(120, 124, 138)
 	end
-	tween.Completed:Once(function()
-		girando = false
-		mostrarPremio(indice, textoPremio)
-	end)
+	local ang = fatiaAngulo()
+	local alvo = -90 - (indice - 1) * ang
+	local voltas = 360 * 5
+	local atual = disco.Rotation % 360
+	local destino = atual + voltas + ((alvo - atual) % 360)
+	local tween = TweenService:Create(disco, TweenInfo.new(3.8, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+		Rotation = destino,
+	})
+	tween:Play()
+	tween.Completed:Wait()
+	girando = false
+	atualizarBotoes()
+	mostrarPremio(indice, textoPremio)
+	Sons.tocar("OvoLendario")
+	if status then
+		status.Text = "Prêmio recebido!"
+		status.TextColor3 = Color3.fromRGB(40, 160, 90)
+	end
 end
 
-local function enviar(modo: string, giros: number)
+local function enviar(modo: string, giros: number?)
 	if girando or not evento then
 		return
 	end
-	girando = true
-	if status then
-		status.Text = "Girando..."
-		status.TextColor3 = Color3.fromRGB(214, 218, 228)
-	end
-	evento:FireServer("Roleta", { Modo = modo, Giros = giros })
-	-- Trava de segurança: se o servidor não responder, libera a UI em 6 s.
-	task.delay(6, function()
-		girando = false
-	end)
+	evento:FireServer("Roleta", { Modo = modo, Giros = giros or 1 })
 end
 
-function RoletaController.iniciar(remoto: RemoteEvent, fecharCallback: () -> ())
-	evento = remoto
-	aoFechar = fecharCallback
-end
-
-function RoletaController.estado(dados: any)
-	if type(dados) ~= "table" then
-		return
-	end
-	gratisEm = tonumber(dados.RoletaGratisEm) or gratisEm
-	bonusSpins = tonumber(dados.BonusSpins) or bonusSpins
-	if card and card.Visible then
-		atualizarBotoes()
-	end
-end
-
-function RoletaController.erro(motivo: string)
-	local mapa: { [string]: string } = {
-		espera = "Aguarde o giro grátis ficar disponível.",
-		gemas = "Gemas insuficientes para esse pacote.",
-		pets = "Inventário de Pets cheio: funda ou libere espaço primeiro.",
-		robux = "Compras em R$ chegam na próxima atualização.",
-		invalido = "Pacote de giros inválido.",
-	}
-	girando = false
-	if status then
-		status.Text = mapa[motivo] or "Não foi possível girar agora."
-		status.TextColor3 = VERMELHO
-	end
-	Sons.tocar("Erro")
-end
-
-function RoletaController.resultado(carga: any)
-	girando = false
-	if type(carga) ~= "table" or type(carga.Resultados) ~= "table" then
-		return
-	end
-	gratisEm = tonumber(carga.GratisEm) or gratisEm
-	atualizarBotoes()
-	local resultados = carga.Resultados
-	local primeiro = resultados[1]
-	if not primeiro then
-		return
-	end
-	local resumo = tostring(primeiro.Texto)
-	if #resultados > 1 then
-		resumo = "+" .. (#resultados - 1) .. " prêmios além de " .. resumo
-	end
-	if status then
-		status.Text = "Sorte grande!"
-		status.TextColor3 = Color3.fromRGB(126, 226, 120)
-	end
-	girar(tonumber(primeiro.Indice) or 1, resumo)
-end
-
-function RoletaController.abrir()
-	if not gui then
-		return
-	end
-	gui.Enabled = true
-	atualizarBotoes()
-end
-
-function RoletaController.fechar()
+local function fecharRoleta()
 	if gui then
 		gui.Enabled = false
 	end
-	if premioCard then
-		premioCard.Visible = false
+	if aoFechar then
+		aoFechar()
 	end
 end
 
-function RoletaController.estaAberto(): boolean
-	return gui ~= nil and gui.Enabled
-end
-
--- Gancho de QA: abre o modal e anima uma vitória sem depender do servidor.
-function RoletaController.demo()
-	RoletaController.abrir()
-	task.delay(0.5, function()
-		girar(3, "+15 Gemas")
-	end)
-end
-
 local function montar()
+	if gui then
+		return
+	end
 	local playerGui = jogador:WaitForChild("PlayerGui")
 	local tela = Instance.new("ScreenGui")
-	tela.Name = "AetherRoleta"
+	tela.Name = "RoletaGui"
 	tela.ResetOnSpawn = false
-	tela.DisplayOrder = 100
+	tela.DisplayOrder = 90
 	tela.Enabled = false
+	tela.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	-- B8: safe area real (mobile notch/ilha); IgnoreGuiInset false + CoreUISafeInsets.
+	tela.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	tela.IgnoreGuiInset = false
 	tela.Parent = playerGui
 	gui = tela
 
-	local fundo = Instance.new("TextButton")
+	local fundo = Instance.new("Frame")
 	fundo.Name = "Fundo"
 	fundo.Size = UDim2.fromScale(1, 1)
 	fundo.BackgroundColor3 = Color3.new(0, 0, 0)
-	fundo.BackgroundTransparency = 0.45
-	fundo.Text = ""
-	fundo.AutoButtonColor = false
+	fundo.BackgroundTransparency = 0.35
+	fundo.BorderSizePixel = 0
 	fundo.ZIndex = 1
 	fundo.Parent = tela
-	fundo.MouseButton1Click:Connect(function()
-		if aoFechar then
-			aoFechar()
-		else
-			RoletaController.fechar()
-		end
-	end)
 
 	local janela = Instance.new("Frame")
-	janela.Name = "Card"
+	janela.Name = "Janela"
 	janela.AnchorPoint = Vector2.new(0.5, 0.5)
 	janela.Position = UDim2.new(0.5, 0, 0.5, 0)
-	janela.Size = UDim2.new(0, 580, 0, 620)
+	janela.Size = UDim2.new(0, 620, 0, 660)
 	janela.BackgroundColor3 = Color3.fromRGB(248, 245, 236)
 	janela.BorderSizePixel = 0
 	janela.ZIndex = 4
 	janela.Parent = tela
-	card = janela
+	-- B8: modal dentro da área segura em mobile pequeno (667x375 / 844x390).
+	local limiteJanela = Instance.new("UISizeConstraint")
+	limiteJanela.MaxSize = Vector2.new(760, 700)
+	limiteJanela.MinSize = Vector2.new(260, 240)
+	limiteJanela.Parent = janela
+	local escalaJanela = Instance.new("UIScale")
+	escalaJanela.Scale = 1
+	escalaJanela.Parent = janela
 	local canto = Instance.new("UICorner")
 	canto.CornerRadius = UDim.new(0, 26)
 	canto.Parent = janela
@@ -410,114 +353,155 @@ local function montar()
 	titulo.TextXAlignment = Enum.TextXAlignment.Left
 	titulo.ZIndex = 6
 
-	local sub = texto(janela, "Sub", "Um giro grátis a cada 3 horas · prêmios instantâneos", 14)
+	local sub = texto(janela, "Sub", "8 prêmios • servidor sincronizado • desaceleração suave", 14)
 	sub.Size = UDim2.new(1, -180, 0, 20)
-	sub.Position = UDim2.new(0, 20, 0, 55)
+	sub.Position = UDim2.new(0, 24, 0, 52)
 	sub.TextXAlignment = Enum.TextXAlignment.Left
-	sub.BackgroundColor3 = Color3.fromRGB(34, 38, 54)
-	sub.BackgroundTransparency = 0.12
+	sub.TextColor3 = Color3.fromRGB(70, 74, 88)
 	sub.ZIndex = 6
-	local cantoSub = Instance.new("UICorner")
-	cantoSub.CornerRadius = UDim.new(1, 0)
-	cantoSub.Parent = sub
-	local padSub = Instance.new("UIPadding")
-	padSub.PaddingLeft = UDim.new(0, 8)
-	padSub.PaddingRight = UDim.new(0, 8)
-	padSub.Parent = sub
 
 	local fechar = Instance.new("TextButton")
 	fechar.Name = "Fechar"
 	fechar.AnchorPoint = Vector2.new(1, 0)
-	fechar.Position = UDim2.new(1, -120, 0, 12)
-	fechar.Size = UDim2.new(0, 46, 0, 46)
-	fechar.BackgroundColor3 = VERMELHO
+	fechar.Position = UDim2.new(1, -16, 0, 14)
+	fechar.Size = UDim2.new(0, 42, 0, 42)
+	fechar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	fechar.Text = "X"
 	fechar.Font = Enum.Font.GothamBlack
 	fechar.TextSize = 22
-	fechar.TextColor3 = Color3.new(1, 1, 1)
+	fechar.TextColor3 = ESCURO
 	fechar.ZIndex = 8
 	fechar.Parent = janela
 	local cantoFechar = Instance.new("UICorner")
-	cantoFechar.CornerRadius = UDim.new(0, 10)
+	cantoFechar.CornerRadius = UDim.new(0, 12)
 	cantoFechar.Parent = fechar
-	contorno(fechar, 3)
+	contorno(fechar, 2)
 	fechar.MouseButton1Click:Connect(function()
-		if aoFechar then
-			aoFechar()
-		else
-			RoletaController.fechar()
+		fecharRoleta()
+	end)
+
+	-- ponteiro superior
+	local ponteiro = Instance.new("Frame")
+	ponteiro.Name = "Ponteiro"
+	ponteiro.AnchorPoint = Vector2.new(0.5, 0)
+	ponteiro.Position = UDim2.new(0.5, 0, 0, 92)
+	ponteiro.Size = UDim2.new(0, 26, 0, 28)
+	ponteiro.BackgroundColor3 = Color3.fromRGB(245, 66, 86)
+	ponteiro.BorderSizePixel = 0
+	ponteiro.Rotation = 180
+	ponteiro.ZIndex = 20
+	ponteiro.Parent = janela
+	local cantoP = Instance.new("UICorner")
+	cantoP.CornerRadius = UDim.new(0, 4)
+	cantoP.Parent = ponteiro
+	contorno(ponteiro, 2)
+
+	local areaDisco = Instance.new("Frame")
+	areaDisco.Name = "AreaDisco"
+	areaDisco.AnchorPoint = Vector2.new(0.5, 0)
+	areaDisco.Position = UDim2.new(0.5, -120, 0, 96)
+	areaDisco.Size = UDim2.new(0, 340, 0, 340)
+	areaDisco.BackgroundTransparency = 1
+	areaDisco.ZIndex = 5
+	areaDisco.Parent = janela
+	disco = montarDisco(areaDisco)
+
+	local painel = Instance.new("Frame")
+	painel.Name = "Painel"
+	painel.Position = UDim2.new(0, 390, 0, 110)
+	painel.Size = UDim2.new(0, 200, 0, 280)
+	painel.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	painel.BackgroundTransparency = 0.15
+	painel.BorderSizePixel = 0
+	painel.ZIndex = 5
+	painel.Parent = janela
+	local cantoPainel = Instance.new("UICorner")
+	cantoPainel.CornerRadius = UDim.new(0, 14)
+	cantoPainel.Parent = painel
+	contorno(painel, 2)
+
+	local lblStatus = texto(painel, "Status", "Pronto para girar", 14, Color3.fromRGB(60, 64, 78))
+	lblStatus.Position = UDim2.new(0, 10, 0, 8)
+	lblStatus.Size = UDim2.new(1, -20, 0, 42)
+	lblStatus.TextWrapped = true
+	lblStatus.TextXAlignment = Enum.TextXAlignment.Left
+	lblStatus.ZIndex = 6
+	status = lblStatus
+
+	local gratis = Instance.new("TextButton")
+	gratis.Name = "Gratis"
+	gratis.Position = UDim2.new(0, 10, 0, 58)
+	gratis.Size = UDim2.new(1, -20, 0, 42)
+	gratis.BackgroundColor3 = Color3.fromRGB(64, 214, 122)
+	gratis.Text = ""
+	gratis.AutoButtonColor = true
+	gratis.ZIndex = 7
+	gratis.Parent = painel
+	local cantoGratis = Instance.new("UICorner")
+	cantoGratis.CornerRadius = UDim.new(0, 10)
+	cantoGratis.Parent = gratis
+	contorno(gratis, 2)
+	local rotuloGratis = texto(gratis, "Rotulo", "GIRAR GRÁTIS", 16, Color3.new(1, 1, 1))
+	rotuloGratis.Size = UDim2.fromScale(1, 1)
+	rotuloGratis.TextXAlignment = Enum.TextXAlignment.Center
+	rotuloGratis.ZIndex = 8
+	botaoGratis = gratis
+	gratis.MouseButton1Click:Connect(function()
+		if not girando then
+			enviar("Gratis", 1)
 		end
 	end)
 
-	local area = Instance.new("Frame")
-	area.Name = "Area"
-	area.Position = UDim2.new(0, 0, 0, 82)
-	area.Size = UDim2.new(1, 0, 0, 320)
-	area.BackgroundTransparency = 1
-	area.ZIndex = 4
-	area.Parent = janela
-	montarDisco(area)
-
-	-- Ponteiro: losango branco preso no topo do disco.
-	local seta = Instance.new("Frame")
-	seta.Name = "Ponteiro"
-	seta.AnchorPoint = Vector2.new(0.5, 0.5)
-	seta.Position = UDim2.new(0.5, 0, 0.5, -148)
-	seta.Size = UDim2.new(0, 26, 0, 26)
-	seta.Rotation = 45
-	seta.BackgroundColor3 = Color3.new(1, 1, 1)
-	seta.BorderSizePixel = 0
-	seta.ZIndex = 10
-	seta.Parent = area
-	local cantoSeta = Instance.new("UICorner")
-	cantoSeta.CornerRadius = UDim.new(0, 5)
-	cantoSeta.Parent = seta
-	contorno(seta, 3)
-
-	-- Legenda estática das chances: fora do disco, nunca gira com ele.
-	local legenda = Instance.new("Frame")
-	legenda.Name = "Legenda"
-	legenda.Position = UDim2.new(0, 24, 0, 404)
-	legenda.Size = UDim2.new(1, -48, 0, 30)
-	legenda.BackgroundTransparency = 1
-	legenda.ZIndex = 5
-	legenda.Parent = janela
-	local linhaLegenda = Instance.new("UIListLayout")
-	linhaLegenda.FillDirection = Enum.FillDirection.Horizontal
-	linhaLegenda.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	linhaLegenda.Padding = UDim.new(0, 8)
-	linhaLegenda.Parent = legenda
-	-- Rótulo curto por fatia: o nome completo não cabe em 100 px com 5 chips.
-	local rotuloCurto: { [string]: string } = {
-		ouro = "Ouro",
-		gemas = "+15 Gemas",
-		pocao_ouro = "Poção Ouro",
-		pocao_dano = "Poção Dano",
-		pet_lendario = "Pet Lendário",
-	}
-	for indice, fatia in ipairs(RoletaConfig.Fatias) do
-		local chip = Instance.new("TextLabel")
-		chip.Name = "Chance" .. indice
-		chip.LayoutOrder = indice
-		chip.Size = UDim2.new(0, 100, 0, 28)
-		chip.BackgroundColor3 = fatia.Cor
-		chip.Text = (rotuloCurto[fatia.Id] or fatia.Nome) .. " · " .. fatia.Peso .. "%"
-		chip.Font = Enum.Font.GothamBold
-		chip.TextScaled = true
-		chip.ZIndex = 6
-		chip.Parent = legenda
-		local limiteChip = Instance.new("UITextSizeConstraint")
-		limiteChip.MaxTextSize = 11
-		limiteChip.MinTextSize = 8
-		limiteChip.Parent = chip
-		local cantoChip = Instance.new("UICorner")
-		cantoChip.CornerRadius = UDim.new(1, 0)
-		cantoChip.Parent = chip
-		local bordaChip = Instance.new("UIStroke")
-		bordaChip.Color = ESCURO
-		bordaChip.Thickness = 2
-		bordaChip.Parent = chip
+	local y = 110
+	for _, preco in ipairs(RoletaConfig.Precos) do
+		local bt = Instance.new("TextButton")
+		bt.Name = "Comprar" .. preco.Giros
+		bt.Position = UDim2.new(0, 10, 0, y)
+		bt.Size = UDim2.new(1, -20, 0, 34)
+		bt.BackgroundColor3 = Color3.fromRGB(96, 226, 255)
+		bt.Text = string.format("Comprar %dx (%d Gemas)", preco.Giros, preco.Gemas)
+		bt.Font = Enum.Font.GothamBlack
+		bt.TextSize = 13
+		bt.TextColor3 = Color3.fromRGB(15, 20, 30)
+		bt.ZIndex = 7
+		bt.Parent = painel
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 10)
+		c.Parent = bt
+		contorno(bt, 2)
+		bt.MouseButton1Click:Connect(function()
+			if not girando then
+				enviar("Gemas", preco.Giros)
+			end
+		end)
+		botoesCompra[preco.Giros] = bt
+		y += 40
 	end
+
+	local brRobux = Instance.new("TextButton")
+	brRobux.Name = "Robux"
+	brRobux.Position = UDim2.new(0, 10, 0, 236)
+	brRobux.Size = UDim2.new(1, -20, 0, 28)
+	brRobux.BackgroundColor3 = Color3.fromRGB(34, 38, 54)
+	brRobux.BackgroundTransparency = 0
+	brRobux.Text = "Robux: em breve"
+	brRobux.Font = Enum.Font.GothamBold
+	brRobux.TextSize = 12
+	brRobux.TextColor3 = Color3.new(1, 1, 1)
+	brRobux.ZIndex = 7
+	brRobux.Parent = painel
+	local cRobux = Instance.new("UICorner")
+	cRobux.CornerRadius = UDim.new(0, 8)
+	cRobux.Parent = brRobux
+	contorno(brRobux, 1)
+	botaoRobux = brRobux
+	brRobux.MouseButton1Click:Connect(function()
+		if not girando then
+			enviar("Robux", 1)
+		end
+	end)
+
+	montarLegenda(janela)
 
 	local pParticulas = Instance.new("Frame")
 	pParticulas.Name = "Particulas"
@@ -525,13 +509,12 @@ local function montar()
 	pParticulas.BackgroundTransparency = 1
 	pParticulas.ZIndex = 20
 	pParticulas.Parent = janela
-	particulas = pParticulas
 
 	local pPremio = Instance.new("Frame")
 	pPremio.Name = "Premio"
 	pPremio.AnchorPoint = Vector2.new(0.5, 0.5)
-	pPremio.Position = UDim2.new(0.5, 0, 0, 404)
-	pPremio.Size = UDim2.new(0, 420, 0, 48)
+	pPremio.Position = UDim2.new(0.5, 0, 0, 560)
+	pPremio.Size = UDim2.new(0, 460, 0, 48)
 	pPremio.BackgroundColor3 = Color3.fromRGB(24, 28, 42)
 	pPremio.BorderSizePixel = 0
 	pPremio.Visible = false
@@ -556,121 +539,38 @@ local function montar()
 	textoPremio.ZIndex = 26
 	premioTexto = textoPremio
 
-	local base = Instance.new("Frame")
-	base.Name = "Acoes"
-	base.Position = UDim2.new(0, 0, 1, -168)
-	base.Size = UDim2.new(1, 0, 0, 156)
-	base.BackgroundTransparency = 1
-	base.ZIndex = 4
-	base.Parent = janela
-
-	local stStatus = texto(base, "Status", "Boa sorte!", 14, Color3.new(1, 1, 1))
-	stStatus.Position = UDim2.new(0.5, -150, 0, 0)
-	stStatus.Size = UDim2.new(0, 300, 0, 22)
-	stStatus.BackgroundColor3 = Color3.fromRGB(34, 38, 54)
-	stStatus.BackgroundTransparency = 0.12
-	stStatus.TextXAlignment = Enum.TextXAlignment.Center
-	stStatus.ZIndex = 5
-	local cantoStatus = Instance.new("UICorner")
-	cantoStatus.CornerRadius = UDim.new(1, 0)
-	cantoStatus.Parent = stStatus
-	status = stStatus
-
-	local bgGratis = Instance.new("TextButton")
-	bgGratis.Name = "Gratis"
-	bgGratis.AnchorPoint = Vector2.new(0.5, 0)
-	bgGratis.Position = UDim2.new(0.5, 0, 0, 24)
-	bgGratis.Size = UDim2.new(0, 260, 0, 50)
-	bgGratis.BackgroundColor3 = Color3.fromRGB(64, 214, 122)
-	bgGratis.Text = ""
-	bgGratis.AutoButtonColor = true
-	bgGratis.ZIndex = 5
-	bgGratis.Parent = base
-	botaoGratis = bgGratis
-	local cantoGratis = Instance.new("UICorner")
-	cantoGratis.CornerRadius = UDim.new(0, 14)
-	cantoGratis.Parent = bgGratis
-	contorno(bgGratis, 3)
-	local rotuloGratis = texto(bgGratis, "Rotulo", "GIRO GRÁTIS!", 18)
-	rotuloGratis.Size = UDim2.fromScale(1, 1)
-	rotuloGratis.TextXAlignment = Enum.TextXAlignment.Center
-	rotuloGratis.ZIndex = 6
-	bgGratis.MouseButton1Click:Connect(function()
-		if not girando then
-			enviar("Gratis", 1)
-		end
-	end)
-
-	local linha = Instance.new("Frame")
-	linha.Name = "Pacotes"
-	linha.Position = UDim2.new(0, 24, 0, 84)
-	linha.Size = UDim2.new(1, -48, 0, 42)
-	linha.BackgroundTransparency = 1
-	linha.ZIndex = 4
-	linha.Parent = base
-	local grade = Instance.new("UIListLayout")
-	grade.FillDirection = Enum.FillDirection.Horizontal
-	grade.Padding = UDim.new(0, 8)
-	grade.SortOrder = Enum.SortOrder.LayoutOrder
-	grade.Parent = linha
-
-	for _, preco in ipairs(RoletaConfig.Precos) do
-		local pacote = Instance.new("TextButton")
-		pacote.Name = "Giro" .. preco.Giros
-		pacote.LayoutOrder = preco.Giros
-		pacote.Size = UDim2.new(0, 158, 0, 42)
-		pacote.BackgroundColor3 = CIANO
-		pacote.Text = preco.Giros
-			.. " Giro"
-			.. (if preco.Giros > 1 then "s" else "")
-			.. " · "
-			.. preco.Gemas
-			.. " Gemas"
-		pacote.Font = Enum.Font.GothamBold
-		pacote.TextSize = 14
-		pacote.TextYAlignment = Enum.TextYAlignment.Center
-		pacote.TextColor3 = Color3.new(1, 1, 1)
-		pacote.ZIndex = 5
-		pacote.Parent = linha
-		local cantoPacote = Instance.new("UICorner")
-		cantoPacote.CornerRadius = UDim.new(0, 12)
-		cantoPacote.Parent = pacote
-		contorno(pacote, 2)
-		pacote.MouseButton1Click:Connect(function()
-			if not girando then
-				enviar("Gemas", preco.Giros)
-			end
-		end)
-	end
-
-	local brRobux = Instance.new("TextButton")
-	brRobux.Name = "Robux"
-	brRobux.Position = UDim2.new(0, 24, 0, 132)
-	brRobux.Size = UDim2.new(1, -48, 0, 18)
-	-- Pílula escura: texto branco em card creme precisa de fundo.
-	brRobux.BackgroundColor3 = Color3.fromRGB(34, 38, 54)
-	brRobux.BackgroundTransparency = 0
-	brRobux.Text = "R$ 19 · 49 · 149 (em breve)"
-	brRobux.Font = Enum.Font.GothamBold
-	brRobux.TextSize = 12
-	brRobux.TextColor3 = Color3.new(1, 1, 1)
-	brRobux.ZIndex = 5
-	brRobux.Parent = base
-	botaoRobux = brRobux
-	brRobux.MouseButton1Click:Connect(function()
-		if not girando then
-			enviar("Robux", 1)
-		end
-	end)
-
 	atualizarBotoes()
-	-- Símbolos do disco e do prêmio viram ImageLabel do IconsConfig.
 	IconeTexto.aplicar(tela)
+
+	-- B8: escala da janela para caber em mobile pequeno (área segura).
+	local function aplicarEscalaRoleta()
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local vp = cam.ViewportSize
+		local escala = math.clamp(math.min((vp.X - 24) / 620, (vp.Y - 24) / 660), 0.55, 1)
+		local sc = janela:FindFirstChildOfClass("UIScale")
+		if sc then
+			sc.Scale = escala
+		end
+	end
+	aplicarEscalaRoleta()
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		task.defer(aplicarEscalaRoleta)
+		local cam2 = workspace.CurrentCamera
+		if cam2 then
+			cam2:GetPropertyChangedSignal("ViewportSize"):Connect(aplicarEscalaRoleta)
+		end
+	end)
+	local camInicial = workspace.CurrentCamera
+	if camInicial then
+		camInicial:GetPropertyChangedSignal("ViewportSize"):Connect(aplicarEscalaRoleta)
+	end
 end
 
 task.spawn(function()
 	montar()
-	-- Enquanto o modal está aberto, o cronômetro do giro grátis corre na tela.
 	while true do
 		task.wait(1)
 		if gui and gui.Enabled then
@@ -678,5 +578,82 @@ task.spawn(function()
 		end
 	end
 end)
+
+function RoletaController.abrir()
+	montar()
+	if gui then
+		gui.Enabled = true
+	end
+end
+
+function RoletaController.fechar()
+	fecharRoleta()
+end
+
+function RoletaController.estaAberto(): boolean
+	return gui ~= nil and gui.Enabled
+end
+
+function RoletaController.estado(d: any)
+	if type(d) ~= "table" then
+		return
+	end
+	gratisEm = tonumber(d.RoletaGratisEm) or gratisEm
+	bonusSpins = tonumber(d.BonusSpins) or bonusSpins
+	atualizarBotoes()
+end
+
+function RoletaController.erro(motivo: any)
+	local chave = if type(motivo) == "table" then motivo.Motivo else motivo
+	local msg = "Não foi possível girar agora."
+	if chave == "espera" then
+		msg = "O giro grátis ainda está em cooldown."
+	elseif chave == "gemas" then
+		msg = "Gemas insuficientes para esse pacote."
+	elseif chave == "robux" then
+		msg = "Compra por Robux ainda não configurada."
+	elseif chave == "pets" then
+		msg = "Inventário de pets cheio."
+	end
+	if status then
+		status.Text = msg
+		status.TextColor3 = Color3.fromRGB(200, 70, 70)
+	end
+	Sons.tocar("Erro")
+end
+
+function RoletaController.resultado(carga: any)
+	if type(carga) ~= "table" then
+		return
+	end
+	gratisEm = tonumber(carga.GratisEm) or gratisEm
+	bonusSpins = tonumber(carga.BonusSpins) or bonusSpins
+	atualizarBotoes()
+	local resultados = carga.Resultados
+	if type(resultados) == "table" and #resultados > 0 then
+		local ultimo: any = resultados[#resultados]
+		local indice = tonumber(ultimo.Indice) or 1
+		local textoPremio = tostring(ultimo.Texto or "Prêmio")
+		girar(indice, textoPremio)
+		if #resultados > 1 and status then
+			status.Text = "Último prêmio: " .. textoPremio .. " (+" .. tostring(#resultados - 1) .. " giros)"
+		end
+		return
+	end
+	local indice = tonumber(carga.Indice) or 1
+	local textoPremio = tostring(carga.Texto or "Prêmio")
+	girar(indice, textoPremio)
+end
+
+function RoletaController.iniciar(remoto: RemoteEvent, callbackFechar: (() -> ())?)
+	evento = remoto
+	aoFechar = callbackFechar
+	montar()
+end
+
+-- Compat: nome alternativo.
+function RoletaController.conectar(remoto: RemoteEvent, callbackFechar: (() -> ())?)
+	RoletaController.iniciar(remoto, callbackFechar)
+end
 
 return RoletaController

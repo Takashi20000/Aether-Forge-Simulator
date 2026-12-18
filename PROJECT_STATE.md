@@ -1,8 +1,23 @@
-- **Status da Sessão:** `ENTREGUE_E_PUBLICADO` (versão **223** via Open Cloud; commit `645f818`, push OK)
-- **Último Agente:** `01-orquestrador` (Etapa A: A1–A6 no runtime híbrido; validação 08-revisor-qa)
-- **Data/Hora (BRT):** `2026-12-15`
-- **Branch / Último Commit:** `main` (`645f818` = Etapa A, pushado)
-- **Foco Atual:** **Etapa A (A1–A6)** aplicada em runtime por `WorldBuilder.normalizarMapaFixo` + `GameConfig` + cliente; 52 cristais, 3 ovos no pedestal, portal em pé/perpendicular, altar no piso do santuário (ilha flutuante erguida como dossel), grips por tier e meteoro clicável com limpeza em 60,7 s.
+
+### 17/12/2026 - Etapa B fechamento textual (autônomo)
+
+- **Pontos cegos fechados (código):**
+  - Barra HP do cristal (`GameServer.criarBarraCristal`): Billboard menor `5.2x1.7`, `StudsOffset 0,6.6,0`, `MaxDistance=55`, `AlwaysOnTop=false`.
+  - Hotbar/mobile (nome quebrado): `GameConfig.Gear[5].NomeHotbar = "Nucleo Max"`; tool usa `NomeHotbar` e mantém nome completo em `NomeCompleto`; cliente detecta tool por atributo `AetherTool`.
+  - `RoletaController`: safe area corrigida (`IgnoreGuiInset=false` + `ScreenInsets=CoreUISafeInsets`), `UISizeConstraint Min 260x240 Max 760x700`, `UIScale` responsivo.
+  - `Hud.luau` (sem restore): B2 topo com pílulas centralizadas Ouro/Gemas/Multiplicador/Rebirth (`UiTheme.numero`) + XP com `ClipsDescendants`; `BarraMochilaHUD` acima hotbar; 5 botões principais com badges (Pets/Loja/Diário/Poções/Roleta da Sorte); fluxo único Poções abre Loja aba Poções; `BtAdmin` oculto por padrão/posição segura; Loja Poções dinâmica por `BoostConfig.Ordem`+fallback (inclui `sorte_15/30`,`xp_15/30`) com estoque/cronômetro real/USAR/COMPRAR; Gamepasses 3 colunas (3x2 visível) + `Ver todos` para 11; Runas com `JanelaRunas` + compra remota; layout responsivo por viewport/touch.
+  - `CustomPromptController`: touch sem teclado oculta `[E]`, ação centralizada/fallback "Interagir", billboard maior/alvo mais amigável.
+- **Regressão (busca):** sem recriação de remanescentes proibidos; referências em `WorldBuilder` são limpeza/compat. Venda `ForjaArcana/Vender/VenderAgora`, cristais/Blueprint e barreiras de portais intactos. Admin valida `AdminService.PodeAdmin` no servidor.
+- **Ponte visão (stdlib):** `tools/analisar_print.py`, `tools/qa/auditar_hud.luau`, `docs/qa/ponte_visao.md` criados. `py_compile` OK.
+- **Lote 2:** `modelos_lote2_prontos.zip` ausente; criado `tools/preparar_lote2.py` e `docs/auditoria/lote2_checklist.md`.
+- **Gates:** `verify.ps1` PASSOU (selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK). `verificar_handoff.ps1` PASSOU.
+- **Play MCP real:** build.rbxlx aberto, Play real iniciado/parado. Console sem `MessageError`/erros de script; avisos esperados de DataStore em Studio local. Screenshots textuais em `debug_screenshots/etapa_b/etapa_b_1280x720.png` e `debug_screenshots/etapa_b/etapa_b_mobile_like.png`. `auditar_hud.luau` em Play: sem overlaps visíveis; invasões remanescentes de prompt/AetherHud em zonas mitigadas por reposicionamento (validação API de visão não executada: env vars ausentes).
+- **Publish:** **NÃO EXECUTADO** (faltou evidência visual mobile por API de visão). Comando pendente: `python tools/publicar_roblox.py`.
+- **Status da Sessão:** `ETAPA_B_FECHADA_EM_CODIGO` (gates verdes + Play MCP real sem `MessageError`; publish NÃO executado sem validação visual mobile completa por API de visão neste ambiente)
+- **Último Agente:** `OpenCode` (fechamento textual autônomo Etapa B)
+- **Data/Hora (BRT):** `2026-12-17`
+- **Branch / Último Commit:** `main` (`834bf3c` = handoff Etapa A publicada v223; commit desta sessão será criado antes do push)
+- **Foco Atual:** Etapa B (5 pontos cegos) corrigida cirurgicamente em `Hud/CustomPrompt/Roleta/GameServer/GameConfig/init.client`; ponte visão API (`analisar_print.py` + `auditar_hud.luau` + `docs/qa/ponte_visao.md`) criada; preflight Lote 2 preparado. Pendente: validação visual mobile real 667x375/844x390 com API de visão (env vars ausentes) e publish Open Cloud após evidência visual.
 
 ### 15/12/2026 — Etapa A (A1–A6)
 

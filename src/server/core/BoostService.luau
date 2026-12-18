@@ -76,6 +76,14 @@ function BoostService.BonusVelocidade(d: Perfil): number
 	return BoostService.Bonus(d, "Velocidade")
 end
 
+function BoostService.BonusSorte(d: Perfil): number
+	return BoostService.Bonus(d, "Sorte")
+end
+
+function BoostService.BonusXP(d: Perfil): number
+	return BoostService.Bonus(d, "XP")
+end
+
 -- Compra com gemas: preço vem sempre da config do servidor.
 function BoostService.Comprar(d: Perfil, id: string): (boolean, string)
 	local item = BoostConfig.Itens[id]

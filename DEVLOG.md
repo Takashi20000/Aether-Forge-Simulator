@@ -2,6 +2,29 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## 2026-12-17 — Etapa B (fechamento textual/autônomo)
+
+### UI/HUD (cirúrgico, sem reverter Etapa A/B4-B7)
+- `src/client/Hud.luau`: B2 reaplicado sem restore — topo com 4 pílulas centralizadas (Ouro/Gemas/Multiplicador/Rebirth) usando `UiTheme.numero`; `XpFundo` com `ClipsDescendants`; `BarraMochilaHUD` centralizada acima da hotbar (atualiza ratio/texto no sync). Menu principal reduzido para 5 botões com badge: Pets/Loja/Diário/Poções/Roleta da Sorte; atalhos legados compactos mantidos (Presentes/Códigos/Tempo/Config/Vender Agora/Runas) fora da contagem principal.
+- Fluxo único de Poções: `Hud.alternar("Pocoes")` abre `JanelaLoja` na aba `Poções` (toggle fecha só se já estiver em Loja+Poções); não abre `JanelaPocoes` legada. `BtAdmin` oculto por padrão/posição segura (sem flash; só aparece por whitelist confirmada).
+- Loja Poções dinâmica por `BoostConfig.Ordem` + fallback por itens (`BoostConfig.Itens`), cobrindo `sorte_15/30` e `xp_15/30`; cards mostram estoque, cronômetro real (`ActiveBoosts`) e ações `USAR`/`COMPRAR` (`ActivateBoostPotion`/`BuyBoostPotion`).
+- Loja Gamepasses: grade real 3 colunas (3x2 visível = 6) + `Ver todos` para 11 passes (inclui `TriploOvoAuto`), preço inteiro (`Economy.FormatarRobux`), estado `ADQUIRIDO`. Moedas permanece "em breve" sem prompt inválido.
+- Runas: `JanelaRunas` adicionada (Sorte/Velocidade de `Config.Runas`) com compra `AetherEvent("Runa", chave)` e estado ADQUIRIDA; acesso por atalho legado `🔮 Runas` (backend já existia).
+- Mobile/layout: `aplicarLayoutResponsivo()` por `ViewportSize` + `TouchEnabled` (listeners CurrentCamera/ViewportSize/TouchEnabled) reposiciona top bar (reserva PlayerList), guia, chips, mochila HUD, botões, lateral, admin e botão vender; evita zona de pulo direita e hotbar central.
+
+### Correções dos 5 pontos cegos
+- HP do cristal: `criarBarraCristal` (GameServer) agora usa Billboard menor/offset maior (`5.2x1.7`, `StudsOffset 0,6.6,0`, `MaxDistance=55`, `AlwaysOnTop=false`) para não cobrir topo/UI.
+- Hotbar nome quebrado: Gear tier 5 ganhou `NomeHotbar="Nucleo Max"` (`GameConfig`), Tool usa `NomeHotbar` mantendo `NomeCompleto` em atributo; lookup server já suporta instância/atributo.
+- Roleta safe area: `IgnoreGuiInset=false` + `ScreenInsets=CoreUISafeInsets` (ordem correta), `UISizeConstraint Min 260x240 Max 760x700` e `UIScale` responsivo por viewport.
+- Prompt mobile: `[E]` oculto em touch sem teclado, ação centralizada/fallback "Interagir", billboard maior/alvo mais amigável.
+
+### Ponte de visão/API (stdlib)
+- Criados `tools/analisar_print.py` (Gemini/OpenAI-compat, base64 em memória, saída só texto/JSON, sem imprimir chave), `tools/qa/auditar_hud.luau` (auditoria textual de HUD/mobile no Play) e `docs/qa/ponte_visao.md`.
+- Criado `tools/preparar_lote2.py` + `docs/auditoria/lote2_checklist.md` (Lote 2 ausente em `assets/`).
+
+### Validação
+- `verify.ps1` passou (selene 0/0, stylua ok, luau-lsp 0/0, rojo build ok). `verificar_handoff.ps1` passou.
+- Play MCP real (`build.rbxlx`) executado: sem erros de script/`MessageError` no console filtrado; avisos esperados de DataStore em Studio local (memória). Auditoria `auditar_hud` em Play: sem overlaps visíveis, sem invasão de hotbar/jump após ajuste; prompt/reposicionamento de menu ajustado e rebuildado. Sem vars de visão definidas (`analisar_print.py` não executado).
 ## Etapa A (A1–A6) no runtime híbrido (15/12/2026)
 
 - **A1:** `WorldBuilder.normalizarEstacoes`/`normalizarAltar` assentam MesaGear (9,5×5,8×5,6), MaquinaFusao
@@ -395,7 +418,10 @@ Comunicação cliente-servidor via três `RemoteEvent`s: `AetherEvent` (comandos
 - **HUD:** grade 2x2 (Loja, Presentes, Diario, Codigos), banner ROLETA DA SORTE arco-iris com selo GRATIS! pulsante, Tempo com contagem do proximo presente, Vender Agora e atalhos Pets/Pocoes/Config.
 - **Loja:** vitrine GIROS DA SORTE no topo (chips de porcentagem + ABRIR ROLETA), secao - POCOES - com os tres boosters e - PASSES - com precos inteiros.
 - **Melhorias do ciclo noturno:** marcos de combo (10x/25x/50x pagam fragmentos extras), guia em 6 passos, chips de buffs ativos com contagem regressiva, JanelaConfig com tres preferencias salvas no perfil e luz colorida por bioma.
-- **Evidencias:** ssets/screenshots/v240_hud.png, 240_roleta.png, 240_loja_giros.png, 240_config.png (1920x1080).
+- **Evidencias:** ssets/screenshots/v240_hud.png, 
+240_roleta.png, 
+240_loja_giros.png, 
+240_config.png (1920x1080).
 
 ## v2.3.1 - Polimento visual global, presentes e guia (13/12/2026)
 

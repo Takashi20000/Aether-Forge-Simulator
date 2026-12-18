@@ -887,7 +887,8 @@ local function normalizarPortais(estacoes: Folder)
 			veio.CFrame = CFrame.lookAt(centro, centro - plana.Unit, Vector3.yAxis)
 			veio.Color = cor
 			veio.Material = Enum.Material.ForceField
-			veio.Transparency = 0.35
+			-- Secao 0: portal visual oculto; logica de bloqueio/progressao preservada.
+			veio.Transparency = 1
 			veio.Anchored = true
 			veio.CanCollide = true
 			veio.CanTouch = true
@@ -900,11 +901,8 @@ local function normalizarPortais(estacoes: Folder)
 				veio:SetAttribute("RebirthRequerido", info.Rebirth)
 			end
 			veio.Parent = modelo
-			luz(veio, cor, 14, 1.0)
 			modelo.PrimaryPart = veio
 			modelo:SetAttribute("Zona", zona)
-			local requisitos = if info then "Nível " .. info.Nivel else "Nível 5"
-			etiqueta(veio, "PORTAL\n" .. Config.Zonas[zona].Nome, requisitos, cor, 6.5, nil, 220)
 			modelo.Parent = estacoes
 		end
 	end
@@ -926,8 +924,28 @@ local function normalizarSpawn(mapa: Folder)
 		piso.CanTouch = true
 		piso.CanQuery = false
 	end
-	for _, nome in ipairs({ "PracaCentral", "AroPraca", "Jazidas", "MarcasMeteoro" }) do
+	for _, nome in ipairs({ "PracaCentral", "AroPraca", "Jazidas", "MarcasMeteoro", "Limite_70", "Limite_71" }) do
 		removerFilho(mapa, nome)
+	end
+	-- Remove decks civicos e peças antigas de forja/portal que possam estar no MapaFixo.
+	for _, item in ipairs(mapa:GetDescendants()) do
+		if item:IsA("BasePart") or item:IsA("Model") then
+			local n = item.Name
+			local antigoPortal = n:match("^ArcoPortal")
+				or n:match("^PortalAro")
+				or n:match("^BarreiraPortal")
+				or n:match("^PortalSapata")
+				or n:match("^PortalLintel")
+				or n:match("^VeioPortal")
+			local lixo = n == "Forja"
+				or n == "ForjaBase"
+				or n:match("^DeckCivicoZ") ~= nil
+				or n == "AroPraca"
+				or antigoPortal ~= nil
+			if lixo then
+				item:Destroy()
+			end
+		end
 	end
 end
 
@@ -1402,55 +1420,11 @@ function Builder.build(): Folder
 		ilha.Parent = satelites
 	end
 
-	-- Marcas de meteoro: disco neon raso + aro fino na borda, sem colisão.
-	local marcas = Instance.new("Folder")
-	marcas.Name = "MarcasMeteoro"
-	marcas.Parent = root
-	for i, met in ipairs(Blueprint.Meteoros) do
-		local disco = cilindro(
-			marcas,
-			"MeteoroMarca" .. i,
-			Vector3.new(met.X, 1.06, met.Z),
-			0.2,
-			met.Raio * 2,
-			Color3.fromRGB(255, 110, 90),
-			Enum.Material.Neon,
-			0.72
-		)
-		disco.CanCollide = false
-		disco.CanTouch = false
-		disco.CanQuery = false
-		disco.CastShadow = false
-		-- Cilindro cheio não tem furo: a borda é um anel de blocos tangentes.
-		-- y = 1,16 (topo do disco) evita z-fight nas faces coplanares.
-		local lados = 24
-		local comprimento = 2 * math.pi * met.Raio / lados + 0.25
-		for s = 1, lados do
-			local angulo = (s - 1) * (math.pi * 2 / lados)
-			local pos = Vector3.new(met.X + math.cos(angulo) * met.Raio, 1.16, met.Z + math.sin(angulo) * met.Raio)
-			local aro = parte(
-				marcas,
-				"MeteoroAro" .. i .. "_" .. s,
-				pos,
-				Vector3.new(comprimento, 0.1, 0.8),
-				Color3.fromRGB(255, 150, 120),
-				Enum.Material.Neon,
-				0.45
-			)
-			-- X local na tangente do círculo: o bloco acompanha a curva.
-			aro.CFrame = CFrame.new(pos) * CFrame.Angles(0, -angulo - math.rad(90), 0)
-			aro.CanCollide = false
-			aro.CanTouch = false
-			aro.CanQuery = false
-			aro.CastShadow = false
-		end
-	end
+	-- Secao 0: MarcasMeteoro antigas removidas (nao criar marcas visuais). Evento do meteoro segue no GameServer.
 
-	-- Jazidas: pedras angulares + cristais verdes, uma por ponto do Blueprint.
-	local jazidas = Instance.new("Folder")
-	jazidas.Name = "Jazidas"
-	jazidas.Parent = root
-	-- Rebuild limpa os caches do sorteio (idempotência do build).
+	-- Secao 0 (segura): remove malha visual das Jazidas, mas mantem centros para spawn/respawn de cristais.
+	local jazidas: Folder? = nil
+	-- Rebuild limpa os caches do sorteio (idempotencia do build).
 	table.clear(posicoesCristais)
 	for i = 1, 3 do
 		table.clear(posicoesIniciais[i])
@@ -1458,12 +1432,6 @@ function Builder.build(): Folder
 	end
 	for _, p in ipairs(Blueprint.Pontos) do
 		if p.Tipo == "jazida" then
-			local deposito = ModelFactory.jazida(Config.Zonas[Blueprint.ZonaDe(p)].Cor)
-			deposito.Name = p.Nome
-			-- Base das pedras em y = 1 (topo do chão), girada pelo Rot do ponto.
-			ModelFactory.assentar(deposito, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
-			deposito.Parent = jazidas
-			-- Guarda o centro para o sorteio dos cristais e o respawn.
 			table.insert(jazidasPorZona[Blueprint.ZonaDe(p)], p)
 		end
 	end
@@ -1562,36 +1530,7 @@ function Builder.build(): Folder
 		end
 	end
 
-	-- Deck cívico: faixa de pedra sob as 5 estações, derivada do arco do Blueprint.
-	-- 10 segmentos tangentes por zona; topo em y = 1,05 (centro 0,8), sem vão.
-	for i = 1, #Config.Zonas do
-		local arco = Blueprint.ArcCivico[i]
-		if arco then
-			local corDeck = Config.Zonas[i].Cor:Lerp(Color3.new(1, 1, 1), 0.55)
-			local segmentos = 10
-			local passoGraus = (arco.AnguloFinal - arco.AnguloInicial) / segmentos
-			-- Corda do passo angular + 0,2: os cantos encostam sem buraco.
-			local corda = 2 * arco.Raio * math.sin(math.rad(passoGraus) * 0.5) + 0.2
-			for n = 1, segmentos do
-				local graus = arco.AnguloInicial + (n - 0.5) * passoGraus
-				local rad = math.rad(graus)
-				local pos = Config.Zonas[i].Centro
-					+ Vector3.new(math.cos(rad) * arco.Raio, 0.8, math.sin(rad) * arco.Raio)
-				local prancha = parte(
-					estacoes,
-					"DeckCivicoZ" .. i .. "_" .. n,
-					pos,
-					Vector3.new(corda, 0.5, 18),
-					corDeck,
-					Enum.Material.Marble
-				)
-				-- Gira o retângulo: X = corda (tangente), Z = 18 (radial).
-				prancha.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(90 - graus), 0)
-				prancha.CanCollide = true
-				prancha.CanQuery = true
-			end
-		end
-	end
+	-- Secao 0 (segura): nao cria DeckCivicoZ* (removidos do runtime/mapa).
 
 	-- Forja: 1 por zona. Z2 rende +10% na venda, Z3 +25%.
 	-- Z2/Z3 ficam no centro exato (unico vazio de 14x14 antes do anel de cristais em raio 18).
@@ -2135,75 +2074,11 @@ function Builder.build(): Folder
 
 	-- Game Passes agora vivem só na Loja do HUD: sem pavilhão nem vitrines no mapa.
 
-	-- Portais: arco monumental + véu físico no vão (o GameServer libera a passagem).
+	-- Portais (Secao 0 segura): remove visuais antigos (ArcoPortal/PortalAro/Sapata/Lintel),
+	-- mas mantem a logica de progressao (BarreiraPortal + VeioPortal + atributos).
 	for i, info in ipairs(Config.Portais) do
 		local corDestino = if info.Zona == 2 then Color3.fromRGB(60, 230, 220) else Color3.fromRGB(170, 90, 255)
-
-		-- Sapata: topo em y = 1,02 (deck da ponte em 1,0): 2 centésimos matam o z-fight.
-		-- 23 de largura para cobrir os pilares do arco, que ficam em ±8.
-		parte(
-			estacoes,
-			"PortalSapata_" .. i,
-			Vector3.new(info.Posicao.X, 0.42, info.Posicao.Z),
-			Vector3.new(23, 1.2, 10),
-			Color3.fromRGB(70, 74, 88),
-			Enum.Material.Slate
-		)
-		local arco = ModelFactory.arcoPortal(Vector3.new(info.Posicao.X, 1, info.Posicao.Z), corDestino)
-		arco.Name = "ArcoPortal_" .. i
-		arco.Parent = estacoes
-
-		-- Dois aros estáticos cruzados: dão leitura de vórtice ao portal.
-		local aro1 = parte(
-			estacoes,
-			"PortalAro_" .. i .. "_1",
-			info.Posicao,
-			Vector3.new(12, 13.5, 0.25),
-			corDestino,
-			Enum.Material.Neon,
-			0.55
-		)
-		-- Aros são só visuais: sem toque/raycast, não disputam a colisão do véu.
-		aro1.CanCollide = false
-		aro1.CanTouch = false
-		aro1.CanQuery = false
-		local aro2 = parte(
-			estacoes,
-			"PortalAro_" .. i .. "_2",
-			info.Posicao,
-			Vector3.new(13.5, 12, 0.25),
-			corDestino,
-			Enum.Material.Neon,
-			0.75
-		)
-		aro2.CanCollide = false
-		aro2.CanTouch = false
-		aro2.CanQuery = false
-
-		-- Véu físico: nome, atributos e CanCollide são controlados pelo GameServer.
-		-- Altura medida na viga REAL do arco (não em número mágico): a face
-		-- inferior é `Position.Y - Size.Y/2` da peça "Viga".
-		local vigaArco = arco:FindFirstChild("Viga", true)
-		local faceInferiorViga = if vigaArco and vigaArco:IsA("BasePart")
-			then vigaArco.Position.Y - vigaArco.Size.Y * 0.5
-			else 17.2 -- fallback: viga local 17,5 (h 2,6) + arco assentado em y = 1
-		local baseVeu = 1 -- piso do portal: o véu é assentado em y = 1
-		-- Abertura interna medida nos pilares REAIS: eixos (±8) menos um raio
-		-- de cada pilar (diâmetro 3,0) → vão de 13,0 studs.
-		local aberturaLargura = 13
-		local pilarEsq = arco:FindFirstChild("Pilar1", true)
-		local pilarDir = arco:FindFirstChild("Pilar2", true)
-		if pilarEsq and pilarDir and pilarEsq:IsA("BasePart") and pilarDir:IsA("BasePart") then
-			aberturaLargura = math.abs(pilarDir.Position.X - pilarEsq.Position.X)
-				- (pilarEsq.Size.X + pilarDir.Size.X) * 0.5
-		end
-		-- Sobreposição de 0,4 por lado: o véu entra no pilar (6,5 → 6,9) sem
-		-- chegar ao eixo nem passar da viga (19 de largura).
-		local sobreposicaoLateral = 0.4
-		local sobreposicaoTopo = 0.4 -- entra 0,4 na viga (17,2..19,8): fresta zero
-		local vaoLargura = aberturaLargura + sobreposicaoLateral * 2
-		local vaoAltura = faceInferiorViga - baseVeu + sobreposicaoTopo
-		local veuPortal = ModelFactory.barreiraPortal(corDestino, vaoLargura, vaoAltura)
+		local veuPortal = ModelFactory.barreiraPortal(corDestino, 13.8, 16.8)
 		local veio = veuPortal:FindFirstChild("Veio")
 		if veio and veio:IsA("BasePart") then
 			veio.Name = "VeioPortal" .. i
@@ -2212,62 +2087,55 @@ function Builder.build(): Folder
 			veio:SetAttribute("RebirthRequerido", info.Rebirth)
 			veio:SetAttribute("Zona", info.Zona)
 			veio:SetAttribute("Portal", i)
-			luz(veio, corDestino, 14, 1.0)
+			veio.Transparency = 1
+			veio.CanCollide = true
+			veio.CanTouch = true
+			veio.CanQuery = true
+			luz(veio, corDestino, 10, 0.6)
+		end
+		for _, d in ipairs(veuPortal:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name ~= "VeioPortal" .. i then
+				d.Transparency = 1
+				d.CanCollide = false
+				d.CanTouch = false
+				d.CanQuery = false
+			end
 		end
 		ModelFactory.assentar(veuPortal, Vector3.new(info.Posicao.X, 1, info.Posicao.Z))
 		veuPortal.Name = "BarreiraPortal_" .. i
 		veuPortal.Parent = estacoes
 
-		-- Lintel de preenchimento: peça estática, cor da viga, topo 0,3 dentro da
-		-- viga e fundo 0,7 abaixo da face. Sem colisão extra e sem sombra (a
-		-- sombra da viga era a faixa escura que parecia fresta).
-		local lintel = parte(
-			estacoes,
-			"PortalLintel_" .. i,
-			Vector3.new(info.Posicao.X, faceInferiorViga - 0.2, info.Posicao.Z),
-			Vector3.new(vaoLargura + 0.6, 1.0, 3.0),
-			Color3.fromRGB(78, 82, 96),
-			Enum.Material.Slate
-		)
-		lintel.CanCollide = false
-		lintel.CanTouch = false
-		lintel.CanQuery = false
-		lintel.CastShadow = false
-
 		local alvoPlaca = veuPortal:FindFirstChild("VeioPortal" .. i)
-		local requisitos = "Nível " .. info.Nivel
+		local requisitos = "Nivel " .. info.Nivel
 		if info.Ouro > 0 then
-			requisitos ..= " · " .. info.Ouro .. " ouro"
+			requisitos ..= " | " .. info.Ouro .. " ouro"
 		end
 		if info.Rebirth > 0 then
-			requisitos ..= " · " .. info.Rebirth .. " rebirth"
+			requisitos ..= " | " .. info.Rebirth .. " rebirth"
 		end
 		local placa = etiqueta(
 			alvoPlaca or veuPortal,
-			-- Duas linhas: o nome da zona quebrava em "PORTAL — Vale".
 			"PORTAL\n" .. Config.Zonas[info.Zona].Nome,
 			requisitos,
 			corDestino,
-			21, -- 21 studs: acima da viga do arco (termina em ~14,5)
-			UDim2.new(0, 320, 0, 96), -- 320x96: espaço para título em 2 linhas
-			220
+			10,
+			UDim2.new(0, 320, 0, 96),
+			120
 		)
-		-- TextScaled + UITextSizeConstraint: o texto preenche a placa sem estourar.
-		-- Busca recursiva: Titulo/Subtitulo vivem dentro do Frame de fundo do BillboardGui.
 		local titulo = placa:FindFirstChild("Titulo", true)
 		if titulo and titulo:IsA("TextLabel") then
 			titulo.TextScaled = true
 			local limite = Instance.new("UITextSizeConstraint")
-			limite.MaxTextSize = 46 -- teto do título em duas linhas
-			limite.MinTextSize = 10 -- piso menor: deixa o TextScaled caber o nome da zona
+			limite.MaxTextSize = 46
+			limite.MinTextSize = 10
 			limite.Parent = titulo
 		end
 		local subtitulo = placa:FindFirstChild("Subtitulo", true)
 		if subtitulo and subtitulo:IsA("TextLabel") then
 			subtitulo.TextScaled = true
 			local limiteSub = Instance.new("UITextSizeConstraint")
-			limiteSub.MaxTextSize = 22 -- subtítulo em uma linha, menor que o título
-			limiteSub.MinTextSize = 8 -- piso baixo: "Nível X · Y ouro · Z rebirth" não corta
+			limiteSub.MaxTextSize = 22
+			limiteSub.MinTextSize = 8
 			limiteSub.Parent = subtitulo
 		end
 	end

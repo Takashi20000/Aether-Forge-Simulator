@@ -163,6 +163,7 @@ local Config = {
 		{
 			Tier = 5,
 			Nome = "Nucleo Singularidade",
+			NomeHotbar = "Nucleo Max",
 			Dano = 240,
 			Cooldown = 0.55,
 			Nivel = 15,

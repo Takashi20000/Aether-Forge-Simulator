@@ -22,6 +22,7 @@ local RoletaService = require(script.Parent.core.RoletaService)
 local AdminService = require(script.Parent.core.AdminService)
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local RoletaConfig = require(Shared:WaitForChild("config"):WaitForChild("RoletaConfig"))
+local DiarioConfig = require(Shared:WaitForChild("config"):WaitForChild("DiarioConfig"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 
 -- Whitelist de admin carregada uma única vez no boot do servidor.
@@ -169,7 +170,12 @@ end
 
 local function DarPet(d: DataManager.Dados, nome: string, estagio: string?): string
 	local id = HttpService:GenerateGUID(false)
-	d.Pets[id] = { Nome = nome, Estagio = estagio or "Normal" }
+	local estagioFinal = estagio or "Normal"
+	d.Pets[id] = { Nome = nome, Estagio = estagioFinal }
+	-- B4: registra descoberta no diário (idempotente) para toda entrada de pet.
+	if type(nome) == "string" and nome ~= "" and d.PetsDescobertos then
+		d.PetsDescobertos[nome] = true
+	end
 	return id
 end
 
@@ -246,11 +252,13 @@ local function darFerramenta(jogador: Player, tier: number)
 	local seguro = math.clamp(tier, 1, #Config.Gear)
 	local gear = Config.Gear[seguro]
 	local tool = Instance.new("Tool")
-	tool.Name = gear.Nome
+	-- Nome curto para hotbar mobile (sem quebrar palavra no meio); nome completo no atributo.
+	tool.Name = (gear :: any).NomeHotbar or gear.Nome
 	-- Atributos substituem o nome fixo como identidade da Tool.
 	tool:SetAttribute("AetherTool", true)
 	tool:SetAttribute("Tier", seguro)
 	tool:SetAttribute("Dano", gear.Dano)
+	tool:SetAttribute("NomeCompleto", gear.Nome)
 	tool.RequiresHandle = true
 	tool.CanBeDropped = false
 	-- Grip calibrado por tier: a manopla envolve a mão; as armas apontam à frente.
@@ -317,7 +325,8 @@ local function adicionarXP(jogador: Player, quantia: number)
 	if not d then
 		return
 	end
-	d.XP += quantia * Monetization.multXP(jogador)
+	-- Boost de XP: aplica no ganho final (stacka com passes/rebirth existentes).
+	d.XP += math.floor(quantia * Monetization.multXP(jogador) * (1 + BoostService.BonusXP(d)))
 	while d.XP >= Economy.XpNecessario(d.Nivel) do
 		d.XP -= Economy.XpNecessario(d.Nivel)
 		d.Nivel += 1
@@ -394,6 +403,8 @@ local function sincronizar(jogador: Player)
 		-- Boosts: inventário de frascos e buffs ativos (a UI conta o tempo).
 		BoostInventory = d.BoostInventory,
 		ActiveBoosts = d.ActiveBoosts,
+		PetsDescobertos = d.PetsDescobertos,
+		DiarioMarcosResgatados = d.DiarioMarcosResgatados,
 		EmMemoria = DataManager.estaEmMemoria(),
 	})
 end
@@ -717,10 +728,12 @@ local function criarBarraCristal(parte: BasePart)
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BarraCristal"
-	gui.Size = UDim2.fromScale(4.8, 1.5)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 70
-	gui.StudsOffset = Vector3.new(0, 6.2, 0) -- acima do prompt nativo [E]
+	gui.Size = UDim2.fromScale(5.2, 1.7)
+	-- Não fica por cima dos ícones nativos do Roblox (topo-esquerdo mobile).
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.MaxDistance = 55
+	gui.StudsOffset = Vector3.new(0, 6.6, 0) -- acima do prompt nativo [E]
 	gui.Adornee = parte
 	gui.Parent = parte
 
@@ -1454,7 +1467,8 @@ local function comprarOvo(jogador: Player, chave: string, count: number?)
 	d.Ouro -= custo
 	local nomes: { string } = {}
 	for _ = 1, n do
-		local pet = Economy.RolarPet(chave, d.Runas.Sorte == true or Monetization.sorteDivina(jogador))
+		local bonusSorte = BoostService.BonusSorte(d) > 0
+		local pet = Economy.RolarPet(chave, d.Runas.Sorte == true or Monetization.sorteDivina(jogador) or bonusSorte)
 		if pet then
 			DarPet(d, pet.Nome, "Normal")
 			QuestService.Registrar(jogador, "AbrirOvo", chave, 1)
@@ -1964,19 +1978,7 @@ local function spawnMeteor(zonaForcada: number?)
 				peca.CanTouch = true
 			end
 		end
-		-- Marca discreta no chão: mancha de queimado, sem aro neon.
-		local marca = Instance.new("Part")
-		marca.Name = "MarcaMeteoro"
-		marca.Size = Vector3.new(10, 0.05, 10)
-		marca.CFrame = CFrame.new(centro.X, 1.02, centro.Z)
-		marca.Color = Color3.fromRGB(24, 20, 18)
-		marca.Material = Enum.Material.Slate
-		marca.Transparency = 0.55
-		marca.Anchored = true
-		marca.CanCollide = false
-		marca.CanTouch = false
-		marca.CanQuery = false
-		marca.Parent = modeloMeteoro
+		-- Secao 0: marca visual antiga removida; evento/meteoro segue ativo.
 		-- Crosta: lascas de basalto em volta do núcleo, só depois de assentar.
 		for i = 1, 5 do
 			local angulo = i * (math.pi * 2 / 5) + 0.4
@@ -2087,6 +2089,45 @@ local function contarPetsPerfil(d: DataManager.Dados): number
 		n += 1
 	end
 	return n
+end
+
+-- B4: resgata marco do Diário (descoberta de pets). Idempotente e validado no servidor.
+local function resgatarMarcoDiario(jogador: Player, idMarco: string)
+	local d = dadosJogador[jogador.UserId]
+	if not d then
+		return
+	end
+	local alvo: any = nil
+	for _, marco in ipairs(DiarioConfig.Marcos) do
+		if marco.Id == idMarco then
+			alvo = marco
+			break
+		end
+	end
+	if not alvo then
+		return
+	end
+	if d.DiarioMarcosResgatados[idMarco] == true then
+		notificar(jogador, "Aviso", "Marco já resgatado.")
+		return
+	end
+	local descobertos = DiarioConfig.ContarDescobertos(d.PetsDescobertos)
+	if descobertos < alvo.Quantidade then
+		notificar(jogador, "Aviso", "Você ainda não atingiu esse marco do Diário.")
+		return
+	end
+	-- Marca antes de conceder para evitar dupla concessão em chamadas repetidas.
+	d.DiarioMarcosResgatados[idMarco] = true
+	if alvo.RecompensaTipo == "Ouro" then
+		d.Ouro += math.max(0, math.floor(alvo.Valor or 0))
+	elseif alvo.RecompensaTipo == "Gemas" then
+		d.Gemas += math.max(0, math.floor(alvo.Valor or 0))
+	elseif alvo.RecompensaTipo == "Pocao" and type(alvo.RecompensaId) == "string" then
+		d.BoostInventory[alvo.RecompensaId] = (d.BoostInventory[alvo.RecompensaId] or 0)
+			+ math.max(0, math.floor(alvo.Valor or 1))
+	end
+	notificar(jogador, "Sucesso", "Marco do Diário resgatado: " .. tostring(alvo.Texto))
+	sincronizar(jogador)
 end
 
 -- Roleta da Sorte: cobra, sorteia e entrega tudo no servidor.
@@ -2241,14 +2282,27 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		end
 	elseif acao == "ResgatarMissao" and type(carga) == "string" then
 		resgatarMissao(jogador, carga)
+	elseif acao == "ResgatarMarcoDiario" and type(carga) == "string" then
+		resgatarMarcoDiario(jogador, carga)
 	elseif acao == "VIPComprado" then
 		-- O cliente avisa após a compra; quem decide é o servidor.
 		task.spawn(atualizarVIP, jogador)
 	elseif acao == "Upgrade" and type(carga) == "string" then
 		comprarUpgrade(jogador, carga)
 	elseif acao == "DispararMeteoro" then
+		-- B7: acao admin legada, sempre validada por whitelist.
+		if not AdminService.PodeAdmin(jogador) then
+			notificar(jogador, "Aviso", "Sem permissao de admin")
+			return
+		end
 		spawnMeteor()
+		notificar(jogador, "Aviso", "Meteoro disparado")
 	elseif acao == "Frenesi" then
+		-- B7: acao admin legada, sempre validada por whitelist.
+		if not AdminService.PodeAdmin(jogador) then
+			notificar(jogador, "Aviso", "Sem permissao de admin")
+			return
+		end
 		ativarFrenesi(jogador)
 	elseif acao == "BuyBoostPotion" and type(carga) == "string" then
 		local ok, msg = BoostService.Comprar(dadosJogador[jogador.UserId], carga)
@@ -2664,12 +2718,13 @@ end
 -- Altura do chão sob uma posição: raycast curto para o pet não afundar nem voar.
 local function alturaDoChao(pos: Vector3, filtro: RaycastParams?): number
 	local params = filtro or RaycastParams.new()
-	local origem = pos + Vector3.new(0, 8, 0)
-	local resultado = workspace:Raycast(origem, Vector3.new(0, -24, 0), params)
+	local origem = pos + Vector3.new(0, 10, 0)
+	local resultado = workspace:Raycast(origem, Vector3.new(0, -80, 0), params)
 	if resultado then
 		return resultado.Position.Y
 	end
-	return pos.Y
+	-- Sem chão detectado: usa referência segura para evitar queda no void.
+	return pos.Y - 4
 end
 
 -- Animação contínua: pets em arco, núcleo de fusão e meteoro girando.
@@ -2699,18 +2754,22 @@ RunService.Heartbeat:Connect(function(dt)
 				table.insert(ignorar, char)
 			end
 			filtro.FilterDescendantsInstances = ignorar
+			-- Amortecimento por dt: suave e sem trancos em FPS diferente.
+			local alpha = 1 - math.exp(-math.clamp(dt, 0, 0.1) * 10)
 			local i = 0
 			for _, corpo in ipairs(corpos) do
 				i += 1
 				local x = (i - 1) * 2.6 - (total - 1) * 1.3
 				local alvo = hrp.CFrame * CFrame.new(x, 0, -4)
-				-- Base do pet no chão encontrado: metade da altura + folga curta de flutuação.
+				-- Base do pet no chão encontrado: metade da altura + flutuação suave.
 				local chao = alturaDoChao(alvo.Position, filtro)
-				local flutuacao = corpo.Size.Y * 0.5 + 0.5 + math.sin(anguloMundo * 2 + i) * 0.25
-				local destino = CFrame.new(Vector3.new(alvo.Position.X, chao + flutuacao, alvo.Position.Z))
+				local flutuacao = corpo.Size.Y * 0.5 + 0.8 + math.sin(anguloMundo * 2.2 + i) * 0.28
+				local ySeguro = math.max(chao + flutuacao, hrp.Position.Y - 10)
+				local destinoPos = Vector3.new(alvo.Position.X, ySeguro, alvo.Position.Z)
 				-- Mantém a orientação do jogador, sem herdar o pitch do pulo.
-				destino = destino * CFrame.Angles(0, math.atan2(-hrp.CFrame.LookVector.X, -hrp.CFrame.LookVector.Z), 0)
-				corpo.CFrame = corpo.CFrame:Lerp(destino, 0.12)
+				local yaw = math.atan2(-hrp.CFrame.LookVector.X, -hrp.CFrame.LookVector.Z)
+				local destino = CFrame.new(destinoPos) * CFrame.Angles(0, yaw, 0)
+				corpo.CFrame = corpo.CFrame:Lerp(destino, alpha)
 			end
 		end
 	end
