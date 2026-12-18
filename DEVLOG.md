@@ -2,6 +2,22 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+
+## 2026-12-18 — Etapa B (correção visual v229, fechamento textual)
+
+### HUD (src/client/Hud.luau, cirúrgico)
+- **BtAdmin x Lateral:** `BtAdmin` fica no canto superior esquerdo abaixo da `BarraTopo` (`yAdmin = topoBottom + 6/8`). `Lateral` só desce para `yAdmin + hAdmin + 8` quando admin está visível; quando oculto (padrão), `Lateral` fica logo abaixo da topbar. `BtAdmin` continua `Visible=false` por padrão (zero flash) e `atualizarAdmin()` só mostra com `Admin==true`; ao mudar visibilidade dispara `aplicarLayoutResponsivo()`.
+- **Botoes/legados sem corte:** container `Botoes` recalculado para largura real do conteúdo (`354x176`, AnchorPoint 1,1). Linha 1 = 3 cards 114px (`Pets/Loja/Diário`, gaps 6) = 354. Linha 2 = `Poções` 114 + gap 6 + `Roleta da Sorte` 234 = 354 (mesma largura total). Atalhos legados em `UIGridLayout` 3 colunas x 2 linhas (`CellSize 114x30`, padding 6x6) alinhados aos 354px; fonte 12, padding interno, `TextTruncate`. Layout responsivo: margem direita 16 desktop / 156-160 touch (zona pulo 150x150), escala com clamp para caber 100% na tela (sem vazar borda) e evita hotbar central quando menu fica baixo.
+- **Badges dos 5 botões:** badge padrão `Visible=false`, texto vazio, `AutomaticSize=X`+padding (nunca repete nome do botão). Diário recebe contagem real de marcos/missões resgatáveis; Poções recebe quantidade real no inventário; Pets/Loja sem alerta por padrão; Roleta usa apenas selo `GRÁTIS!` separado (visível só com giro grátis real). `GRÁTIS!` com `AutomaticSize=X` + padding.
+- **Hierarquia/contraste:** `BarraTopo` centralizada real (`AnchorPoint 0.5,0`, posição no centro da faixa segura entre margem esquerda e PlayerList), altura/escala compactas; XP/Nv com espaçamento vertical reduzido. `Lateral` simplificado (mostra só `Mult` + `PRÓXIMO REBIRTH`; linhas Ouro/Gemas/Mochila/Rebirth ocultas, refs do `Hud.atualizar` preservadas). `GuiaObjetivo` virou pílula escura semitransparente (BackgroundTransparency 0.35, UICorner, UIPadding, UIStroke) centralizada abaixo da topbar.
+- Guarda: `aplicarLayoutResponsivo()` ignora viewport inválida (<200x200) e reagenda (evita layout quebrado em boot/MCP).
+
+### Validação
+- `verify.ps1` verde (sourcemap/selene 0/0/stylua/luau-lsp 0/0/rojo build OK).
+- `verificar_handoff.ps1` verde.
+- `py_compile` OK (`analisar_print.py`, `preparar_lote2.py`).
+- Play MCP real (Studio local, `build.rbxlx`): `MessageError=0` / sem erros de script no console; avisos esperados DataStore em memória (place local). Captura 16:9 salva em `debug_screenshots/etapa_b/etapa_b_fix_1280x720.png`.
+- `auditar_hud.luau` executado no Client, porém viewport reportada como `1x1` pelo MCP nesta sessão (ambiente) => JSON geométrico não confiável para prova visual. Sem VISION env vars (`NO_VISION_ENV`) para `analisar_print.py`.
 ## 2026-12-17 — Etapa B (fechamento textual/autônomo)
 
 ### UI/HUD (cirúrgico, sem reverter Etapa A/B4-B7)

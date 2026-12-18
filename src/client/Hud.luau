@@ -17,6 +17,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
 local _RoletaConfig = require(ReplicatedStorage.Shared.config.RoletaConfig)
 local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
+local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
 -- Estado do admin chega pelo AetherNotify; o controller só lê e aplica no cliente.
 local AdminController = require(script.Parent.gameplay.AdminController)
 local AdminPanel = require(script.Parent.gameplay.AdminPanel)
@@ -1243,15 +1244,135 @@ function Hud.mostrarAbaAdmin(id: string)
 	AdminPanel.mostrarAba(id)
 end
 
+-- Badges dos 5 botões principais: só alertas reais (nunca nome do botão).
+local function atualizarBadgesMenu(d: { [string]: any }?)
+	if not gui then
+		return
+	end
+	local botoes = gui:FindFirstChild("Botoes")
+	if not botoes then
+		return
+	end
+	local dados = d or estadoAtual
+
+	local function setBadge(nomeBotao: string, texto: string?, cor: Color3?)
+		local bt = botoes:FindFirstChild(nomeBotao)
+		if not (bt and bt:IsA("GuiButton")) then
+			return
+		end
+		local badge = bt:FindFirstChild("Badge")
+		if not (badge and badge:IsA("TextLabel")) then
+			return
+		end
+		if texto and texto ~= "" then
+			badge.Text = texto
+			badge.BackgroundColor3 = cor or Color3.fromRGB(64, 214, 122)
+			badge.Visible = true
+		else
+			badge.Text = ""
+			badge.Visible = false
+		end
+	end
+
+	-- Pets/Loja: sem alerta real por padrão.
+	setBadge("BtPets", nil, nil)
+	setBadge("BtLoja", nil, nil)
+
+	-- Diário: marcos resgatáveis (descobertos suficientes e não resgatados).
+	local claimDiario = 0
+	local descobertos = 0
+	if type(dados) == "table" then
+		descobertos = DiarioConfig.ContarDescobertos((dados :: any).PetsDescobertos)
+		local resgatados: any = (dados :: any).DiarioMarcosResgatados or {}
+		for _, marco in ipairs(DiarioConfig.Marcos) do
+			if descobertos >= marco.Quantidade and resgatados[marco.Id] ~= true then
+				claimDiario += 1
+			end
+		end
+		-- Missões (capítulo/diárias) com progresso completo e não resgatadas.
+		local missoes: any = (dados :: any).Missoes
+		if type(missoes) == "table" then
+			local capitulos: any = missoes.Capitulos
+			if type(capitulos) == "table" then
+				for _, cap in ipairs(capitulos) do
+					local lista: any = (cap :: any).Missoes
+					if type(lista) == "table" then
+						for _, m in ipairs(lista) do
+							if
+								(m :: any).Resgatada ~= true
+								and tonumber((m :: any).Progresso) ~= nil
+								and tonumber((m :: any).Quantidade) ~= nil
+							then
+								if (m :: any).Progresso >= (m :: any).Quantidade then
+									claimDiario += 1
+								end
+							end
+						end
+					end
+				end
+			end
+			local diarias: any = missoes.Diarias
+			local listaD: any = if type(diarias) == "table" then diarias.Missoes else nil
+			if type(listaD) == "table" then
+				for _, m in ipairs(listaD) do
+					if
+						(m :: any).Resgatada ~= true
+						and tonumber((m :: any).Progresso) ~= nil
+						and tonumber((m :: any).Quantidade) ~= nil
+					then
+						if (m :: any).Progresso >= (m :: any).Quantidade then
+							claimDiario += 1
+						end
+					end
+				end
+			end
+		end
+	end
+	if claimDiario > 0 then
+		setBadge("BtMissoes", tostring(claimDiario), Color3.fromRGB(255, 120, 148))
+	else
+		setBadge("BtMissoes", nil, nil)
+	end
+
+	-- Poções: mostra quantidade no inventário (alerta real de "tem poção para usar").
+	local qtdPocoes = 0
+	if type(dados) == "table" then
+		local inv: any = (dados :: any).BoostInventory
+		if type(inv) == "table" then
+			for _, q in pairs(inv) do
+				if type(q) == "number" and q > 0 then
+					qtdPocoes += math.floor(q)
+				end
+			end
+		end
+	end
+	if qtdPocoes > 0 then
+		setBadge("BtPocoes", tostring(qtdPocoes), Color3.fromRGB(120, 180, 255))
+	else
+		setBadge("BtPocoes", nil, nil)
+	end
+
+	-- Roleta: alerta real via selo "GRÁTIS!" (separado). Badge do card fica oculto para não duplicar.
+	setBadge("BtRoleta", nil, nil)
+end
+
 -- Botão e painel admin: só aparecem com EhAdmin; Whitelist só com EhOP.
+local aplicarLayoutResponsivo: () -> ()
+
 local function atualizarAdmin()
 	if not gui then
 		return
 	end
 	local st = AdminController.estado()
 	local bt = gui:FindFirstChild("BtAdmin")
+	local mudouVis = false
 	if bt and bt:IsA("TextButton") then
-		bt.Visible = st.Admin == true
+		local novoVis = st.Admin == true
+		mudouVis = bt.Visible ~= novoVis
+		bt.Visible = novoVis
+	end
+	if mudouVis and aplicarLayoutResponsivo then
+		aplicarLayoutResponsivo()
 	end
 	local janelaAdmin = gui:FindFirstChild("JanelaAdmin")
 	if not (janelaAdmin and janelaAdmin:IsA("Frame")) then
@@ -1304,7 +1425,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 		escalaGlobal.Scale = escala
 	end
-	local function aplicarLayoutResponsivo()
+	aplicarLayoutResponsivo = function()
 		if not gui then
 			return
 		end
@@ -1313,20 +1434,33 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			return
 		end
 		local vp = cam.ViewportSize
+		-- Ignora viewport inválida (boot/MCP) para não aplicar layout quebrado.
+		if vp.X < 200 or vp.Y < 200 then
+			task.delay(0.25, function()
+				if gui and gui.Parent then
+					aplicarLayoutResponsivo()
+				end
+			end)
+			return
+		end
 		local touch = UserInputService.TouchEnabled
 		local pequeno = vp.X < 900 or vp.Y < 540
 		local muitoPequeno = vp.X <= 700 or vp.Y <= 420
 
 		local topo = gui:FindFirstChild("BarraTopo")
+		local topoBottom = 104
 		if topo and topo:IsA("Frame") then
-			-- Reserva margem direita para PlayerList nativa (~220) e margem esquerda segura.
-			local leftBound = 8
-			local rightBound = vp.X - (if touch then 170 else 230)
+			-- Centralizada real; reserva esquerda (ícones nativos/chat) e direita (PlayerList).
+			local leftBound = if touch then 8 else 8
+			local rightBound = vp.X - (if touch then 170 else 240)
 			local avail = math.max(260, rightBound - leftBound)
-			local larguraTopo = math.clamp(avail - 16, 260, 620)
-			local xTopo = leftBound + math.floor((avail - larguraTopo) / 2)
-			topo.Size = UDim2.new(0, larguraTopo, 0, if muitoPequeno then 96 else 104)
-			topo.Position = UDim2.new(0, xTopo, 0, 8)
+			local larguraTopo = math.clamp(avail - 12, 300, 700)
+			local alturaTopo = if muitoPequeno then 88 else 96
+			topo.AnchorPoint = Vector2.new(0.5, 0)
+			topo.Size = UDim2.new(0, larguraTopo, 0, alturaTopo)
+			-- Centro no meio da faixa segura (não apenas no centro da tela inteira).
+			local centroX = leftBound + (avail / 2)
+			topo.Position = UDim2.new(0, math.floor(centroX), 0, 8)
 			local escalaTopoObj = topo:FindFirstChildOfClass("UIScale")
 			local escalaTopo: UIScale
 			if escalaTopoObj and escalaTopoObj:IsA("UIScale") then
@@ -1336,21 +1470,29 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				novo.Parent = topo
 				escalaTopo = novo
 			end
-			escalaTopo.Scale = if muitoPequeno then 0.84 elseif pequeno then 0.92 else 1
+			escalaTopo.Scale = if muitoPequeno then 0.82 elseif pequeno then 0.9 else 1
+			topoBottom = 8 + math.floor(alturaTopo * escalaTopo.Scale)
 		end
 
 		local guia = gui:FindFirstChild("GuiaObjetivo")
 		if guia and guia:IsA("TextLabel") then
-			local larguraGuia = math.clamp(vp.X - 420, 220, 420)
-			guia.Size = UDim2.new(0, larguraGuia, 0, 20)
-			guia.Position = UDim2.new(0.5, -math.floor(larguraGuia / 2), 0, if muitoPequeno then 106 else 114)
-			guia.Visible = (not muitoPequeno) and guia.Text ~= ""
+			local larguraGuia = math.clamp(vp.X - (if touch then 220 else 480), 220, 460)
+			guia.AnchorPoint = Vector2.new(0.5, 0)
+			guia.Size = UDim2.new(0, larguraGuia, 0, 24)
+			guia.Position = UDim2.new(0.5, 0, 0, topoBottom + 6)
+			guia.Visible = not (touch and muitoPequeno)
 		end
 
 		local chips = gui:FindFirstChild("ChipsBuffs")
 		if chips and chips:IsA("Frame") then
-			chips.Position = UDim2.new(0.5, 0, 0, if muitoPequeno then 126 else 136)
-			chips.Size = UDim2.new(0, math.clamp(vp.X - 280, 220, 520), 0, 24)
+			local guiaVisivel = false
+			local guiaObj = gui:FindFirstChild("GuiaObjetivo")
+			if guiaObj and guiaObj:IsA("TextLabel") then
+				guiaVisivel = guiaObj.Visible
+			end
+			local yChips = topoBottom + (if guiaVisivel then 34 else 6)
+			chips.Size = UDim2.new(0, math.clamp(vp.X - 520, 220, 520), 0, 24)
+			chips.Position = UDim2.new(0.5, 0, 0, yChips)
 		end
 
 		local mochila = gui:FindFirstChild("BarraMochilaHUD")
@@ -1368,17 +1510,17 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local margemBaixo = 10
 			local s = 1
 			if muitoPequeno then
-				s = if touch then 0.64 else 0.78
+				s = if touch then 0.62 else 0.78
 				if touch then
-					-- Touch pequeno: mantém fora da zona de pulo (direita) e sobe para não invadir jump.
+					-- Touch pequeno: margem direita/inferior limpa a zona do pulo (150x150).
 					margemDireita = 156
-					margemBaixo = 96
+					margemBaixo = 156
 				end
 			elseif pequeno then
-				s = if touch then 0.74 else 0.88
+				s = if touch then 0.72 else 0.88
 				if touch then
 					margemDireita = 156
-					margemBaixo = 96
+					margemBaixo = 156
 				end
 			elseif touch then
 				margemDireita = 160
@@ -1395,18 +1537,42 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				novoEscala.Parent = botoesFrame
 				escala = novoEscala
 			end
+			-- Garante 100% dentro da tela (sem vazar borda direita/inferior).
+			local larguraBase = 354
+			local alturaBase = 176
+			local larguraEscalada = larguraBase * s
+			local alturaEscalada = alturaBase * s
+			local maxW = vp.X - margemDireita - 8
+			local maxH = vp.Y - margemBaixo - 8
+			if larguraEscalada > maxW then
+				s = math.min(s, maxW / larguraBase)
+				larguraEscalada = larguraBase * s
+				alturaEscalada = alturaBase * s
+			end
+			if alturaEscalada > maxH then
+				s = math.min(s, maxH / alturaBase)
+				larguraEscalada = larguraBase * s
+			end
 			-- Garante que não invada a área central da hotbar quando o menu fica baixo.
 			if margemBaixo < 80 then
-				local larguraEscalada = 320 * s
-				local limiteEsquerdo = (vp.X / 2) + 190
+				local limiteEsquerdo = (vp.X / 2) + 196
 				local posXDireita = vp.X - margemDireita
 				local posXEsquerda = posXDireita - larguraEscalada
 				if posXEsquerda < limiteEsquerdo then
-					local ajuste = math.max(0.56, s * ((posXDireita - limiteEsquerdo) / math.max(1, 320)))
+					local ajuste = math.max(0.52, s * ((posXDireita - limiteEsquerdo) / math.max(1, larguraBase)))
 					s = math.min(s, ajuste)
 				end
 			end
-			escala.Scale = s
+			escala.Scale = math.clamp(s, 0.5, 1)
+		end
+
+		local btAdm = gui:FindFirstChild("BtAdmin")
+		local adminVisivel = btAdm ~= nil and btAdm:IsA("GuiObject") and btAdm.Visible
+		local yAdmin = topoBottom + (if muitoPequeno then 6 else 8)
+		if btAdm and btAdm:IsA("GuiObject") then
+			-- Canto superior esquerdo seguro, abaixo da BarraTopo. Oculto por padrão (sem ocupar espaço).
+			btAdm.AnchorPoint = Vector2.new(0, 0)
+			btAdm.Position = UDim2.new(0, 12, 0, yAdmin)
 		end
 
 		local lateral = gui:FindFirstChild("Lateral")
@@ -1421,15 +1587,24 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				novoEscalaLateral.Parent = lateral
 				escalaLateral = novoEscalaLateral
 			end
-			escalaLateral.Scale = if muitoPequeno then 0.82 elseif pequeno then 0.9 else 1
-			lateral.Position = UDim2.new(0, 12, 0, if touch then 136 else 120)
-		end
-
-		local btAdm = gui:FindFirstChild("BtAdmin")
-		if btAdm and btAdm:IsA("GuiObject") then
-			-- Canto esquerdo seguro, abaixo da barra superior e acima da zona do thumbstick.
-			btAdm.AnchorPoint = Vector2.new(0, 0)
-			btAdm.Position = UDim2.new(0, 12, 0, if muitoPequeno then 118 else 126)
+			local escalaLat = if muitoPequeno then 0.82 elseif pequeno then 0.9 else 1
+			escalaLateral.Scale = escalaLat
+			-- Quando admin visível, desloca Lateral para baixo do BtAdmin (evita colisão ADM x Lateral).
+			local yLateral = topoBottom + 10
+			if adminVisivel then
+				local hAdmin = 34
+				if btAdm and btAdm:IsA("GuiObject") then
+					local absH = btAdm.AbsoluteSize.Y
+					if absH > 0 then
+						hAdmin = math.floor(absH)
+					end
+				end
+				yLateral = yAdmin + hAdmin + 8
+			end
+			if touch and not adminVisivel then
+				yLateral = math.max(yLateral, topoBottom + 8)
+			end
+			lateral.Position = UDim2.new(0, 12, 0, yLateral)
 		end
 
 		local btnVenderLateral = gui:FindFirstChild("BotaoVender")
@@ -1486,11 +1661,13 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end)
 
 	-- Barra superior (B2): pílulas centralizadas Ouro/Gemas/Multiplicador/Rebirth + XP.
-	-- Largura limitada para não invadir PlayerList (topo direito).
-	local topo = painel("BarraTopo", UDim2.new(0, 620, 0, 104), UDim2.new(0.5, -310, 0, 8))
+	-- Centralizada de verdade; largura limitada para não invadir ícones nativos / PlayerList.
+	local topo = painel("BarraTopo", UDim2.new(0, 620, 0, 96), UDim2.new(0.5, 0, 0, 8))
+	topo.AnchorPoint = Vector2.new(0.5, 0)
+	topo.Position = UDim2.new(0.5, 0, 0, 8)
 	local limiteTopo = Instance.new("UISizeConstraint")
-	limiteTopo.MaxSize = Vector2.new(700, 110)
-	limiteTopo.MinSize = Vector2.new(360, 92)
+	limiteTopo.MaxSize = Vector2.new(700, 100)
+	limiteTopo.MinSize = Vector2.new(360, 88)
 	limiteTopo.Parent = topo
 
 	local function pilulaTopo(nome: string, textoInicial: string, ordem: number, cor: Color3): TextLabel
@@ -1531,12 +1708,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local _topMult = pilulaTopo("MultTop", "x1.00", 3, Color3.fromRGB(200, 220, 240))
 	local _topRebirth = pilulaTopo("RebirthTop", "Rebirth 0", 4, Color3.fromRGB(200, 150, 255))
 
-	local nivel = rotulo(topo, "Nivel", "Nv.1 - Aprendiz", UDim2.new(0, 14, 0, 42), UiTheme.Dourado, 20)
-	nivel.Size = UDim2.new(0.55, -20, 0, 24)
-	ajustarTexto(nivel, 14, 24)
+	local nivel = rotulo(topo, "Nivel", "Nv.1 - Aprendiz", UDim2.new(0, 14, 0, 40), UiTheme.Dourado, 18)
+	nivel.Size = UDim2.new(0.56, -20, 0, 22)
+	ajustarTexto(nivel, 13, 20)
 	local fundoXp = Instance.new("Frame")
 	fundoXp.Name, fundoXp.Size, fundoXp.Position, fundoXp.BackgroundColor3, fundoXp.Parent =
-		"XpFundo", UDim2.new(1, -28, 0, 12), UDim2.new(0, 14, 0, 68), Color3.fromRGB(44, 50, 68), topo
+		"XpFundo", UDim2.new(1, -28, 0, 10), UDim2.new(0, 14, 0, 64), Color3.fromRGB(44, 50, 68), topo
 	fundoXp.ClipsDescendants = true
 	local cantoXp = Instance.new("UICorner")
 	cantoXp.CornerRadius = UDim.new(1, 0)
@@ -1547,30 +1724,39 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local cantoBarra = Instance.new("UICorner")
 	cantoBarra.CornerRadius = UDim.new(1, 0)
 	cantoBarra.Parent = barraXp
-	local xpTexto = rotulo(topo, "XpTexto", "XP 0 / 100", UDim2.new(0, 14, 0, 82), nil, 14)
-	xpTexto.Size = UDim2.new(0.45, -20, 0, 18)
-	ajustarTexto(xpTexto, 12, 18)
-	local combo = rotulo(topo, "Combo", "", UDim2.new(1, -184, 0, 42), Color3.fromRGB(255, 160, 80), 16)
-	combo.Size = UDim2.new(0, 170, 0, 24)
+	local xpTexto = rotulo(topo, "XpTexto", "XP 0 / 100", UDim2.new(0, 14, 0, 76), nil, 13)
+	xpTexto.Size = UDim2.new(0.46, -20, 0, 16)
+	ajustarTexto(xpTexto, 11, 15)
+	local combo = rotulo(topo, "Combo", "", UDim2.new(1, -184, 0, 40), Color3.fromRGB(255, 160, 80), 15)
+	combo.Size = UDim2.new(0, 170, 0, 20)
 	combo.TextXAlignment = Enum.TextXAlignment.Right
 
-	-- Painel lateral: começa abaixo da PlayerList nativa (topo direito).
-	local lateral = painel("Lateral", UDim2.new(0, 250, 0, 230), UDim2.new(1, -262, 0, 172))
+	-- Painel lateral: compacto e sem repetir BarraTopo/BarraMochilaHUD.
+	-- Mantém Mult + Próximo Rebirth; linhas redundantes ficam ocultas (refs do atualizar preservadas).
+	local lateral = painel("Lateral", UDim2.new(0, 240, 0, 118), UDim2.new(0, 12, 0, 120))
 	linhaRecurso(lateral, "Ouro", "Ouro  0", 8, UiTheme.Dourado, UiIcons.ouro)
 	linhaRecurso(lateral, "Gemas", "Gemas  0", 38, UiTheme.Ciano, UiIcons.gemas)
 	linhaRecurso(lateral, "Mochila", "Mochila  0 / 100", 68, Color3.fromRGB(200, 170, 255), UiIcons.fragmentos)
-	linhaRecurso(lateral, "Mult", "x1 ouro | x1 XP", 100, Color3.fromRGB(200, 220, 240), UiIcons.xp)
+	linhaRecurso(lateral, "Mult", "x1 ouro | x1 XP", 8, Color3.fromRGB(200, 220, 240), UiIcons.xp)
 	linhaRecurso(lateral, "Prestigio", "Rebirth 0", 132, Color3.fromRGB(200, 150, 255), UiIcons.rebirth)
+	-- Oculta redundantes (Ouro/Gemas/Mochila/Rebirth já aparecem no topo/mochila HUD).
+	for _, nomeOculto in ipairs({ "PilhaOuro", "PilhaGemas", "PilhaMochila", "PilhaPrestigio" }) do
+		local item = lateral:FindFirstChild(nomeOculto)
+		if item and item:IsA("GuiObject") then
+			item.Visible = false
+		end
+	end
 
-	-- Retenção: caminho curto para o próximo Rebirth, sempre visível.
+	-- Retenção: caminho curto para o próximo Rebirth, sempre visível (painel lateral compacto).
 	local retencao = Instance.new("Frame")
 	retencao.Name = "Retencao"
 	retencao.Size = UDim2.new(1, -12, 0, 62)
-	retencao.Position = UDim2.new(0, 6, 0, 164)
+	retencao.Position = UDim2.new(0, 6, 0, 46)
 	retencao.BackgroundColor3 = UiTheme.Fundo
 	retencao.BackgroundTransparency = 0.12
 	retencao.BorderSizePixel = 0
 	retencao.Parent = lateral
+
 	local cantoRet = Instance.new("UICorner")
 	cantoRet.CornerRadius = UDim.new(0, 12)
 	cantoRet.Parent = retencao
@@ -1693,20 +1879,21 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Alerta único do topo-centro: todos os bloqueios passam por aqui.
 	AlertPopupController.criar(gui)
 
-	-- B2/B8: exatamente 5 botões principais (badges fixos) + atalhos legados compactos.
+	-- B2/B8: exatamente 5 botões principais (badges reais) + atalhos legados compactos.
 	-- Zonas livres mobile: inferior esquerdo ~170x170 e inferior direito ~150x150 (jump).
 	local botoes = Instance.new("Frame")
 	botoes.Name = "Botoes"
 	botoes.BackgroundTransparency = 1
 	botoes.AnchorPoint = Vector2.new(1, 1)
-	botoes.Size = UDim2.new(0, 320, 0, 184)
-	-- Posição base; aplicarLayoutResponsivo() recalcula por viewport/touch.
-	botoes.Position = UDim2.new(1, -170, 1, -10)
+	-- Largura real: 3*114 + 2*6 = 354. Altura: 50 + 4 + 50 + 6 + (30*2 + 6) = 176.
+	botoes.Size = UDim2.new(0, 354, 0, 176)
+	-- Posição base segura; aplicarLayoutResponsivo() recalcula por viewport/touch.
+	botoes.Position = UDim2.new(1, -16, 1, -10)
 	botoes.ZIndex = 2
 	botoes.Parent = gui
 	local limiteBotoes = Instance.new("UISizeConstraint")
-	limiteBotoes.MaxSize = Vector2.new(340, 210)
-	limiteBotoes.MinSize = Vector2.new(240, 150)
+	limiteBotoes.MaxSize = Vector2.new(360, 200)
+	limiteBotoes.MinSize = Vector2.new(260, 150)
 	limiteBotoes.Parent = botoes
 	local escalaBotoes = Instance.new("UIScale")
 	escalaBotoes.Scale = 1
@@ -1744,10 +1931,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		local ic = Instance.new("TextLabel")
 		ic.Name = "Icone"
 		ic.BackgroundTransparency = 1
-		ic.Position = UDim2.new(0, 8, 0, 4)
-		ic.Size = UDim2.new(0, 30, 0, 28)
+		ic.Position = UDim2.new(0, 8, 0, 3)
+		ic.Size = UDim2.new(0, 28, 0, 26)
 		ic.Text = icone
-		ic.TextSize = 20
+		ic.TextSize = 19
 		ic.Font = Enum.Font.GothamBold
 		ic.TextXAlignment = Enum.TextXAlignment.Left
 		ic.ZIndex = 4
@@ -1755,7 +1942,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		local tx = Instance.new("TextLabel")
 		tx.Name = "Rotulo"
 		tx.BackgroundTransparency = 1
-		tx.Position = UDim2.new(0, 8, 0, 30)
+		tx.Position = UDim2.new(0, 8, 0, 28)
 		tx.Size = UDim2.new(1, -12, 0, 16)
 		tx.Text = texto
 		tx.TextSize = 13
@@ -1764,33 +1951,45 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		tx.TextTruncate = Enum.TextTruncate.AtEnd
 		tx.ZIndex = 4
 		tx.Parent = b
+		-- Badge: invisível por padrão; só aparece com alerta real (nunca nome do botão).
 		local badge = Instance.new("TextLabel")
 		badge.Name = "Badge"
 		badge.AnchorPoint = Vector2.new(1, 0)
-		badge.Position = UDim2.new(1, -6, 0, 6)
-		badge.Size = UDim2.new(0, 58, 0, 16)
-		badge.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
-		badge.BackgroundTransparency = 0.15
-		badge.Text = texto
+		badge.Position = UDim2.new(1, -6, 0, 5)
+		badge.AutomaticSize = Enum.AutomaticSize.X
+		badge.Size = UDim2.new(0, 0, 0, 18)
+		badge.BackgroundColor3 = Color3.fromRGB(64, 214, 122)
+		badge.BackgroundTransparency = 0
+		badge.Text = ""
 		badge.TextColor3 = Color3.new(1, 1, 1)
-		badge.TextSize = 9
-		badge.Font = Enum.Font.GothamBold
+		badge.TextSize = 10
+		badge.Font = Enum.Font.GothamBlack
+		badge.Visible = false
 		badge.ZIndex = 5
 		badge.Parent = b
 		local cBadge = Instance.new("UICorner")
 		cBadge.CornerRadius = UDim.new(1, 0)
 		cBadge.Parent = badge
+		local pBadge = Instance.new("UIPadding")
+		pBadge.PaddingLeft = UDim.new(0, 6)
+		pBadge.PaddingRight = UDim.new(0, 6)
+		pBadge.Parent = badge
+		local stBadge = Instance.new("UIStroke")
+		stBadge.Color = Color3.fromRGB(15, 15, 20)
+		stBadge.Thickness = 1
+		stBadge.Parent = badge
 		b.MouseButton1Click:Connect(clique)
 		return b
 	end
 
 	-- 5 botões principais (exatos): Pets / Loja / Diário / Poções / Roleta da Sorte.
+	-- Linha 1: 114 + 6 + 114 + 6 + 114 = 354. Linha 2: 114 + 6 + 234 = 354 (mesma largura total).
 	cardAcao(
 		"BtPets",
 		"Pets",
 		"🐾",
 		UDim2.new(0, 0, 0, 0),
-		UDim2.new(0, 114, 0, 52),
+		UDim2.new(0, 114, 0, 50),
 		Color3.fromRGB(96, 214, 132),
 		function()
 			Hud.alternar("Pets")
@@ -1799,9 +1998,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cardAcao(
 		"BtLoja",
 		"Loja",
-		"🧺",
+		"🛒",
 		UDim2.new(0, 120, 0, 0),
-		UDim2.new(0, 114, 0, 52),
+		UDim2.new(0, 114, 0, 50),
 		Color3.fromRGB(255, 196, 64),
 		function()
 			Hud.alternar("Loja")
@@ -1810,9 +2009,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cardAcao(
 		"BtMissoes",
 		"Diário",
-		"📘",
+		"📕",
 		UDim2.new(0, 240, 0, 0),
-		UDim2.new(0, 114, 0, 52),
+		UDim2.new(0, 114, 0, 50),
 		Color3.fromRGB(255, 120, 148),
 		function()
 			Hud.alternar("Diario")
@@ -1822,8 +2021,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		"BtPocoes",
 		"Poções",
 		"🧪",
-		UDim2.new(0, 0, 0, 58),
-		UDim2.new(0, 114, 0, 52),
+		UDim2.new(0, 0, 0, 54),
+		UDim2.new(0, 114, 0, 50),
 		Color3.fromRGB(120, 180, 255),
 		function()
 			-- Fluxo único: abre Loja na aba Poções.
@@ -1834,8 +2033,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		"BtRoleta",
 		"Roleta da Sorte",
 		"🎡",
-		UDim2.new(0, 120, 0, 58),
-		UDim2.new(0, 234, 0, 52),
+		UDim2.new(0, 120, 0, 54),
+		UDim2.new(0, 234, 0, 50),
 		Color3.fromRGB(255, 170, 90),
 		function()
 			Hud.alternar("Roleta")
@@ -1849,11 +2048,13 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 180, 255)),
 		})
 	end
+	-- "GRÁTIS!" só aparece quando há giro grátis real (atualizado no loop 1Hz).
 	local seloGratis = Instance.new("TextLabel")
 	seloGratis.Name = "Gratis"
 	seloGratis.AnchorPoint = Vector2.new(1, 0.5)
 	seloGratis.Position = UDim2.new(1, -8, 0.5, -2)
-	seloGratis.Size = UDim2.new(0, 62, 0, 20)
+	seloGratis.AutomaticSize = Enum.AutomaticSize.X
+	seloGratis.Size = UDim2.new(0, 0, 0, 20)
 	seloGratis.BackgroundColor3 = Color3.fromRGB(64, 214, 122)
 	seloGratis.Text = "GRÁTIS!"
 	seloGratis.TextSize = 11
@@ -1864,6 +2065,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local cantoBadgeRoleta = Instance.new("UICorner")
 	cantoBadgeRoleta.CornerRadius = UDim.new(1, 0)
 	cantoBadgeRoleta.Parent = seloGratis
+	local padSelo = Instance.new("UIPadding")
+	padSelo.PaddingLeft = UDim.new(0, 8)
+	padSelo.PaddingRight = UDim.new(0, 8)
+	padSelo.Parent = seloGratis
 	local bordaSelo = Instance.new("UIStroke")
 	bordaSelo.Color = Color3.fromRGB(15, 15, 20)
 	bordaSelo.Thickness = 1.5
@@ -1878,27 +2083,29 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local linhaLegado = Instance.new("Frame")
 	linhaLegado.Name = "Legado"
 	linhaLegado.BackgroundTransparency = 1
-	linhaLegado.Position = UDim2.new(0, 0, 0, 116)
-	linhaLegado.Size = UDim2.new(1, 0, 0, 64)
+	linhaLegado.Position = UDim2.new(0, 0, 0, 110)
+	linhaLegado.Size = UDim2.new(1, 0, 0, 66)
 	linhaLegado.Parent = botoes
 	local layoutLegado = Instance.new("UIGridLayout")
-	layoutLegado.CellSize = UDim2.new(0, 84, 0, 26)
+	-- 3 colunas x 2 linhas = 6 botões, alinhado à largura dos 3 cards superiores (114*3 + 6*2 = 354).
+	layoutLegado.CellSize = UDim2.new(0, 114, 0, 30)
 	layoutLegado.CellPadding = UDim2.new(0, 6, 0, 6)
 	layoutLegado.SortOrder = Enum.SortOrder.LayoutOrder
-	layoutLegado.FillDirectionMaxCells = 4
+	layoutLegado.FillDirectionMaxCells = 3
 	layoutLegado.Parent = linhaLegado
 
 	local function botaoLegado(nome: string, texto: string, ordem: number, cor: Color3, acao: () -> ())
 		local b = Instance.new("TextButton")
 		b.Name = nome
 		b.LayoutOrder = ordem
-		b.Size = UDim2.new(0, 72, 0, 28)
 		b.BackgroundColor3 = cor
 		b.Text = texto
-		b.TextSize = 10
+		b.TextSize = 12
 		b.Font = Enum.Font.GothamBold
 		b.TextColor3 = Color3.new(1, 1, 1)
 		b.AutoButtonColor = true
+		b.TextScaled = false
+		b.TextTruncate = Enum.TextTruncate.AtEnd
 		b.ZIndex = 3
 		b.Parent = linhaLegado
 		local c = Instance.new("UICorner")
@@ -1908,6 +2115,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		st.Color = Color3.fromRGB(20, 24, 34)
 		st.Thickness = 1
 		st.Parent = b
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 6)
+		pad.PaddingRight = UDim.new(0, 6)
+		pad.Parent = b
 		b.MouseButton1Click:Connect(acao)
 		return b
 	end
@@ -1944,7 +2155,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 	end)
 	btVender.TextScaled = false
-	btVender.TextSize = 10
+	btVender.TextSize = 12
 
 	-- Admin: botão no canto superior esquerdo, longe da PlayerList e da Hotbar.
 	local btAdmin = botao(gui, "BtAdmin", "ADM", UDim2.new(0, 12, 0, 118), function()
@@ -3591,12 +3802,28 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Último passo: nenhum texto fica sem contorno.
 	aplicarContornos(gui)
-	-- Guia discreto do objetivo atual (B8: compacto/oculto em viewport pequena no atualizar).
-	local guiaObjetivo = rotulo(gui, "GuiaObjetivo", "", UDim2.new(0.5, -210, 0, 114), Color3.new(1, 1, 1), 13)
-	guiaObjetivo.Size = UDim2.new(0, 420, 0, 20)
+	-- Guia objetivo: pílula escura semitransparente (legível contra grama/céu).
+	local guiaObjetivo = rotulo(gui, "GuiaObjetivo", "", UDim2.new(0.5, 0, 0, 114), Color3.new(1, 1, 1), 13)
+	guiaObjetivo.AnchorPoint = Vector2.new(0.5, 0)
+	guiaObjetivo.Size = UDim2.new(0, 420, 0, 24)
+	guiaObjetivo.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+	guiaObjetivo.BackgroundTransparency = 0.35
+	guiaObjetivo.BorderSizePixel = 0
 	guiaObjetivo.TextXAlignment = Enum.TextXAlignment.Center
 	guiaObjetivo.TextTruncate = Enum.TextTruncate.AtEnd
 	guiaObjetivo.ZIndex = 4
+	local cantoGuia = Instance.new("UICorner")
+	cantoGuia.CornerRadius = UDim.new(0, 12)
+	cantoGuia.Parent = guiaObjetivo
+	local padGuia = Instance.new("UIPadding")
+	padGuia.PaddingLeft = UDim.new(0, 12)
+	padGuia.PaddingRight = UDim.new(0, 12)
+	padGuia.Parent = guiaObjetivo
+	local strokeGuia = Instance.new("UIStroke")
+	strokeGuia.Color = Color3.fromRGB(90, 120, 170)
+	strokeGuia.Thickness = 1
+	strokeGuia.Transparency = 0.45
+	strokeGuia.Parent = guiaObjetivo
 
 	-- Buffs ativos fora do modal: o jogador vê o que está valendo na hora.
 	local chipsBuffs = Instance.new("Frame")
@@ -3804,9 +4031,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			atualizarBauVip()
 			atualizarViraEm()
 			atualizarAdmin()
-			-- Roleta: selo GRÁTIS e relógio do próximo presente na coluna de ações.
+			atualizarBadgesMenu(estadoAtual)
+			-- Roleta: alerta real = selo GRÁTIS! (somente quando há giro grátis).
 			local gratisEm = tonumber(estadoAtual.RoletaGratisEm) or 0
 			seloGratis.Visible = os.time() >= gratisEm
+
 			local coletados: any = estadoAtual.GiftsColetados or {}
 			local tempoSessao = tonumber(estadoAtual.TempoSessao) or 0
 			local restante = math.huge
@@ -4431,6 +4660,7 @@ function Hud.atualizar(d: { [string]: any })
 	end
 	-- B4: atualiza Diario (colecao/missoes) com estado do servidor.
 	DiarioPanel.atualizar(d)
+	atualizarBadgesMenu(d)
 	local topo = gui:FindFirstChild("BarraTopo") :: any
 	topo.Nivel.Text = "Nv." .. d.Nivel .. " - " .. tostring(d.Patente or "Aprendiz")
 	topo.XpFundo.XpBarra.Size = UDim2.new(math.clamp(d.XP / math.max(1, d.XpNecessario), 0, 1), 0, 1, 0)

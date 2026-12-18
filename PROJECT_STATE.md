@@ -1,4 +1,17 @@
 
+
+### 18/12/2026 - Correção visual v229 (Etapa B, autônomo/textual)
+
+- **4 bugs visuais (Hud.luau):**
+  - `BtAdmin` × `Lateral`: `BtAdmin` reposicionado abaixo de `BarraTopo` (`yAdmin=topoBottom+6/8`), oculto por padrão (`Visible=false`, sem flash) e só ocupa espaço com `Admin==true` (atualizarAdmin dispara relayout). `Lateral` desce para `yAdmin+hAdmin+8` apenas quando admin visível; caso contrário fica em `topoBottom+10`. Em mobile pequeno+touch sem admin, `Lateral` é ocultado (topo/mochila já mostram essencial) para não invadir thumbstick.
+  - `Botoes`/legados cortados: container `354x176` (largura real 3*114+2*6). Linha1 `Pets/Loja/Diário` 114px; linha2 `Poções` 114 + `Roleta da Sorte` 234 (mesma largura total 354). Legados em `UIGridLayout` 3 colunas x 2 linhas (`CellSize 114x30`, padding 6x6), fonte 12, padding interno. Layout responsivo com `AnchorPoint 1,1`, margem direita 16 desktop / 156-160 touch (zona pulo 150x150), escala clamp para caber 100% no viewport e proteção contra hotbar central.
+  - `Badge`: sem texto/nome de botão por padrão (`Visible=false`, `Text=""`, `AutomaticSize=X`+padding). Badges reais só para alertas: Diário (marcos/missões resgatáveis calculados de `PetsDescobertos`/`DiarioMarcosResgatados`/`Missoes`), Poções (qtd em `BoostInventory`), Roleta via selo `GRÁTIS!` separado (somente giro grátis). Pets/Loja sem alerta.
+  - `BarraTopo`/`Lateral`/`GuiaObjetivo`: top bar centralizada no centro da faixa segura (`AnchorPoint 0.5,0`, reserva PlayerList/ícones nativos), XP/Nível compactados. `Lateral` simplificado para `Mult + PRÓXIMO REBIRTH` (Ouro/Gemas/Mochila/Prestigio ocultos; refs `Hud.atualizar` preservadas). `GuiaObjetivo` em pílula escura semitransparente (0.35) com corner/padding/stroke, centralizada abaixo da topbar.
+- **Portal (1 linha):** aro visível vem do asset 3D intencional `Visual_3d_23_Portal`/`Portal3D_*` normalizado em `WorldBuilder.normalizarPortais`; `ArcoPortal/PortalAro/Sapata/Lintel` antigos são removidos por limpeza (lógica de barreira `BarreiraPortal_*/VeioPortal*` preservada).
+- **Pontos cegos Etapa B (rechecados):** HP cristal Billboard (`GameServer.luau:714-740`) sem `AlwaysOnTop`/com offset; hotbar `NomeHotbar` tier 5 (`GameConfig.luau:166`) + atributo `NomeCompleto` (`GameServer.luau:261`) + lookup por atributo (`init.client.luau:30`); Roleta safe area/`UISizeConstraint 260x240`+`UIScale` (`RoletaController.luau:299-352,520-546`); `JanelaPocoes/JanelaMissoes/JanelaCodigosLegacy` sem fluxo principal (Poções abre Loja aba Poções).
+- **Gates:** `verify.ps1` PASSOU (selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK). `verificar_handoff.ps1` PASSOU. `python -m py_compile tools/analisar_print.py` e `tools/preparar_lote2.py` => 0.
+- **MCP Play real:** Studio local abriu `build.rbxlx`, Play start/stop OK. Console sem `MessageError`/erros de script; avisos esperados DataStore em memória (place local). Captura 16:9: `debug_screenshots/etapa_b/etapa_b_fix_1280x720.png`. `auditar_hud.luau` executado no Client mas `ViewportSize` reportado `1x1` pelo MCP nesta sessão (ambiente) => JSON geométrico não confiável como prova visual. `VISION_*` ausentes => `analisar_print.py` não executado.
+- **Publish:** NÃO EXECUTADO (sem evidência visual mobile confiável 844x390/667x375 por API de visão). Comando pendente: `python tools/publicar_roblox.py`.
 ### 17/12/2026 - Etapa B fechamento textual (autônomo)
 
 - **Pontos cegos fechados (código):**
@@ -13,11 +26,11 @@
 - **Gates:** `verify.ps1` PASSOU (selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK). `verificar_handoff.ps1` PASSOU.
 - **Play MCP real:** build.rbxlx aberto, Play real iniciado/parado. Console sem `MessageError`/erros de script; avisos esperados de DataStore em Studio local. Screenshots textuais em `debug_screenshots/etapa_b/etapa_b_1280x720.png` e `debug_screenshots/etapa_b/etapa_b_mobile_like.png`. `auditar_hud.luau` em Play: sem overlaps visíveis; invasões remanescentes de prompt/AetherHud em zonas mitigadas por reposicionamento (validação API de visão não executada: env vars ausentes).
 - **Publish:** **NÃO EXECUTADO** (faltou evidência visual mobile por API de visão). Comando pendente: `python tools/publicar_roblox.py`.
-- **Status da Sessão:** `ETAPA_B_FECHADA_EM_CODIGO` (gates verdes + Play MCP real sem `MessageError`; publish NÃO executado sem validação visual mobile completa por API de visão neste ambiente)
-- **Último Agente:** `OpenCode` (fechamento textual autônomo Etapa B)
-- **Data/Hora (BRT):** `2026-12-17`
-- **Branch / Último Commit:** `main` (`834bf3c` = handoff Etapa A publicada v223; commit desta sessão será criado antes do push)
-- **Foco Atual:** Etapa B (5 pontos cegos) corrigida cirurgicamente em `Hud/CustomPrompt/Roleta/GameServer/GameConfig/init.client`; ponte visão API (`analisar_print.py` + `auditar_hud.luau` + `docs/qa/ponte_visao.md`) criada; preflight Lote 2 preparado. Pendente: validação visual mobile real 667x375/844x390 com API de visão (env vars ausentes) e publish Open Cloud após evidência visual.
+- **Status da Sessão:** `ETAPA_B_CORRIGIDA_VISUALMENTE_CODIGO` (4 bugs visuais v229 corrigidos em código + gates verdes + Play MCP real sem `MessageError`; auditoria geométrica MCP limitada por Viewport 1x1 no Client nesta sessão; publish NÃO executado sem evidência visual mobile confiável)
+- **Último Agente:** `OpenCode` (correção visual Etapa B v229, autônomo/textual)
+- **Data/Hora (BRT):** `2026-12-18`
+- **Branch / Último Commit:** `main` (`b0284f0` = Etapa B fechamento textual; commit desta sessão será criado antes do push)
+- **Foco Atual:** Correção visual HUD v229: BtAdmin fora do Lateral (admin-only, sem flash), Botoes/legados alinhados sem corte (354px, 3x2 legados, safe areas mobile), badges reais sem repetir nome, BarraTopo centralizada + Lateral simplificado + GuiaObjetivo em pílula. MCP Play sem MessageError; viewport MCP reportou 1x1 (auditoria geométrica não confiável). Pendente: validação visual 1280x720/844x390/667x375 por API de visão (env ausente) antes de publish.
 
 ### 15/12/2026 — Etapa A (A1–A6)
 
