@@ -1,5 +1,24 @@
 
 
+### 19/12/2026 - Rodada cirúrgica final: polimento de modais/HUD + auditoria e entrega textual
+
+- **Agente:** OpenCode (principal, rodada autônoma/textual; sem subagentes).
+- **Continuação de `4d6f405`:** polimento final em 4 arquivos de `src/` + documentação.
+  - `src/client/Hud.luau`: Gamepasses com fundo escuro translúcido (sem cinza padrão no `ScrollingFrame`), padding 8px, selos curtos `MAIS POPULAR`/`MELHOR VALOR`, ícones com respiro, `gradePasses` com 54px reservados e `Ver todos` em `(0.5,0,1,-8)`; Rebirth `.72×.78` com rodapé próprio, aviso/falta de alto contraste, botão em `(1,-62)`; `GRÁTIS!` sem cortar `Roleta da Sorte` e `PilhaMult` com ícone XP sem sobrepor texto; `subirConteudo`/`deslocarConteudo` normalizam fundo de `ScrollingFrame`.
+  - `src/client/ui/DiarioPanel.luau`: `ClipsDescendants=true`, conteúdo com margem inferior, listas/paddings à direita para barra de rolagem, separador ` · ` entre recompensas, acentos visuais (`DIÁRIO`, `CAPÍTULO`, `DIÁRIAS`).
+  - `src/client/ui/SantuarioEterPanel.luau`: modal compacto `.60×.53` (max 640×470), rodapé `Evento global...`, textos secundários 11/12, ZIndex de cartões 11/labels 12/botões 13, recuperação de referências em frame já montado, timer ao vivo via `EterStatus`.
+  - `src/server/WorldBuilder.luau`: placa 3D `BauCodigos.Etiqueta` removida em `normalizarMapaFixo` e no caminho clássico (evitava conflito visual com `GUIA`; prompt do baú permanece); ovos com billboard RichText 430×132 e prompt no centro; altar/santuário/torres e portais normalizados; 0 `AnelEter*`.
+  - `src/client/ui/CustomPromptController.luau`: prompt compacto `186×50` (touch `168×42`), `AlwaysOnTop=false`, `MaxDistance=24`.
+- **Gates:** `tools/ci/verify.ps1` 5/5 (sourcemap OK, selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK). `tools/verificar_handoff.ps1` OK.
+- **Play MCP real (`build.rbxlx`, viewport 1485×764):** console sem `MessageError`/erro de script (só avisos esperados DataStore/`rbxassetid://203785492`). Server: meteoros pousados (13 pedras, cratera, marca, 4 brasas, 3 luzes, 0 colisão); `EterStatus` ao vivo; altar `3.3400173` vs pedestal `3.3400191`; 0 `AnelEter*`; pets Tita/Fênix/Dragão com meshes reais; `IrSantuarioEter` teleporta para `(10;4,88;310)`.
+- **Client:** Santuário ativo `ATIVO AGORA em Vale Cristalino`, `HP 1800 / 1800`; Diário/Missões com 5 principais + 4 diárias e recompensas explícitas; Gamepasses 3×2 com preços/`COMPRAR`; Rebirth em 2 colunas com folga de 20px no rodapé.
+- **Auditoria HUD (`tools/qa/auditar_hud.luau`):** `OverlapsInterativos=[]`, `TextosTruncados=[]`, 56 visíveis; apontamentos restantes são falsos positivos 2D (`BarraTopo` no topo-centro aprovado acima do `GuiInset`, filhos de `BillboardGui` em `(0,0)`, `Botoes` em desktop sem toque — no touch o layout sobe 156px). `[HUD OK]`.
+- **Visão:** `analisar_print.py --modelo gemini-helium` — Gamepasses e Santuário `ok`; Diário apenas corte de rolagem; Rebirth/HUD apenas proximidades visuais sem sobreposição medida. Capturas em `.opencode/screenshots/etapa_b/` + cópia em `debug_screenshots/etapa_b/`.
+- **Documentação:** `DEVLOG.md` e `docs/qa/2026-12-19-rodada-cirurgica-ux.md` atualizados.
+- **Git/Publish:** commit desta rodada e push `main`; `tools/publicar_roblox.py` **NÃO executado**. Temporários `.opencode/objetivo_rodada.md`, `assets/refs-ui/`, logs/prints fora do commit.
+- **Status da Sessão:** `AUDITADO_E_PUSHED`
+- **Próximos passos:** publicar manualmente (`python tools/publicar_roblox.py`) quando autorizado; opcional validar layout touch em dispositivo/emulação real.
+
 ### 19/12/2026 - Rodada cirúrgica de gameplay/UX/3D + auditoria de portabilidade (Play MCP limpo)
 
 - **Concorrência:** `tools/auto_loop.py` em background (PID 22336, rodada 3/4 aguardando limite) foi encerrado via `STOP_LOOP` em `.opencode/auto_loop_logs/` (`fase=parado_por_stop_loop`); nenhum outro processo escrevendo em `src/`.

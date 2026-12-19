@@ -79,7 +79,7 @@ local function textoRecompensa(m: any): string
 	if #partes == 0 then
 		return "Recompensa"
 	end
-	return table.concat(partes, " + ")
+	return table.concat(partes, " · ")
 end
 
 local function textoRecompensaMarco(marco: any): string
@@ -326,6 +326,8 @@ local function garantirJanela(): Frame?
 	janela.BackgroundTransparency = 0
 	janela.BorderSizePixel = 0
 	janela.Visible = false
+	-- Impede que a lista longa vaze para fora da borda arredondada do modal.
+	janela.ClipsDescendants = true
 	janela.ZIndex = 10
 	janela.Parent = guiRef
 	-- B8: limita modal à área segura e evita estouro em mobile pequeno.
@@ -397,7 +399,7 @@ local function garantirJanela(): Frame?
 	conteudo.Name = "Conteudo"
 	conteudo.BackgroundTransparency = 1
 	conteudo.Position = UDim2.new(0, 12, 0, 86)
-	conteudo.Size = UDim2.new(1, -24, 1, -98)
+	conteudo.Size = UDim2.new(1, -24, 1, -104)
 	conteudo.Parent = janela
 
 	local colecao = Instance.new("Frame")
@@ -467,7 +469,7 @@ local function garantirJanela(): Frame?
 	local lista = Instance.new("ScrollingFrame")
 	lista.Name = "Lista"
 	lista.Position = UDim2.new(0, 0, 0, 112)
-	lista.Size = UDim2.new(1, 0, 1, -112)
+	lista.Size = UDim2.new(1, -10, 1, -112)
 	lista.BackgroundTransparency = 1
 	lista.BorderSizePixel = 0
 	lista.ScrollBarThickness = 6
@@ -481,8 +483,8 @@ local function garantirJanela(): Frame?
 	grade.SortOrder = Enum.SortOrder.LayoutOrder
 	grade.Parent = lista
 	local pad = Instance.new("UIPadding")
-	pad.PaddingBottom = UDim.new(0, 6)
-	pad.PaddingRight = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 12)
+	pad.PaddingRight = UDim.new(0, 10)
 	pad.Parent = lista
 
 	for i, entryAny in ipairs(DiarioConfig.Catalogo) do
@@ -550,13 +552,17 @@ local function garantirJanela(): Frame?
 	local listaMissoes = Instance.new("ScrollingFrame")
 	listaMissoes.Name = "Lista"
 	listaMissoes.Position = UDim2.new(0, 0, 0, 28)
-	listaMissoes.Size = UDim2.new(1, 0, 1, -28)
+	listaMissoes.Size = UDim2.new(1, -10, 1, -28)
 	listaMissoes.BackgroundTransparency = 1
 	listaMissoes.BorderSizePixel = 0
 	listaMissoes.ScrollBarThickness = 6
 	listaMissoes.CanvasSize = UDim2.new(0, 0, 0, 0)
 	listaMissoes.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	listaMissoes.Parent = missoes
+	local padMissoes = Instance.new("UIPadding")
+	padMissoes.PaddingBottom = UDim.new(0, 12)
+	padMissoes.PaddingRight = UDim.new(0, 8)
+	padMissoes.Parent = listaMissoes
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -592,6 +598,12 @@ local function garantirJanela(): Frame?
 		end
 	end
 
+	-- Sobe todo o conteúdo acima do fundo do modal (ZIndexBehavior Global).
+	for _, d in ipairs(janela:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = math.max(d.ZIndex + 10, 11)
+		end
+	end
 	mostrarAba("Colecao")
 	return janela
 end

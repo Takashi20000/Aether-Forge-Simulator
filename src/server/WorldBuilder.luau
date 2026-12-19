@@ -1288,6 +1288,14 @@ end
 
 local function normalizarMapaFixo(mapa: Folder)
 	local estacoes = mapa:FindFirstChild("Estacoes")
+	-- Baú de Códigos: a placa flutuante colidia com a GUIA/chips no topo; o prompt já identifica o baú.
+	if estacoes and estacoes:IsA("Folder") then
+		local bau = estacoes:FindFirstChild("BauCodigos")
+		local placa = bau and bau:FindFirstChild("Etiqueta", true)
+		if placa and placa:IsA("BillboardGui") then
+			placa:Destroy()
+		end
+	end
 	-- Versao 4: limpa artefatos legados em todo o mapa e reaplica os fixes.
 	if mapa:GetAttribute("NormV") ~= 4 then
 		mapa:SetAttribute("NormV", 4)
@@ -2814,16 +2822,7 @@ function Builder.build(): Folder
 	local posBau = Vector3.new(6, 1, 10)
 	local modeloBau = ModelFactory.bauCodigos()
 	decorar(estacoes, modeloBau, posBau, math.atan2(posBau.X, posBau.Z))
-	etiqueta(
-		modeloBau,
-		"CÓDIGOS & PRÊMIOS",
-		"Toque para resgatar",
-		Color3.fromRGB(96, 236, 255),
-		4.9,
-		UDim2.new(8, 0, 2.4, 0),
-		44,
-		24
-	)
+	-- Sem placa flutuante: o prompt "Abrir Códigos" já nomeia o baú sem poluir o topo.
 	local anelBau = cilindro(
 		estacoes,
 		"AnelBauCodigos",
