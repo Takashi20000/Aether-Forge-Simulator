@@ -56,4 +56,4 @@ Fechamento autônomo/textual das pendências em cima das mudanças não commitad
 - `powershell -ExecutionPolicy Bypass -File tools/verificar_handoff.ps1` → HANDOFF OK.
 
 ## Resultado
-`[TESTE OK]` — 3D/HUD comprovados por medição no Play MCP real sem erros de script; pendente apenas o Publish e push desta entrega.
+`[TESTE OK]` — 3D/HUD comprovados por medição no Play MCP real sem erros de script. Entrega: commit `d617435`, Publish versão **257** (HTTP 200), push.

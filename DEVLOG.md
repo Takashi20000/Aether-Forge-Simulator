@@ -1396,3 +1396,4 @@ Publish         manual confirmado pelo operador (MCP não expõe tool)
 - `analisar_print.py` executado com env de visao em 5 capturas 16:9; retorno contraditorio entre execucoes (mesmo layout acusado/aprovado), sem confiabilidade geometrica; achado reproduzivel (ADM x Lateral) corrigido por medicao.
 - Captura final: `debug_screenshots/etapa_b/play_final_v242.png` (1687x949, 16:9).
 - Gates: `verify.ps1` verde (selene OK, stylua OK, luau-lsp 0/0, rojo build OK); `verificar_handoff.ps1` OK.
+- **Entrega:** commit `d617435` -> Publish **versao 257** (place 109182943303424, universe 10780483876, HTTP 200) -> `git push`.

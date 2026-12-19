@@ -600,4 +600,4 @@ Studio deixado em **Edit**, place **publicado** na versão desta entrega.
   - `tools/qa/auditar_hud.luau`: `OverlapsInterativos=[]`; `TextosTruncados=0`; permanecem apenas itens esperados (BarraTopo acima do GuiInset no topo-centro e filhos de BillboardGui com AbsolutePosition 0,0; zona de pulo desktop sem toque).
   - Visao (`analisar_print.py` com env User): executado em 5 capturas 16:9; respostas contraditorias entre execucoes (mesmo layout acusado e depois aprovado), sem confiabilidade geometrica; o achado reproduzivel (proximidade ADM x Lateral) foi corrigido e medido (gap 20px). Evidencia autoritativa = medicoes + auditoria.
   - Capturas 16:9: `debug_screenshots/etapa_b/play_final_v242.png` (final), `play_normv3.png`, `play_normv3_final.png`, `play_final_guia.png`, `play_final_v241.png`.
-- **Status:** `ETAPA_B_FINAL_VALIDADA` (pronto para commit/publish; versao publicada registrada apos o Publish).
+- **Status:** `ENTREGUE_E_PUBLICADO` — commit `d617435` + Publish **versao 257** (place `109182943303424`, universe `10780483876`, HTTP 200) + `git push`.
