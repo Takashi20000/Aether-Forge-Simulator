@@ -26,7 +26,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +48,20 @@ GEMINI_ENDPOINT = (
 MAX_OUTPUT_TOKENS = 8192
 MAX_SAIDA_CONTEXTO = 12000
 TIMEOUT_HTTP_GEMINI = 180
+
+# Erro de limite/cota do OpenCode: repete a MESMA rodada em vez de gastar
+# chamada ao supervisor Gemini. A espera e curta e fatiada para respeitar
+# STOP_LOOP no meio.
+LIMITE_PADROES_RE = re.compile(
+    r"(?i)(FreeUsageLimitError|HTTP\s*429|status\s*429|rate limit|"
+    r"quota exceeded|too many requests|retryAfterMs)"
+)
+RETRY_AFTER_MS_RE = re.compile(
+    r"""retryAfterMs["']?\s*[:=]\s*["']?(\d+)""", re.IGNORECASE
+)
+ESPERA_LIMITE_PADRAO = 180
+MAX_ESPERA_LIMITE_PADRAO = 600
+FATIA_ESPERA_LIMITE = 2
 
 FAIXAS = ("leve", "padrao", "pesada")
 FAIXA_DESC = {
@@ -789,6 +803,106 @@ def _decodificar_saida(valor: Any) -> str:
     return str(valor)
 
 
+def detectar_limite(saida: str) -> tuple[bool, int | None]:
+    """Detecta erro de limite/cota e devolve (detectado, retryAfterMs)."""
+    if not saida or not LIMITE_PADROES_RE.search(saida):
+        return False, None
+    achado = RETRY_AFTER_MS_RE.search(saida)
+    if not achado:
+        return True, None
+    try:
+        return True, int(achado.group(1))
+    except ValueError:
+        return True, None
+
+
+def calcular_espera_limite(
+    retry_after_ms: int | None, espera_padrao: int, teto: int
+) -> int:
+    """Espera curta: retryAfterMs + 10s ate o teto; caso contrario, padrao.
+
+    Um retryAfterMs alto (ex.: 69 min) nao prende o loop: espera-se o padrao
+    para testar se a cota liberou antes.
+    """
+    if retry_after_ms is None:
+        return espera_padrao
+    segundos = (max(0, retry_after_ms) + 999) // 1000 + 10
+    if segundos > teto:
+        return espera_padrao
+    return segundos
+
+
+def esperar_com_stop(segundos: int) -> bool:
+    """Dorme em fatias curtas; retorna False se STOP_LOOP aparecer."""
+    restante = max(0, int(segundos))
+    while restante > 0:
+        fatia = min(FATIA_ESPERA_LIMITE, restante)
+        time.sleep(fatia)
+        restante -= fatia
+        if stop_loop_presente():
+            return False
+    return True
+
+
+def rodar_opencode_com_retry(
+    executavel: str,
+    prompt: str,
+    prompt_file: Path,
+    rodada: int,
+    args: argparse.Namespace,
+    status: dict[str, Any],
+) -> dict[str, Any]:
+    """Executa a rodada e repete a MESMA rodada em erro de limite/cota."""
+    tentativas = max(1, int(args.retry_limite) + 1)
+    resposta: dict[str, Any] = {}
+    for tentativa in range(1, tentativas + 1):
+        resposta = rodar_opencode(
+            executavel=executavel,
+            prompt=prompt,
+            prompt_file=prompt_file,
+            rodada=rodada,
+            timeout=args.timeout,
+        )
+        resposta["tentativa_limite"] = tentativa
+        if int(resposta["exit_code"]) == 0:
+            return resposta
+        detectado, retry_ms = detectar_limite(str(resposta.get("saida") or ""))
+        resposta["limite_detectado"] = detectado
+        resposta["retry_after_ms"] = retry_ms
+        if not detectado:
+            return resposta
+        if tentativa >= tentativas:
+            break
+        espera = calcular_espera_limite(
+            retry_ms, int(args.espera_limite), int(args.max_espera_limite)
+        )
+        proxima = datetime.now().astimezone() + timedelta(seconds=espera)
+        log(
+            f"rodada {rodada}: limite detectado "
+            f"(retryAfterMs={retry_ms if retry_ms is not None else 'ausente'}); "
+            f"aguardando {espera}s antes da tentativa {tentativa + 1}/{tentativas}..."
+        )
+        atualizar_status(
+            status,
+            fase="aguardando_limite",
+            tentativa_limite=tentativa,
+            espera_segundos=espera,
+            proxima_tentativa_em=proxima.isoformat(timespec="seconds"),
+            retry_after_ms_detectado=retry_ms,
+        )
+        if not esperar_com_stop(espera):
+            resposta["parado_por_stop_loop"] = True
+            return resposta
+        atualizar_status(
+            status,
+            fase="executando_opencode",
+            tentativa_limite=tentativa + 1,
+            proxima_tentativa_em=None,
+        )
+    resposta["limite_esgotado"] = True
+    return resposta
+
+
 # ---------------------------------------------------------------------------
 # Prompt do supervisor e status
 # ---------------------------------------------------------------------------
@@ -1078,13 +1192,41 @@ def executar_loop(
         atualizar_status(status, fase="executando_opencode", rodada_atual=rodada)
         prompt_file = LOGS_DIR / f"prompt_r{rodada:02d}.txt"
         git_antes = coletar_git()
-        resposta_oc = rodar_opencode(
+        resposta_oc = rodar_opencode_com_retry(
             executavel=executavel,
             prompt=prompt_atual,
             prompt_file=prompt_file,
             rodada=rodada,
-            timeout=args.timeout,
+            args=args,
+            status=status,
         )
+        if resposta_oc.get("parado_por_stop_loop"):
+            log("STOP_LOOP durante espera de limite; encerrando")
+            atualizar_status(
+                status,
+                fase="parado_por_stop_loop",
+                motivo="STOP_LOOP encontrado durante espera de limite",
+                finalizado_em=iso_agora(),
+            )
+            return 0
+        if resposta_oc.get("limite_esgotado"):
+            retry_ms = resposta_oc.get("retry_after_ms")
+            motivo = (
+                f"limite/cota do OpenCode persistiu apos "
+                f"{resposta_oc.get('tentativa_limite')} tentativas; "
+                f"retryAfterMs={retry_ms if retry_ms is not None else 'ausente'}"
+            )
+            log(f"rodada {rodada}: {motivo}; encerrando para decisao humana")
+            atualizar_status(
+                status,
+                fase="parar_humano",
+                ultimo_status="PARAR_HUMANO",
+                motivo=motivo,
+                retry_after_ms_detectado=retry_ms,
+                tentativa_limite=resposta_oc.get("tentativa_limite"),
+                finalizado_em=iso_agora(),
+            )
+            return 4
         git_depois = coletar_git()
         git_mudou = git_mudou_entre(git_antes, git_depois)
         qtd_arquivos = contar_arquivos_rodada(git_antes, git_depois)
@@ -1129,6 +1271,8 @@ def executar_loop(
             "git_mudou": git_mudou,
             "qtd_arquivos_rodada": qtd_arquivos,
             "faixa_classificada": faixa,
+            "tentativa_limite": resposta_oc.get("tentativa_limite"),
+            "retry_after_ms": resposta_oc.get("retry_after_ms"),
             "supervisor_prompt_file": str(supervisor_prompt_file),
             "stdout": truncar(str(resposta_oc["stdout"]), MAX_SAIDA_CONTEXTO),
             "stderr": truncar(str(resposta_oc["stderr"]), MAX_SAIDA_CONTEXTO),
@@ -1237,6 +1381,24 @@ def criar_parser() -> argparse.ArgumentParser:
         help="Faixa de modelo da primeira rodada (padrao: auto).",
     )
     parser.add_argument(
+        "--retry-limite",
+        type=int,
+        default=2,
+        help="Tentativas extras na mesma rodada em erro de limite/cota (padrao: 2).",
+    )
+    parser.add_argument(
+        "--espera-limite",
+        type=int,
+        default=ESPERA_LIMITE_PADRAO,
+        help="Espera padrao em segundos quando nao houver retryAfterMs (padrao: 180).",
+    )
+    parser.add_argument(
+        "--max-espera-limite",
+        type=int,
+        default=MAX_ESPERA_LIMITE_PADRAO,
+        help="Teto de espera por tentativa em segundos (padrao: 600).",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Classifica e chama o supervisor sem disparar rodada de escrita no OpenCode.",
@@ -1269,6 +1431,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--max-rodadas deve ser >= 1")
     if args.timeout < 1:
         parser.error("--timeout deve ser >= 1")
+    if args.retry_limite < 0:
+        parser.error("--retry-limite deve ser >= 0")
+    if args.espera_limite < 1:
+        parser.error("--espera-limite deve ser >= 1")
+    if args.max_espera_limite < 1:
+        parser.error("--max-espera-limite deve ser >= 1")
     if not args.objetivo:
         parser.error(
             "objetivo obrigatorio (texto ou caminho .md/.txt); use --status para consultar"

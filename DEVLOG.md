@@ -1408,3 +1408,8 @@ Publish         manual confirmado pelo operador (MCP não expõe tool)
 - **`.gitignore`:** `.opencode/auto_loop_logs/` e `STOP_LOOP` ignorados (verificado com `git check-ignore -v`).
 - **Evidencia:** `py_compile` OK; testes unitarios de classificacao/JSON/cooldown/fallback/retry OK; dry-run real leve (3.5-flash-lite), pesada (helium) e padrao (3.8-flash deu 503 real e caiu para 3.5-flash-lite); bg/STOP_LOOP/status testados; `analisar_print.py` rodou com PNG de teste lendo key do User sem env no processo.
 - **Restricoes:** `src/` intocado; `publicar_roblox.py` nao executado; zero chaves em arquivo/log; `assets/refs-ui/` segue untracked.
+
+## 2026-12-19 - auto_loop retry de limite/cota
+
+- `tools/auto_loop.py`: `detectar_limite`, `calcular_espera_limite`, `esperar_com_stop` e `rodar_opencode_com_retry` repetem a mesma rodada apos `exit_code != 0` com padrao de limite (`FreeUsageLimitError`, HTTP/status 429, rate limit, quota exceeded, too many requests, retryAfterMs), dormindo em fatias de 2s com checagem de `STOP_LOOP`.
+- Flags novas: `--retry-limite 2`, `--espera-limite 180`, `--max-espera-limite 600`. `status.json` mostra `aguardando_limite` com `tentativa_limite`, `espera_segundos`, `proxima_tentativa_em`, `retry_after_ms_detectado`. Esgotou -> `parar_humano` (exit 4) sem chamar supervisor. Testes mockados OK; `src/` intocado; `publicar_roblox.py` nao executado.
