@@ -120,7 +120,7 @@ local Config = {
 			Cor = Color3.fromRGB(140, 120, 100),
 			-- Cabo para cima na mão: a picareta fica em pé, sem invadir o rosto.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -0.6, 0),
+			Grip = CFrame.new(0, -1.0, -0.2) * CFrame.Angles(math.rad(-90), 0, 0),
 		},
 		{
 			Tier = 2,
@@ -133,7 +133,7 @@ local Config = {
 			Cor = Color3.fromRGB(80, 230, 255),
 			-- Broca apontada para a frente, alinhada ao braço.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -0.2, 0.35) * CFrame.Angles(0, math.rad(-90), 0),
+			Grip = CFrame.new(0, -0.9, -0.3) * CFrame.Angles(math.rad(-90), 0, math.rad(-90)),
 		},
 		{
 			Tier = 3,
@@ -146,7 +146,7 @@ local Config = {
 			Cor = Color3.fromRGB(255, 130, 50),
 			-- Lança em pé, como cajado; a mão pega a base do cabo.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -0.5, 0),
+			Grip = CFrame.new(0, -1.0, -0.2) * CFrame.Angles(math.rad(-90), 0, 0),
 		},
 		{
 			Tier = 4,
@@ -158,7 +158,7 @@ local Config = {
 			Poder = 100,
 			Cor = Color3.fromRGB(190, 90, 255),
 			Escala = 0.95,
-			Grip = CFrame.Angles(math.rad(-90), 0, 0),
+			Grip = CFrame.new(0, -0.8, -0.1) * CFrame.Angles(0, math.rad(90), math.rad(-90)),
 		},
 		{
 			Tier = 5,
@@ -171,7 +171,7 @@ local Config = {
 			Poder = 240,
 			Cor = Color3.fromRGB(255, 215, 80),
 			Escala = 1.6,
-			Grip = CFrame.new(0, -0.2, -0.45) * CFrame.Angles(0, math.rad(90), 0),
+			Grip = CFrame.new(0, -0.9, -0.3) * CFrame.Angles(math.rad(-90), 0, math.rad(90)),
 		},
 	},
 

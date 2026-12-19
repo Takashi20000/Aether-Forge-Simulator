@@ -9,10 +9,11 @@ local AlertPopupController = {}
 
 -- Constantes de layout: alvo final e ponto de partida da animação de entrada.
 local NOME = "AlertaPopup"
-local Y_ALVO = 154
+-- Abaixo da Guia (topo+guia ocupam ~140px) e fora do centro de prompts 3D.
+local Y_ALVO = 150
 local Y_FORA = -60
 -- Largura elástica: 480 px a menos que a tela, mas presa pelo UISizeConstraint.
-local LARGURA = UDim2.new(1, -480, 0, 44)
+local LARGURA = UDim2.new(0, 340, 0, 36)
 
 -- Versão e tweens: cada mensagem invalida a animação anterior.
 local versao = 0
@@ -70,8 +71,8 @@ function AlertPopupController.criar(parent: Instance): ()
 	local frame = Instance.new("Frame")
 	frame.Name = NOME
 	-- Topo-centro: desliza de Y_FORA até Y_ALVO, sem tocar a PlayerList.
-	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Position = UDim2.new(0.5, 0, 0, Y_FORA)
+	frame.AnchorPoint = Vector2.new(1, 0)
+	frame.Position = UDim2.new(1, -16, 0, Y_FORA)
 	frame.Size = LARGURA
 	frame.BackgroundColor3 = UiTheme.Fundo
 	frame.BackgroundTransparency = 0.06
@@ -82,8 +83,8 @@ function AlertPopupController.criar(parent: Instance): ()
 	frame.Parent = parent
 	-- Piso e teto de largura: nunca vaza em telas estreitas nem se estica demais.
 	local limite = Instance.new("UISizeConstraint")
-	limite.MinSize = Vector2.new(240, 44)
-	limite.MaxSize = Vector2.new(620, 44)
+	limite.MinSize = Vector2.new(220, 34)
+	limite.MaxSize = Vector2.new(420, 40)
 	limite.Parent = frame
 	local canto = Instance.new("UICorner")
 	canto.CornerRadius = UDim.new(0, 10)
@@ -130,6 +131,7 @@ function AlertPopupController.criar(parent: Instance): ()
 end
 
 -- Mostra (ou reinicia) o banner: nada empilha, no máximo um fica visível.
+-- Mostra (ou reinicia) o banner: nada empilha, no maximo um visivel.
 function AlertPopupController.mostrar(texto: string, tipo: string?)
 	local frame = atual
 	if not frame or not frame.Parent then
@@ -141,7 +143,7 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 	if not (etiqueta and etiqueta:IsA("TextLabel") and icone and icone:IsA("ImageLabel")) then
 		return
 	end
-	-- Texto sem conteúdo real apenas limpa o banner.
+	-- Texto sem conteudo real apenas limpa o banner.
 	if not string.match(texto, "%S") then
 		AlertPopupController.limpar()
 		return
@@ -160,55 +162,73 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 	icone.Image = IconsConfig.url(ICONES[tipoFinal] or ICONES.aviso)
 	etiqueta.Text = texto
 
-	-- Token de versão: a mensagem nova cancela a saída da anterior.
+	-- Token de versao: mensagem nova cancela qualquer tween/saida anterior.
 	versao += 1
 	local v = versao
-	-- Cópia local: upvalue não é estreitado pelo `if`, mas o local é.
 	local entradaAtual = entrada
 	if entradaAtual then
 		entradaAtual:Cancel()
+		entrada = nil
 	end
 	local saidaAtual = saida
 	if saidaAtual then
 		saidaAtual:Cancel()
+		saida = nil
 	end
-
+	-- Garante estado unico (sem dois labels/tweens ativos no mesmo slot).
 	frame.Visible = true
-	frame.Position = UDim2.new(0.5, 0, 0, Y_FORA)
-	frame.BackgroundTransparency = 0.3
-	etiqueta.TextTransparency = 1
-	icone.ImageTransparency = 1
+	frame.Position = UDim2.new(1, -16, 0, Y_FORA)
+	frame.BackgroundTransparency = 0.08
+	etiqueta.TextTransparency = 0
+	etiqueta.Text = texto
+	icone.ImageTransparency = 0
+
 	local entradaTween =
-		TweenService:Create(frame, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.new(0.5, 0, 0, Y_ALVO),
+		TweenService:Create(frame, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(1, -16, 0, Y_ALVO),
 			BackgroundTransparency = 0.06,
 		})
 	entrada = entradaTween
 	entradaTween:Play()
-	TweenService:Create(etiqueta, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
-	TweenService:Create(icone, TweenInfo.new(0.2), { ImageTransparency = 0 }):Play()
 
-	-- Fica 3 s e sai em 0,22 s; a versão impede uma saída atrasada de matar a nova.
-	task.delay(0.28 + 3, function()
+	-- Fica 2.8s e sai; versao impede saida atrasada de afetar mensagem nova.
+	task.delay(0.22 + 2.8, function()
 		if v ~= versao or not frame.Parent then
 			return
 		end
+		local frameAtual = frame
+		local txt = frameAtual:FindFirstChild("Texto")
+		local ic = frameAtual:FindFirstChild("Icone")
 		local saidaTween =
-			TweenService:Create(frame, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Position = UDim2.new(0.5, 0, 0, Y_FORA),
-				BackgroundTransparency = 0.4,
+			TweenService:Create(frameAtual, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(1, -16, 0, Y_FORA),
+				BackgroundTransparency = 0.35,
 			})
 		saida = saidaTween
+		if txt and txt:IsA("TextLabel") then
+			TweenService:Create(txt, TweenInfo.new(0.14), { TextTransparency = 1 }):Play()
+		end
+		if ic and ic:IsA("ImageLabel") then
+			TweenService:Create(ic, TweenInfo.new(0.14), { ImageTransparency = 1 }):Play()
+		end
 		saidaTween:Play()
 		saidaTween.Completed:Once(function()
-			if v == versao then
-				frame.Visible = false
+			if v == versao and frameAtual.Parent then
+				frameAtual.Visible = false
+				local t = frameAtual:FindFirstChild("Texto")
+				if t and t:IsA("TextLabel") then
+					t.Text = ""
+					t.TextTransparency = 0
+				end
+				local i2 = frameAtual:FindFirstChild("Icone")
+				if i2 and i2:IsA("ImageLabel") then
+					i2.ImageTransparency = 0
+				end
 			end
 		end)
 	end)
 end
 
--- Esconde na hora, sem esperar o cronômetro da mensagem atual.
 function AlertPopupController.limpar(): ()
 	versao += 1
 	local entradaAtual = entrada

@@ -591,14 +591,6 @@ local function escalar(inst: Instance, fator: number)
 	end
 end
 
-local function girarY(inst: Instance, angulo: number)
-	if inst:IsA("Model") then
-		inst:PivotTo(inst:GetPivot() * CFrame.Angles(0, angulo, 0))
-	elseif inst:IsA("BasePart") then
-		inst.CFrame *= CFrame.Angles(0, angulo, 0)
-	end
-end
-
 local function chaoSob(x: number, z: number, ignorar: { Instance }): number?
 	local filtro = RaycastParams.new()
 	filtro.FilterType = Enum.RaycastFilterType.Exclude
@@ -764,6 +756,49 @@ local function normalizarOvos(estacoes: Folder)
 								txt.TextScaled = true
 								txt.Font = Enum.Font.GothamBold
 								txt.TextStrokeTransparency = 0.4
+							end
+						end
+					end
+				end
+				-- Raridades coloridas: o billboard salvo no MapaFixo vinha com texto plano.
+				local chaveOvo = string.sub(ovo.Name, 5)
+				local cfgOvo = Config.Ovos[chaveOvo]
+				local coresRar: { [string]: string } = {
+					Comum = "#CFCFCF",
+					Incomum = "#6BEA8A",
+					Raro = "#66D9FF",
+					Epico = "#C38CFF",
+					Lendario = "#FFCC66",
+					Mitico = "#FF6EDB",
+				}
+				local partesTxt: { string } = {}
+				if cfgOvo then
+					for _, pet in ipairs(cfgOvo.Pets) do
+						local rar = tostring(pet.Raridade)
+						local hex = coresRar[rar] or "#FFFFFF"
+						table.insert(
+							partesTxt,
+							string.format(
+								'<font color="%s"><stroke color="#111111" thickness="2">%s %d%%</stroke></font>',
+								hex,
+								rar,
+								math.floor((pet.Chance or 0) * 100)
+							)
+						)
+					end
+				end
+				for _, bg in ipairs(ovo:GetDescendants()) do
+					if bg:IsA("BillboardGui") then
+						for _, txt in ipairs(bg:GetDescendants()) do
+							if txt:IsA("TextLabel") then
+								if string.find(txt.Text, "%%") then
+									txt.RichText = true
+									if cfgOvo and #partesTxt > 0 then
+										txt.Text = tostring(cfgOvo.Preco) .. " ouro | " .. table.concat(partesTxt, " ")
+									end
+								else
+									txt.RichText = false
+								end
 							end
 						end
 					end
@@ -937,11 +972,8 @@ local function normalizarSpawn(mapa: Folder)
 				or n:match("^PortalSapata")
 				or n:match("^PortalLintel")
 				or n:match("^VeioPortal")
-			local lixo = n == "Forja"
-				or n == "ForjaBase"
-				or n:match("^DeckCivicoZ") ~= nil
-				or n == "AroPraca"
-				or antigoPortal ~= nil
+			local baseForja = n == "ForjaBase" or n == "ForjaZ2Base" or n == "ForjaZ3Base"
+			local lixo = baseForja or n:match("^DeckCivicoZ") ~= nil or n == "AroPraca" or antigoPortal ~= nil
 			if lixo then
 				item:Destroy()
 			end
@@ -966,9 +998,39 @@ local function normalizarArvores(mapa: Folder)
 			local _, tam = caixaDe(visual)
 			local alvoAltura = 6.0 * (0.85 + rng:NextNumber() * 0.35)
 			escalar(visual, alvoAltura / math.max(tam.Y, 1e-3))
-			girarY(visual, rng:NextNumber() * math.pi * 2)
+			-- Yaw puro: remove inclinação/tombo acumulado do asset/mapa.
+			local cfAntes, _ = caixaDe(visual)
+			local yaw = rng:NextNumber() * math.pi * 2
+			local meshArvore = meshPrincipal(visual)
+			if meshArvore then
+				-- Alinha o UpVector do mesh ao Y do mundo: corrige tombo baked no asset,
+				-- nao so o yaw do pivo do Model.
+				local frente = meshArvore.CFrame.LookVector
+				local plana = Vector3.new(frente.X, 0, frente.Z)
+				if plana.Magnitude < 1e-3 then
+					plana = Vector3.zAxis
+				end
+				local emPe = CFrame.lookAt(meshArvore.Position, meshArvore.Position + plana.Unit, Vector3.yAxis)
+				local rotAtual = meshArvore.CFrame - meshArvore.CFrame.Position
+				local rotAlvo = CFrame.Angles(0, yaw, 0) * (emPe - emPe.Position)
+				local giro = CFrame.new(meshArvore.Position)
+					* (rotAlvo * rotAtual:Inverse())
+					* CFrame.new(-meshArvore.Position)
+				if visual:IsA("Model") then
+					visual:PivotTo(giro * visual:GetPivot())
+				elseif visual:IsA("BasePart") then
+					visual.CFrame = giro * visual.CFrame
+				end
+			else
+				local alvoCf = CFrame.new(cfAntes.Position) * CFrame.Angles(0, yaw, 0)
+				if visual:IsA("Model") then
+					visual:PivotTo(alvoCf)
+				elseif visual:IsA("BasePart") then
+					visual.CFrame = alvoCf
+				end
+			end
 			local cf, _ = caixaDe(visual)
-			-- Sorteia um novo ponto no chão para variar a posição sem sair da ilha.
+			-- Pequena variação no chão sem sair da ilha.
 			local jx = cf.Position.X + rng:NextNumber(-1.2, 1.2)
 			local jz = cf.Position.Z + rng:NextNumber(-1.2, 1.2)
 			local chao = chaoSob(jx, jz, arvores)
@@ -990,20 +1052,150 @@ local function normalizarArvores(mapa: Folder)
 	end
 end
 
-local function normalizarMapaFixo(mapa: Folder)
-	if mapa:GetAttribute("EtapaA") then
+-- Santuario de Eter: remove a placa preta legada e garante a ancora do letreiro
+-- central (o MapaFixo salvo ainda traz so a placa fisica).
+local function normalizarSantuarioEter(estacoes: Folder)
+	local santuario = estacoes:FindFirstChild("SantuarioEter")
+	local centro = Vector3.new(0, 1.1, 300)
+	if santuario and santuario:IsA("BasePart") then
+		centro = santuario.Position
+	end
+	for _, d in ipairs(estacoes:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name == "PlacaSantuarioEter" then
+			d:Destroy()
+		end
+	end
+	if santuario then
+		for _, d in ipairs(santuario:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local n = string.lower(d.Name)
+				local cor = d.Color
+				local escura = cor.R < 0.2 and cor.G < 0.2 and cor.B < 0.2
+				local placa = string.find(n, "placa", 1, true) or string.find(n, "sign", 1, true)
+				local retangular = d.Size.X > 4 and d.Size.Y > 1 and d.Size.Z < 2.5
+				if (placa and escura) or (escura and retangular and d.Position.Y > 4) then
+					d:Destroy()
+				end
+			end
+		end
+	end
+	local ancora = estacoes:FindFirstChild("AncoraPlacaSantuarioEter")
+	if ancora and not ancora:IsA("BasePart") then
+		ancora:Destroy()
+		ancora = nil
+	end
+	if not ancora then
+		local novo = Instance.new("Part")
+		novo.Name = "AncoraPlacaSantuarioEter"
+		novo.Anchored = true
+		novo.CanCollide = false
+		novo.CanTouch = false
+		novo.CanQuery = false
+		novo.Transparency = 1
+		novo.Size = Vector3.new(1, 1, 1)
+		novo.Parent = estacoes
+		etiqueta(
+			novo,
+			"SANTUARIO DE ETER",
+			"Cristal instavel - Zona 2",
+			Color3.fromRGB(150, 245, 225),
+			0,
+			UDim2.new(0, 360, 0, 96),
+			70
+		)
+		ancora = novo
+	end
+	local ancoraParte: BasePart = ancora :: BasePart
+	ancoraParte.Position = Vector3.new(centro.X, 9.5, centro.Z)
+end
+
+-- Bancadas de gear: aplica escala/rotacao/assentamento tambem no MapaFixo salvo.
+-- O mapa antigo guardou o decor em escala 1 e o proxy 6x6; o proxy segue sendo
+-- a parte visivel para o GameServer (BasePart + prompt).
+local function normalizarBancadasGear(estacoes: Folder)
+	local decores: { Model } = {}
+	for _, item in ipairs(estacoes:GetChildren()) do
+		if item:IsA("Model") and item.Name == "BancadaDecor" then
+			table.insert(decores, item)
+		end
+	end
+	if #decores == 0 then
 		return
 	end
-	mapa:SetAttribute("EtapaA", true)
-	local estacoes = mapa:FindFirstChild("Estacoes")
-	if estacoes and estacoes:IsA("Folder") then
-		normalizarEstacoes(estacoes)
-		normalizarAltar(estacoes)
-		normalizarOvos(estacoes)
-		normalizarPortais(estacoes)
+	for _, proxy in ipairs(estacoes:GetChildren()) do
+		if proxy:IsA("BasePart") and string.sub(proxy.Name, 1, 11) == "BancadaGear" then
+			local sufixo = string.sub(proxy.Name, 12)
+			local decor: Model? = nil
+			local melhor = math.huge
+			for _, d in ipairs(decores) do
+				local cf = d:GetPivot().Position
+				local dist = (Vector3.new(cf.X, 0, cf.Z) - Vector3.new(proxy.Position.X, 0, proxy.Position.Z)).Magnitude
+				if dist < melhor then
+					melhor = dist
+					decor = d
+				end
+			end
+			if decor and melhor < 12 then
+				if decor:GetAttribute("BancadaNormV3") ~= true then
+					decor:ScaleTo(1.30)
+					decor:SetAttribute("BancadaNormV3", true)
+				end
+				local alvo = Vector3.new(0, 1, 0)
+				if sufixo == "Z2" or sufixo == "Z3" then
+					local nomeZona = if sufixo == "Z2" then "ValeCristalino" else "PantanoSombrio"
+					local zonasFolder = workspace:FindFirstChild("Zonas")
+					local pasta = zonasFolder and zonasFolder:FindFirstChild(nomeZona)
+					local ancora = pasta and pasta:FindFirstChild("Ancora" .. nomeZona)
+					if ancora and ancora:IsA("BasePart") then
+						alvo = ancora.Position
+					end
+				end
+				local cfAtual = decor:GetPivot().Position
+				local pos = Vector3.new(cfAtual.X, 1, cfAtual.Z)
+				local dir = alvo - pos
+				local yaw = if dir.Magnitude > 0.1 then math.atan2(-dir.X, -dir.Z) else 0
+				ModelFactory.assentar(decor, pos, yaw)
+				local minY = math.huge
+				for _, peca in ipairs(decor:GetDescendants()) do
+					if peca:IsA("BasePart") then
+						minY = math.min(minY, minYDaPeca(peca))
+					end
+				end
+				if minY < math.huge then
+					decor:PivotTo(decor:GetPivot() + Vector3.new(0, 1 - minY, 0))
+				end
+				proxy.Size = Vector3.new(8, 1, 8)
+				proxy.Position = Vector3.new(decor:GetPivot().Position.X, 1.5, decor:GetPivot().Position.Z)
+				local et = proxy:FindFirstChild("Etiqueta")
+				if et and et:IsA("BillboardGui") then
+					et.StudsOffsetWorldSpace = Vector3.new(0, decor:GetExtentsSize().Y + 3.4, 0)
+				end
+			end
+		end
 	end
-	normalizarSpawn(mapa)
-	normalizarArvores(mapa)
+end
+
+local function normalizarMapaFixo(mapa: Folder)
+	local estacoes = mapa:FindFirstChild("Estacoes")
+	-- Versao 3: MapaFixo salvo com EtapaA=true pulava todos os fixes novos.
+	-- O guard por versao roda uma vez por servidor e os calculos sao idempotentes.
+	if mapa:GetAttribute("NormV") ~= 3 then
+		mapa:SetAttribute("NormV", 3)
+		if estacoes and estacoes:IsA("Folder") then
+			normalizarEstacoes(estacoes)
+			normalizarAltar(estacoes)
+			normalizarOvos(estacoes)
+			normalizarPortais(estacoes)
+			normalizarSantuarioEter(estacoes)
+			normalizarBancadasGear(estacoes)
+		end
+		normalizarSpawn(mapa)
+	end
+	-- Arvores V3: alinha o UpVector do mesh (a V2 so corrigia o yaw do pivo).
+	if mapa:GetAttribute("ArvoresNormV3") ~= true then
+		mapa:SetAttribute("ArvoresNormV3", true)
+		normalizarArvores(mapa)
+	end
 end
 
 -- Runtime do modo híbrido: o mapa fixo fica intacto; só os dinâmicos nascem.
@@ -1040,6 +1232,8 @@ local function construirRuntime(mapa: Folder): Folder
 			if pontoOvo and pontoOvo:IsA("BasePart") then
 				local visual = ModelFactory.ovoVisual(chave)
 				if visual then
+					-- Ovo 35% maior, como no caminho classico.
+					visual:ScaleTo(1.35)
 					-- O clone nasce na origem do asset: centraliza no pedestal em XZ
 					-- antes de assentar, senão todos os ovos caem no mesmo ponto.
 					local cfOvo = caixaDe(visual)
@@ -1550,14 +1744,7 @@ function Builder.build(): Folder
 			Enum.Material.Slate
 		)
 		forja:SetAttribute("MultiplicadorVenda", info.mult)
-		parte(
-			estacoes,
-			info.nome .. "Base",
-			forja.Position + Vector3.new(0, -0.5, 0),
-			Vector3.new(18, 1, 18),
-			Color3.fromRGB(76, 78, 92),
-			Enum.Material.Slate
-		)
+		-- Base feia de pedra removida: forja fica limpa no terreno.
 		local decor = ModelFactory.forjaDecor()
 		-- Bigorna no +Z local = frente de uso: yaw do Blueprint (Rot = Angulo + 180).
 		decorar(estacoes, decor, forja.Position + Vector3.new(0, 1, 0), math.rad(p.Rot or 0))
@@ -1588,22 +1775,51 @@ function Builder.build(): Folder
 	for _, info in ipairs(zonasEstacoes) do
 		local p = ponto(info.bancada)
 		local bancadaDecor = ModelFactory.bancadaDecor()
-		decorar(estacoes, bancadaDecor, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
+		bancadaDecor:ScaleTo(1.30)
+		-- Frente da bancada voltada para o centro do hub/zona.
+		local alvoBancada = if info.sufixo == ""
+			then Vector3.new(0, 1, 0)
+			else (function()
+				local nomeZona = if info.sufixo == "Z2" then "ValeCristalino" else "PantanoSombrio"
+				local zonasFolder = workspace:FindFirstChild("Zonas")
+				local pasta = zonasFolder and zonasFolder:FindFirstChild(nomeZona)
+				local ancora = pasta and pasta:FindFirstChild("Ancora" .. nomeZona)
+				if ancora and ancora:IsA("BasePart") then
+					return ancora.Position
+				end
+				return Vector3.new(0, 1, 0)
+			end)()
+		-- Pequeno recuo lateral para nao colidir com arvore/prop no spawn.
+		local posBancada =
+			Vector3.new(p.X + (if info.sufixo == "" then 2 else 0), 1, p.Z + (if info.sufixo == "" then -2 else 0))
+		local dirB = alvoBancada - posBancada
+		local yawB = if dirB.Magnitude > 0.1 then math.atan2(-dirB.X, -dirB.Z) else math.rad(p.Rot or 0)
+		decorar(estacoes, bancadaDecor, posBancada, yawB)
+		-- Reassenta no chao real apos escala/rotacao.
+		local minY = math.huge
+		for _, d in ipairs(bancadaDecor:GetDescendants()) do
+			if d:IsA("BasePart") then
+				minY = math.min(minY, minYDaPeca(d))
+			end
+		end
+		if minY < math.huge then
+			bancadaDecor:PivotTo(bancadaDecor:GetPivot() + Vector3.new(0, 1 - minY, 0))
+		end
 		local proxy = parte(
 			estacoes,
 			"BancadaGear" .. info.sufixo,
-			Vector3.new(p.X, 1.5, p.Z),
-			Vector3.new(6, 1, 6),
+			posBancada + Vector3.new(0, 0.5, 0),
+			Vector3.new(8, 1, 8),
 			Color3.new(1, 1, 1),
 			Enum.Material.SmoothPlastic,
 			1
 		)
-		-- A presença física é o próprio decor: o proxy só carrega prompt/placa.
+		-- A presenca fisica e o proprio decor: o proxy so carrega prompt/placa.
 		proxy.CanCollide = false
 		proxy.CanTouch = false
 		proxy.CanQuery = false
-		-- Topo real do decor + folga: a placa nunca entra na lâmpada.
-		local alturaBancada = bancadaDecor:GetExtentsSize().Y + 3.0
+		-- Topo real do decor + folga: a placa nunca entra na lampada.
+		local alturaBancada = bancadaDecor:GetExtentsSize().Y + 3.4
 		etiqueta(proxy, "BANCADA DE GEAR", "Evoluir e upgrades", Color3.fromRGB(150, 230, 255), alturaBancada)
 		prompt(proxy, "Abrir Bancada", 13)
 	end
@@ -1619,27 +1835,108 @@ function Builder.build(): Folder
 		local ovo = Config.Ovos[chave]
 		local p = ponto("Ovo" .. chave)
 		local modeloOvo = ModelFactory.ovo(ovo.Cor, chave)
-		-- Casca do ovo ficava enterrada: assenta pela base do box, não pelo pedestal.
-		-- Yaw explícito pelo Rot do Blueprint: o modelo é simétrico, mas a regra é única.
+		-- Casca/ponto do ovo: maior e assentado no topo real do pedestal.
+		local pontoOvo = modeloOvo:FindFirstChild("PontoOvo")
+		if pontoOvo and pontoOvo:IsA("BasePart") then
+			pontoOvo.Position = Vector3.new(0, 2.15, 0)
+			pontoOvo.Size = Vector3.new(2.4, 2.4, 2.4)
+		end
+		local pedestal = modeloOvo:FindFirstChild("Pedestal") :: Part
+		if pedestal then
+			-- Ovo visual maior (proporcional ao jogador), mantendo pedestal.
+			for _, d in ipairs(modeloOvo:GetDescendants()) do
+				if d:IsA("BasePart") and d ~= pedestal then
+					d.Size = d.Size * 1.35
+					d.Position = pedestal.Position + (d.Position - pedestal.Position) * 1.35
+				end
+			end
+		end
+		-- Yaw explicito pelo Rot do Blueprint.
 		ModelFactory.assentar(modeloOvo, posicoesOvos[i], math.rad(p.Rot or 0))
 		modeloOvo.Parent = estacoes
-		local pedestal = modeloOvo:FindFirstChild("Pedestal") :: Part
-		local chances = {}
+		pedestal = modeloOvo:FindFirstChild("Pedestal") :: Part
+
+		-- Billboard com RichText por raridade.
+		local corR = {
+			Comum = "#CFCFCF",
+			Incomum = "#6BEA8A",
+			Raro = "#66D9FF",
+			Epico = "#C38CFF",
+			Lendario = "#FFCC66",
+			Mitico = "#FF6EDB",
+		}
+		local partesTxt = {}
 		for _, pet in ipairs(ovo.Pets) do
-			table.insert(chances, pet.Raridade .. " " .. math.floor(pet.Chance * 100) .. "%")
+			local rar = tostring(pet.Raridade)
+			local hex = corR[rar] or "#FFFFFF"
+			table.insert(
+				partesTxt,
+				string.format(
+					'<font color="%s"><stroke color="#111111" thickness="2">%s %d%%</stroke></font>',
+					hex,
+					rar,
+					math.floor((pet.Chance or 0) * 100)
+				)
+			)
 		end
-		-- Placa ancorada no próprio modelo do ovo: altura e largura reais da casca.
-		local alturaOvo = modeloOvo:GetExtentsSize().Y + 2.8
-		etiqueta(
-			modeloOvo.PrimaryPart or pedestal,
-			ovo.Nome,
-			ovo.Preco .. " ouro | " .. table.concat(chances, " "),
-			Color3.new(1, 1, 1),
-			alturaOvo,
-			UDim2.new(0, 300, 0, 84),
-			60
-		)
-		prompt(pedestal, "Comprar Ovo", 13)
+		local ancoraLabel = modeloOvo.PrimaryPart or pedestal
+		local alturaOvo = modeloOvo:GetExtentsSize().Y + 1.6
+		local bg = Instance.new("BillboardGui")
+		bg.Name = "EtiquetaOvo"
+		bg.Size = UDim2.new(0, 320, 0, 92)
+		bg.StudsOffsetWorldSpace = Vector3.new(0, alturaOvo, 0)
+		bg.AlwaysOnTop = false
+		bg.LightInfluence = 0.2
+		bg.MaxDistance = 70
+		bg.Parent = ancoraLabel
+		local fundo = Instance.new("Frame")
+		fundo.Size = UDim2.fromScale(1, 1)
+		fundo.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+		fundo.BackgroundTransparency = 0.12
+		fundo.BorderSizePixel = 0
+		fundo.Parent = bg
+		Instance.new("UICorner", fundo).CornerRadius = UDim.new(0, 14)
+		local borda = Instance.new("UIStroke")
+		borda.Color = Color3.fromRGB(6, 8, 14)
+		borda.Thickness = 2
+		borda.Parent = fundo
+		local t1 = Instance.new("TextLabel")
+		t1.BackgroundTransparency = 1
+		t1.Size = UDim2.new(1, -16, 0.45, 0)
+		t1.Position = UDim2.new(0, 8, 0, 4)
+		t1.Text = string.upper(tostring(ovo.Nome))
+		t1.TextColor3 = Color3.new(1, 1, 1)
+		t1.Font = Enum.Font.GothamBold
+		t1.TextScaled = true
+		t1.TextStrokeTransparency = 0.2
+		t1.Parent = fundo
+		local t2 = Instance.new("TextLabel")
+		t2.BackgroundTransparency = 1
+		t2.Size = UDim2.new(1, -12, 0.45, 0)
+		t2.Position = UDim2.new(0, 6, 0.5, 0)
+		t2.RichText = true
+		t2.Text = tostring(ovo.Preco) .. " ouro | " .. table.concat(partesTxt, " ")
+		t2.TextColor3 = Color3.new(1, 1, 1)
+		t2.Font = Enum.Font.GothamBold
+		t2.TextScaled = true
+		t2.TextStrokeTransparency = 0.3
+		t2.Parent = fundo
+
+		-- Prompt perto do centro visual do ovo.
+		local promptAnchor: Instance = pedestal
+		local ancoraPrompt = Instance.new("Part")
+		ancoraPrompt.Name = "PromptAnchorOvo"
+		ancoraPrompt.Anchored = true
+		ancoraPrompt.CanCollide = false
+		ancoraPrompt.CanTouch = false
+		ancoraPrompt.CanQuery = false
+		ancoraPrompt.Transparency = 1
+		ancoraPrompt.Size = Vector3.new(1, 1, 1)
+		local basePed = if pedestal then pedestal.Position else posicoesOvos[i]
+		ancoraPrompt.Position = basePed + Vector3.new(0, math.max(2.8, alturaOvo * 0.45), 0)
+		ancoraPrompt.Parent = modeloOvo
+		promptAnchor = ancoraPrompt
+		prompt(promptAnchor, "Comprar Ovo", 10)
 		luz(pedestal, ovo.Cor, 16, 1.0)
 	end
 
@@ -1697,24 +1994,47 @@ function Builder.build(): Folder
 		runa.CanQuery = false
 		luz(runa, Color3.fromRGB(150, 240, 220), 10, 0.7)
 	end
-	-- Placa do santuário: laje deslocada para a lateral, fora do eixo do cristal.
-	local laje = parte(
-		estacoes,
-		"PlacaSantuarioEter",
-		Vector3.new(centroEter.X - 26, 3.4, centroEter.Z),
-		Vector3.new(7, 5, 0.6),
-		Color3.fromRGB(48, 54, 72),
-		Enum.Material.Slate
-	)
+	-- Remove placa fisica preta legada (bloco afastado) e mantem so BillboardGui central.
+	for _, d in ipairs(estacoes:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name == "PlacaSantuarioEter" then
+			d:Destroy()
+		end
+	end
+	local santuarioEter = estacoes:FindFirstChild("SantuarioEter")
+	if santuarioEter then
+		for _, d in ipairs(santuarioEter:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local n = string.lower(d.Name)
+				local cor = d.Color
+				local escura = cor.R < 0.2 and cor.G < 0.2 and cor.B < 0.2
+				local placa = string.find(n, "placa", 1, true) or string.find(n, "sign", 1, true)
+				local retangular = d.Size.X > 4 and d.Size.Y > 1 and d.Size.Z < 2.5
+				if (placa and escura) or (escura and retangular and d.Position.Y > 4) then
+					d:Destroy()
+				end
+			end
+		end
+	end
+	local ancoraPlacaSant = Instance.new("Part")
+	ancoraPlacaSant.Name = "AncoraPlacaSantuarioEter"
+	ancoraPlacaSant.Anchored = true
+	ancoraPlacaSant.CanCollide = false
+	ancoraPlacaSant.CanTouch = false
+	ancoraPlacaSant.CanQuery = false
+	ancoraPlacaSant.Transparency = 1
+	ancoraPlacaSant.Size = Vector3.new(1, 1, 1)
+	ancoraPlacaSant.Position = Vector3.new(centroEter.X, 9.5, centroEter.Z)
+	ancoraPlacaSant.Parent = estacoes
 	etiqueta(
-		laje,
-		"SANTUÁRIO DE ÉTER",
-		"Cristal instável · Zona 2",
+		ancoraPlacaSant,
+		"SANTUARIO DE ETER",
+		"Cristal instavel - Zona 2",
 		Color3.fromRGB(150, 245, 225),
-		5.2,
+		0,
 		UDim2.new(0, 360, 0, 96),
 		70
 	)
+
 	-- Âncora invisível: o GameServer usa a posição como base do cristal.
 	local ancoraEter = parte(
 		estacoes,
@@ -1779,9 +2099,41 @@ function Builder.build(): Folder
 		if placaInterna then
 			placaInterna:Destroy()
 		end
+		-- Textura/UV ruim: limpa textura e aplica materiais limpos (sem mudar formato).
+		for _, d in ipairs(santuario:GetDescendants()) do
+			if d:IsA("MeshPart") then
+				d.TextureID = ""
+			end
+			if d:IsA("BasePart") then
+				local n = string.lower(d.Name)
+				if
+					string.find(n, "cristal", 1, true)
+					or string.find(n, "runa", 1, true)
+					or string.find(n, "nucleo", 1, true)
+				then
+					d.Material = Enum.Material.Neon
+				elseif
+					string.find(n, "pilar", 1, true)
+					or string.find(n, "base", 1, true)
+					or string.find(n, "plata", 1, true)
+				then
+					d.Material = Enum.Material.Slate
+					d.Color = Color3.fromRGB(86, 90, 104)
+				else
+					if d.Material == Enum.Material.Plastic or d.Material == Enum.Material.SmoothPlastic then
+						d.Material = Enum.Material.Slate
+					end
+				end
+				-- Colisao real nas partes solidas principais.
+				if d.Transparency < 0.95 and d.Size.Magnitude > 1.5 then
+					d.CanCollide = true
+				end
+				d.Anchored = true
+			end
+		end
 		assentarEm(santuario, Vector3.new(p.X, 1, p.Z), math.rad(p.Rot or 0))
 		santuario.Parent = estacoes
-		-- Proxy invisível: o GameServer exige uma BasePart direta em `estacoes`.
+		-- Proxy invisivel: o GameServer exige uma BasePart direta em `estacoes`.
 		local alturaProxy = 1 + 3.6 * escalaAltar
 		local altar = parte(
 			estacoes,
@@ -1872,10 +2224,10 @@ function Builder.build(): Folder
 	end
 	-- SurfaceY da Sala VIP: topo do terraço (y = 2). O octógono encosta aqui.
 	local surfaceVIP = 2
-	local santuario = ModelFactory.santuarioVIP()
+	local santuarioVip = ModelFactory.santuarioVIP()
 	-- Rot 180 do ponto SalaVIP: entrada virada para a ilha (norte).
-	assentarEm(santuario, Vector3.new(vip.X, surfaceVIP, vip.Z), math.rad(vipPonto.Rot or 0))
-	santuario.Parent = estacoes
+	assentarEm(santuarioVip, Vector3.new(vip.X, surfaceVIP, vip.Z), math.rad(vipPonto.Rot or 0))
+	santuarioVip.Parent = estacoes
 	-- Piso interno do santuário (topo local 0,8): onde baú e Cristal Real pousam.
 	local surfaceInterna = surfaceVIP + 0.8
 
@@ -1909,7 +2261,7 @@ function Builder.build(): Folder
 	end
 
 	-- Cristal Real: assentado na âncora central do santuário.
-	local ancora = santuario:FindFirstChild("AncoraCristal")
+	local ancora = santuarioVip:FindFirstChild("AncoraCristal")
 	local baseCristal = Vector3.new(vip.X, surfaceInterna, vip.Z)
 	if ancora and ancora:IsA("BasePart") then
 		baseCristal = ancora.Position
@@ -1965,7 +2317,7 @@ function Builder.build(): Folder
 	local ancoraPlacaVIP = parte(
 		estacoes,
 		"PlacaVIPAncora",
-		Vector3.new(vip.X, surfaceVIP + santuario:GetExtentsSize().Y, vip.Z),
+		Vector3.new(vip.X, surfaceVIP + santuarioVip:GetExtentsSize().Y, vip.Z),
 		Vector3.new(1, 1, 1),
 		Color3.new(1, 1, 1),
 		Enum.Material.SmoothPlastic,
@@ -2043,7 +2395,7 @@ function Builder.build(): Folder
 	-- Barreira amarela do vão frontal (0,8 → 8,8): neon âmbar translúcido e sólido.
 	-- O GameServer usa Touched + grupo de colisão "BarreiraVIPGrupo" por jogador.
 	-- A âncora do modelo é a fonte da verdade: nada de recalcular ângulo/raio aqui.
-	local ancoraPorta = santuario:FindFirstChild("AncoraPorta")
+	local ancoraPorta = santuarioVip:FindFirstChild("AncoraPorta")
 	local barreira = parte(
 		estacoes,
 		"BarreiraVIP",

@@ -521,9 +521,14 @@ local MONTADORES: { [string]: () -> () } = {
 	teleporte = montarTeleporte,
 }
 
-local function reconstruir(id: string)
+local construido: { [string]: boolean } = {}
+
+local function reconstruir(id: string, forcar: boolean?)
 	local alvo = pagina(id)
 	if not alvo then
+		return
+	end
+	if construido[id] and not forcar then
 		return
 	end
 	for _, filho in ipairs(alvo:GetChildren()) do
@@ -536,6 +541,7 @@ local function reconstruir(id: string)
 	if montador then
 		montador()
 	end
+	construido[id] = true
 end
 
 function AdminPanel.mostrarAba(id: string)
@@ -566,7 +572,7 @@ function AdminPanel.mostrarAba(id: string)
 	end
 	escolha = nil
 	chipAtual = ""
-	reconstruir(id)
+	reconstruir(id, false)
 	refletirEscolha()
 	AdminPanel.atualizar()
 end

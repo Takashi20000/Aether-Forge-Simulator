@@ -231,12 +231,15 @@ local function preencherMissao(linha: Instance?, m: any, liberada: boolean)
 	end
 end
 
-local function garantirJanela(): Frame
+local function garantirJanela(): Frame?
 	local existente = obterJanela()
 	if existente then
 		return existente
 	end
-	assert(guiRef, "DiarioPanel sem gui")
+	if not guiRef then
+		-- HUD ainda não montou o painel; ignora silenciosamente (sem quebrar menus).
+		return nil
+	end
 
 	local janela = Instance.new("Frame")
 	janela.Name = "JanelaDiario"
@@ -514,6 +517,9 @@ end
 
 function DiarioPanel.abrir()
 	local janela = garantirJanela()
+	if not janela then
+		return
+	end
 	janela.Visible = true
 	mostrarAba(abaAtual)
 end
@@ -532,6 +538,9 @@ end
 
 function DiarioPanel.alternar()
 	local janela = garantirJanela()
+	if not janela then
+		return
+	end
 	janela.Visible = not janela.Visible
 	if janela.Visible then
 		mostrarAba(abaAtual)

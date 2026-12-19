@@ -37,6 +37,20 @@ local jogador = Players.LocalPlayer
 local evento: RemoteEvent
 local gui: ScreenGui
 local janelaAtual = ""
+
+-- Recupera referência do HUD se o upvalue foi perdido (defensivo).
+local function resolverGui(): ScreenGui?
+	if gui and gui.Parent then
+		return gui
+	end
+	local pg = jogador:FindFirstChildOfClass("PlayerGui")
+	local achado = pg and pg:FindFirstChild("AetherHud")
+	if achado and achado:IsA("ScreenGui") then
+		gui = achado
+		return gui
+	end
+	return nil
+end
 -- B1: detalhe do pet selecionado (1 ViewportFrame unico).
 local petDetalheChave: string? = nil
 local petDetalheConn: RBXScriptConnection? = nil
@@ -630,6 +644,11 @@ local function montarDetalhePet(chave: string?)
 		if not (vp.Parent and modelo.Parent) then
 			return
 		end
+		-- Não gasta CPU quando a janela de pets está fechada.
+		local pJanelaAtual = gui and gui:FindFirstChild("JanelaPets")
+		if not (pJanelaAtual and pJanelaAtual:IsA("Frame") and pJanelaAtual.Visible) then
+			return
+		end
 		petDetalheAngulo += (dt or 0) * 0.8
 		aplicarCamera()
 	end)
@@ -828,8 +847,8 @@ local function atualizarBadgePresentes()
 		local novo = Instance.new("TextLabel")
 		novo.Name = "BadgePresentes"
 		novo.AnchorPoint = Vector2.new(0.5, 1)
-		novo.Position = UDim2.new(0.5, 0, 0, -3)
-		novo.Size = UDim2.fromOffset(104, 20)
+		novo.Position = UDim2.new(0.5, 0, 0, -2)
+		novo.Size = UDim2.fromOffset(84, 16)
 		novo.BackgroundColor3 = Color3.fromRGB(232, 62, 72)
 		novo.Text = "RESGATAR!"
 		novo.Font = Enum.Font.GothamBlack
@@ -1022,11 +1041,11 @@ local function atualizarBauVip()
 		quadro = Instance.new("BillboardGui")
 		quadro.Name = "StatusVIP"
 		quadro.Adornee = bau
-		quadro.Size = UDim2.fromOffset(190, 44)
-		quadro.StudsOffset = Vector3.new(0, 4.6, 0)
+		quadro.Size = UDim2.fromOffset(150, 36)
+		quadro.StudsOffset = Vector3.new(0, 5.2, 0)
 		quadro.MaxDistance = 80
 		-- Sempre visível sobre a peça, mas nunca atravessa paredes do mapa.
-		quadro.AlwaysOnTop = true
+		quadro.AlwaysOnTop = false
 		quadro.LightInfluence = 0
 		local textoInicial = Instance.new("TextLabel")
 		textoInicial.Name = "Texto"
@@ -1051,20 +1070,20 @@ local function atualizarBauVip()
 	local prontoEm = estadoAtual.VipProntoEm
 	local agora = os.time()
 	if type(prontoEm) == "number" and prontoEm <= agora then
-		texto.Text = "PRONTO! 💎 +" .. Config.VIP.GEMAS .. " Gemas"
+		texto.Text = "PRONTO +" .. Config.VIP.GEMAS
 		texto.TextColor3 = UiTheme.Verde
 	elseif type(prontoEm) == "number" then
-		-- Contagem HH:MM:SS; o estado chega sem VipProntoEm até o servidor enviar.
+		-- Contagem HH:MM:SS; o estado chega sem VipProntoEm ate o servidor enviar.
 		local restante = math.max(0, math.floor(prontoEm - agora))
 		texto.Text = string.format(
-			"⏳ %02d:%02d:%02d",
+			"%02d:%02d:%02d",
 			math.floor(restante / 3600),
 			math.floor((restante % 3600) / 60),
 			restante % 60
 		)
 		texto.TextColor3 = UiTheme.Dourado
 	else
-		texto.Text = "⏳ --:--:--"
+		texto.Text = "--:--:--"
 		texto.TextColor3 = UiTheme.Dourado
 	end
 end
@@ -1246,8 +1265,10 @@ end
 
 -- Badges dos 5 botões principais: só alertas reais (nunca nome do botão).
 local function atualizarBadgesMenu(d: { [string]: any }?)
-	if not gui then
-		return
+	if not (gui and gui.Parent) then
+		if not resolverGui() then
+			return
+		end
 	end
 	local botoes = gui:FindFirstChild("Botoes")
 	if not botoes then
@@ -1360,8 +1381,10 @@ end
 local aplicarLayoutResponsivo: () -> ()
 
 local function atualizarAdmin()
-	if not gui then
-		return
+	if not (gui and gui.Parent) then
+		if not resolverGui() then
+			return
+		end
 	end
 	local st = AdminController.estado()
 	local bt = gui:FindFirstChild("BtAdmin")
@@ -1396,6 +1419,12 @@ end
 
 function Hud.criar(eventoRemoto: RemoteEvent)
 	evento = eventoRemoto
+	local pg = jogador:WaitForChild("PlayerGui")
+	-- Evita duplicata se criar() rodar de novo (respawn/recarga): reutiliza instância viva.
+	local existente = pg:FindFirstChild("AetherHud")
+	if existente and existente:IsA("ScreenGui") then
+		existente:Destroy()
+	end
 	gui = Instance.new("ScreenGui")
 	gui.Name = "AetherHud"
 	gui.ResetOnSpawn = false
@@ -1404,19 +1433,39 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	-- Global: garante que o texto do botao (ZIndex 2) fique acima do Frame Fundo (1).
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-	gui.Parent = jogador:WaitForChild("PlayerGui")
+	gui.Parent = pg
 
 	-- B8: escala global para mobile/PC (safe area simples, sem invadir hotbar/playerlist).
 	local escalaGlobal = Instance.new("UIScale")
 	escalaGlobal.Name = "EscalaGlobal"
 	escalaGlobal.Scale = 1
 	escalaGlobal.Parent = gui
-	local function aplicarEscalaGlobal()
+	local function viewportValido(): Vector2?
 		local cam = workspace.CurrentCamera
-		if not cam then
+		if cam then
+			local vp = cam.ViewportSize
+			if vp.X >= 200 and vp.Y >= 200 then
+				return vp
+			end
+		end
+		-- Fallback para contexto MCP/boot onde Camera.ViewportSize vem 1x1.
+		if gui and gui.Parent then
+			local abs = gui.AbsoluteSize
+			if abs.X >= 200 and abs.Y >= 200 then
+				return abs
+			end
+		end
+		return nil
+	end
+
+	local function aplicarEscalaGlobal()
+		if not escalaGlobal then
 			return
 		end
-		local vp = cam.ViewportSize
+		local vp = viewportValido()
+		if not vp then
+			return
+		end
 		local inset = GuiService:GetGuiInset()
 		local alturaUtil = math.max(320, vp.Y - inset.Y)
 		local escala = math.clamp(math.min(vp.X / 1366, alturaUtil / 768), 0.68, 1)
@@ -1425,17 +1474,15 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 		escalaGlobal.Scale = escala
 	end
+
 	aplicarLayoutResponsivo = function()
-		if not gui then
-			return
+		if not (gui and gui.Parent) then
+			if not resolverGui() then
+				return
+			end
 		end
-		local cam = workspace.CurrentCamera
-		if not cam then
-			return
-		end
-		local vp = cam.ViewportSize
-		-- Ignora viewport inválida (boot/MCP) para não aplicar layout quebrado.
-		if vp.X < 200 or vp.Y < 200 then
+		local vp = viewportValido()
+		if not vp then
 			task.delay(0.25, function()
 				if gui and gui.Parent then
 					aplicarLayoutResponsivo()
@@ -1450,16 +1497,36 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		local topo = gui:FindFirstChild("BarraTopo")
 		local topoBottom = 104
 		if topo and topo:IsA("Frame") then
-			-- Centralizada real; reserva esquerda (ícones nativos/chat) e direita (PlayerList).
-			local leftBound = if touch then 8 else 8
-			local rightBound = vp.X - (if touch then 170 else 240)
-			local avail = math.max(260, rightBound - leftBound)
-			local larguraTopo = math.clamp(avail - 12, 300, 700)
-			local alturaTopo = if muitoPequeno then 88 else 96
+			-- Centralizacao real: ancora no centro da tela e so reduz/desloca se colidir.
+			local larguraDesejada = if muitoPequeno then 420 else (if pequeno then 540 else 620)
+			local larguraMax = vp.X - 24
+			local larguraTopo = math.clamp(larguraDesejada, 300, math.min(700, larguraMax))
+			local leftSafe = 12
+			-- Reserva direita pequena por padrao; so considera PlayerList quando realmente estreita.
+			local rightSafe = vp.X - (if touch then 84 else 96)
+			local centroX = vp.X / 2
+			local half = larguraTopo / 2
+			-- Se colidir com zona da PlayerList (canto superior direito), reduz/desloca o minimo.
+			local zonaPlayerListX = vp.X - 220
+			local colidePlayerList = (centroX + half > zonaPlayerListX) and (8 < 160)
+			if colidePlayerList then
+				rightSafe = math.min(rightSafe, zonaPlayerListX - 8)
+			end
+			if centroX + half > rightSafe then
+				centroX = rightSafe - half
+			end
+			if centroX - half < leftSafe then
+				centroX = leftSafe + half
+			end
+			half = larguraTopo / 2
+			if (centroX + half) > rightSafe or (centroX - half) < leftSafe then
+				larguraTopo = math.clamp(rightSafe - leftSafe, 280, math.min(700, larguraMax))
+				half = larguraTopo / 2
+				centroX = math.clamp(vp.X / 2, leftSafe + half, math.max(leftSafe + half, rightSafe - half))
+			end
+			local alturaTopo = if muitoPequeno then 104 else 112
 			topo.AnchorPoint = Vector2.new(0.5, 0)
-			topo.Size = UDim2.new(0, larguraTopo, 0, alturaTopo)
-			-- Centro no meio da faixa segura (não apenas no centro da tela inteira).
-			local centroX = leftBound + (avail / 2)
+			topo.Size = UDim2.new(0, math.floor(larguraTopo), 0, alturaTopo)
 			topo.Position = UDim2.new(0, math.floor(centroX), 0, 8)
 			local escalaTopoObj = topo:FindFirstChildOfClass("UIScale")
 			local escalaTopo: UIScale
@@ -1510,19 +1577,20 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local margemBaixo = 10
 			local s = 1
 			if muitoPequeno then
-				s = if touch then 0.62 else 0.78
+				s = if touch then 0.9 else 0.78
 				if touch then
 					-- Touch pequeno: margem direita/inferior limpa a zona do pulo (150x150).
 					margemDireita = 156
 					margemBaixo = 156
 				end
 			elseif pequeno then
-				s = if touch then 0.72 else 0.88
+				s = if touch then 0.96 else 0.9
 				if touch then
 					margemDireita = 156
 					margemBaixo = 156
 				end
 			elseif touch then
+				s = 1
 				margemDireita = 160
 				margemBaixo = 10
 			end
@@ -1599,7 +1667,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 						hAdmin = math.floor(absH)
 					end
 				end
-				yLateral = yAdmin + hAdmin + 8
+				yLateral = yAdmin + hAdmin + 24
 			end
 			if touch and not adminVisivel then
 				yLateral = math.max(yLateral, topoBottom + 8)
@@ -1620,19 +1688,23 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end
 
 	aplicarLayoutHud()
+	local cameraConexao: RBXScriptConnection? = nil
+	local function conectarViewportCamera(cam: Camera?)
+		if cameraConexao then
+			cameraConexao:Disconnect()
+			cameraConexao = nil
+		end
+		if cam then
+			cameraConexao = cam:GetPropertyChangedSignal("ViewportSize"):Connect(aplicarLayoutHud)
+		end
+	end
+	conectarViewportCamera(workspace.CurrentCamera)
 	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 		task.defer(function()
+			conectarViewportCamera(workspace.CurrentCamera)
 			aplicarLayoutHud()
-			local cam2 = workspace.CurrentCamera
-			if cam2 then
-				cam2:GetPropertyChangedSignal("ViewportSize"):Connect(aplicarLayoutHud)
-			end
 		end)
 	end)
-	local camInicial = workspace.CurrentCamera
-	if camInicial then
-		camInicial:GetPropertyChangedSignal("ViewportSize"):Connect(aplicarLayoutHud)
-	end
 	UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(aplicarLayoutHud)
 	-- Escurecimento atrás das janelas: sem ele o HUD de trás atravessa o painel.
 	local escurecimento = Instance.new("Frame")
@@ -1643,8 +1715,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	escurecimento.BorderSizePixel = 0
 	escurecimento.ZIndex = 5
 	escurecimento.Visible = false
-	-- Absorve cliques: nada do HUD atrás responde com uma janela aberta.
-	escurecimento.Active = true
+	-- Absorve cliques quando visível; escondido não captura input.
+	escurecimento.Active = false
 	escurecimento.Parent = gui
 	-- Boot limpo: nenhuma "Janela*" e nenhum scrim nascem visíveis.
 	-- task.defer roda depois do criar() inteiro, quando todas as janelas existem.
@@ -1725,7 +1797,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cantoBarra.CornerRadius = UDim.new(1, 0)
 	cantoBarra.Parent = barraXp
 	local xpTexto = rotulo(topo, "XpTexto", "XP 0 / 100", UDim2.new(0, 14, 0, 76), nil, 13)
-	xpTexto.Size = UDim2.new(0.46, -20, 0, 16)
+	xpTexto.Size = UDim2.new(0.46, -20, 0, 18)
 	ajustarTexto(xpTexto, 11, 15)
 	local combo = rotulo(topo, "Combo", "", UDim2.new(1, -184, 0, 40), Color3.fromRGB(255, 160, 80), 15)
 	combo.Size = UDim2.new(0, 170, 0, 20)
@@ -1733,13 +1805,41 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Painel lateral: compacto e sem repetir BarraTopo/BarraMochilaHUD.
 	-- Mantém Mult + Próximo Rebirth; linhas redundantes ficam ocultas (refs do atualizar preservadas).
-	local lateral = painel("Lateral", UDim2.new(0, 240, 0, 118), UDim2.new(0, 12, 0, 120))
+	local lateral = painel("Lateral", UDim2.new(0, 252, 0, 132), UDim2.new(0, 12, 0, 120))
 	linhaRecurso(lateral, "Ouro", "Ouro  0", 8, UiTheme.Dourado, UiIcons.ouro)
 	linhaRecurso(lateral, "Gemas", "Gemas  0", 38, UiTheme.Ciano, UiIcons.gemas)
 	linhaRecurso(lateral, "Mochila", "Mochila  0 / 100", 68, Color3.fromRGB(200, 170, 255), UiIcons.fragmentos)
-	linhaRecurso(lateral, "Mult", "x1 ouro | x1 XP", 8, Color3.fromRGB(200, 220, 240), UiIcons.xp)
+	linhaRecurso(lateral, "Mult", "x1,00 ouro  x1,00 XP", 6, Color3.fromRGB(200, 220, 240), UiIcons.xp)
 	linhaRecurso(lateral, "Prestigio", "Rebirth 0", 132, Color3.fromRGB(200, 150, 255), UiIcons.rebirth)
-	-- Oculta redundantes (Ouro/Gemas/Mochila/Rebirth já aparecem no topo/mochila HUD).
+	-- Mult legivel: 1 linha, sem truncar.
+	local pilhaMult = lateral:FindFirstChild("PilhaMult")
+	if pilhaMult and pilhaMult:IsA("Frame") then
+		pilhaMult.Size = UDim2.new(1, -16, 0, 28)
+		pilhaMult.Position = UDim2.new(0, 10, 0, 8)
+		local lbl = pilhaMult:FindFirstChild("Mult")
+		if lbl and lbl:IsA("TextLabel") then
+			lbl.TextWrapped = false
+			lbl.TextYAlignment = Enum.TextYAlignment.Center
+			lbl.Size = UDim2.new(1, -36, 1, 0)
+			lbl.Position = UDim2.new(0, 34, 0, 0)
+			lbl.TextSize = 12
+			lbl.TextTruncate = Enum.TextTruncate.AtEnd
+			lbl.TextXAlignment = Enum.TextXAlignment.Left
+		end
+	end
+	local proxTitulo = lateral:FindFirstChild("ProxRebirth")
+	if proxTitulo and proxTitulo:IsA("TextLabel") then
+		proxTitulo.Position = UDim2.new(0, 10, 0, 50)
+	end
+	local proxTexto = lateral:FindFirstChild("ProxTexto")
+	if proxTexto and proxTexto:IsA("TextLabel") then
+		proxTexto.Position = UDim2.new(0, 10, 0, 68)
+	end
+	local proxFundo = lateral:FindFirstChild("ProxFundo")
+	if proxFundo and proxFundo:IsA("Frame") then
+		proxFundo.Position = UDim2.new(0, 10, 0, 88)
+	end
+	-- Oculta redundantes (Ouro/Gemas/Mochila/Rebirth já aparecem no topo).
 	for _, nomeOculto in ipairs({ "PilhaOuro", "PilhaGemas", "PilhaMochila", "PilhaPrestigio" }) do
 		local item = lateral:FindFirstChild(nomeOculto)
 		if item and item:IsA("GuiObject") then
@@ -1751,7 +1851,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local retencao = Instance.new("Frame")
 	retencao.Name = "Retencao"
 	retencao.Size = UDim2.new(1, -12, 0, 62)
-	retencao.Position = UDim2.new(0, 6, 0, 46)
+	retencao.Position = UDim2.new(0, 6, 0, 52)
 	retencao.BackgroundColor3 = UiTheme.Fundo
 	retencao.BackgroundTransparency = 0.12
 	retencao.BorderSizePixel = 0
@@ -1832,8 +1932,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Banner de marco: frame escuro com filete dourado, logo abaixo da barra superior.
 	local banner = Instance.new("Frame")
 	banner.Name = "Anuncio"
-	banner.Size = UDim2.new(1, -460, 0, 52)
-	banner.Position = UDim2.new(0.5, 0, 0, 96)
+	banner.Size = UDim2.new(0, 320, 0, 36)
+	banner.Position = UDim2.new(0.5, 0, 0, 170)
 	banner.AnchorPoint = Vector2.new(0.5, 0)
 	banner.BackgroundColor3 = UiTheme.Fundo
 	banner.BackgroundTransparency = 0.08
@@ -1842,8 +1942,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	banner.Parent = gui
 	-- Largura limitada: em telas largas encolhe e nunca invade a PlayerList.
 	local limiteBanner = Instance.new("UISizeConstraint")
-	limiteBanner.MaxSize = Vector2.new(560, 52)
-	limiteBanner.MinSize = Vector2.new(200, 52)
+	limiteBanner.MaxSize = Vector2.new(420, 42)
+	limiteBanner.MinSize = Vector2.new(220, 34)
 	limiteBanner.Parent = banner
 	local cantoBanner = Instance.new("UICorner")
 	cantoBanner.CornerRadius = UDim.new(0, 10)
@@ -1934,7 +2034,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		ic.Position = UDim2.new(0, 8, 0, 3)
 		ic.Size = UDim2.new(0, 28, 0, 26)
 		ic.Text = icone
-		ic.TextSize = 19
+		ic.TextScaled = true
+		local limiteIcone = Instance.new("UITextSizeConstraint")
+		limiteIcone.MinTextSize = 8
+		limiteIcone.MaxTextSize = 19
+		limiteIcone.Parent = ic
 		ic.Font = Enum.Font.GothamBold
 		ic.TextXAlignment = Enum.TextXAlignment.Left
 		ic.ZIndex = 4
@@ -1982,14 +2086,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		return b
 	end
 
-	-- 5 botões principais (exatos): Pets / Loja / Diário / Poções / Roleta da Sorte.
+	-- 5 botoes principais: Pets / Loja / Diario / Pocoes / Roleta da Sorte.
 	-- Linha 1: 114 + 6 + 114 + 6 + 114 = 354. Linha 2: 114 + 6 + 234 = 354 (mesma largura total).
 	cardAcao(
 		"BtPets",
 		"Pets",
-		"🐾",
+		"Pet",
 		UDim2.new(0, 0, 0, 0),
-		UDim2.new(0, 114, 0, 50),
+		UDim2.new(0, 114, 0, 54),
 		Color3.fromRGB(96, 214, 132),
 		function()
 			Hud.alternar("Pets")
@@ -1998,9 +2102,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cardAcao(
 		"BtLoja",
 		"Loja",
-		"🛒",
+		"Loja",
 		UDim2.new(0, 120, 0, 0),
-		UDim2.new(0, 114, 0, 50),
+		UDim2.new(0, 114, 0, 54),
 		Color3.fromRGB(255, 196, 64),
 		function()
 			Hud.alternar("Loja")
@@ -2008,10 +2112,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	)
 	cardAcao(
 		"BtMissoes",
-		"Diário",
-		"📕",
+		"Diario",
+		"Dia",
 		UDim2.new(0, 240, 0, 0),
-		UDim2.new(0, 114, 0, 50),
+		UDim2.new(0, 114, 0, 54),
 		Color3.fromRGB(255, 120, 148),
 		function()
 			Hud.alternar("Diario")
@@ -2019,22 +2123,22 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	)
 	cardAcao(
 		"BtPocoes",
-		"Poções",
-		"🧪",
+		"Pocoes",
+		"Pot",
 		UDim2.new(0, 0, 0, 54),
-		UDim2.new(0, 114, 0, 50),
+		UDim2.new(0, 114, 0, 54),
 		Color3.fromRGB(120, 180, 255),
 		function()
-			-- Fluxo único: abre Loja na aba Poções.
+			-- Fluxo unico: abre Loja na aba Pocoes.
 			Hud.alternar("Pocoes")
 		end
 	)
 	local btRoleta = cardAcao(
 		"BtRoleta",
 		"Roleta da Sorte",
-		"🎡",
+		"Girar",
 		UDim2.new(0, 120, 0, 54),
-		UDim2.new(0, 234, 0, 50),
+		UDim2.new(0, 234, 0, 54),
 		Color3.fromRGB(255, 170, 90),
 		function()
 			Hud.alternar("Roleta")
@@ -2048,7 +2152,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 180, 255)),
 		})
 	end
-	-- "GRÁTIS!" só aparece quando há giro grátis real (atualizado no loop 1Hz).
+	-- "GRATIS!" so aparece quando ha giro gratis real (atualizado no loop 1Hz).
 	local seloGratis = Instance.new("TextLabel")
 	seloGratis.Name = "Gratis"
 	seloGratis.AnchorPoint = Vector2.new(1, 0.5)
@@ -2056,7 +2160,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	seloGratis.AutomaticSize = Enum.AutomaticSize.X
 	seloGratis.Size = UDim2.new(0, 0, 0, 20)
 	seloGratis.BackgroundColor3 = Color3.fromRGB(64, 214, 122)
-	seloGratis.Text = "GRÁTIS!"
+	seloGratis.Text = "GRATIS!"
 	seloGratis.TextSize = 11
 	seloGratis.Font = Enum.Font.GothamBlack
 	seloGratis.Visible = false
@@ -2088,7 +2192,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	linhaLegado.Parent = botoes
 	local layoutLegado = Instance.new("UIGridLayout")
 	-- 3 colunas x 2 linhas = 6 botões, alinhado à largura dos 3 cards superiores (114*3 + 6*2 = 354).
-	layoutLegado.CellSize = UDim2.new(0, 114, 0, 30)
+	layoutLegado.CellSize = UDim2.new(0, 114, 0, 34)
 	layoutLegado.CellPadding = UDim2.new(0, 6, 0, 6)
 	layoutLegado.SortOrder = Enum.SortOrder.LayoutOrder
 	layoutLegado.FillDirectionMaxCells = 3
@@ -2126,17 +2230,17 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	botaoLegado("BtPresentes", "Presentes", 1, Color3.fromRGB(86, 214, 132), function()
 		Hud.alternar("Presentes")
 	end)
-	botaoLegado("BtCodigos", "Códigos", 2, Color3.fromRGB(86, 132, 255), function()
+	botaoLegado("BtCodigos", "Codigos", 2, Color3.fromRGB(86, 132, 255), function()
 		Hud.alternar("CodigosHub")
 	end)
-	local _btTempo = botaoLegado("BtTempo", "⏱ Tempo", 3, Color3.fromRGB(86, 110, 160), function()
+	local _btTempo = botaoLegado("BtTempo", "Tempo", 3, Color3.fromRGB(86, 110, 160), function()
 		Hud.alternar("Presentes")
 	end)
-	botaoLegado("BtConfig", "⚙ Config", 4, Color3.fromRGB(70, 78, 92), function()
+	botaoLegado("BtConfig", "Config", 4, Color3.fromRGB(70, 78, 92), function()
 		Hud.alternar("Config")
 	end)
 
-	botaoLegado("BtRunas", "🔮 Runas", 6, Color3.fromRGB(150, 110, 255), function()
+	botaoLegado("BtRunas", "Runas", 6, Color3.fromRGB(150, 110, 255), function()
 		Hud.alternar("Runas")
 	end)
 
@@ -2165,6 +2269,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	btAdmin.Visible = false
 	btAdmin.AnchorPoint = Vector2.new(0, 0)
 	btAdmin.Position = UDim2.new(0, 12, 0, 118)
+	btAdmin.Size = UDim2.new(0, 72, 0, 28)
 	btAdmin.ZIndex = 4
 
 	-- Pets: grade de cards com retrato, raridade e multiplicador.
@@ -2601,7 +2706,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end
 
 	local btnAbaPasses = criarAbaLoja("Gamepasses", "Gamepasses", 1)
-	local btnAbaPocoes = criarAbaLoja("Pocoes", "Pocoes", 2)
+	local btnAbaPocoes = criarAbaLoja("Poções", "Poções", 2)
 	local btnAbaMoedas = criarAbaLoja("Moedas", "Moedas", 3)
 
 	local conteudoLoja = Instance.new("Frame")
@@ -2694,10 +2799,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local function aplicarAbaLoja(nome: string)
 		abaLojaAtualLocal = nome
 		paginaPasses.Visible = nome == "Gamepasses"
-		paginaPocoes.Visible = nome == "Pocoes"
+		paginaPocoes.Visible = nome == "Poções"
 		paginaMoedas.Visible = nome == "Moedas"
 		btnAbaPasses.BackgroundColor3 = if nome == "Gamepasses" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
-		btnAbaPocoes.BackgroundColor3 = if nome == "Pocoes" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
+		btnAbaPocoes.BackgroundColor3 = if nome == "Poções" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
 		btnAbaMoedas.BackgroundColor3 = if nome == "Moedas" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
 	end
 
@@ -2756,18 +2861,25 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end
 
 	local function renderPasses()
-		for _, filho in ipairs(gradePasses:GetChildren()) do
-			if filho:IsA("Frame") then
-				filho:Destroy()
-			end
-		end
 		local limite = if mostrarTodosPassesLocal
 			then #MonetizationConfig.GamePasses
 			else math.min(6, #MonetizationConfig.GamePasses)
+		local visiveis: { [string]: boolean } = {}
 		for i = 1, limite do
 			local pass = MonetizationConfig.GamePasses[i]
 			if pass then
-				local cartao = criarCardPass(pass, i)
+				local nomeCard = "Pass_" .. tostring(pass.Chave)
+				visiveis[nomeCard] = true
+				local cardExistente = gradePasses:FindFirstChild(nomeCard)
+				local cartao: Frame
+				if cardExistente and cardExistente:IsA("Frame") then
+					cartao = cardExistente
+				else
+					cartao = criarCardPass(pass, i)
+					cartao.Name = nomeCard
+				end
+				cartao.LayoutOrder = i
+				cartao.Visible = true
 				local dono = passesOwned[pass.Chave] == true
 				cartao.BackgroundColor3 = if dono then Color3.fromRGB(22, 50, 39) else Color3.fromRGB(38, 46, 62)
 				local borda = cartao:FindFirstChildOfClass("UIStroke")
@@ -2780,6 +2892,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				if status and status:IsA("TextLabel") then
 					status.Text = if dono then "ADQUIRIDO" else ""
 				end
+			end
+		end
+		for _, filho in ipairs(gradePasses:GetChildren()) do
+			if filho:IsA("Frame") then
+				filho.Visible = visiveis[filho.Name] == true
 			end
 		end
 		btnVerTodos.Text = if mostrarTodosPassesLocal then "Mostrar menos" else "Ver todos os passes"
@@ -2928,7 +3045,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		marcadorAba.Value = "Gamepasses"
 	end)
 	btnAbaPocoes.MouseButton1Click:Connect(function()
-		marcadorAba.Value = "Pocoes"
+		marcadorAba.Value = "Poções"
 	end)
 	btnAbaMoedas.MouseButton1Click:Connect(function()
 		marcadorAba.Value = "Moedas"
@@ -3608,7 +3725,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 	end
 
-	-- Estado central -> selos e frascos; relógio próprio de 1 Hz.
+	-- Estado central -> selos e frascos; relogio proprio de 1 Hz (so texto/visibilidade).
 	local function atualizarPocoes()
 		local ativos: { [string]: any } = estadoAtual.ActiveBoosts or {}
 		local inv: { [string]: number } = estadoAtual.BoostInventory or {}
@@ -3621,13 +3738,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				selo.Visible = resta > 0
 				if resta > 0 then
 					local mult = if type(b.Multiplier) == "number" then b.Multiplier else 1
-					selo.Text = string.format(
-						"%s +%d%% · %d:%02d",
-						tipo,
-						math.floor((mult - 1) * 100),
-						resta // 60,
-						resta % 60
-					)
+					selo.Text =
+						string.format("%s +%d%% - %d:%02d", tipo, math.floor((mult - 1) * 100), resta // 60, resta % 60)
 				end
 			end
 		end
@@ -3639,7 +3751,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				usar.Visible = qtd > 0
 				if qtd > 0 then
 					usar.Text = string.format(
-						"Usar · %s +%d%% · %d min   (x%d)",
+						"Usar - %s +%d%% - %d min   (x%d)",
 						item.Tipo,
 						math.floor(item.Bonus * 100),
 						item.Duracao // 60,
@@ -3651,9 +3763,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end
 	atualizarPocoes()
 	task.spawn(function()
-		while pocoes.Parent do
+		while pocoes.Parent and gui and gui.Parent do
 			task.wait(1)
-			atualizarPocoes()
+			-- Atualiza apenas quando o painel lateral de pocoes esta visivel.
+			if pocoes.Visible then
+				atualizarPocoes()
+			end
 		end
 	end)
 
@@ -3665,18 +3780,59 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 	end)
 
-	-- 	-- Atualiza cronômetro de poções na Loja (cliente) a cada 1s sem depender de sync.
+	-- Atualiza so textos de timer de pocoes na Loja (sem Hud.atualizar completo/rebuild).
 	task.spawn(function()
 		while gui and gui.Parent do
 			task.wait(1)
-			local jl = gui:FindFirstChild("JanelaLoja")
+			local g = gui
+			if not (g and g.Parent) then
+				break
+			end
+			local jl = g:FindFirstChild("JanelaLoja")
 			if jl and jl:IsA("Frame") and jl.Visible then
-				-- Reaplica atualização de loja com último estado conhecido.
-				if type(estadoAtual) == "table" and next(estadoAtual) ~= nil then
-					-- chamada leve: só refresca UI já montada.
-					pcall(function()
-						Hud.atualizar(estadoAtual)
-					end)
+				local conteudo = jl:FindFirstChild("Conteudo")
+				local pagina = conteudo and (conteudo :: Instance):FindFirstChild("Pagina_Pocoes")
+				if pagina and pagina:IsA("GuiObject") and pagina.Visible then
+					local agora = os.time()
+					local ativos: { [string]: any } = (estadoAtual.ActiveBoosts or {}) :: any
+					local inv: { [string]: number } = (estadoAtual.BoostInventory or {}) :: any
+					for _, filho in ipairs((pagina :: Instance):GetChildren()) do
+						if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Pocao_" then
+							local chave = string.sub(filho.Name, 7)
+							local item = (BoostConfig.Itens :: any)[chave]
+							if item then
+								local qtdLbl = filho:FindFirstChild("Qtd")
+								if qtdLbl and qtdLbl:IsA("TextLabel") then
+									local qtd = inv[chave] or 0
+									local tipo = tostring(item.Tipo or "")
+									local ativo = (ativos :: any)[tipo]
+									local resta = 0
+									if ativo and type((ativo :: any).ExpiresAt) == "number" then
+										resta = math.max(0, math.floor(((ativo :: any).ExpiresAt :: number) - agora))
+									end
+									if resta > 0 then
+										qtdLbl.Text = string.format(
+											"No inventario: %d  |  Ativo: %dm%02ds",
+											qtd,
+											resta // 60,
+											resta % 60
+										)
+									else
+										qtdLbl.Text = "No inventario: " .. tostring(qtd)
+									end
+								end
+								local btAtivar = filho:FindFirstChild("Ativar")
+								if btAtivar and btAtivar:IsA("TextButton") then
+									local qtd = inv[chave] or 0
+									btAtivar.Active = qtd > 0
+									btAtivar.AutoButtonColor = qtd > 0
+									btAtivar.BackgroundColor3 = if qtd > 0
+										then UiTheme.Verde
+										else Color3.fromRGB(70, 78, 92)
+								end
+							end
+						end
+					end
 				end
 			end
 		end
@@ -4022,19 +4178,19 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end)
 	end
 
-	-- Relógio do HUD: presentes, baú VIP, virada diária e estado do admin, 1 Hz.
+	-- Relógio leve (1 Hz): só timers visíveis. Sem GetDescendants/sem re-render completo.
 	task.spawn(function()
-		while true do
+		while gui and gui.Parent do
 			task.wait(1)
 			atualizarPresentes()
-			atualizarBadgePresentes()
 			atualizarBauVip()
 			atualizarViraEm()
-			atualizarAdmin()
-			atualizarBadgesMenu(estadoAtual)
-			-- Roleta: alerta real = selo GRÁTIS! (somente quando há giro grátis).
+			-- Roleta: selo GRÁTIS! só quando há giro grátis.
 			local gratisEm = tonumber(estadoAtual.RoletaGratisEm) or 0
 			seloGratis.Visible = os.time() >= gratisEm
+			atualizarBadgePresentes()
+			atualizarAdmin()
+			atualizarBadgesMenu(estadoAtual)
 
 			local coletados: any = estadoAtual.GiftsColetados or {}
 			local tempoSessao = tonumber(estadoAtual.TempoSessao) or 0
@@ -4047,20 +4203,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local btTempoAtual = botoes:FindFirstChild("BtTempo")
 			if btTempoAtual and btTempoAtual:IsA("TextButton") then
 				if restante == math.huge then
-					btTempoAtual.Text = "Tempo"
+					btTempoAtual.Text = "⏱ Tempo"
 				else
 					btTempoAtual.Text =
 						string.format("⏱ %02d:%02d", math.floor(restante / 60), math.floor(restante % 60))
 				end
 			end
-			-- Reforço do padrão global: cores dinâmicas voltam ao branco puro.
-			for _, d in ipairs(gui:GetDescendants()) do
-				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
-					(d :: any).TextColor3 = Color3.fromRGB(255, 255, 255)
-				end
-			end
 
-			-- Chips dos buffs ativos: o mesmo dado do modal, sempre visível.
+			-- Atualiza só os chips de buff (sem varrer a árvore inteira).
 			local agoraBuff = os.time()
 			local ativosBuff: { [string]: any } = estadoAtual.ActiveBoosts or {}
 			for tipo, chip in pairs(chipsPorTipo) do
@@ -4071,21 +4221,15 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				chip.Visible = resta > 0
 				if resta > 0 then
 					local mult = if type(info.Multiplier) == "number" then info.Multiplier else 1
-					chip.Text = string.format(
-						"%s +%d%% · %d:%02d",
-						tipo,
-						math.floor((mult - 1) * 100),
-						resta // 60,
-						resta % 60
-					)
+					chip.Text =
+						string.format("%s +%d%% - %d:%02d", tipo, math.floor((mult - 1) * 100), resta // 60, resta % 60)
 				end
 			end
-			-- Guia do objetivo: uma linha curta, na ordem real de progressão.
+			-- Guia do objetivo (barato): mantem orientacao sem re-render completo.
 			guiaObjetivo.Visible = Preferencias.Guia
 			local frag = tonumber(estadoAtual.Fragmentos) or 0
 			local cap = tonumber(estadoAtual.Capacidade) or 200
 			local ouro = tonumber(estadoAtual.Ouro) or 0
-			-- Inventário de Pets vem por chave: soma as quantidades para o guia.
 			local petsTotal = 0
 			local inventarioGuia = estadoAtual.InventarioPets
 			if type(inventarioGuia) == "table" then
@@ -4096,19 +4240,19 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local nivelAtual = tonumber(estadoAtual.Nivel) or 1
 			local rebirths = tonumber(estadoAtual.Rebirths) or 0
 			if cap > 0 and frag >= cap * 0.9 then
-				guiaObjetivo.Text = "GUIA · Mochila cheia: venda na Forja"
+				guiaObjetivo.Text = "GUIA - Mochila cheia: venda na Forja"
 			elseif frag > 0 then
-				guiaObjetivo.Text = "GUIA · Venda os fragmentos na Forja"
+				guiaObjetivo.Text = "GUIA - Venda os fragmentos na Forja"
 			elseif petsTotal == 0 and ouro >= 100 then
-				guiaObjetivo.Text = "GUIA · Abra um Ovo para ganhar seu primeiro Pet"
+				guiaObjetivo.Text = "GUIA - Abra um Ovo para ganhar seu primeiro Pet"
 			elseif ouro >= 800 then
-				guiaObjetivo.Text = "GUIA · Melhore o Extrator na Bancada de Gear"
+				guiaObjetivo.Text = "GUIA - Melhore o Extrator na Bancada de Gear"
 			elseif nivelAtual >= 10 then
-				guiaObjetivo.Text = "GUIA · Rebirth liberado: suba no Altar de Rebirth"
+				guiaObjetivo.Text = "GUIA - Rebirth liberado: suba no Altar de Rebirth"
 			elseif rebirths == 0 and ouro >= 8000 then
-				guiaObjetivo.Text = "GUIA · Guarde ouro para a próxima zona"
+				guiaObjetivo.Text = "GUIA - Guarde ouro para a proxima zona"
 			else
-				guiaObjetivo.Text = "GUIA · Extraia cristais com o Extrator"
+				guiaObjetivo.Text = "GUIA - Extraia cristais com o Extrator"
 			end
 		end
 	end)
@@ -4264,8 +4408,10 @@ local rebirthOculto: { [Instance]: boolean } = {}
 
 -- Admin/Missões são modais de tela cheia: o Altar não pode ficar por cima.
 local function _ocultarRebirth(ocultar: boolean)
-	if not gui then
-		return
+	if not (gui and gui.Parent) then
+		if not resolverGui() then
+			return
+		end
 	end
 	-- Janela do HUD: reforça o fechamento mesmo se o loop de "Janela*" falhar.
 	local janelaRebirth = gui:FindFirstChild("JanelaRebirth")
@@ -4295,23 +4441,38 @@ local function _ocultarRebirth(ocultar: boolean)
 end
 
 function Hud.alternar(nome: string)
-	if not gui then
-		return
+	if not (gui and gui.Parent) then
+		if not resolverGui() then
+			return
+		end
 	end
-	local alvoNome = if janelaAtual == nome then "" else nome
-	-- Fluxo único Poções: botão abre Loja na aba Poções (sem abrir JanelaPocoes legado).
+	local nomeNorm = tostring(nome or "")
+	-- Normaliza aliases antes do toggle (botões antigos/acentuados/servidor).
+	if nomeNorm == "Codigos" or nomeNorm == "Códigos" then
+		nomeNorm = "CodigosHub"
+	elseif nomeNorm == "Diário" or nomeNorm == "MissoesDiario" then
+		nomeNorm = "Diario"
+	elseif nomeNorm == "Poções" then
+		nomeNorm = "Pocoes"
+	end
+
+	local alvoNome = if janelaAtual == nomeNorm then "" else nomeNorm
+	-- Fluxo unico Pocoes: botao abre Loja na aba Pocoes (sem abrir JanelaPocoes legado).
 	local abrirAbaPocoes = false
-	if nome == "Pocoes" then
+	if nomeNorm == "Pocoes" then
 		local janelaLoja = gui:FindFirstChild("JanelaLoja")
 		local marc = janelaLoja and janelaLoja:FindFirstChild("AbaAtual")
-		local jaAberta = janelaAtual == "Loja" and marc and marc:IsA("StringValue") and marc.Value == "Pocoes"
+		local abaPocoes = marc and marc:IsA("StringValue") and (marc.Value == "Pocoes" or marc.Value == "Poções")
+		local jaAberta = janelaAtual == "Loja" and abaPocoes
 		alvoNome = if jaAberta then "" else "Loja"
 		abrirAbaPocoes = alvoNome == "Loja"
 	end
+
 	-- B7: painel admin so abre para estado admin confirmado no cliente.
 	if alvoNome == "Admin" and AdminController.estado().Admin ~= true then
 		alvoNome = ""
 	end
+
 	-- B4: Diario e uma janela propria (modulo), nao JanelaDiario no Hud.
 	if alvoNome == "Diario" then
 		DiarioPanel.abrir()
@@ -4323,6 +4484,7 @@ function Hud.alternar(nome: string)
 	else
 		RoletaController.fechar()
 	end
+
 	local antes = janelaAtual
 	janelaAtual = alvoNome
 	local aberta: Frame? = nil
@@ -4342,12 +4504,14 @@ function Hud.alternar(nome: string)
 		local janelaLoja = gui:FindFirstChild("JanelaLoja")
 		local marc = janelaLoja and janelaLoja:FindFirstChild("AbaAtual")
 		if marc and marc:IsA("StringValue") then
-			marc.Value = "Pocoes"
+			marc.Value = "Poções"
 		end
 	end
 	local esc = gui:FindFirstChild("Escurecimento")
 	if esc and esc:IsA("Frame") then
-		esc.Visible = aberta ~= nil
+		local mostrarEsc = aberta ~= nil
+		esc.Visible = mostrarEsc
+		esc.Active = mostrarEsc
 	end
 end
 
@@ -4585,9 +4749,10 @@ local function atualizarProgressoCodigos(d: { [string]: any })
 end
 
 function Hud.aviso(texto: string)
+	local g = if gui and gui.Parent then gui else resolverGui()
 	-- Superfície única de aviso: o banner do topo-centro cuida da animação.
-	if gui then
-		AlertPopupController.criar(gui)
+	if g then
+		AlertPopupController.criar(g)
 		AlertPopupController.mostrar(texto)
 	end
 	-- Mochila cheia: o guia dourado leva o jogador até a Forja.
@@ -4599,7 +4764,8 @@ end
 
 -- Banner de marco: desce com quique, fica 3 s e sobe de volta.
 function Hud.anunciar(texto: string)
-	local frame = gui and gui:FindFirstChild("Anuncio")
+	local g = if gui and gui.Parent then gui else resolverGui()
+	local frame = g and g:FindFirstChild("Anuncio")
 	if not (frame and frame:IsA("Frame")) then
 		return
 	end
@@ -4619,7 +4785,7 @@ function Hud.anunciar(texto: string)
 	end
 	rotuloBanner.Text = texto
 	frame.Visible = true
-	frame.Position = UDim2.new(0.5, 0, 0, 56)
+	frame.Position = UDim2.new(0.5, 0, 0, 130)
 	frame.BackgroundTransparency = 0.4
 	rotuloBanner.TextTransparency = 1
 	anuncioEntrada = TweenService:Create(frame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
@@ -4637,7 +4803,7 @@ function Hud.anunciar(texto: string)
 			return
 		end
 		local saida = TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-			Position = UDim2.new(0.5, 0, 0, 56),
+			Position = UDim2.new(0.5, 0, 0, 130),
 			BackgroundTransparency = 1,
 		})
 		anuncioSaida = saida
@@ -4655,8 +4821,10 @@ end
 function Hud.atualizar(d: { [string]: any })
 	-- Guarda o ultimo estado: o cronometro dos presentes le daqui a cada segundo.
 	estadoAtual = d
-	if not gui then
-		return
+	if not (gui and gui.Parent) then
+		if not resolverGui() then
+			return
+		end
 	end
 	-- B4: atualiza Diario (colecao/missoes) com estado do servidor.
 	DiarioPanel.atualizar(d)
@@ -5188,7 +5356,7 @@ function Hud.atualizar(d: { [string]: any })
 			paginaPasses.Visible = abaLojaAtual == "Gamepasses"
 		end
 		if paginaPocoes and paginaPocoes:IsA("ScrollingFrame") then
-			paginaPocoes.Visible = abaLojaAtual == "Pocoes"
+			paginaPocoes.Visible = abaLojaAtual == "Poções"
 		end
 		if paginaMoedas and paginaMoedas:IsA("Frame") then
 			paginaMoedas.Visible = abaLojaAtual == "Moedas"
@@ -5197,7 +5365,7 @@ function Hud.atualizar(d: { [string]: any })
 			abaP.BackgroundColor3 = if abaLojaAtual == "Gamepasses" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
 		end
 		if abaPo and abaPo:IsA("TextButton") then
-			abaPo.BackgroundColor3 = if abaLojaAtual == "Pocoes" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
+			abaPo.BackgroundColor3 = if abaLojaAtual == "Poções" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
 		end
 		if abaM and abaM:IsA("TextButton") then
 			abaM.BackgroundColor3 = if abaLojaAtual == "Moedas" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
@@ -5411,5 +5579,4 @@ function Hud.atualizar(d: { [string]: any })
 	-- Textos com emoji (✓, ✗, ⚠) viram ícone do IconsConfig a cada atualização.
 	IconeTexto.aplicar(gui)
 end
-
 return Hud

@@ -123,7 +123,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		elseif tipo == "moeda" then
 			modelo:PivotTo(dados.base * CFrame.Angles(0, t * 1.8, 0))
 		elseif tipo == "cristal" then
-			-- Impacto: o HP fica no Núcleo, irmão do visual.
+			-- Impacto: o HP fica no Nucleo, irmao do visual.
 			local nucleo = modelo.Parent and modelo.Parent:FindFirstChild("Nucleo")
 			if nucleo and nucleo:IsA("BasePart") then
 				local hp = nucleo:GetAttribute("HP")
@@ -132,8 +132,21 @@ RunService.RenderStepped:Connect(function(dt: number)
 				end
 				dados.ultimoHp = if type(hp) == "number" then hp else nil
 			end
-			local tremor = if t - dados.impacto < 0.3 then math.sin(t * 45) * 0.06 else 0
-			modelo:PivotTo(dados.base * CFrame.Angles(0, math.sin(t * 1.2 + dados.fase) * 0.03 + tremor, 0))
+			-- Cristal parado/firme em idle (sem breathing/bobbing/pulso).
+			-- Animacao apenas no hit/quebra: shake curto e volta para pose base.
+			local tremor = if t - dados.impacto < 0.22 then math.sin(t * 60) * 0.08 else 0
+			if tremor ~= 0 then
+				modelo:PivotTo(dados.base * CFrame.new(tremor * 0.08, 0, 0) * CFrame.Angles(0, 0, tremor))
+			else
+				-- Mantem pose base sem drift.
+				local atual = modelo:GetPivot()
+				if
+					(atual.Position - dados.base.Position).Magnitude > 0.02
+					or math.abs(atual.LookVector:Dot(dados.base.LookVector) - 1) > 0.001
+				then
+					modelo:PivotTo(dados.base)
+				end
+			end
 		elseif tipo == "meteorito" then
 			local mesh = dados.mesh
 			local hp = mesh and mesh:GetAttribute("HP")

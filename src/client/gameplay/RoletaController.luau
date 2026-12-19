@@ -16,6 +16,7 @@ local evento: RemoteEvent? = nil
 local aoFechar: (() -> ())? = nil
 
 local gui: ScreenGui? = nil
+local montando = false
 local disco: Frame? = nil
 local status: TextLabel? = nil
 local botaoGratis: TextButton? = nil
@@ -276,20 +277,34 @@ local function enviar(modo: string, giros: number?)
 	evento:FireServer("Roleta", { Modo = modo, Giros = giros or 1 })
 end
 
-local function fecharRoleta()
+local function fecharRoleta(notificarHud: boolean?)
 	if gui then
 		gui.Enabled = false
 	end
-	if aoFechar then
+	-- Notifica o HUD apenas quando o fechamento partiu da própria UI da roleta.
+	-- Evita recursão: Hud.alternar() já chama RoletaController.fechar().
+	if notificarHud and aoFechar then
 		aoFechar()
 	end
 end
 
 local function montar()
-	if gui then
+	if gui or montando then
 		return
 	end
+	montando = true
 	local playerGui = jogador:WaitForChild("PlayerGui")
+	-- Evita duplicata (ResetOnSpawn=false + chamadas concorrentes no boot).
+	for _, filho in ipairs(playerGui:GetChildren()) do
+		if filho:IsA("ScreenGui") and filho.Name == "RoletaGui" then
+			filho:Destroy()
+		end
+	end
+	-- Outro caminho pode ter montado enquanto esperávamos o PlayerGui.
+	if gui then
+		montando = false
+		return
+	end
 	local tela = Instance.new("ScreenGui")
 	tela.Name = "RoletaGui"
 	tela.ResetOnSpawn = false
@@ -377,7 +392,7 @@ local function montar()
 	cantoFechar.Parent = fechar
 	contorno(fechar, 2)
 	fechar.MouseButton1Click:Connect(function()
-		fecharRoleta()
+		fecharRoleta(true)
 	end)
 
 	-- ponteiro superior
@@ -542,7 +557,7 @@ local function montar()
 	atualizarBotoes()
 	IconeTexto.aplicar(tela)
 
-	-- B8: escala da janela para caber em mobile pequeno (área segura).
+	-- B8: escala da janela para caber em mobile pequeno (area segura).
 	local function aplicarEscalaRoleta()
 		local cam = workspace.CurrentCamera
 		if not cam then
@@ -556,17 +571,24 @@ local function montar()
 		end
 	end
 	aplicarEscalaRoleta()
-	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
-		task.defer(aplicarEscalaRoleta)
-		local cam2 = workspace.CurrentCamera
-		if cam2 then
-			cam2:GetPropertyChangedSignal("ViewportSize"):Connect(aplicarEscalaRoleta)
+	local conexaoCamera: RBXScriptConnection? = nil
+	local function conectarCameraRoleta(cam: Camera?)
+		if conexaoCamera then
+			conexaoCamera:Disconnect()
+			conexaoCamera = nil
 		end
-	end)
-	local camInicial = workspace.CurrentCamera
-	if camInicial then
-		camInicial:GetPropertyChangedSignal("ViewportSize"):Connect(aplicarEscalaRoleta)
+		if cam then
+			conexaoCamera = cam:GetPropertyChangedSignal("ViewportSize"):Connect(aplicarEscalaRoleta)
+		end
 	end
+	conectarCameraRoleta(workspace.CurrentCamera)
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		task.defer(function()
+			conectarCameraRoleta(workspace.CurrentCamera)
+			aplicarEscalaRoleta()
+		end)
+	end)
+	montando = false
 end
 
 task.spawn(function()
@@ -581,13 +603,29 @@ end)
 
 function RoletaController.abrir()
 	montar()
-	if gui then
-		gui.Enabled = true
+	-- Se outra chamada ja estava montando, espera o GUI ficar pronto.
+	local t0 = os.clock()
+	while not gui and montando and (os.clock() - t0) < 2 do
+		task.wait(0.05)
 	end
+	local g = gui
+	if not g then
+		return
+	end
+	-- Defesa: remove duplicatas antigas (evita 2 modais com mesmo nome).
+	local playerGui = jogador:FindFirstChildOfClass("PlayerGui")
+	if playerGui then
+		for _, filho in ipairs(playerGui:GetChildren()) do
+			if filho:IsA("ScreenGui") and filho.Name == "RoletaGui" and filho ~= g then
+				filho:Destroy()
+			end
+		end
+	end
+	g.Enabled = true
 end
 
 function RoletaController.fechar()
-	fecharRoleta()
+	fecharRoleta(false)
 end
 
 function RoletaController.estaAberto(): boolean

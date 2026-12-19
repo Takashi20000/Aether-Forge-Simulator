@@ -23,6 +23,13 @@ if not camera then
 end
 
 local vp = camera.ViewportSize
+-- Fallback MCP/boot: Camera.ViewportSize pode vir 1x1; usa tamanho real do HUD.
+if vp.X < 200 or vp.Y < 200 then
+	local hud = playerGui:FindFirstChild("AetherHud")
+	if hud and hud:IsA("ScreenGui") and hud.AbsoluteSize.X >= 200 and hud.AbsoluteSize.Y >= 200 then
+		vp = hud.AbsoluteSize
+	end
+end
 local inset = GuiService:GetGuiInset()
 local safe = Rect.new(inset, vp - inset)
 local safeW = math.max(0, safe.Max.X - safe.Min.X)

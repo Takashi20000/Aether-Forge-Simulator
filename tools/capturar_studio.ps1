@@ -109,32 +109,49 @@ function Send-F11 {
     [AetherFullScreen]::keybd_event($VK_F11, 0, $KEYEVENTF_KEYUP, [UIntPtr]::Zero)
 }
 
-# Maior janela visível do processo: evita capturar o splash de 350x60.
+# Maior janela visivel do Roblox Studio cujo titulo bate com o alvo esperado.
+# Evita capturar splash (350x60) e evita janela errada (outra instancia/place).
 function Get-MaiorJanelaStudio {
-    param([uint32]$PidAlvo)
-    # Variáveis de escopo de script: o callback do EnumWindows não fecha sobre locais.
+    param([string[]]$TitulosAceitos)
     $script:melhorJanela = [IntPtr]::Zero
     $script:melhorArea = 0
+    $script:melhorTitulo = ""
+    $script:encontradas = @()
     $callback = [AetherFullScreen+EnumWindowsProc]{
         param($hWnd, $lParam)
         $dono = [uint32]0
         [AetherFullScreen]::GetWindowThreadProcessId($hWnd, [ref]$dono) | Out-Null
-        if ($dono -eq $PidAlvo -and [AetherFullScreen]::IsWindowVisible($hWnd)) {
-            $r = New-Object AetherFullScreen+RECT
-            if ([AetherFullScreen]::GetWindowRect($hWnd, [ref]$r)) {
-                $w = $r.Right - $r.Left
-                $h = $r.Bottom - $r.Top
-                $area = $w * $h
-                if ($w -gt 600 -and $area -gt $script:melhorArea) {
-                    $script:melhorArea = $area
-                    $script:melhorJanela = $hWnd
-                }
-            }
+        if ($dono -eq 0 -or -not [AetherFullScreen]::IsWindowVisible($hWnd)) { return $true }
+        $proc = Get-Process -Id $dono -ErrorAction SilentlyContinue
+        if (-not $proc -or $proc.ProcessName -ne "RobloxStudioBeta") { return $true }
+        $titulo = $proc.MainWindowTitle
+        if ([string]::IsNullOrWhiteSpace($titulo)) { return $true }
+        $okTitulo = $false
+        foreach ($t in $TitulosAceitos) {
+            if ($titulo.ToLower().Contains($t.ToLower())) { $okTitulo = $true; break }
+        }
+        $r = New-Object AetherFullScreen+RECT
+        if (-not [AetherFullScreen]::GetWindowRect($hWnd, [ref]$r)) { return $true }
+        $w = $r.Right - $r.Left
+        $h = $r.Bottom - $r.Top
+        $area = $w * $h
+        if ($w -le 600 -or $h -le 200) { return $true }
+        $script:encontradas += ("$titulo ($w x $h)")
+        if (-not $okTitulo) { return $true }
+        if ($area -gt $script:melhorArea) {
+            $script:melhorArea = $area
+            $script:melhorJanela = $hWnd
+            $script:melhorTitulo = $titulo
         }
         return $true
     }
     [AetherFullScreen]::EnumWindows($callback, [IntPtr]::Zero) | Out-Null
-    return $script:melhorJanela
+    return @{
+        Janela = $script:melhorJanela
+        Titulo = $script:melhorTitulo
+        Area = $script:melhorArea
+        Encontradas = $script:encontradas
+    }
 }
 
 # Variação de luminância por amostragem: imagem chapada (branco/preto) reprova.
@@ -155,22 +172,31 @@ function Get-Variacao {
     return ($max - $min)
 }
 
-$proc = Get-Process -Name "RobloxStudioBeta" -ErrorAction SilentlyContinue |
-    Sort-Object -Property @{ Expression = { $_.MainWindowHandle -ne 0 }; Descending = $true } |
-    Select-Object -First 1
+$proc = Get-Process -Name "RobloxStudioBeta" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $proc) { Write-Output "ERRO: RobloxStudioBeta nao encontrado"; exit 1 }
 
-$janela = Get-MaiorJanelaStudio -PidAlvo ([uint32]$proc.Id)
-if ($janela -eq [IntPtr]::Zero) { $janela = $proc.MainWindowHandle }
-if ($janela -eq [IntPtr]::Zero) { Write-Output "ERRO: janela do Studio nao localizada"; exit 1 }
-
-# Minimizada: GetWindowRect devolve a faixa de ~160x28 do título. Restaura
-# antes de medir; sem isso a captura grava só os botões da janela.
+$alvoTitulos = @("build.rbxlx", "Aether Forge Simulator")
+# Override opcional de QA: restringe a captura a janela com este titulo.
+if (-not [string]::IsNullOrWhiteSpace($env:AETHER_SHOT_TITULO)) {
+    $alvoTitulos = @($env:AETHER_SHOT_TITULO)
+}
+$infoJanela = Get-MaiorJanelaStudio -TitulosAceitos $alvoTitulos
+$janela = [IntPtr]$infoJanela.Janela
+if ($janela -eq [IntPtr]::Zero) {
+    $lista = if ($infoJanela.Encontradas.Count -gt 0) { ($infoJanela.Encontradas -join " | ") } else { "(nenhuma janela visivel grande)" }
+    Write-Output "ERRO: janela alvo do Roblox Studio nao encontrada. Esperado titulo contendo: $($alvoTitulos -join ' ou '). Janelas visiveis: $lista"
+    exit 1
+}
+# Minimizada: GetWindowRect devolve a faixa de ~160x28 do titulo. Restaura
+# antes de medir; sem isso a captura grava so os botoes da janela.
 if ([AetherFullScreen]::IsIconic($janela)) {
     [AetherFullScreen]::ShowWindow($janela, 9) | Out-Null  # SW_RESTORE
     Start-Sleep -Milliseconds 700
 }
 
+# Traz a janela alvo para primeiro plano antes de medir/capturar.
+Set-FocoForcado -Janela $janela -SemMaximizar
+Start-Sleep -Milliseconds 350
 $estavaMaximizada = [AetherFullScreen]::IsZoomed($janela)
 $rectOriginal = New-Object AetherFullScreen+RECT
 [AetherFullScreen]::GetWindowRect($janela, [ref]$rectOriginal) | Out-Null
@@ -225,15 +251,23 @@ try {
     $altura = $rect.Bottom - $rect.Top
     if ($largura -le 0 -or $altura -le 0) { Write-Output "ERRO: janela sem dimensao"; exit 1 }
 
-    $destino = Join-Path (Get-Location) ".opencode\screenshots"
-    # Subpasta sanitizada: evita path traversal e mantém `tour` como padrão.
+    $repo = (Get-Location).Path
+    $destinoLegacy = Join-Path $repo ".opencode\screenshots"
+    # Subpasta sanitizada: evita path traversal.
     $subpasta = if ([string]::IsNullOrWhiteSpace($Pasta)) { "tour" } else { $Pasta.Trim() }
     if ($subpasta -match "\.\.") {
         Write-Output "ERRO: pasta de saida invalida"
         exit 1
     }
-    $saida = Join-Path $destino $subpasta
-    New-Item -ItemType Directory -Force -Path $destino | Out-Null
+    if ([System.IO.Path]::IsPathRooted($subpasta)) {
+        $saida = $subpasta
+    } elseif ($subpasta -match "[/\\\\]") {
+        # Caminho solicitado relativo a raiz do repo (ex: debug_screenshots/etapa_b).
+        $saida = Join-Path $repo $subpasta
+    } else {
+        # Compatibilidade: tour/diagnostico continuam em .opencode/screenshots/<pasta>.
+        $saida = Join-Path $destinoLegacy $subpasta
+    }
     New-Item -ItemType Directory -Force -Path $saida | Out-Null
 
     $arquivo = Join-Path $saida "$Nome.png"
@@ -251,16 +285,23 @@ try {
             $gfx.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)
         }
         $variancia = Get-Variacao -Bmp $bmp
-        if ($variancia -ge 12 -or $i -eq $Tentativas) {
+        if ($variancia -ge 12) {
             $bmp.Save($arquivo, [System.Drawing.Imaging.ImageFormat]::Png)
-            $bmp.Save((Join-Path $destino "latest.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Save((Join-Path $saida "latest.png"), [System.Drawing.Imaging.ImageFormat]::Png)
             $gfx.Dispose()
             $bmp.Dispose()
             $capturou = $true
             break
         }
-        $gfx.Dispose()
-        $bmp.Dispose()
+        if ($i -eq $Tentativas) {
+            # Ultima tentativa: salva para diagnostico mas reprova como captura invalida.
+            $bmp.Save($arquivo, [System.Drawing.Imaging.ImageFormat]::Png)
+            $gfx.Dispose()
+            $bmp.Dispose()
+        } else {
+            $gfx.Dispose()
+            $bmp.Dispose()
+        }
         Start-Sleep -Milliseconds 300
     }
 }
@@ -280,6 +321,14 @@ finally {
     }
 }
 
-if (-not $capturou) { Write-Output "ERRO: captura nao concluida"; exit 1 }
+if (-not $capturou) {
+    Write-Output "ERRO: captura invalida/monocromatica (var $variancia). Provavel janela errada ou viewport em branco. Arquivo: $arquivo"
+    exit 1
+}
 $modo = if ($emTelaCheia) { "fullscreen" } else { "widescreen-16x9" }
-Write-Output "SHOT_OK $arquivo ($largura x $altura, var $variancia, $modo)"
+Write-Output "SHOT_OK $arquivo ($largura x $altura, var $variancia, $modo, alvo=$($infoJanela.Titulo))"
+
+
+
+
+

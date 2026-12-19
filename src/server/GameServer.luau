@@ -63,9 +63,23 @@ task.spawn(function()
 	elseif praca and praca:IsA("Model") then
 		centro = praca:GetPivot().Position
 	end
-	-- Marco lateral do hub: fora do eixo de visão do spawn, sem cobrir o céu.
-	moeda:ScaleTo(3)
-	moeda:PivotTo(CFrame.new(centro + Vector3.new(24, 6.5, -8)))
+	-- Marco decorativo lateral: pequeno e assentado no chao (sem flutuar gigante no spawn).
+	moeda:ScaleTo(1)
+	local cf, size = moeda:GetBoundingBox()
+	local maior = math.max(size.X, size.Y, size.Z, 0.001)
+	local alvoStuds = 2.0
+	moeda:ScaleTo(alvoStuds / maior)
+	cf, size = moeda:GetBoundingBox()
+	local yBase = 1
+	local alvo = CFrame.new(centro + Vector3.new(22, 0, -10))
+	local offsetY = yBase - (cf.Position.Y - size.Y / 2)
+	moeda:PivotTo(alvo * CFrame.new(0, offsetY + size.Y / 2, 0))
+	for _, d in ipairs(moeda:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+		end
+	end
 	local pasta = root:FindFirstChild("Moedas")
 	moeda.Parent = if pasta then pasta else root
 end)
@@ -1909,7 +1923,7 @@ local function spawnMeteor(zonaForcada: number?)
 	modeloMeteoro.Parent = workspace
 	meteorAtual = m
 	meteorModelo = modeloMeteoro
-	-- Brasa interna: luz curta e fumaça, sem tingir a rocha inteira de amarelo.
+	-- Brasa interna: luz curta e fumaca, sem tingir a rocha inteira de amarelo.
 	local luz = Instance.new("PointLight")
 	luz.Color, luz.Range, luz.Brightness, luz.Parent = Color3.fromRGB(255, 120, 40), 34, 3, m
 	local brasa = Instance.new("ParticleEmitter")
@@ -1928,6 +1942,41 @@ local function spawnMeteor(zonaForcada: number?)
 		NumberRange.new(1, 3),
 		NumberSequence.new(2),
 		m
+	-- Pedras/detritos na base (impacto/cratera): anel simples, anchored e sem colisao.
+	local pastaDetritos = Instance.new("Folder")
+	pastaDetritos.Name = "DetritosMeteoro"
+	pastaDetritos.Parent = modeloMeteoro
+	local rng = Random.new(os.clock())
+	for i = 1, 10 do
+		local ang = (math.pi * 2 / 10) * i + rng:NextNumber(-0.2, 0.2)
+		local dist = (tam * 0.55) + rng:NextNumber(0.2, 1.8)
+		local sx = rng:NextNumber(0.8, 2.2)
+		local sy = rng:NextNumber(0.4, 1.2)
+		local sz = rng:NextNumber(0.8, 2.0)
+		local pedra = Instance.new("Part")
+		pedra.Name = "Detrito" .. i
+		pedra.Anchored = true
+		pedra.CanCollide = false
+		pedra.CanTouch = false
+		pedra.CanQuery = false
+		pedra.Material = Enum.Material.Slate
+		pedra.Color = Color3.fromRGB(58, 50, 46):Lerp(Color3.fromRGB(110, 72, 46), rng:NextNumber())
+		pedra.Size = Vector3.new(sx, sy, sz)
+		pedra.CFrame = CFrame.new(centro.X + math.cos(ang) * dist, 1 + (sy * 0.35), centro.Z + math.sin(ang) * dist)
+			* CFrame.Angles(
+				math.rad(rng:NextNumber(-35, 35)),
+				rng:NextNumber(0, math.pi * 2),
+				math.rad(rng:NextNumber(-35, 35))
+			)
+		pedra.Parent = pastaDetritos
+		if i <= 3 then
+			local brilho = Instance.new("PointLight")
+			brilho.Color = Color3.fromRGB(255, 110, 45)
+			brilho.Brightness = 0.6
+			brilho.Range = 6
+			brilho.Parent = pedra
+		end
+	end
 	local bg = Instance.new("BillboardGui")
 	bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
 		"Etiqueta", UDim2.fromScale(12, 2.4), Vector3.new(0, tam / 2 + 3, 0), false, 0.2, 38

@@ -1366,3 +1366,33 @@ Publish         manual confirmado pelo operador (MCP não expõe tool)
   `05_animacao_ovo`, `06_estacoes_z1_placas`, `07_portal_z2_horizonte_huds` (1687×949).
 - Laudo `docs/qa/2026-12-04-captura-diagnostico.md`: `[HUD OK]`; ressalvas de composição em 02 (aba/fundo
   cinza e lista de IDs não renderizada), 04 (cristal no terço esquerdo) e 06 (estações dispersas).
+## 2026-12-18 15:43 - HUD/menu/3D hotfix (autonomo)
+- Cristal: removido breathing/bobbing em idle (ClientAnimationController); mantido shake curto só no hit.
+- Santuário de Éter: remoção de placa física preta legada por nome/cor+box e BillboardGui central ancorado (AlwaysOnTop=false).
+- Moeda hub: escala real limitada para ~2 studs e assentada no chão.
+- HUD: aliases de Hud.alternar (Codigos/Diario/Pocoes), fluxo Pocoes->Loja, toast único sem sobreposição (AlertPopupController), timer de poções da Loja sem rebuild completo, ajustes de topbar/mobile/lateral/escurecimento.
+- Roleta: dedupe RoletaGui ao abrir/montar.
+- Mundo: forja sem base de pedra extra, bancadas gear maiores/reassentadas/orientadas ao centro, ovos maiores com Billboard RichText por raridade e prompt ancorado no centro visual, detritos na base do meteoro, altar rebirth com textura limpa/colisão/materials.
+- Validação: verify.ps1 verde, verificar_handoff.ps1 verde, Play MCP smoke sem MessageError (somente warnings DataStore em place local); abertura/fechamento de menus via API OK e RoletaGui count=1. Viewport MCP reportou 1x1 (sem prova visual de clique/auditoria geometrica).
+
+## 2026-12-19 - Rodada final (norm 3D V3, HUD sem travamento, evidencia textual)
+
+### 3D / Mundo
+- `WorldBuilder.normalizarMapaFixo`: guard versionado `NormV=3` (antes `EtapaA=true` no MapaFixo salvo pulava todas as correcoes). Roda `normalizarEstacoes`, `normalizarAltar`, `normalizarOvos`, `normalizarPortais`, `normalizarSantuarioEter`, `normalizarBancadasGear` e `normalizarSpawn`.
+- `normalizarOvos`: RichText colorido por raridade no billboard (Titulo sem RichText); `construirRuntime` aplica `ScaleTo(1.35)` nos ovos.
+- `normalizarSpawn`: so remove `ForjaBase`/`ForjaZ2Base`/`ForjaZ3Base`; a `Forja` viva permanece.
+- `normalizarArvores` (ArvoresNormV3): alinha UpVector do mesh ao Y mundo + yaw; 63 arvores, 0 tilt.
+- `normalizarBancadasGear`: BancadaDecor scale 1.30, proxy 8x1x8, yaw para o centro da zona.
+- Boot limpo de `build.rbxlx` sem Rojo: placa preta ausente, AncoraPlacaSantuarioEter presente, altar base 3.36 (piso 3.34), forja sem base, ovos 2.2/2.6/2.4 com RichText, arvores tilt 0, Baseplate removido.
+
+### HUD
+- `Hud.luau`: fallback de viewport via `gui.AbsoluteSize`; `renderPasses` reusa cards; icones-texto dos 5 botoes com `TextScaled`+`UITextSizeConstraint` (0 truncados); folga ADM x Lateral 24px logicos (medido 20px); GuiaObjetivo mantida abaixo da BarraTopo.
+- `AlertPopupController`: toast unico no canto superior direito (1,-16), Y=150, 340x36 (limites 220x34..420x40).
+- `RoletaController`: uma conexao de ViewportSize por camera; `AdminPanel`: cache por aba; `DiarioPanel`: sem rebuild em massa; cristal idle firme.
+
+### Evidencia (Play MCP real, viewport 1485x764)
+- `[HUD OK]`: 0 invasoes PlayerList, 0 Hotbar, 0 textos truncados; 11/11 menus abrem/fecham via `Hud.alternar` com Escurecimento; Server/Client sem MessageError/Script Error.
+- `tools/qa/auditar_hud.luau`: `OverlapsInterativos=[]`, `TextosTruncados=[]`; restam apenas topo-centro acima do GuiInset e filhos de BillboardGui (0,0) — esperados.
+- `analisar_print.py` executado com env de visao em 5 capturas 16:9; retorno contraditorio entre execucoes (mesmo layout acusado/aprovado), sem confiabilidade geometrica; achado reproduzivel (ADM x Lateral) corrigido por medicao.
+- Captura final: `debug_screenshots/etapa_b/play_final_v242.png` (1687x949, 16:9).
+- Gates: `verify.ps1` verde (selene OK, stylua OK, luau-lsp 0/0, rojo build OK); `verificar_handoff.ps1` OK.
