@@ -1397,3 +1397,14 @@ Publish         manual confirmado pelo operador (MCP não expõe tool)
 - Captura final: `debug_screenshots/etapa_b/play_final_v242.png` (1687x949, 16:9).
 - Gates: `verify.ps1` verde (selene OK, stylua OK, luau-lsp 0/0, rojo build OK); `verificar_handoff.ps1` OK.
 - **Entrega:** commit `d617435` -> Publish **versao 257** (place 109182943303424, universe 10780483876, HTTP 200) -> `git push`.
+
+## 2026-12-19 - Infra auto_loop + fallback Gemini (stdlib, sem src/publish)
+
+- **`tools/auto_loop.py` novo:** orquestrador OpenCode + supervisor Gemini em JSON estrito, com `--max-rodadas`, `--timeout`, `--faixa-inicial`, `--dry-run`, `--bg` e `--status`. Prompts em `.opencode/auto_loop_logs/prompt_rXX.txt`; evidencia real de `git status -s`/`git diff --stat` antes/depois; logs por rodada; `STOP_LOOP` (raiz/.opencode/logs) encerra; `--bg` grava `bg.log`/`bg.pid`.
+- **Roteamento/fallback:** `classificar_faixa` sem custo de API; cadeias validadas `leve=[gemini-3.5-flash-lite, gemini-flash-lite-latest]`, `padrao=[gemini-3.8-flash, gemini-3.5-flash-lite]`, `pesada=[gemini-helium, gemini-4-hydrogen, gemini-3.8-flash, gemini-3.5-flash-lite]`; cooldown 403/404=24h, 503=5min, 429=30min; descida pesada>padrao>leve; JSON invalido = 1 retry subindo 1 faixa; thinking `thought=true`/`thoughtSignature` ignorados; `maxOutputTokens=8192`; overrides por `SUPERVISOR_MODEL(_LEVE/_PADRAO/_PESADA)`.
+- **CLI real:** `opencode` do PATH e stub do launcher (`opencode-infinite\bin\opencode.cmd`); binarios reais: `OpenCode Rune\opencode-cli.exe` v2.6.2 e `ai.opencode.desktop\resources\opencode-cli.exe` v2.62.7; flags usadas `run --auto --format json --archived --title ... [--model] [--file] <prompt>`.
+- **OpenRouter:** credenciais armazenadas no OpenCode existem (2 contas) e o catalogo lista `openrouter/google/gemini-*`, mas todos os slugs testados retornaram HTTP 402 (OpenCode pede 65536 max_tokens; saldo cobre 5333..16000). Config global do OpenCode mantida sem alteracao; nenhum slug confirmado.
+- **`tools/analisar_print.py`:** fallback Gemini em 403/404/429/503, leitura de env do registro User do Windows, `maxOutputTokens=4096`, partes `thought=true` ignoradas; flag `--modelo` adicionada.
+- **`.gitignore`:** `.opencode/auto_loop_logs/` e `STOP_LOOP` ignorados (verificado com `git check-ignore -v`).
+- **Evidencia:** `py_compile` OK; testes unitarios de classificacao/JSON/cooldown/fallback/retry OK; dry-run real leve (3.5-flash-lite), pesada (helium) e padrao (3.8-flash deu 503 real e caiu para 3.5-flash-lite); bg/STOP_LOOP/status testados; `analisar_print.py` rodou com PNG de teste lendo key do User sem env no processo.
+- **Restricoes:** `src/` intocado; `publicar_roblox.py` nao executado; zero chaves em arquivo/log; `assets/refs-ui/` segue untracked.

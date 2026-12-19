@@ -111,6 +111,8 @@ debug_screenshots/
 .opencode/*.log
 .opencode/_*.py
 .opencode/_*.txt
+.opencode/auto_loop_logs/
+STOP_LOOP
 assets/raw_glb/
 assets/rigged_fbx/
 assets/archive_test/

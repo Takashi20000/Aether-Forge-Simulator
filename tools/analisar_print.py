@@ -22,20 +22,49 @@ def erro(msg: str, codigo: int = 2) -> "None":
     raise SystemExit(codigo)
 
 
+MODELOS_GEMINI_PADRAO = (
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.8-flash",
+)
+COOLDOWN_HTTP_GEMINI = {403, 404, 429, 503}
+MAX_OUTPUT_TOKENS = 4096
+
+
 def ler_env(nome: str) -> str:
-    valor = os.environ.get(nome, "").strip()
-    return valor
+    valor = os.environ.get(nome, "")
+    if valor and valor.strip():
+        return valor.strip()
+    if os.name == "nt":
+        try:
+            import winreg  # type: ignore[import-not-found]
+
+            chave = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment")
+            try:
+                bruto, _tipo = winreg.QueryValueEx(chave, nome)
+            finally:
+                chave.Close()
+            if bruto is not None:
+                return str(bruto).strip()
+        except Exception:
+            pass
+    return ""
 
 
 def escolher_provedor(arg: str) -> str:
     provedor = (arg or "").strip().lower()
     if provedor in {"gemini", "openai"}:
         return provedor
-    if ler_env("GEMINI_API_KEY") or ler_env("VISION_URL").find("generativelanguage.googleapis.com") >= 0:
+    if (
+        ler_env("GEMINI_API_KEY")
+        or ler_env("VISION_URL").find("generativelanguage.googleapis.com") >= 0
+    ):
         return "gemini"
     if ler_env("OPENAI_API_KEY"):
         return "openai"
-    erro("Provedor nao definido. Use --provedor gemini|openai ou defina GEMINI_API_KEY/OPENAI_API_KEY.")
+    erro(
+        "Provedor nao definido. Use --provedor gemini|openai ou defina GEMINI_API_KEY/OPENAI_API_KEY."
+    )
 
 
 def montar_prompt(foco: str) -> str:
@@ -64,7 +93,9 @@ def endpoint_openai() -> str:
     return "https://api.openai.com/v1/chat/completions"
 
 
-def chamar_gemini(chave: str, modelo: str, imagem_b64: str, prompt: str, timeout: int) -> str:
+def chamar_gemini(
+    chave: str, modelo: str, imagem_b64: str, prompt: str, timeout: int
+) -> str:
     url = endpoint_gemini(modelo)
     payload = {
         "contents": [
@@ -75,7 +106,8 @@ def chamar_gemini(chave: str, modelo: str, imagem_b64: str, prompt: str, timeout
                 ]
             }
         ],
-        "generationConfig": {"temperature": 0.1},
+        # >= 4096 para modelos thinking nao truncarem a resposta.
+        "generationConfig": {"temperature": 0.1, "maxOutputTokens": MAX_OUTPUT_TOKENS},
     }
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
@@ -92,14 +124,25 @@ def chamar_gemini(chave: str, modelo: str, imagem_b64: str, prompt: str, timeout
     candidates = data.get("candidates") or []
     if not candidates:
         erro("Resposta Gemini sem candidates: " + json.dumps(data)[:800])
-    parts = (((candidates[0] or {}).get("content") or {}).get("parts") or [])
-    textos = [p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text")]
+    parts = ((candidates[0] or {}).get("content") or {}).get("parts") or []
+    textos = []
+    for p in parts:
+        if not isinstance(p, dict):
+            continue
+        # Partes de raciocinio (thought=true) e thoughtSignature sao ignoradas.
+        if p.get("thought") is True:
+            continue
+        texto = p.get("text")
+        if isinstance(texto, str) and texto:
+            textos.append(texto)
     if not textos:
         erro("Resposta Gemini sem texto: " + json.dumps(data)[:800])
     return "\n".join(textos).strip()
 
 
-def chamar_openai(chave: str, modelo: str, imagem_b64: str, prompt: str, timeout: int) -> str:
+def chamar_openai(
+    chave: str, modelo: str, imagem_b64: str, prompt: str, timeout: int
+) -> str:
     url = endpoint_openai()
     payload = {
         "model": modelo,
@@ -137,7 +180,11 @@ def chamar_openai(chave: str, modelo: str, imagem_b64: str, prompt: str, timeout
     if isinstance(content, str) and content.strip():
         return content.strip()
     if isinstance(content, list):
-        textos = [c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text"]
+        textos = [
+            c.get("text", "")
+            for c in content
+            if isinstance(c, dict) and c.get("type") == "text"
+        ]
         if textos:
             return "\n".join(textos).strip()
     erro("Resposta OpenAI sem texto: " + json.dumps(data)[:800])
@@ -145,12 +192,31 @@ def chamar_openai(chave: str, modelo: str, imagem_b64: str, prompt: str, timeout
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Diagnostico visual textual via API externa.")
+    parser = argparse.ArgumentParser(
+        description="Diagnostico visual textual via API externa."
+    )
     parser.add_argument("--imagem", required=True, help="Caminho do PNG")
     parser.add_argument("--foco", required=True, help="O que verificar na imagem")
-    parser.add_argument("--provedor", default="", choices=["", "gemini", "openai"], help="gemini ou openai")
-    parser.add_argument("--saida", default="text", choices=["text", "json", "md"], help="Formato de saida")
-    parser.add_argument("--timeout", type=int, default=60, help="Timeout HTTP em segundos")
+    parser.add_argument(
+        "--provedor",
+        default="",
+        choices=["", "gemini", "openai"],
+        help="gemini ou openai",
+    )
+    parser.add_argument(
+        "--saida",
+        default="text",
+        choices=["text", "json", "md"],
+        help="Formato de saida",
+    )
+    parser.add_argument(
+        "--timeout", type=int, default=60, help="Timeout HTTP em segundos"
+    )
+    parser.add_argument(
+        "--modelo",
+        default="",
+        help="Modelo Gemini (padrao: VISION_MODEL ou cadeia validada com fallback).",
+    )
     args = parser.parse_args()
 
     caminho = Path(args.imagem)
@@ -158,9 +224,18 @@ def main() -> None:
         erro(f"Imagem nao encontrada: {caminho}", 2)
 
     provedor = escolher_provedor(args.provedor)
-    modelo = ler_env("VISION_MODEL")
-    if not modelo:
-        erro("VISION_MODEL nao definido. Defina a variavel de ambiente com o ID do modelo de visao.", 2)
+    modelo = args.modelo.strip() or ler_env("VISION_MODEL").strip()
+    if provedor == "gemini":
+        if not modelo:
+            modelo = MODELOS_GEMINI_PADRAO[0]
+        modelos = [modelo] + [m for m in MODELOS_GEMINI_PADRAO if m != modelo]
+    else:
+        if not modelo:
+            erro(
+                "VISION_MODEL nao definido. Defina a variavel de ambiente com o ID do modelo de visao.",
+                2,
+            )
+        modelos = [modelo]
 
     if provedor == "gemini":
         chave = ler_env("VISION_API_KEY") or ler_env("GEMINI_API_KEY")
@@ -177,18 +252,44 @@ def main() -> None:
     imagem_b64 = base64.b64encode(imagem_bytes).decode("ascii")
     prompt = montar_prompt(args.foco)
 
-    try:
-        if provedor == "gemini":
-            texto = chamar_gemini(chave, modelo, imagem_b64, prompt, args.timeout)
-        else:
-            texto = chamar_openai(chave, modelo, imagem_b64, prompt, args.timeout)
-    except urllib.error.HTTPError as exc:
-        detalhe = exc.read().decode("utf-8", errors="replace")[:800]
-        erro(f"Erro HTTP {exc.code} ao chamar API de visao: {detalhe}", 3)
-    except urllib.error.URLError as exc:
-        erro(f"Erro de rede ao chamar API de visao: {exc}", 3)
-    except TimeoutError:
-        erro("Timeout ao chamar API de visao.", 3)
+    texto = None
+    if provedor == "gemini":
+        ultimo_erro = ""
+        for indice, modelo_atual in enumerate(modelos):
+            tem_proximo = indice + 1 < len(modelos)
+            try:
+                texto = chamar_gemini(
+                    chave, modelo_atual, imagem_b64, prompt, args.timeout
+                )
+                break
+            except urllib.error.HTTPError as exc:
+                detalhe = exc.read().decode("utf-8", errors="replace")[:800]
+                ultimo_erro = f"Erro HTTP {exc.code} ao chamar API de visao: {detalhe}"
+                if exc.code in COOLDOWN_HTTP_GEMINI and tem_proximo:
+                    continue
+                erro(ultimo_erro, 3)
+            except urllib.error.URLError as exc:
+                ultimo_erro = f"Erro de rede ao chamar API de visao: {exc}"
+                if tem_proximo:
+                    continue
+                erro(ultimo_erro, 3)
+            except TimeoutError:
+                ultimo_erro = "Timeout ao chamar API de visao."
+                if tem_proximo:
+                    continue
+                erro(ultimo_erro, 3)
+        if texto is None:
+            erro(ultimo_erro or "Nenhum modelo Gemini respondeu.", 3)
+    else:
+        try:
+            texto = chamar_openai(chave, modelos[0], imagem_b64, prompt, args.timeout)
+        except urllib.error.HTTPError as exc:
+            detalhe = exc.read().decode("utf-8", errors="replace")[:800]
+            erro(f"Erro HTTP {exc.code} ao chamar API de visao: {detalhe}", 3)
+        except urllib.error.URLError as exc:
+            erro(f"Erro de rede ao chamar API de visao: {exc}", 3)
+        except TimeoutError:
+            erro("Timeout ao chamar API de visao.", 3)
 
     if args.saida == "json":
         # Tenta repassar JSON puro; se nao for JSON, embrulha.
@@ -197,7 +298,9 @@ def main() -> None:
             sys.stdout.write(json.dumps(parsed, ensure_ascii=False, indent=2) + "\n")
             return
         except Exception:
-            sys.stdout.write(json.dumps({"texto": texto}, ensure_ascii=False, indent=2) + "\n")
+            sys.stdout.write(
+                json.dumps({"texto": texto}, ensure_ascii=False, indent=2) + "\n"
+            )
             return
 
     sys.stdout.write(texto.strip() + "\n")
