@@ -1,5 +1,16 @@
 
 
+### 19/12/2026 - Rodada cirúrgica: Coleção 8/12, Altar 3D assentado, Rebirth compacto e polimentos
+
+- **Agente:** OpenCode (principal, rodada autônoma/textual).
+- **Altar de Rebirth 3D:** o `GetBoundingBox()` do Model gira os eixos (Y=24,79 / Z=34,13), então o offset de 30% precisa usar `MeshPart.Size.Y` (34,125), não o bbox do Model. `apoiarTemplo` agora assenta a base larga visível da malha `3d_08_SantuarioEter` no piso da plataforma; `AltarNormV=5` força a renormalização. Medição no Play: MeshPart bottom=-6,898 (base visível no piso 3,34) e pedestal do cristal top=6,06, sem vão e sem cobrir o cristal. Evidência: `debug_screenshots/etapa_b/altar_3d_novo.png`.
+- **Diário > Coleção:** `DiarioPanel` usa `DiarioConfig.ContarDescobertos` (mesma regra dos cards `Descoberto`) para cabeçalho, percentual e 5 marcos. No Play novo, 0/12 descobertos mostrou 0 cards e marcos 0/1..0/12 coerentes; o print anterior `diario_8de12.png` mostra 8/12 com 8 cards e marcos `(8/9)`/`(8/12)`. Abas inativas com contraste maior; marcos em `ScrollingFrame` 78 px, botões 170x68 e TextSize 12.
+- **Modal Rebirth:** removido o círculo escuro/rodapé vazio; janela `.68x.42` (max 880x320, min 320x312), cartões em y=40 h=132, rodapé em y=180, `Falta` y=186, botão y=212 h=44 e aviso y=-26. Benefícios/resumo com fontes 17/15 e contraste maior. Evidência: `debug_screenshots/etapa_b/rebirth_novo.png`.
+- **Mobile (código):** `PilhaMult` em 2 linhas no touch (altura 40, TextWrapped, deslocamento +12), selo `GRÁTIS!` no canto superior direito (74x15, TextSize 8) e `Roleta da Sorte` em largura total; prompt `[E]` em 128x30. Não houve emulação de iPhone nesta rodada.
+- **Polimentos:** badges `0`/vazios ocultos; billboard do meteoro em 2 linhas `METEORO ETÉREO\n<vida> / <vida>`; `Tool.Grip` dos 5 extratores inclinado `Angles(0,-12°,-8°)`; disco do baú virou anel de 24 segmentos ciano com pulso (0,55→0,74); botão `Vender` verde 14 GothamBlack com stroke; `Íman` → `Ímã Etéreo`; selo `MELHOR VALOR` 74x15 no canto (título com respiro); rodapé do Santuário 13 px cor (214,226,242).
+- **Gates:** `tools/ci/verify.ps1` 5/5 (selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK) e `tools/verificar_handoff.ps1` HANDOFF OK. Play no build novo sem `MessageError` de script; apenas aviso esperado de DataStore em Studio.
+- **Prints:** `debug_screenshots/etapa_b/{altar_3d_novo,diario_novo,rebirth_novo,bau_novo,gamepasses_novo,santuario_novo,meteoro_novo}.png`.
+
 ### 19/12/2026 - Rodada cirúrgica final: polimento de modais/HUD + auditoria e entrega textual
 
 - **Agente:** OpenCode (principal, rodada autônoma/textual; sem subagentes).

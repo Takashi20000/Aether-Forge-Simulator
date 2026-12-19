@@ -137,8 +137,14 @@ local function construir(prompt: ProximityPrompt)
 		acao.Size = UDim2.new(0.84, 0, 1, 0)
 		acao.TextXAlignment = Enum.TextXAlignment.Center
 		acao.Text = (prompt.ActionText ~= "" and prompt.ActionText or "Interagir")
-		-- Alvo confortável para toque, porém compacto para não cobrir o topo.
-		balao.Size = UDim2.new(0, 168, 0, 42)
+		-- Alvo de toque compacto: não cobre buffs nem o avatar em telas pequenas.
+		balao.Size = UDim2.new(0, 128, 0, 30)
+		balao.StudsOffsetWorldSpace = Vector3.new(0.6, parte.Size.Y * 0.5 + 1.6, 0)
+		local limiteAcao = acao:FindFirstChildOfClass("UITextSizeConstraint")
+		if limiteAcao then
+			limiteAcao.MinTextSize = 8
+			limiteAcao.MaxTextSize = 12
+		end
 		pilula.BackgroundTransparency = 0.02
 	end
 

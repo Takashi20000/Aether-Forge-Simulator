@@ -2357,6 +2357,8 @@ function ModelFactory.santuarioRebirth(corBrilho: Color3?): Model
 	subtitulo.Parent = placa
 	placa.Parent = plataforma
 
+	-- A ilha 3d_08 é o templo visual; o WorldBuilder assenta a base visível dela
+	-- no piso da plataforma (offset de 30% da altura) sem cobrir o cristal.
 	m.PrimaryPart = degrau1
 	return Assets3D.aplicar(m, "3d_08_SantuarioEter")
 end

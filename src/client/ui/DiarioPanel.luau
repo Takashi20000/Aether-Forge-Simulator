@@ -174,7 +174,13 @@ local function mostrarAba(nome: string)
 		local bt = janela:FindFirstChild(id)
 		if bt and bt:IsA("TextButton") then
 			local ativo = (id == "AbaColecao" and nome == "Colecao") or (id == "AbaMissoes" and nome == "Missoes")
-			bt.BackgroundColor3 = if ativo then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
+			-- Aba inativa legível: cinza-azulado mais claro que o fundo do modal.
+			bt.BackgroundColor3 = if ativo then UiTheme.Dourado else Color3.fromRGB(104, 116, 138)
+			bt.TextColor3 = if ativo then Color3.fromRGB(24, 20, 8) else Color3.fromRGB(240, 244, 252)
+			local bordaAba = bt:FindFirstChildOfClass("UIStroke")
+			if bordaAba then
+				bordaAba.Transparency = if ativo then 1 else 0.35
+			end
 		end
 	end
 end
@@ -381,6 +387,7 @@ local function garantirJanela(): Frame?
 	abaColecao.Size = UDim2.new(0.5, -22, 0, 32)
 	abaColecao.Parent = janela
 	estilizarBotao(abaColecao, "Coleção", UiTheme.Dourado)
+	abaColecao.TextColor3 = Color3.fromRGB(24, 20, 8)
 	abaColecao.MouseButton1Click:Connect(function()
 		mostrarAba("Colecao")
 	end)
@@ -390,7 +397,8 @@ local function garantirJanela(): Frame?
 	abaMissoes.Position = UDim2.new(0.5, 6, 0, 44)
 	abaMissoes.Size = UDim2.new(0.5, -22, 0, 32)
 	abaMissoes.Parent = janela
-	estilizarBotao(abaMissoes, "Missões", Color3.fromRGB(70, 78, 92))
+	estilizarBotao(abaMissoes, "Missões", Color3.fromRGB(104, 116, 138))
+	abaMissoes.TextColor3 = Color3.fromRGB(240, 244, 252)
 	abaMissoes.MouseButton1Click:Connect(function()
 		mostrarAba("Missoes")
 	end)
@@ -438,26 +446,37 @@ local function garantirJanela(): Frame?
 	cBarra2.CornerRadius = UDim.new(1, 0)
 	cBarra2.Parent = barra
 
-	local marcos = Instance.new("Frame")
+	-- Marcos em rolagem horizontal para caber os 5 com fonte legível em qualquer tela.
+	local marcos = Instance.new("ScrollingFrame")
 	marcos.Name = "Marcos"
 	marcos.BackgroundTransparency = 1
+	marcos.BorderSizePixel = 0
 	marcos.Position = UDim2.new(0, 0, 0, 44)
-	marcos.Size = UDim2.new(1, 0, 0, 62)
+	marcos.Size = UDim2.new(1, -8, 0, 78)
+	marcos.CanvasSize = UDim2.new(0, #DiarioConfig.Marcos * 178, 0, 0)
+	marcos.AutomaticCanvasSize = Enum.AutomaticSize.X
+	marcos.ScrollingDirection = Enum.ScrollingDirection.X
+	marcos.ScrollBarThickness = 5
+	marcos.ScrollBarImageColor3 = UiTheme.Dourado
 	marcos.Parent = colecao
 	local layoutMarcos = Instance.new("UIListLayout")
 	layoutMarcos.FillDirection = Enum.FillDirection.Horizontal
 	layoutMarcos.Padding = UDim.new(0, 8)
 	layoutMarcos.SortOrder = Enum.SortOrder.LayoutOrder
 	layoutMarcos.Parent = marcos
+	local padMarcos = Instance.new("UIPadding")
+	padMarcos.PaddingBottom = UDim.new(0, 8)
+	padMarcos.Parent = marcos
 	for i, marcoAny in ipairs(DiarioConfig.Marcos) do
 		local marco = marcoAny :: any
 		local bt = Instance.new("TextButton")
 		bt.Name = "Marco_" .. marco.Id
-		bt.Size = UDim2.new(0, 164, 0, 56)
+		bt.Size = UDim2.new(0, 170, 0, 68)
 		bt.LayoutOrder = i
 		bt.Parent = marcos
 		estilizarBotao(bt, tostring(marco.Quantidade) .. " pets\n" .. tostring(marco.Texto), Color3.fromRGB(70, 78, 92))
-		bt.TextSize = 10
+		bt.TextSize = 12
+		bt.TextWrapped = true
 		bt.Font = Enum.Font.GothamBold
 		bt.MouseButton1Click:Connect(function()
 			if eventoRef then
@@ -468,8 +487,8 @@ local function garantirJanela(): Frame?
 
 	local lista = Instance.new("ScrollingFrame")
 	lista.Name = "Lista"
-	lista.Position = UDim2.new(0, 0, 0, 112)
-	lista.Size = UDim2.new(1, -10, 1, -112)
+	lista.Position = UDim2.new(0, 0, 0, 128)
+	lista.Size = UDim2.new(1, -10, 1, -128)
 	lista.BackgroundTransparency = 1
 	lista.BorderSizePixel = 0
 	lista.ScrollBarThickness = 6
@@ -657,18 +676,14 @@ function DiarioPanel.atualizar(estado: Estado)
 		descobertos = {}
 	end
 	local total: number = DiarioConfig.Total
-	local qtd = 0
-	for _, nomePet in ipairs(DiarioConfig.Catalogo) do
-		if (descobertos :: any)[nomePet] == true then
-			qtd += 1
-		end
-	end
+	-- MESMA regra dos cards ("Descoberto") para cabeçalho, percentual e marcos.
+	local qtd = DiarioConfig.ContarDescobertos(descobertos)
 	local conteudo = janela:FindFirstChild("Conteudo")
 	local colecao = conteudo and conteudo:FindFirstChild("Colecao")
 	if colecao then
 		local resumo = colecao:FindFirstChild("Resumo")
 		if resumo and resumo:IsA("TextLabel") then
-			local pct = if total > 0 then math.floor(qtd / total * 100) else 0
+			local pct = if total > 0 then math.floor(qtd / total * 100 + 0.5) else 0
 			resumo.Text = "Coleção: " .. tostring(qtd) .. "/" .. tostring(total) .. " descobertos (" .. pct .. "%)"
 			resumo.TextColor3 = if qtd >= total then UiTheme.Verde else UiTheme.Texto
 		end
@@ -708,8 +723,10 @@ function DiarioPanel.atualizar(estado: Estado)
 						bt.Active = false
 						bt.AutoButtonColor = false
 					end
-					bt.TextSize = 10
+					bt.TextSize = 12
+					bt.TextWrapped = true
 					bt.Font = Enum.Font.GothamBold
+					bt.TextColor3 = if ja then Color3.fromRGB(206, 214, 228) else Color3.new(1, 1, 1)
 				end
 			end
 		end

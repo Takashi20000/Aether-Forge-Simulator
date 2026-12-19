@@ -1842,7 +1842,7 @@ local function danificarMeteoro(jogador: Player, dano: number)
 	local etiqueta = m:FindFirstChild("Etiqueta")
 	local texto = etiqueta and etiqueta:FindFirstChild("Texto")
 	if texto and texto:IsA("TextLabel") then
-		texto.Text = "METEORO ETÉREO  " .. math.ceil(math.max(0, hp)) .. " / " .. Config.Meteoro.Vida
+		texto.Text = "METEORO ETÉREO\n" .. math.ceil(math.max(0, hp)) .. " / " .. Config.Meteoro.Vida
 	end
 	if hp <= 0 then
 		local zonaM = (m:GetAttribute("Zona") :: number?) or 1
@@ -2000,19 +2000,20 @@ local function spawnMeteor(zonaForcada: number?)
 	local bg = Instance.new("BillboardGui")
 	bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
 		"Etiqueta",
-		UDim2.fromOffset(210, 42),
+		UDim2.fromOffset(210, 54),
 		Vector3.new(0, (chaoY + tamCaixa.Y) - alvoQueda.Position.Y + 2.6, 0),
 		false,
 		0.2,
 		42
 	local label = Instance.new("TextLabel")
-	label.Name, label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent =
+	label.Name, label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.TextWrapped, label.Font, label.TextStrokeTransparency, label.Parent =
 		"Texto",
 		UDim2.new(1, 0, 1, 0),
 		1,
-		"METEORO ETÉREO  " .. Config.Meteoro.Vida .. " / " .. Config.Meteoro.Vida,
+		"METEORO ETÉREO\n" .. Config.Meteoro.Vida .. " / " .. Config.Meteoro.Vida,
 		Color3.new(1, 1, 1),
 		true,
+		false,
 		Enum.Font.GothamBold,
 		0.35,
 		bg

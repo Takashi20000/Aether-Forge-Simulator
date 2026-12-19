@@ -21,7 +21,7 @@ Config.GamePasses = {
 	},
 	{
 		Chave = "ImaEtereo",
-		Nome = "Íman Etéreo",
+		Nome = "Ímã Etéreo",
 		Preco = 8,
 		GamePassId = 2109485284,
 		Descricao = "Atrai drops em 35 studs e +10% Fragmentos",

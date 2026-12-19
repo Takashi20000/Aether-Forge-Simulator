@@ -3,7 +3,16 @@
 Registro de arquitetura, entregas, testes e ideias futuras.
 
 
-## 2026-12-19 — Rodada cirúrgica (meteoro, Diário, Gamepasses, Santuário, Altar) + auditoria
+## 2026-12-19 - Correção final: Altar 3D, Coleção 8/12, Rebirth compacto e polimentos
+
+- **Altar (`WorldBuilder.luau`):** `apoiarTemplo` usa `MeshPart.Size.Y` (34,125) para o offset de 30% da base visível; o `GetBoundingBox()` do Model troca Y/Z (24,79/34,13) e deixava ~10 studs de vão. `AltarNormV=5`. Play: bottom -6,898, piso 3,34, cristal top 6,06; base assentada e cristal visível (`altar_3d_novo.png`).
+- **Diário (`DiarioPanel.luau`):** cabeçalho/percentual/5 marcos via `DiarioConfig.ContarDescobertos`, a mesma regra dos cards. Marcos em scroll horizontal 78 px, botões 170x68/TextSize 12 e abas inativas mais claras. 0/12 coerente no Play novo; 8/12 validado no print anterior.
+- **Rebirth (`Hud.luau`):** modal `.68x.42` (880x320/320x312), cartões y=40 h=132, rodapé y=180, Falta y=186, botão y=212 h=44, aviso y=-26; sem círculo/faixa vazia e com fontes 17/15 (`rebirth_novo.png`).
+- **Mobile (código):** multiplicador em 2 linhas no touch, `GRÁTIS!` 74x15 no canto superior direito e `Roleta da Sorte` inteira, prompt `[E]` 128x30. Sem emulação de iPhone nesta rodada.
+- **Polimentos:** badges 0 ocultos; meteoro `METEORO ETÉREO\n<vida> / <vida>`; grips -12°/-8°; anel do baú em 24 segmentos com pulso; `Vender` 14/verde; `Ímã Etéreo`; `MELHOR VALOR` 74x15; rodapé do Santuário 13 px.
+- **Gates:** verify.ps1 5/5, handoff OK, Play sem MessageError de script (aviso de DataStore esperado). Prints em `debug_screenshots/etapa_b/`.
+
+## 2026-12-19 - Rodada cirúrgica (meteoro, Diário, Gamepasses, Santuário, Altar) + auditoria
 
 ### Correções de runtime/3D
 - **Meteoro (`GameServer.luau`):** a queda virou VFX sem colisão e o pouso é garantido no chão real por raycast (ignora personagens/pets/cristais/meteoro); no impacto nascem `CrateraMeteoro` e 8–14 `PedraImpacto` inclinadas/ancoradas sem colisão no Y do solo; limpeza em `Alerta + 60,7s`.

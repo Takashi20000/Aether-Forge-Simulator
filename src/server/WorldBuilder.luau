@@ -283,6 +283,32 @@ local function cilindro(
 	return p
 end
 
+-- Anel baixo do Baú de Códigos: 24 segmentos finos, sem disco ciano chapado.
+local function criarAnelBau(pai: Instance, pos: Vector3): { BasePart }
+	local pecas: { BasePart } = {}
+	local raio = 10.5
+	local qtd = 24
+	for i = 0, qtd - 1 do
+		local ang = (i / qtd) * math.pi * 2
+		local seg = parte(
+			pai,
+			"AnelBauCodigos",
+			Vector3.new(pos.X + math.cos(ang) * raio, 1.05, pos.Z + math.sin(ang) * raio),
+			Vector3.new(2.5, 0.05, 0.42),
+			Color3.fromRGB(96, 236, 255),
+			Enum.Material.Neon,
+			0.55
+		)
+		seg.CFrame = CFrame.new(seg.Position) * CFrame.Angles(0, -(ang + math.pi / 2), 0)
+		seg.CanCollide = false
+		seg.CanTouch = false
+		seg.CanQuery = false
+		seg.CastShadow = false
+		table.insert(pecas, seg)
+	end
+	return pecas
+end
+
 -- Distância mínima de qualquer ilha: horizonte e nuvens nunca caem no chão jogável.
 local function longeDasIlhas(pos: Vector3, raioMinimo: number?): boolean
 	local minimo = raioMinimo or 100
@@ -685,7 +711,17 @@ local function apoiarTemplo(sant: Model, piso: number)
 	end
 	local ilha = sant:FindFirstChild("Visual_3d_08_SantuarioEter", true)
 	if ilha and (ilha:IsA("Model") or ilha:IsA("BasePart")) then
-		moverY(ilha, piso - minYDe(ilha))
+		-- A malha da ilha tem um espeto central comprido: o BottomY do bounding
+		-- box fica ~30% abaixo da base larga visível. Medido com os vértices do
+		-- EditableMesh, a base visível começa em minY + 0,30 * altura da malha.
+		-- O bbox do Model gira os eixos (Y=24,8 / Z=34,1); o Size.Y da MeshPart
+		-- (34,1) é a altura local usada na medição. Assentar pelo bbox deixava
+		-- ~10 studs de vão; usamos a base visível para fechar o vão sem subir a
+		-- ilha sobre o cristal do pedestal.
+		local meshIlha = meshPrincipal(ilha)
+		local _, tamanhoIlha = caixaDe(ilha)
+		local alturaIlha = if meshIlha then meshIlha.Size.Y else tamanhoIlha.Y
+		moverY(ilha, piso - (minYDe(ilha) + alturaIlha * 0.30))
 		for _, p in ipairs(ilha:GetDescendants()) do
 			if p:IsA("BasePart") then
 				p.Anchored = true
@@ -748,15 +784,19 @@ local function normalizarAltar(estacoes: Folder)
 		end
 		altar:SetAttribute("EtapaA", true)
 	end
-	-- Todos os santuários (Z1/Z2/Z3): templo 3D desce até o piso da plataforma.
+	-- Altura real do topo do pedestal de cristal (Z1), medido pelas peças visíveis.
+	local meshAltar = if altar then meshPrincipal(altar) else nil
+	local topoPedestal = if meshAltar then maxYDaPeca(meshAltar) else nil
+	-- O templo assenta no piso da plataforma nas 3 zonas; subir até o topo do
+	-- pedestal escondia o cristal dentro da ilha. O prompt continua acima do
+	-- pedestal (topoPedestal), sem colisão.
 	for _, sant in ipairs(estacoes:GetChildren()) do
 		if sant:IsA("Model") and string.sub(sant.Name, 1, 9) == "Santuario" then
 			apoiarTemplo(sant, pisoFinal)
 		end
 	end
 	-- O prompt flutua acima do tampo, sem colisão para não prender o jogador.
-	local meshAltar = if altar then meshPrincipal(altar) else nil
-	local topo = if meshAltar then maxYDaPeca(meshAltar) else pisoFinal + 4
+	local topo = topoPedestal or (pisoFinal + 4)
 	local prompts = {
 		estacoes:FindFirstChild("AltarRebirth"),
 		estacoes:FindFirstChild("AltarZ2"),
@@ -1295,6 +1335,18 @@ local function normalizarMapaFixo(mapa: Folder)
 		if placa and placa:IsA("BillboardGui") then
 			placa:Destroy()
 		end
+		-- Disco ciano chapado legado -> anel fino de 24 segmentos (idempotente).
+		local aneis: { Instance } = {}
+		for _, filho in ipairs(estacoes:GetChildren()) do
+			if filho.Name == "AnelBauCodigos" then
+				table.insert(aneis, filho)
+			end
+		end
+		if #aneis == 1 and aneis[1]:IsA("BasePart") then
+			local p = (aneis[1] :: BasePart).Position
+			aneis[1]:Destroy()
+			criarAnelBau(estacoes, Vector3.new(p.X, 1.05, p.Z))
+		end
 	end
 	-- Versao 4: limpa artefatos legados em todo o mapa e reaplica os fixes.
 	if mapa:GetAttribute("NormV") ~= 4 then
@@ -1312,8 +1364,8 @@ local function normalizarMapaFixo(mapa: Folder)
 	end
 	-- Gates independentes: sobem de versao para reaplicar em mapas ja salvos.
 	if estacoes and estacoes:IsA("Folder") then
-		if mapa:GetAttribute("AltarNormV") ~= 3 then
-			mapa:SetAttribute("AltarNormV", 3)
+		if mapa:GetAttribute("AltarNormV") ~= 5 then
+			mapa:SetAttribute("AltarNormV", 5)
 			normalizarAltar(estacoes)
 		end
 		if mapa:GetAttribute("OvosNormV") ~= 3 then
@@ -2823,23 +2875,15 @@ function Builder.build(): Folder
 	local modeloBau = ModelFactory.bauCodigos()
 	decorar(estacoes, modeloBau, posBau, math.atan2(posBau.X, posBau.Z))
 	-- Sem placa flutuante: o prompt "Abrir Códigos" já nomeia o baú sem poluir o topo.
-	local anelBau = cilindro(
-		estacoes,
-		"AnelBauCodigos",
-		Vector3.new(posBau.X, 1.07, posBau.Z),
-		0.08,
-		11,
-		Color3.fromRGB(96, 236, 255),
-		Enum.Material.Neon,
-		0.4
-	)
-	anelBau.CanCollide = false
-	anelBau.CanTouch = false
-	anelBau.CanQuery = false
-	-- Pulso do anel: chama atenção sem encostar no baú.
+	-- Anel fino de 24 segmentos no chão (sem disco ciano chapado sob o baú).
+	local anelBauPecas = criarAnelBau(estacoes, posBau)
+	-- Pulso discreto do anel: chama atenção sem cobrir o chão de ciano.
 	task.spawn(function()
-		while anelBau.Parent do
-			anelBau.Transparency = 0.32 + 0.2 * math.sin(os.clock() * 2.4)
+		while anelBauPecas[1] and anelBauPecas[1].Parent do
+			local transparencia = 0.58 + 0.16 * math.sin(os.clock() * 2.4)
+			for _, seg in ipairs(anelBauPecas) do
+				seg.Transparency = transparencia
+			end
 			RunService.Heartbeat:Wait()
 		end
 	end)

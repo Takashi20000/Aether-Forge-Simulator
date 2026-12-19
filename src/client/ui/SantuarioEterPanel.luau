@@ -309,10 +309,10 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 		f,
 		"Rodape",
 		"Evento global: o cristal aparece para todos no servidor.",
-		UDim2.new(0, 18, 1, -102),
-		UDim2.new(1, -36, 0, 20),
-		Color3.fromRGB(184, 200, 222),
-		12
+		UDim2.new(0, 18, 1, -104),
+		UDim2.new(1, -36, 0, 22),
+		Color3.fromRGB(214, 226, 242),
+		13
 	)
 	rodape.Font = Enum.Font.GothamMedium
 	rodape.TextXAlignment = Enum.TextXAlignment.Center
