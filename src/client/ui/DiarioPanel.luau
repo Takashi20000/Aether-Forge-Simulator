@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UiTheme = require(script.Parent.Parent.UiTheme)
 local _Economy = require(ReplicatedStorage.Shared.Economy)
 local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
+local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
 
 type Estado = { [string]: any }
 
@@ -40,6 +41,60 @@ end
 
 local function textoEstrelas(raridade: string): string
 	return string.rep("*", ESTRELAS[raridade] or 1)
+end
+
+-- Nome amigável de poção (ex.: vel_15 -> "Poção Velocidade +25% (15min)").
+local function nomePocao(chave: string): string
+	local item = (BoostConfig.Itens :: any)[chave]
+	if type(item) ~= "table" then
+		return "Poção"
+	end
+	local idx = string.find(chave, "_", 1, true)
+	local minutos = tonumber(string.sub(chave, (idx or 0) + 1)) or 0
+	return string.format(
+		"Poção %s +%d%% (%dmin)",
+		tostring(item.Tipo),
+		math.floor((tonumber(item.Bonus) or 0) * 100),
+		minutos
+	)
+end
+
+-- Texto de recompensa objetivo e curto para missões e diárias.
+local function textoRecompensa(m: any): string
+	local partes: { string } = {}
+	if type(m) ~= "table" then
+		return ""
+	end
+	if type(m.Pocao) == "string" and m.Pocao ~= "" then
+		table.insert(partes, nomePocao(m.Pocao))
+	end
+	local ouro = tonumber(m.Ouro) or 0
+	if ouro > 0 then
+		table.insert(partes, "+" .. UiTheme.numero(ouro) .. " Ouro")
+	end
+	local gemas = tonumber(m.Gemas) or 0
+	if gemas > 0 then
+		table.insert(partes, "+" .. tostring(gemas) .. " Gemas")
+	end
+	if #partes == 0 then
+		return "Recompensa"
+	end
+	return table.concat(partes, " + ")
+end
+
+local function textoRecompensaMarco(marco: any): string
+	if type(marco) ~= "table" then
+		return ""
+	end
+	local tipo = tostring(marco.RecompensaTipo or "")
+	if tipo == "Ouro" then
+		return "+" .. UiTheme.numero(tonumber(marco.Valor) or 0) .. " Ouro"
+	elseif tipo == "Gemas" then
+		return "+" .. tostring(tonumber(marco.Valor) or 0) .. " Gemas"
+	elseif tipo == "Pocao" then
+		return nomePocao(tostring(marco.RecompensaId or ""))
+	end
+	return ""
 end
 
 local function estilizarBotao(b: TextButton, texto: string, cor: Color3?)
@@ -130,17 +185,29 @@ local function criarLinhaMissao(pai: Instance, nome: string, ordem: number): Fra
 	linha.BackgroundColor3 = Color3.fromRGB(28, 34, 48)
 	linha.BorderSizePixel = 0
 	linha.LayoutOrder = ordem
-	linha.Size = UDim2.new(1, -8, 0, 62)
+	linha.Size = UDim2.new(1, -8, 0, 74)
 	linha.Parent = pai
 	local canto = Instance.new("UICorner")
 	canto.CornerRadius = UDim.new(0, 8)
 	canto.Parent = linha
-	local txt = mkLabel(linha, "Texto", "...", UDim2.new(0, 10, 0, 6), UDim2.new(1, -150, 0, 20), UiTheme.Texto, 13)
+	local txt = mkLabel(linha, "Texto", "...", UDim2.new(0, 10, 0, 5), UDim2.new(1, -150, 0, 20), UiTheme.Texto, 13)
+	txt.Font = Enum.Font.GothamBold
 	txt.TextTruncate = Enum.TextTruncate.AtEnd
-	mkLabel(linha, "Progresso", "0/1", UDim2.new(0, 10, 0, 30), UDim2.new(0, 120, 0, 16), UiTheme.Ciano, 12)
+	mkLabel(linha, "Progresso", "0/1", UDim2.new(0, 10, 0, 27), UDim2.new(0, 120, 0, 16), UiTheme.Ciano, 12)
+	local recompensa = mkLabel(
+		linha,
+		"Recompensa",
+		"",
+		UDim2.new(1, -150, 0, 27),
+		UDim2.new(0, 140, 0, 16),
+		Color3.fromRGB(255, 214, 120),
+		11
+	)
+	recompensa.TextXAlignment = Enum.TextXAlignment.Right
+	recompensa.TextTruncate = Enum.TextTruncate.AtEnd
 	local barraFundo = Instance.new("Frame")
 	barraFundo.Name = "BarraFundo"
-	barraFundo.Position = UDim2.new(0, 10, 0, 48)
+	barraFundo.Position = UDim2.new(0, 10, 0, 58)
 	barraFundo.Size = UDim2.new(1, -160, 0, 8)
 	barraFundo.BackgroundColor3 = Color3.fromRGB(45, 52, 70)
 	barraFundo.BorderSizePixel = 0
@@ -161,10 +228,11 @@ local function criarLinhaMissao(pai: Instance, nome: string, ordem: number): Fra
 	bt.Name = "Resgatar"
 	bt.AnchorPoint = Vector2.new(1, 0.5)
 	bt.Position = UDim2.new(1, -10, 0.5, 0)
-	bt.Size = UDim2.new(0, 126, 0, 34)
+	bt.Size = UDim2.new(0, 132, 0, 36)
 	bt.Parent = linha
-	estilizarBotao(bt, "Resgatar", Color3.fromRGB(70, 78, 92))
+	estilizarBotao(bt, "RESGATAR", Color3.fromRGB(70, 78, 92))
 	bt.TextSize = 12
+	bt.Font = Enum.Font.GothamBold
 	return linha
 end
 
@@ -174,6 +242,7 @@ local function preencherMissao(linha: Instance?, m: any, liberada: boolean)
 	end
 	local txt = linha:FindFirstChild("Texto")
 	local prog = linha:FindFirstChild("Progresso")
+	local rec = linha:FindFirstChild("Recompensa")
 	local barraFundo = linha:FindFirstChild("BarraFundo")
 	local barra = barraFundo and barraFundo:FindFirstChild("Barra")
 	local bt = linha:FindFirstChild("Resgatar")
@@ -183,6 +252,9 @@ local function preencherMissao(linha: Instance?, m: any, liberada: boolean)
 		end
 		if prog and prog:IsA("TextLabel") then
 			prog.Text = ""
+		end
+		if rec and rec:IsA("TextLabel") then
+			rec.Text = ""
 		end
 		if barra and barra:IsA("Frame") then
 			barra.Size = UDim2.new(0, 0, 1, 0)
@@ -196,7 +268,7 @@ local function preencherMissao(linha: Instance?, m: any, liberada: boolean)
 	local meta = math.max(tonumber(m.Quantidade) or 1, 1)
 	local atual = math.clamp(tonumber(m.Progresso) or 0, 0, meta)
 	local pronto = liberada and atual >= meta and m.Resgatada ~= true
-	local texto = tostring(m.Texto or "Missao")
+	local texto = tostring(m.Texto or "Missão")
 	if not liberada then
 		texto = "BLOQUEADO - " .. texto
 	end
@@ -206,6 +278,9 @@ local function preencherMissao(linha: Instance?, m: any, liberada: boolean)
 	end
 	if prog and prog:IsA("TextLabel") then
 		prog.Text = tostring(atual) .. "/" .. tostring(meta)
+	end
+	if rec and rec:IsA("TextLabel") then
+		rec.Text = textoRecompensa(m)
 	end
 	if barra and barra:IsA("Frame") then
 		barra.Size = UDim2.new(atual / meta, 0, 1, 0)
@@ -223,11 +298,12 @@ local function preencherMissao(linha: Instance?, m: any, liberada: boolean)
 		elseif not liberada then
 			estilizarBotao(bt, "BLOQUEADO", Color3.fromRGB(70, 78, 92))
 		elseif pronto then
-			estilizarBotao(bt, "Resgatar (" .. tostring(tonumber(m.Gemas) or 0) .. " G)", UiTheme.Verde)
+			estilizarBotao(bt, "RESGATAR", UiTheme.Verde)
 		else
-			estilizarBotao(bt, "Em progresso", Color3.fromRGB(70, 78, 92))
+			estilizarBotao(bt, "EM PROGRESSO", Color3.fromRGB(70, 78, 92))
 		end
 		bt.TextSize = 12
+		bt.Font = Enum.Font.GothamBold
 	end
 end
 
@@ -279,7 +355,7 @@ local function garantirJanela(): Frame?
 	filete.Parent = janela
 
 	local titulo =
-		mkLabel(janela, "Titulo", "DIARIO", UDim2.new(0, 16, 0, 10), UDim2.new(1, -70, 0, 28), UiTheme.Dourado, 22)
+		mkLabel(janela, "Titulo", "DIÁRIO", UDim2.new(0, 16, 0, 10), UDim2.new(1, -70, 0, 28), UiTheme.Dourado, 22)
 	titulo.Font = Enum.Font.GothamBold
 
 	local fechar = Instance.new("TextButton")
@@ -302,7 +378,7 @@ local function garantirJanela(): Frame?
 	abaColecao.Position = UDim2.new(0, 16, 0, 44)
 	abaColecao.Size = UDim2.new(0.5, -22, 0, 32)
 	abaColecao.Parent = janela
-	estilizarBotao(abaColecao, "Colecao", UiTheme.Dourado)
+	estilizarBotao(abaColecao, "Coleção", UiTheme.Dourado)
 	abaColecao.MouseButton1Click:Connect(function()
 		mostrarAba("Colecao")
 	end)
@@ -312,7 +388,7 @@ local function garantirJanela(): Frame?
 	abaMissoes.Position = UDim2.new(0.5, 6, 0, 44)
 	abaMissoes.Size = UDim2.new(0.5, -22, 0, 32)
 	abaMissoes.Parent = janela
-	estilizarBotao(abaMissoes, "Missoes", Color3.fromRGB(70, 78, 92))
+	estilizarBotao(abaMissoes, "Missões", Color3.fromRGB(70, 78, 92))
 	abaMissoes.MouseButton1Click:Connect(function()
 		mostrarAba("Missoes")
 	end)
@@ -333,7 +409,7 @@ local function garantirJanela(): Frame?
 	local resumo = mkLabel(
 		colecao,
 		"Resumo",
-		"Descobertos: 0/" .. tostring(DiarioConfig.Total),
+		"Coleção: 0/" .. tostring(DiarioConfig.Total) .. " descobertos",
 		UDim2.new(0, 4, 0, 0),
 		UDim2.new(1, -8, 0, 20),
 		UiTheme.Texto,
@@ -364,7 +440,7 @@ local function garantirJanela(): Frame?
 	marcos.Name = "Marcos"
 	marcos.BackgroundTransparency = 1
 	marcos.Position = UDim2.new(0, 0, 0, 44)
-	marcos.Size = UDim2.new(1, 0, 0, 56)
+	marcos.Size = UDim2.new(1, 0, 0, 62)
 	marcos.Parent = colecao
 	local layoutMarcos = Instance.new("UIListLayout")
 	layoutMarcos.FillDirection = Enum.FillDirection.Horizontal
@@ -375,11 +451,12 @@ local function garantirJanela(): Frame?
 		local marco = marcoAny :: any
 		local bt = Instance.new("TextButton")
 		bt.Name = "Marco_" .. marco.Id
-		bt.Size = UDim2.new(0, 120, 0, 48)
+		bt.Size = UDim2.new(0, 164, 0, 56)
 		bt.LayoutOrder = i
 		bt.Parent = marcos
-		estilizarBotao(bt, tostring(marco.Quantidade) .. " pets", Color3.fromRGB(70, 78, 92))
-		bt.TextSize = 11
+		estilizarBotao(bt, tostring(marco.Quantidade) .. " pets\n" .. tostring(marco.Texto), Color3.fromRGB(70, 78, 92))
+		bt.TextSize = 10
+		bt.Font = Enum.Font.GothamBold
 		bt.MouseButton1Click:Connect(function()
 			if eventoRef then
 				eventoRef:FireServer("ResgatarMarcoDiario", marco.Id)
@@ -389,8 +466,8 @@ local function garantirJanela(): Frame?
 
 	local lista = Instance.new("ScrollingFrame")
 	lista.Name = "Lista"
-	lista.Position = UDim2.new(0, 0, 0, 108)
-	lista.Size = UDim2.new(1, 0, 1, -108)
+	lista.Position = UDim2.new(0, 0, 0, 112)
+	lista.Size = UDim2.new(1, 0, 1, -112)
 	lista.BackgroundTransparency = 1
 	lista.BorderSizePixel = 0
 	lista.ScrollBarThickness = 6
@@ -400,7 +477,7 @@ local function garantirJanela(): Frame?
 	lista.Parent = colecao
 	local grade = Instance.new("UIGridLayout")
 	grade.CellPadding = UDim2.new(0, 10, 0, 10)
-	grade.CellSize = UDim2.new(0, 150, 0, 92)
+	grade.CellSize = UDim2.new(0, 150, 0, 106)
 	grade.SortOrder = Enum.SortOrder.LayoutOrder
 	grade.Parent = lista
 	local pad = Instance.new("UIPadding")
@@ -425,27 +502,38 @@ local function garantirJanela(): Frame?
 		stroke.Color = Color3.fromRGB(80, 88, 104)
 		stroke.Thickness = 1.5
 		stroke.Parent = card
-		local nomeLbl =
-			mkLabel(card, "Nome", "???", UDim2.new(0, 10, 0, 8), UDim2.new(1, -20, 0, 20), UiTheme.Texto, 14)
-		nomeLbl.Font = Enum.Font.GothamBold
+		local silhueta = mkLabel(
+			card,
+			"Silhueta",
+			"?",
+			UDim2.new(0, 0, 0, 28),
+			UDim2.new(1, 0, 0, 46),
+			Color3.fromRGB(74, 82, 100),
+			42
+		)
+		silhueta.Font = Enum.Font.GothamBold
+		silhueta.TextXAlignment = Enum.TextXAlignment.Center
+		mkLabel(card, "Nome", "???", UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 18), UiTheme.Texto, 13).Font =
+			Enum.Font.GothamBold
 		mkLabel(
 			card,
 			"Raridade",
 			textoEstrelas(raridade),
-			UDim2.new(0, 10, 0, 34),
-			UDim2.new(1, -20, 0, 16),
+			UDim2.new(0, 10, 0, 26),
+			UDim2.new(1, -20, 0, 15),
 			corRaridade(raridade),
-			13
+			11
 		)
 		mkLabel(
 			card,
 			"Status",
-			"Nao descoberto",
-			UDim2.new(0, 10, 0, 58),
+			"Bloqueado",
+			UDim2.new(0, 10, 0, 82),
 			UDim2.new(1, -20, 0, 18),
 			Color3.fromRGB(170, 176, 190),
-			12
-		)
+			11
+		).TextXAlignment =
+			Enum.TextXAlignment.Center
 	end
 
 	local missoes = Instance.new("Frame")
@@ -456,7 +544,7 @@ local function garantirJanela(): Frame?
 	missoes.Parent = conteudo
 
 	local cap =
-		mkLabel(missoes, "Capitulo", "CAPITULO 1", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 0, 20), UiTheme.Dourado, 14)
+		mkLabel(missoes, "Capitulo", "CAPÍTULO 1", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 0, 20), UiTheme.Dourado, 14)
 	cap.Font = Enum.Font.GothamBold
 
 	local listaMissoes = Instance.new("ScrollingFrame")
@@ -488,7 +576,7 @@ local function garantirJanela(): Frame?
 	end
 
 	local sep =
-		mkLabel(listaMissoes, "Separador", "DIARIAS", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 22), UiTheme.Ciano, 13)
+		mkLabel(listaMissoes, "Separador", "DIÁRIAS", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 22), UiTheme.Ciano, 13)
 	sep.LayoutOrder = 100
 	sep.Font = Enum.Font.GothamBold
 	for i = 1, 4 do
@@ -568,7 +656,9 @@ function DiarioPanel.atualizar(estado: Estado)
 	if colecao then
 		local resumo = colecao:FindFirstChild("Resumo")
 		if resumo and resumo:IsA("TextLabel") then
-			resumo.Text = "Descobertos: " .. tostring(qtd) .. "/" .. tostring(total)
+			local pct = if total > 0 then math.floor(qtd / total * 100) else 0
+			resumo.Text = "Coleção: " .. tostring(qtd) .. "/" .. tostring(total) .. " descobertos (" .. pct .. "%)"
+			resumo.TextColor3 = if qtd >= total then UiTheme.Verde else UiTheme.Texto
 		end
 		local barraFundo = colecao:FindFirstChild("BarraFundo")
 		local barra = barraFundo and barraFundo:FindFirstChild("Barra")
@@ -587,32 +677,27 @@ function DiarioPanel.atualizar(estado: Estado)
 				if bt and bt:IsA("TextButton") then
 					local ja = (resgatados :: any)[marco.Id] == true
 					local pronto = qtd >= marco.Quantidade and not ja
+					local rec = textoRecompensaMarco(marco)
+					local alvo = tostring(marco.Texto or (tostring(marco.Quantidade) .. " pets"))
 					if ja then
-						estilizarBotao(
-							bt,
-							"Resgatado\n" .. tostring(marco.Quantidade) .. " pets",
-							Color3.fromRGB(70, 78, 92)
-						)
+						estilizarBotao(bt, alvo .. "\nRESGATADO", Color3.fromRGB(70, 78, 92))
 						bt.Active = false
 						bt.AutoButtonColor = false
 					elseif pronto then
-						estilizarBotao(bt, "Resgatar\n" .. tostring(marco.Quantidade) .. " pets", UiTheme.Verde)
+						estilizarBotao(bt, alvo .. "\nPEGAR " .. rec, UiTheme.Verde)
 						bt.Active = true
 						bt.AutoButtonColor = true
 					else
 						estilizarBotao(
 							bt,
-							tostring(marco.Quantidade)
-								.. " pets\n"
-								.. tostring(qtd)
-								.. "/"
-								.. tostring(marco.Quantidade),
+							alvo .. " (" .. tostring(qtd) .. "/" .. tostring(marco.Quantidade) .. ")\n" .. rec,
 							Color3.fromRGB(70, 78, 92)
 						)
 						bt.Active = false
 						bt.AutoButtonColor = false
 					end
-					bt.TextSize = 11
+					bt.TextSize = 10
+					bt.Font = Enum.Font.GothamBold
 				end
 			end
 		end
@@ -628,22 +713,30 @@ function DiarioPanel.atualizar(estado: Estado)
 					local nomeLbl = card:FindFirstChild("Nome")
 					local statusLbl = card:FindFirstChild("Status")
 					local rarLbl = card:FindFirstChild("Raridade")
+					local silhueta = card:FindFirstChild("Silhueta")
 					local stroke = card:FindFirstChildOfClass("UIStroke")
 					if nomeLbl and nomeLbl:IsA("TextLabel") then
 						nomeLbl.Text = if descoberto then nomePet else "???"
 					end
 					if rarLbl and rarLbl:IsA("TextLabel") then
-						-- Mostra raridade (catalogo), mas nao revela multiplicador/atributos finais.
-						rarLbl.Text = textoEstrelas(raridade) .. " " .. raridade
+						-- Descoberto mostra raridade; bloqueado fica em silhueta.
+						rarLbl.Text = if descoberto then textoEstrelas(raridade) .. " " .. raridade else "??? Bloqueado"
 						rarLbl.TextColor3 = if descoberto then corRaridade(raridade) else Color3.fromRGB(120, 126, 140)
 					end
+					if silhueta and silhueta:IsA("TextLabel") then
+						silhueta.Visible = not descoberto
+					end
 					if statusLbl and statusLbl:IsA("TextLabel") then
-						statusLbl.Text = if descoberto then "Descoberto" else "Nao descoberto"
-						statusLbl.TextColor3 = if descoberto then UiTheme.Verde else Color3.fromRGB(170, 176, 190)
+						statusLbl.Text = if descoberto then "Descoberto" else "Abra ovos para revelar"
+						statusLbl.TextColor3 = if descoberto then UiTheme.Verde else Color3.fromRGB(150, 156, 170)
 					end
 					if stroke then
 						stroke.Color = if descoberto then corRaridade(raridade) else Color3.fromRGB(80, 88, 104)
+						stroke.Thickness = if descoberto then 2 else 1.2
 					end
+					card.BackgroundColor3 = if descoberto
+						then Color3.fromRGB(36, 48, 62)
+						else Color3.fromRGB(24, 28, 38)
 				end
 			end
 		end
@@ -662,7 +755,7 @@ function DiarioPanel.atualizar(estado: Estado)
 			if type(capAtual) == "table" and type((capAtual :: any).Titulo) == "string" then
 				titulo = " - " .. (capAtual :: any).Titulo
 			end
-			cap.Text = "CAPITULO " .. tostring(atual) .. titulo
+			cap.Text = "CAPÍTULO " .. tostring(atual) .. titulo
 		end
 		local listaMissoes = missoes:FindFirstChild("Lista")
 		if listaMissoes then
@@ -675,26 +768,19 @@ function DiarioPanel.atualizar(estado: Estado)
 			local diarias = if type((estadoMissoes :: any).Diarias) == "table"
 				then (estadoMissoes :: any).Diarias.Missoes
 				else {}
+			local sep = listaMissoes:FindFirstChild("Separador")
+			if sep and sep:IsA("TextLabel") then
+				sep.Text = "DIÁRIAS DE HOJE - recompensas resgatáveis"
+			end
 			for i = 1, 4 do
 				local m = if type(diarias) == "table" then (diarias :: any)[i] else nil
 				local linha = listaMissoes:FindFirstChild("Diaria" .. i)
+				preencherMissao(linha, m, true)
 				if type(m) == "table" then
-					local copia = table.clone(m)
-					local recompensa = if type((m :: any).Pocao) == "string" and (m :: any).Pocao ~= ""
-						then (m :: any).Pocao
-						else (tostring((m :: any).Gemas or 0) .. "G")
-					copia.Texto = tostring((m :: any).Texto or "Diaria") .. " - " .. recompensa
-					preencherMissao(linha, copia, true)
-					local bt = linha and linha:FindFirstChild("Resgatar")
-					if bt and bt:IsA("TextButton") and (m :: any).Resgatada ~= true then
-						local meta = math.max(tonumber((m :: any).Quantidade) or 1, 1)
-						local atualM = math.clamp(tonumber((m :: any).Progresso) or 0, 0, meta)
-						if atualM >= meta then
-							estilizarBotao(bt, "Resgatar (" .. recompensa .. ")", UiTheme.Verde)
-						end
+					local txt = linha and linha:FindFirstChild("Texto")
+					if txt and txt:IsA("TextLabel") then
+						txt.Text = "Diária: " .. tostring((m :: any).Texto or "Missão diária")
 					end
-				else
-					preencherMissao(linha, nil, true)
 				end
 			end
 		end

@@ -2576,7 +2576,9 @@ function ModelFactory.ferramenta(tier: number): Model
 					peca.CanQuery = false
 				end
 			end
-			-- Ponto de empunhadura explícito no centro do cabo.
+			-- Escala por tier: ferramentas longas 2,2; manopla e núcleo menores.
+			modelo3D:ScaleTo(GameConfig.Gear[indice].Escala or 2.2)
+			-- Empunhadura no terço inferior do cabo (palma), não no centro da malha.
 			local existente = handle3D:FindFirstChild("Grip") :: Attachment?
 			local grip: Attachment
 			if existente then
@@ -2586,9 +2588,7 @@ function ModelFactory.ferramenta(tier: number): Model
 				grip.Name = "Grip"
 				grip.Parent = handle3D
 			end
-			grip.Position = Vector3.new(0, 0, 0)
-			-- Escala por tier: ferramentas longas 2,2; manopla e núcleo menores.
-			modelo3D:ScaleTo(GameConfig.Gear[indice].Escala or 2.2)
+			grip.Position = Vector3.new(0, -handle3D.Size.Y * 0.22, 0)
 			modelo3D.Name = "Ferramenta_" .. indice
 			return modelo3D
 		end
@@ -3845,10 +3845,13 @@ function ModelFactory.petVisual(nome: string): Model?
 		["Cristalito"] = "3d_18_PetCristalito",
 		["Guardião de Magma"] = "3d_19_PetGuardiao",
 		["Titã Ancestral"] = "3d_20_PetDourado",
+		["Tita Ancestral"] = "3d_20_PetDourado",
 		["Sprite Azul"] = "3d_17_PetRaposaCristalina",
 		["Prisma Vivo"] = "3d_16_PetCristalito",
 		["Fênix de Quartzo"] = "3d_20_PetFenix",
+		["Fenix de Quartzo"] = "3d_20_PetFenix",
 		["Dragão Prismático"] = "3d_19_PetDragaoPrismatico",
+		["Dragao Prismatico"] = "3d_19_PetDragaoPrismatico",
 		["Orbe Astral"] = "3d_18_PetCorujaCosmica",
 		["Cometa"] = "3d_21_PetDragaoPrismatico",
 		["Nebulosa"] = "3d_21_PetEtereo",

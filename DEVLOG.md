@@ -3,6 +3,29 @@
 Registro de arquitetura, entregas, testes e ideias futuras.
 
 
+## 2026-12-19 — Rodada cirúrgica (meteoro, Diário, Gamepasses, Santuário, Altar) + auditoria
+
+### Correções de runtime/3D
+- **Meteoro (`GameServer.luau`):** a queda virou VFX sem colisão e o pouso é garantido no chão real por raycast (ignora personagens/pets/cristais/meteoro); no impacto nascem `CrateraMeteoro` e 8–14 `PedraImpacto` inclinadas/ancoradas sem colisão no Y do solo; limpeza em `Alerta + 60,7s`.
+- **Artefatos legados (`WorldBuilder.luau`):** `limparArtefatosLegados` remove `AnelEter*`, `CristalAnel*`, `MeteoroAro*`, `MeteoroMarca*`, `MarcasMeteoro` e `OrbeCoroa*`; `NormV=4` mais gates `AltarNormV=3`/`OvosNormV=3`/`HorizonteNormV=3`; os anéis gigantes inclinados saíram do horizonte (as 2 colunas de luz permanecem).
+- **Altar/Santuários:** `apoiarTemplo` assenta o templo 3D dos santuários no piso da plataforma e garante colisão; prompts ficam acima do tampo.
+- **Ovos/extração:** prompt no centro real do ovo (`PromptAnchorOvo`), billboard maior (430×132) com RichText por raridade; alcance de extração limitado a 12.
+- **Ferramentas (`GameConfig.luau` + `ModelFactory.luau`):** novo `Grip`/escala por tier (palma da mão, ponta para frente/cima) e attachment `Grip` no terço inferior do cabo; aliases sem acento em `petVisual` (`Tita Ancestral`, `Fenix de Quartzo`, `Dragao Prismatico`).
+
+### UI/UX
+- **Diário (`DiarioPanel.luau` + `QuestService.luau` + `QuestConfig.luau`):** missões/diárias mostram recompensa explícita (Ouro/Gemas/Poção), `RESGATAR` validado no servidor (Ouro creditado via `Registrar("OuroGanho")`), barra/progresso vivos; Coleção com `X/Y (%)`, silhueta bloqueada e marcos com recompensa visível.
+- **Gamepasses (`Hud.luau`):** cards reutilizados com tema por passe, badge/ícone curto, bullets objetivos, selo de destaque no VIP, pill de status e proteção contra ID 0.
+- **Modal do Altar de Rebirth:** layout em 2 colunas — barras `Nível`/`Ouro` à esquerda e comparação `Atual × Após Rebirth` + gemas/resumo à direita.
+- **Santuário de Éter (`SantuarioEterPanel.luau` novo + `GameServer.luau` + `init.client.luau`):** `EterStatus` ao vivo no `ReplicatedStorage`; modal com status (ativo/próximo), HP, recompensa, buff e ações `IR ATÉ O CRISTAL` (remote `IrSantuarioEter`) e `FECHAR`.
+- **HUD/Desktop/Mobile (`Hud.luau`):** `BarraTopo` centralizada, `GUIA` em pílula escura de alto contraste, 5 botões principais sem texto duplicado, `Botoes` compacto no canto inferior direito respeitando a zona de pulo.
+- **Prompts (`CustomPromptController.luau`):** billboard menor (`186×50`, `MaxDistance=24`, `AlwaysOnTop=false`), alvo touch `168×42`, fonte 11–20.
+
+### Auditoria, gates e Play MCP
+- **Concorrência:** `tools/auto_loop.py` em background (PID 22336) estava na rodada 3/4 em espera de limite; encerrado via `STOP_LOOP` (`fase=parado_por_stop_loop`). Nenhum outro processo alterando `src/`.
+- **Gates:** `tools/ci/verify.ps1` 5/5 (sourcemap OK, selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK); `tools/verificar_handoff.ps1` `HANDOFF OK`; `build.rbxlx` regerado às 03:25:48.
+- **Play MCP real:** Studio aberto no `build.rbxlx` novo; Play iniciado e encerrado. Console sem `MessageError`/erros de script — só 2 avisos esperados de DataStore (place local) e 3 avisos pré-existentes `rbxassetid://203785492`. Runtime Server confirmou `NormV=4`, `AltarNormV=3`, `OvosNormV=3`, `HorizonteNormV=3`, 62 estações, 52 cristais, 0 artefatos legados, `altarMinY=3.360` vs `pedestalTopY=3.340`; Client confirmou `AetherHud`, `JanelaLoja`, `JanelaDiario`, `JanelaSantuarioEter`.
+- **Git:** commit/push na `main`; temporários (`.opencode/objetivo_rodada.md`, `assets/refs-ui/`, `.opencode/auto_loop_logs/`) fora do Git. **`tools/publicar_roblox.py` não executado.**
+
 ## 2026-12-18 — Etapa B (correção visual v229, fechamento textual)
 
 ### HUD (src/client/Hud.luau, cirúrgico)

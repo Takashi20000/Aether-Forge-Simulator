@@ -34,6 +34,7 @@ export type DiariaEstado = {
 	Progresso: number,
 	Resgatada: boolean,
 	Gemas: number,
+	Ouro: number?,
 	Pocao: string?,
 }
 
@@ -210,6 +211,7 @@ function QuestService.Estado(jogador: Player): Estado?
 				Progresso = math.min(progresso, diaria.Quantidade),
 				Resgatada = d.Missoes.Diarias.Resgatadas[id] == true,
 				Gemas = recompensa.Gemas or 0,
+				Ouro = recompensa.Ouro,
 				Pocao = recompensa.Pocao,
 			})
 		end
@@ -309,12 +311,16 @@ function QuestService.Resgatar(jogador: Player, missaoId: string): (boolean, str
 			if recompensa.Gemas then
 				d.Gemas += recompensa.Gemas
 			end
+			if recompensa.Ouro then
+				d.Ouro += recompensa.Ouro
+				QuestService.Registrar(jogador, "OuroGanho", nil, recompensa.Ouro)
+			end
 			if recompensa.Pocao then
 				d.BoostInventory[recompensa.Pocao] = math.min(99, (d.BoostInventory[recompensa.Pocao] or 0) + 1)
 			end
 			DataManager.salvar(jogador)
 			disparar(jogador)
-			return true, "Diária resgatada!"
+			return true, "Diária resgatada! Recompensa creditada."
 		end
 	end
 	return false, "Missão inexistente"

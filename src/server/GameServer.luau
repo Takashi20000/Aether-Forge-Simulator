@@ -93,6 +93,15 @@ AetherNotify.Parent = ReplicatedStorage
 local AetherFx = Instance.new("RemoteEvent")
 AetherFx.Name = "AetherFx"
 AetherFx.Parent = ReplicatedStorage
+-- Status público do evento de Éter para o menu do Santuário (atributos replicam).
+local EterStatus = Instance.new("Folder")
+EterStatus.Name = "EterStatus"
+EterStatus:SetAttribute("Ativo", false)
+EterStatus:SetAttribute("Restante", Config.Eter.PrimeiroAtraso)
+EterStatus:SetAttribute("Vida", Config.Eter.MaxHP)
+EterStatus:SetAttribute("MaxVida", Config.Eter.MaxHP)
+EterStatus:SetAttribute("Zona", Config.Eter.Zona)
+EterStatus.Parent = ReplicatedStorage
 
 local dadosJogador: { [number]: DataManager.Dados } = {}
 local cooldowns: { [number]: number } = {}
@@ -742,12 +751,12 @@ local function criarBarraCristal(parte: BasePart)
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BarraCristal"
-	gui.Size = UDim2.fromScale(5.2, 1.7)
-	-- Não fica por cima dos ícones nativos do Roblox (topo-esquerdo mobile).
+	gui.Size = UDim2.fromScale(3.0, 1.0)
+	-- Não fica por cima dos ícones nativos do HUD (topo-esquerdo mobile).
 	gui.AlwaysOnTop = false
 	gui.LightInfluence = 0
-	gui.MaxDistance = 55
-	gui.StudsOffset = Vector3.new(0, 6.6, 0) -- acima do prompt nativo [E]
+	gui.MaxDistance = 20
+	gui.StudsOffset = Vector3.new(0, 4.4, 0) -- acima do prompt nativo [E]
 	gui.Adornee = parte
 	gui.Parent = parte
 
@@ -1118,6 +1127,22 @@ local function quebrarEter(parte: BasePart, jogador: Player, quantidade: number)
 	end
 	-- Adia o próximo ciclo: o evento não renasce no mesmo instante da quebra.
 	proximoEter = os.clock() + Config.Eter.Intervalo
+end
+
+-- Publica o estado ao vivo para o menu do Santuário de Éter (atributos replicam).
+local function publicarEter()
+	local ativo = eterAtual ~= nil and eterAtual.Parent ~= nil
+	EterStatus:SetAttribute("Ativo", ativo)
+	if ativo and eterAtual then
+		local parte = eterAtual.PrimaryPart
+		local vida = if parte then parte:GetAttribute("Vida") :: number? else nil
+		local tempo = if parte then parte:GetAttribute("Tempo") :: number? else nil
+		EterStatus:SetAttribute("Vida", vida or Config.Eter.MaxHP)
+		EterStatus:SetAttribute("MaxVida", Config.Eter.MaxHP)
+		EterStatus:SetAttribute("Restante", tempo or Config.Eter.Duracao)
+	else
+		EterStatus:SetAttribute("Restante", math.max(0, math.ceil(proximoEter - os.clock())))
+	end
 end
 
 -- Extração autoritativa: trava de tier, dano real e recompensa só na quebra.
@@ -1881,13 +1906,25 @@ local function spawnMeteor(zonaForcada: number?)
 	local distancia = math.random(28, Config.Meteoro.RaioZona)
 	local centro = zonaSorteada.Centro
 		+ Vector3.new(math.cos(anguloQueda) * distancia, 0, math.sin(anguloQueda) * distancia)
-	-- Círculo de alerta no chão, 3 s antes da queda.
+	-- Raio real do chão sob o impacto (ignora personagens, pets, cristais e o meteoro).
+	local filtroSolo = RaycastParams.new()
+	filtroSolo.FilterType = Enum.RaycastFilterType.Exclude
+	local ignorarSolo: { Instance } = { cristaisFolder, petsFolder }
+	for _, j in ipairs(Players:GetPlayers()) do
+		if j.Character then
+			table.insert(ignorarSolo, j.Character)
+		end
+	end
+	filtroSolo.FilterDescendantsInstances = ignorarSolo
+	local hitSolo = workspace:Raycast(Vector3.new(centro.X, 200, centro.Z), Vector3.new(0, -400, 0), filtroSolo)
+	local chaoY = if hitSolo then hitSolo.Position.Y else 1
+	-- Círculo de alerta no chão real, 3 s antes da queda.
 	local raio = Config.Meteoro.RaioQueda
 	local alerta = Instance.new("Part")
 	alerta.Name = "AlertaMeteoro"
 	alerta.Shape = Enum.PartType.Cylinder
 	alerta.Size = Vector3.new(0.4, raio * 2, raio * 2)
-	alerta.CFrame = CFrame.new(centro.X, 1.3, centro.Z) * CFrame.Angles(0, 0, math.rad(90))
+	alerta.CFrame = CFrame.new(centro.X, chaoY + 0.12, centro.Z) * CFrame.Angles(0, 0, math.rad(90))
 	alerta.Color = Color3.fromRGB(255, 70, 70)
 	alerta.Material = Enum.Material.Neon
 	alerta.Transparency = 0.35
@@ -1917,10 +1954,27 @@ local function spawnMeteor(zonaForcada: number?)
 	end
 	-- O asset tem 2 studs; escala para o tamanho sorteado (7–9 studs).
 	modeloMeteoro:ScaleTo(tam / 2.0)
-	modeloMeteoro:PivotTo(CFrame.new(centro.X, 60, centro.Z))
+	local cfCaixa, tamCaixa = modeloMeteoro:GetBoundingBox()
+	local pivoInicial = modeloMeteoro:GetPivot()
+	-- Pivô alvo: base geométrica (minY da caixa) exatamente no chão real.
+	local alvoQueda = pivoInicial
+		+ Vector3.new(
+			centro.X - cfCaixa.Position.X,
+			(chaoY + tamCaixa.Y * 0.5) - cfCaixa.Position.Y,
+			centro.Z - cfCaixa.Position.Z
+		)
+	-- Fica oculto durante o alerta (nunca suspenso no céu); só entra no Workspace na queda.
 	m:SetAttribute("HP", Config.Meteoro.Vida)
 	m:SetAttribute("Zona", indiceZona)
-	modeloMeteoro.Parent = workspace
+	for _, peca in ipairs(modeloMeteoro:GetDescendants()) do
+		if peca:IsA("BasePart") then
+			peca.Anchored = true
+			peca.CanCollide = false
+			peca.CanTouch = false
+			peca.CanQuery = false
+		end
+	end
+	modeloMeteoro.Parent = nil
 	meteorAtual = m
 	meteorModelo = modeloMeteoro
 	-- Brasa interna: luz curta e fumaca, sem tingir a rocha inteira de amarelo.
@@ -1942,44 +1996,15 @@ local function spawnMeteor(zonaForcada: number?)
 		NumberRange.new(1, 3),
 		NumberSequence.new(2),
 		m
-	-- Pedras/detritos na base (impacto/cratera): anel simples, anchored e sem colisao.
-	local pastaDetritos = Instance.new("Folder")
-	pastaDetritos.Name = "DetritosMeteoro"
-	pastaDetritos.Parent = modeloMeteoro
-	local rng = Random.new(os.clock())
-	for i = 1, 10 do
-		local ang = (math.pi * 2 / 10) * i + rng:NextNumber(-0.2, 0.2)
-		local dist = (tam * 0.55) + rng:NextNumber(0.2, 1.8)
-		local sx = rng:NextNumber(0.8, 2.2)
-		local sy = rng:NextNumber(0.4, 1.2)
-		local sz = rng:NextNumber(0.8, 2.0)
-		local pedra = Instance.new("Part")
-		pedra.Name = "Detrito" .. i
-		pedra.Anchored = true
-		pedra.CanCollide = false
-		pedra.CanTouch = false
-		pedra.CanQuery = false
-		pedra.Material = Enum.Material.Slate
-		pedra.Color = Color3.fromRGB(58, 50, 46):Lerp(Color3.fromRGB(110, 72, 46), rng:NextNumber())
-		pedra.Size = Vector3.new(sx, sy, sz)
-		pedra.CFrame = CFrame.new(centro.X + math.cos(ang) * dist, 1 + (sy * 0.35), centro.Z + math.sin(ang) * dist)
-			* CFrame.Angles(
-				math.rad(rng:NextNumber(-35, 35)),
-				rng:NextNumber(0, math.pi * 2),
-				math.rad(rng:NextNumber(-35, 35))
-			)
-		pedra.Parent = pastaDetritos
-		if i <= 3 then
-			local brilho = Instance.new("PointLight")
-			brilho.Color = Color3.fromRGB(255, 110, 45)
-			brilho.Brightness = 0.6
-			brilho.Range = 6
-			brilho.Parent = pedra
-		end
-	end
+	-- Pedras/detritos só nascem depois do pouso, já no chão real (nunca no céu).
 	local bg = Instance.new("BillboardGui")
 	bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
-		"Etiqueta", UDim2.fromScale(12, 2.4), Vector3.new(0, tam / 2 + 3, 0), false, 0.2, 38
+		"Etiqueta",
+		UDim2.fromOffset(210, 42),
+		Vector3.new(0, (chaoY + tamCaixa.Y) - alvoQueda.Position.Y + 2.6, 0),
+		false,
+		0.2,
+		42
 	local label = Instance.new("TextLabel")
 	label.Name, label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.Font, label.TextStrokeTransparency, label.Parent =
 		"Texto",
@@ -1989,61 +2014,133 @@ local function spawnMeteor(zonaForcada: number?)
 		Color3.new(1, 1, 1),
 		true,
 		Enum.Font.GothamBold,
-		0.4,
+		0.35,
 		bg
 	bg.Parent = m
 
-	local cfQueda, _ = modeloMeteoro:GetBoundingBox()
-	local alvoQueda = CFrame.new(centro.X, tam / 2 + 1, centro.Z) * (modeloMeteoro:GetPivot() - cfQueda.Position)
 	local valorQueda = Instance.new("CFrameValue")
 	valorQueda.Value = modeloMeteoro:GetPivot()
 	local conexaoQueda = valorQueda:GetPropertyChangedSignal("Value"):Connect(function()
-		modeloMeteoro:PivotTo(valorQueda.Value)
+		if meteorAtual == m then
+			modeloMeteoro:PivotTo(valorQueda.Value)
+		end
 	end)
 	local queda = TweenService:Create(
 		valorQueda,
-		TweenInfo.new(0.7, Enum.EasingStyle.Quart, Enum.EasingDirection.In),
+		TweenInfo.new(0.65, Enum.EasingStyle.Quart, Enum.EasingDirection.In),
 		{ Value = alvoQueda }
 	)
-	task.delay(Config.Meteoro.Alerta, function()
-		if meteorAtual ~= m then
+	local pousou = false
+	local function pousar()
+		if pousou or meteorAtual ~= m then
 			return
 		end
-		queda:Play()
-		queda.Completed:Wait()
+		pousou = true
 		conexaoQueda:Disconnect()
-		valorQueda:Destroy()
+		if valorQueda.Parent then
+			valorQueda:Destroy()
+		end
+		-- Garantia final: assenta a base no chão mesmo se o tween atrasar.
 		modeloMeteoro:PivotTo(alvoQueda)
 		if meteorAtual ~= m then
 			return
 		end
-		-- Depois de pousar, o corpo inteiro fica clicável e colidível.
-		m.CanCollide = true
-		m.CanQuery = true
-		m.CanTouch = true
+		-- Rocha visual: sempre âncora, sem empurrar/carregar o jogador.
 		for _, peca in ipairs(modeloMeteoro:GetDescendants()) do
 			if peca:IsA("BasePart") then
+				peca.Anchored = true
+				peca.CanCollide = false
+				peca.CanTouch = false
 				peca.CanQuery = true
-				peca.CanTouch = true
 			end
 		end
-		-- Secao 0: marca visual antiga removida; evento/meteoro segue ativo.
-		-- Crosta: lascas de basalto em volta do núcleo, só depois de assentar.
-		for i = 1, 5 do
-			local angulo = i * (math.pi * 2 / 5) + 0.4
-			local lasca = Instance.new("Part")
-			lasca.Name = "CrostaMeteoro"
-			lasca.Size = Vector3.new(1.6, 1.2, 1.4)
-			lasca.CFrame = CFrame.new(
-				m.Position + Vector3.new(math.cos(angulo) * (tam * 0.62), -tam * 0.2, math.sin(angulo) * (tam * 0.62))
-			) * CFrame.Angles(angulo, i * 0.7, angulo * 0.4)
-			lasca.Color = Color3.fromRGB(48, 41, 39)
-			lasca.Material = Enum.Material.Slate
-			lasca.Anchored = true
-			lasca.CanCollide = false
-			lasca.CanTouch = false
-			lasca.CanQuery = false
-			lasca.Parent = m
+		m.CanCollide = false
+		m.CanTouch = false
+		m.CanQuery = true
+		-- Cratera + anel de 8–14 pedras queimadas no Y real do chão.
+		local impacto = Instance.new("Folder")
+		impacto.Name = "ImpactoMeteoro"
+		impacto.Parent = modeloMeteoro
+		local cratera = Instance.new("Part")
+		cratera.Name = "CrateraMeteoro"
+		cratera.Shape = Enum.PartType.Cylinder
+		cratera.Size = Vector3.new(0.16, raio * 1.7, raio * 1.7)
+		cratera.CFrame = CFrame.new(centro.X, chaoY + 0.09, centro.Z) * CFrame.Angles(0, 0, math.rad(90))
+		cratera.Color = Color3.fromRGB(30, 25, 23)
+		cratera.Material = Enum.Material.Slate
+		cratera.Transparency = 0.12
+		cratera.Anchored = true
+		cratera.CanCollide = false
+		cratera.CanTouch = false
+		cratera.CanQuery = false
+		cratera.CastShadow = false
+		cratera.Parent = impacto
+		local queimado = Instance.new("Part")
+		queimado.Name = "MarcaQueimado"
+		queimado.Shape = Enum.PartType.Cylinder
+		queimado.Size = Vector3.new(0.1, raio * 2.15, raio * 2.15)
+		queimado.CFrame = CFrame.new(centro.X, chaoY + 0.14, centro.Z) * CFrame.Angles(0, 0, math.rad(90))
+		queimado.Color = Color3.fromRGB(58, 42, 34)
+		queimado.Material = Enum.Material.Slate
+		queimado.Transparency = 0.55
+		queimado.Anchored = true
+		queimado.CanCollide = false
+		queimado.CanTouch = false
+		queimado.CanQuery = false
+		queimado.CastShadow = false
+		queimado.Parent = impacto
+		local rng = Random.new(os.clock())
+		local qtdPedras = rng:NextInteger(8, 14)
+		for i = 1, qtdPedras do
+			local ang = (math.pi * 2 / qtdPedras) * i + rng:NextNumber(-0.22, 0.22)
+			local dist = (tam * 0.52) + rng:NextNumber(0.4, 2.6)
+			local sx = rng:NextNumber(0.7, 1.9)
+			local sy = rng:NextNumber(0.45, 1.15)
+			local sz = rng:NextNumber(0.7, 1.7)
+			local pedra = Instance.new("Part")
+			pedra.Name = "PedraImpacto" .. i
+			pedra.Size = Vector3.new(sx, sy, sz)
+			pedra.CFrame = CFrame.new(
+				centro.X + math.cos(ang) * dist,
+				chaoY + sy * 0.38 + 0.04,
+				centro.Z + math.sin(ang) * dist
+			) * CFrame.Angles(
+				math.rad(rng:NextNumber(-38, 38)),
+				rng:NextNumber(0, math.pi * 2),
+				math.rad(rng:NextNumber(-38, 38))
+			)
+			pedra.Material = Enum.Material.Slate
+			pedra.Color = Color3.fromRGB(44, 38, 35):Lerp(Color3.fromRGB(96, 58, 38), rng:NextNumber())
+			pedra.Anchored = true
+			pedra.CanCollide = false
+			pedra.CanTouch = false
+			pedra.CanQuery = false
+			pedra.Parent = impacto
+		end
+		for i = 1, 4 do
+			local ang = (math.pi * 2 / 4) * i + 0.6
+			local brasaPeca = Instance.new("Part")
+			brasaPeca.Name = "BrasaImpacto" .. i
+			brasaPeca.Size = Vector3.new(0.34, 0.18, 0.34)
+			brasaPeca.CFrame = CFrame.new(
+				centro.X + math.cos(ang) * (tam * 0.46),
+				chaoY + 0.16,
+				centro.Z + math.sin(ang) * (tam * 0.46)
+			)
+			brasaPeca.Color = Color3.fromRGB(255, 104, 36)
+			brasaPeca.Material = Enum.Material.Neon
+			brasaPeca.Anchored = true
+			brasaPeca.CanCollide = false
+			brasaPeca.CanTouch = false
+			brasaPeca.CanQuery = false
+			brasaPeca.Parent = impacto
+			if i <= 2 then
+				local brilho = Instance.new("PointLight")
+				brilho.Color = Color3.fromRGB(255, 118, 48)
+				brilho.Brightness = 0.55
+				brilho.Range = 6
+				brilho.Parent = brasaPeca
+			end
 		end
 		local cd = Instance.new("ClickDetector")
 		cd.MaxActivationDistance = 40
@@ -2062,6 +2159,19 @@ local function spawnMeteor(zonaForcada: number?)
 		pp.Triggered:Connect(function(jogador)
 			danificarMeteoro(jogador, 1)
 		end)
+	end
+	queda.Completed:Connect(pousar)
+	task.delay(Config.Meteoro.Alerta, function()
+		if meteorAtual ~= m then
+			return
+		end
+		if not pousou then
+			modeloMeteoro:PivotTo(alvoQueda + Vector3.new(0, 55, 0))
+			modeloMeteoro.Parent = workspace
+			queda:Play()
+		end
+		-- Timeout garantido de pouso (nunca fica preso no céu).
+		task.delay(0.85, pousar)
 	end)
 	task.delay(Config.Meteoro.Alerta + 60.7, function()
 		if meteorAtual == m then
@@ -2333,6 +2443,15 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		resgatarMissao(jogador, carga)
 	elseif acao == "ResgatarMarcoDiario" and type(carga) == "string" then
 		resgatarMarcoDiario(jogador, carga)
+	elseif acao == "IrSantuarioEter" then
+		-- Botão do menu leva o personagem às proximidades do Santuário de Éter.
+		local ancora = estacoes:FindFirstChild("AncoraEter") or estacoes:FindFirstChild("SantuarioEter")
+		local char = jogador.Character
+		if ancora and ancora:IsA("BasePart") and char then
+			local destino = ancora.Position + Vector3.new(10, 4, 10)
+			char:PivotTo(CFrame.new(destino))
+			notificar(jogador, "Aviso", "Você chegou ao Santuário de Éter!")
+		end
 	elseif acao == "VIPComprado" then
 		-- O cliente avisa após a compra; quem decide é o servidor.
 		task.spawn(atualizarVIP, jogador)
@@ -2786,9 +2905,6 @@ RunService.Heartbeat:Connect(function(dt)
 			nucleo.Rotation = Vector3.new(0, anguloMundo * 60, 0)
 		end
 	end
-	if meteorAtual then
-		meteorAtual.Rotation = Vector3.new(anguloMundo * 20, anguloMundo * 35, 0)
-	end
 	for userId, corpos in pairs(petCorpos) do
 		local j = Players:GetPlayerByUserId(userId)
 		local hrp = j and j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -2834,6 +2950,14 @@ task.spawn(function()
 	end
 end)
 
+-- Status ao vivo do evento de Éter (0,5 s) para o menu do Santuário.
+task.spawn(function()
+	while true do
+		publicarEter()
+		task.wait(0.5)
+	end
+end)
+
 -- Cristal de Éter Instável: agenda própria; ciclo de 150 s após cada surgimento.
 task.spawn(function()
 	while true do
@@ -2848,6 +2972,23 @@ task.spawn(function()
 			end
 		end
 		proximoEter = os.clock() + Config.Eter.Intervalo
+	end
+end)
+
+-- Prompt do Santuário de Éter: abre o menu explicativo do evento no cliente.
+task.spawn(function()
+	local sant = estacoes:FindFirstChild("SantuarioEter")
+	if sant and sant:IsA("BasePart") then
+		local pp: ProximityPrompt = sant:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
+		pp.Parent = sant
+		pp.ActionText = "Ver Evento"
+		pp.ObjectText = "Santuário de Éter"
+		pp.MaxActivationDistance = 16
+		pp.RequiresLineOfSight = false
+		pp.Enabled = true
+		pp.Triggered:Connect(function(jogador)
+			notificar(jogador, "AbrirSantuarioEter", true)
+		end)
 	end
 end)
 

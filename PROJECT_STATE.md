@@ -1,5 +1,24 @@
 
 
+### 19/12/2026 - Rodada cirúrgica de gameplay/UX/3D + auditoria de portabilidade (Play MCP limpo)
+
+- **Concorrência:** `tools/auto_loop.py` em background (PID 22336, rodada 3/4 aguardando limite) foi encerrado via `STOP_LOOP` em `.opencode/auto_loop_logs/` (`fase=parado_por_stop_loop`); nenhum outro processo escrevendo em `src/`.
+- **Alterações aprovadas (10 arquivos + 1 novo):**
+  - `GameServer.luau`: meteoro reescrito (queda VFX sem colisão, pouso garantido no chão via raycast, cratera + 8–14 `PedraImpacto` ancoradas sem colisão, limpeza em `Alerta+60,7s`); `EterStatus` sincronizado no `ReplicatedStorage` e remote `IrSantuarioEter`; diárias creditam Ouro real.
+  - `WorldBuilder.luau`: `limparArtefatosLegados` (remove `AnelEter*`/`CristalAnel*`/`MeteoroAro*`/`MeteoroMarca*`/`MarcasMeteoro`/`OrbeCoroa*`), `NormV=4` + gates independentes `AltarNormV=3`/`OvosNormV=3`/`HorizonteNormV=3`; `apoiarTemplo` assenta o templo dos santuários no piso; anéis gigantes suspensos removidos do horizonte (mantidas as 2 colunas de luz); ovos com prompt no centro real (`PromptAnchorOvo`, billboard 430×132, RichText por raridade) e alcance de extração limitado a 12.
+  - `Hud.luau` + `ui/SantuarioEterPanel.luau` (novo) + `init.client.luau`: cards de Gamepasses com tema/ícone/bullets/selo e proteção de ID 0; modal do Altar de Rebirth em 2 colunas (barras Nível/Ouro + comparação Atual×Após); `BarraTopo` centralizada, `GUIA` em pílula de alto contraste, 5 botões principais sem rótulo duplicado e `Botoes` compacto no mobile; painel do Santuário de Éter com status ao vivo/HP/recompensa/buff/ações `IR ATÉ O CRISTAL` e `FECHAR`.
+  - `ui/DiarioPanel.luau` + `core/QuestService.luau` + `QuestConfig.luau`: missões/diárias com recompensa explícita (Ouro/Gemas/Poção), `RESGATAR` funcional validado no servidor (Ouro creditado via `Registrar("OuroGanho")`), barra/progresso vivos; Coleção com `X/Y (%)`, silhueta bloqueada e marcos resgatáveis com recompensa visível.
+  - `ui/CustomPromptController.luau`: billboard menor (`186×50`, `MaxDistance=24`, `AlwaysOnTop=false`) e alvo touch `168×42`; fonte 11–20.
+  - `GameConfig.luau` + `ModelFactory.luau`: `Grip`/escala dos 5 tiers de ferramenta (palma da mão, ponta para frente/cima) e `Grip` no terço inferior do cabo; aliases sem acento de `petVisual` (`Tita Ancestral`, `Fenix de Quartzo`, `Dragao Prismatico`).
+- **Gates:** `tools/ci/verify.ps1` PASSOU 5/5 (rojo sourcemap OK, selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK). `tools/verificar_handoff.ps1` PASSOU (`HANDOFF OK`). `build.rbxlx` regerado pelo Rojo em 19/12/2026 03:25:48.
+- **Play MCP real (`build.rbxlx`):** Studio reaberto no build novo; Play iniciado/encerrado. Console: **0 `MessageError`/erros de script**; apenas 2 avisos esperados de DataStore em place local não publicado e 3 avisos pré-existentes `rbxassetid://203785492` (tipo de asset). Runtime Server: `NormV=4`, `AltarNormV=3`, `OvosNormV=3`, `HorizonteNormV=3`, 62 estações, 52 cristais, 0 artefatos legados (`AnelEter`/`OrbeCoroa`/`MeteoroAro`), `altarMinY=3.360` vs `pedestalTopY=3.340` (Δ 0,02). Client: `AetherHud`, `JanelaLoja`, `JanelaDiario`, `JanelaSantuarioEter` presentes; viewport MCP `1485×764`.
+- **Git/Publish:** arquivos temporários mantidos fora do commit (`.opencode/objetivo_rodada.md`, `assets/refs-ui/`, `.opencode/auto_loop_logs/`). Commit/push na `main`; **`tools/publicar_roblox.py` NÃO executado** (instrução explícita).
+- **Status da Sessão:** `AUDITADO_E_PUSHED`
+- **Último Agente:** `01-orquestrador` (auditoria de portabilidade/compilação + Play MCP)
+- **Data/Hora (BRT):** `2026-12-19`
+- **Branch / Último Commit:** `main` (base `ea0da5a`; commit desta sessão no fechamento)
+- **Foco Atual:** Auditoria concluída com gates 5/5, HANDOFF OK e Play MCP sem `MessageError`. Pendências: publish manual via `python tools/publicar_roblox.py` quando autorizado; validação visual 16:9/mobile por API de visão (sem env vars).
+
 ### 18/12/2026 - Correção visual v229 (Etapa B, autônomo/textual)
 
 - **4 bugs visuais (Hud.luau):**

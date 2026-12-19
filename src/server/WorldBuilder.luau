@@ -470,11 +470,11 @@ local function povoarCristais(root: Folder, mapa: Folder)
 					local clique = Instance.new("ClickDetector")
 					clique.MaxActivationDistance = Config.Extrator.Raio
 					clique.Parent = nucleo
-					prompt(nucleo, "Extrair Fragmentos", Config.Extrator.Raio)
+					prompt(nucleo, "Extrair Fragmentos", math.min(Config.Extrator.Raio, 12))
 					local pp = nucleo:FindFirstChildOfClass("ProximityPrompt")
 					if pp then
 						pp.RequiresLineOfSight = false
-						pp.MaxActivationDistance = Config.Extrator.Raio
+						pp.MaxActivationDistance = math.min(Config.Extrator.Raio, 12)
 					end
 				end
 				cluster.Parent = cristais
@@ -668,66 +668,116 @@ end
 
 -- O altar 3D é irmão do santuário dentro de Estacoes. A plataforma central é o
 -- piso real: assentamos o mesh nela e deixamos o prompt acima do tampo.
+-- Apoia o templo 3D no piso real da plataforma e garante colisão nas peças.
+local function apoiarTemplo(sant: Model, piso: number)
+	for _, nome in ipairs({ "Degrau1", "Degrau2", "Degrau3", "Plataforma" }) do
+		local degrau = sant:FindFirstChild(nome, true)
+		if degrau and degrau:IsA("BasePart") then
+			degrau.Transparency = 0
+			degrau.Color = Color3.fromRGB(118, 112, 104)
+			degrau.Material = Enum.Material.Slate
+			degrau.Anchored = true
+			degrau.CanCollide = true
+			degrau.CanTouch = true
+			degrau.CanQuery = true
+			degrau.CastShadow = true
+		end
+	end
+	local ilha = sant:FindFirstChild("Visual_3d_08_SantuarioEter", true)
+	if ilha and (ilha:IsA("Model") or ilha:IsA("BasePart")) then
+		moverY(ilha, piso - minYDe(ilha))
+		for _, p in ipairs(ilha:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.Anchored = true
+				p.CanCollide = true
+				p.CanTouch = true
+				p.CanQuery = true
+			end
+		end
+		if ilha:IsA("Model") then
+			local mesh = meshPrincipal(ilha)
+			if mesh then
+				ilha.PrimaryPart = mesh
+			end
+		end
+		ilha:SetAttribute("EtapaA", true)
+	end
+	sant:SetAttribute("EtapaA", true)
+end
+
 local function normalizarAltar(estacoes: Folder)
 	local altar = estacoes:FindFirstChild("Visual_3d_03_AltarRebirth")
 		or estacoes:FindFirstChild("3d_03_AltarRebirth", true)
-	if not altar or not (altar:IsA("Model") or altar:IsA("BasePart")) then
+	local santuarioPrincipal = estacoes:FindFirstChild("SantuarioRebirth")
+	if not altar and not santuarioPrincipal then
 		return
 	end
-	-- Degraus e plataforma do santuário: o piso é o topo da plataforma.
-	local piso: number? = nil
-	local sant = estacoes:FindFirstChild("SantuarioRebirth")
-	if sant and sant:IsA("Model") then
-		for _, nome in ipairs({ "Degrau1", "Degrau2", "Degrau3", "Plataforma" }) do
-			local degrau = sant:FindFirstChild(nome, true)
-			if degrau and degrau:IsA("BasePart") then
-				degrau.Transparency = 0
-				degrau.Color = Color3.fromRGB(118, 112, 104)
-				degrau.Material = Enum.Material.Slate
-				degrau.CanCollide = true
-				degrau.CanTouch = true
-				degrau.CanQuery = true
-				degrau.CastShadow = true
-				if nome == "Plataforma" then
-					piso = degrau.Position.Y + degrau.Size.Y * 0.5
-				end
-			end
+	local pisoPlatform: number? = nil
+	if santuarioPrincipal and santuarioPrincipal:IsA("Model") then
+		local plataforma = santuarioPrincipal:FindFirstChild("Plataforma", true)
+		if plataforma and plataforma:IsA("BasePart") then
+			pisoPlatform = plataforma.Position.Y + plataforma.Size.Y * 0.5
 		end
 	end
-	local cf, tam = caixaDe(altar)
-	local pisoFinal: number = piso or chaoSob(cf.Position.X, cf.Position.Z, { altar }) or (cf.Position.Y - tam.Y * 0.5)
-	assentarMesh(altar, pisoFinal + 0.02)
-	-- O santuário é uma ilha flutuante: sobe para virar dossel e não cobrir o
-	-- altar. A base fica 10 studs acima do piso da plataforma.
-	if sant and sant:IsA("Model") then
-		local ilha = sant:FindFirstChild("Visual_3d_08_SantuarioEter", true)
-		if ilha and (ilha:IsA("Model") or ilha:IsA("BasePart")) then
-			-- minYDe projeta a linha Y da matriz: a caixa orientada do Model
-			-- (GetBoundingBox) troca os eixos e erra a base no mundo.
-			moverY(ilha, (pisoFinal + 10) - minYDe(ilha))
-			ilha:SetAttribute("EtapaA", true)
+	local alvoCentro = Vector3.new(0, 1, -92)
+	if altar and (altar:IsA("Model") or altar:IsA("BasePart")) then
+		local cf, _ = caixaDe(altar)
+		alvoCentro = cf.Position
+	elseif santuarioPrincipal and santuarioPrincipal:IsA("Model") then
+		alvoCentro = santuarioPrincipal:GetPivot().Position
+	end
+	local pisoFinal: number = pisoPlatform
+		or (if altar then chaoSob(alvoCentro.X, alvoCentro.Z, { altar }) else nil)
+		or 1
+	if altar and (altar:IsA("Model") or altar:IsA("BasePart")) then
+		for _, p in ipairs(altar:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.Transparency = 0
+				p.Anchored = true
+				p.CanCollide = true
+				p.CanTouch = true
+				p.CanQuery = true
+			end
+		end
+		assentarMesh(altar, pisoFinal + 0.02)
+		if altar:IsA("Model") then
+			local mesh = meshPrincipal(altar)
+			if mesh then
+				altar.PrimaryPart = mesh
+			end
+		end
+		altar:SetAttribute("EtapaA", true)
+	end
+	-- Todos os santuários (Z1/Z2/Z3): templo 3D desce até o piso da plataforma.
+	for _, sant in ipairs(estacoes:GetChildren()) do
+		if sant:IsA("Model") and string.sub(sant.Name, 1, 9) == "Santuario" then
+			apoiarTemplo(sant, pisoFinal)
 		end
 	end
 	-- O prompt flutua acima do tampo, sem colisão para não prender o jogador.
-	local meshAltar = meshPrincipal(altar)
-	local topo = if meshAltar then maxYDaPeca(meshAltar) else pisoFinal + tam.Y
-	local promptPart = estacoes:FindFirstChild("AltarRebirth")
-	if promptPart and promptPart:IsA("BasePart") then
-		promptPart.Transparency = 1
-		promptPart.CanCollide = false
-		promptPart.CanTouch = false
-		promptPart.CanQuery = false
-		local cfFinal, _ = caixaDe(altar)
-		promptPart.Position = Vector3.new(cfFinal.Position.X, topo + 1.2, cfFinal.Position.Z)
-		local pp = promptPart:FindFirstChildOfClass("ProximityPrompt")
-		if pp then
-			pp.MaxActivationDistance = 16
-			pp.RequiresLineOfSight = false
-			pp.ActionText = "Rebirth"
-			pp.ObjectText = "Altar de Rebirth"
+	local meshAltar = if altar then meshPrincipal(altar) else nil
+	local topo = if meshAltar then maxYDaPeca(meshAltar) else pisoFinal + 4
+	local prompts = {
+		estacoes:FindFirstChild("AltarRebirth"),
+		estacoes:FindFirstChild("AltarZ2"),
+		estacoes:FindFirstChild("AltarZ3"),
+	}
+	for _, promptPart in ipairs(prompts) do
+		if promptPart and promptPart:IsA("BasePart") then
+			promptPart.Transparency = 1
+			promptPart.CanCollide = false
+			promptPart.CanTouch = false
+			promptPart.CanQuery = false
+			promptPart.Position = Vector3.new(promptPart.Position.X, topo + 1.2, promptPart.Position.Z)
+			local pp = promptPart:FindFirstChildOfClass("ProximityPrompt")
+			if pp then
+				pp.MaxActivationDistance = 16
+				pp.RequiresLineOfSight = false
+				pp.ActionText = "Rebirth"
+				pp.ObjectText = "Altar de Rebirth"
+			end
 		end
 	end
-	altar:SetAttribute("EtapaA", true)
 end
 
 -- Ovos: PontoOvo no topo do tampo, billboard ancorado no ponto e prompt único.
@@ -743,19 +793,44 @@ local function normalizarOvos(estacoes: Folder)
 				pontoOvo.CanCollide = false
 				pontoOvo.CanTouch = true
 				pontoOvo.CanQuery = true
+				-- Ponto de interação no MEIO do ovo (base + metade da altura 1.35x).
+				local centroOvo = pontoOvo.Position + Vector3.new(0, 1.45, 0)
+				-- Prompt preso ao centro real do ovo (alcance confortável).
+				local ancora = ovo:FindFirstChild("PromptAnchorOvo")
+				if not (ancora and ancora:IsA("BasePart")) then
+					local nova = Instance.new("Part")
+					nova.Name = "PromptAnchorOvo"
+					nova.Anchored = true
+					nova.CanCollide = false
+					nova.CanTouch = false
+					nova.CanQuery = false
+					nova.Transparency = 1
+					nova.Size = Vector3.new(1, 1, 1)
+					nova.Parent = ovo
+					ancora = nova
+				end
+				if ancora and ancora:IsA("BasePart") then
+					ancora.Position = centroOvo
+					ancora.Anchored = true
+					ancora.CanCollide = false
+					ancora.CanTouch = false
+					ancora.CanQuery = false
+					ancora.Transparency = 1
+				end
 				for _, bg in ipairs(ovo:GetDescendants()) do
 					if bg:IsA("BillboardGui") then
 						bg.Adornee = pontoOvo
-						bg.StudsOffsetWorldSpace = Vector3.new(0, 3.8, 0)
-						bg.Size = UDim2.fromOffset(220, 64)
+						bg.StudsOffsetWorldSpace = Vector3.new(0, 6.6, 0)
+						bg.Size = UDim2.fromOffset(430, 132)
 						bg.MaxDistance = 40
 						bg.AlwaysOnTop = false
-						bg.LightInfluence = 0.2
+						bg.LightInfluence = 0.15
 						for _, txt in ipairs(bg:GetDescendants()) do
 							if txt:IsA("TextLabel") then
 								txt.TextScaled = true
+								txt.TextWrapped = true
 								txt.Font = Enum.Font.GothamBold
-								txt.TextStrokeTransparency = 0.4
+								txt.TextStrokeTransparency = 0.25
 							end
 						end
 					end
@@ -764,12 +839,12 @@ local function normalizarOvos(estacoes: Folder)
 				local chaveOvo = string.sub(ovo.Name, 5)
 				local cfgOvo = Config.Ovos[chaveOvo]
 				local coresRar: { [string]: string } = {
-					Comum = "#CFCFCF",
-					Incomum = "#6BEA8A",
-					Raro = "#66D9FF",
-					Epico = "#C38CFF",
-					Lendario = "#FFCC66",
-					Mitico = "#FF6EDB",
+					Comum = "#F2F5F7",
+					Incomum = "#7CFFB2",
+					Raro = "#5FE0FF",
+					Epico = "#C77DFF",
+					Lendario = "#FFD166",
+					Mitico = "#FF8AD8",
 				}
 				local partesTxt: { string } = {}
 				if cfgOvo then
@@ -793,11 +868,20 @@ local function normalizarOvos(estacoes: Folder)
 							if txt:IsA("TextLabel") then
 								if string.find(txt.Text, "%%") then
 									txt.RichText = true
+									txt.TextWrapped = true
+									txt.TextYAlignment = Enum.TextYAlignment.Center
+									txt.TextStrokeTransparency = 0.15
 									if cfgOvo and #partesTxt > 0 then
-										txt.Text = tostring(cfgOvo.Preco) .. " ouro | " .. table.concat(partesTxt, " ")
+										txt.Text = string.format(
+											'<font color="#FFD166"><b>Ovo — %d ouro</b></font>\n%s',
+											cfgOvo.Preco,
+											table.concat(partesTxt, " ")
+										)
 									end
 								else
 									txt.RichText = false
+									txt.TextWrapped = true
+									txt.Text = string.upper(txt.Text)
 								end
 							end
 						end
@@ -810,6 +894,9 @@ local function normalizarOvos(estacoes: Folder)
 						item.MaxActivationDistance = 16
 						item.RequiresLineOfSight = false
 						item.ActionText = "Abrir Ovo"
+						if ancora and ancora:IsA("BasePart") and item.Parent ~= ancora then
+							item.Parent = ancora
+						end
 					end
 				end
 				if not temPrompt then
@@ -818,7 +905,7 @@ local function normalizarOvos(estacoes: Folder)
 					pp.ObjectText = ovo.Name
 					pp.MaxActivationDistance = 16
 					pp.RequiresLineOfSight = false
-					pp.Parent = pontoOvo
+					pp.Parent = if ancora and ancora:IsA("BasePart") then ancora else pontoOvo
 				end
 				ovo:SetAttribute("EtapaA", true)
 			end
@@ -1175,12 +1262,36 @@ local function normalizarBancadasGear(estacoes: Folder)
 	end
 end
 
+-- Remove artefatos legados (aros de eter, marcas de meteoro e orbes rosas)
+-- de qualquer profundidade do MapaFixo, sem tocar em portais ativos.
+local function limparArtefatosLegados(mapa: Folder)
+	local remover: { Instance } = {}
+	for _, item in ipairs(mapa:GetDescendants()) do
+		local n = item.Name
+		if
+			n:match("^AnelEter")
+			or n:match("^CristalAnel")
+			or n:match("^MeteoroAro")
+			or n:match("^MeteoroMarca")
+			or n == "MarcasMeteoro"
+			or n:match("^OrbeCoroa")
+		then
+			table.insert(remover, item)
+		end
+	end
+	for _, item in ipairs(remover) do
+		if item.Parent then
+			item:Destroy()
+		end
+	end
+end
+
 local function normalizarMapaFixo(mapa: Folder)
 	local estacoes = mapa:FindFirstChild("Estacoes")
-	-- Versao 3: MapaFixo salvo com EtapaA=true pulava todos os fixes novos.
-	-- O guard por versao roda uma vez por servidor e os calculos sao idempotentes.
-	if mapa:GetAttribute("NormV") ~= 3 then
-		mapa:SetAttribute("NormV", 3)
+	-- Versao 4: limpa artefatos legados em todo o mapa e reaplica os fixes.
+	if mapa:GetAttribute("NormV") ~= 4 then
+		mapa:SetAttribute("NormV", 4)
+		limparArtefatosLegados(mapa)
 		if estacoes and estacoes:IsA("Folder") then
 			normalizarEstacoes(estacoes)
 			normalizarAltar(estacoes)
@@ -1190,6 +1301,30 @@ local function normalizarMapaFixo(mapa: Folder)
 			normalizarBancadasGear(estacoes)
 		end
 		normalizarSpawn(mapa)
+	end
+	-- Gates independentes: sobem de versao para reaplicar em mapas ja salvos.
+	if estacoes and estacoes:IsA("Folder") then
+		if mapa:GetAttribute("AltarNormV") ~= 3 then
+			mapa:SetAttribute("AltarNormV", 3)
+			normalizarAltar(estacoes)
+		end
+		if mapa:GetAttribute("OvosNormV") ~= 3 then
+			mapa:SetAttribute("OvosNormV", 3)
+			normalizarOvos(estacoes)
+		end
+	end
+	-- Remove aros gigantes inclinados e restos do horizonte legado.
+	if mapa:GetAttribute("HorizonteNormV") ~= 3 then
+		mapa:SetAttribute("HorizonteNormV", 3)
+		limparArtefatosLegados(mapa)
+		local horizonteFixo = mapa:FindFirstChild("Horizonte")
+		if horizonteFixo then
+			for _, peca in ipairs(horizonteFixo:GetChildren()) do
+				if string.sub(peca.Name, 1, 8) == "AnelEter" then
+					peca:Destroy()
+				end
+			end
+		end
 	end
 	-- Arvores V3: alinha o UpVector do mesh (a V2 so corrigia o yaw do pivo).
 	if mapa:GetAttribute("ArvoresNormV3") ~= true then
@@ -1408,29 +1543,16 @@ function Builder.build(): Folder
 	-- Dois anéis antigos de Éter: nos vãos do anel de ilhas, meio imersos nas nuvens.
 	-- Cada anel ganha um único feixe de luz atravessando o centro: nada de colunas
 	-- soltas no vazio.
-	local aneis = {
-		{ ang = 221, raio = 1520, y = -72, inclinacao = 34, anelRaio = 96 },
-		{ ang = 24, raio = 1500, y = -88, inclinacao = -28, anelRaio = 118 },
-	}
+	-- Os anéis gigantes inclinados foram removidos: só a coluna de luz suave fica.
 	local corLuzEterea = Color3.fromRGB(180, 220, 255)
-	for i, dados in ipairs(aneis) do
+	local colunas = {
+		{ ang = 221, raio = 1520 },
+		{ ang = 24, raio = 1500 },
+	}
+	for i, dados in ipairs(colunas) do
 		local angulo = math.rad(dados.ang)
-		local pos = Vector3.new(
-			centroMapa.X + math.cos(angulo) * dados.raio,
-			dados.y,
-			centroMapa.Z + math.sin(angulo) * dados.raio
-		)
-		local anel = ModelFactory.anelEter(
-			pos,
-			dados.anelRaio,
-			dados.inclinacao,
-			Color3.fromRGB(96, 88, 132),
-			Color3.fromRGB(150, 225, 255)
-		)
-		anel.Name = "AnelEter_" .. i
-		anel.Parent = horizonte
-
-		-- Feixe do mar de nuvens para cima, atravessando o anel (transparência suave).
+		local pos =
+			Vector3.new(centroMapa.X + math.cos(angulo) * dados.raio, -72, centroMapa.Z + math.sin(angulo) * dados.raio)
 		local coluna = ModelFactory.colunaLuz(Vector3.new(pos.X, -165, pos.Z), corLuzEterea, 215)
 		coluna.Name = "ColunaLuz_" .. i
 		coluna.Parent = horizonte
@@ -1685,7 +1807,7 @@ function Builder.build(): Folder
 				-- Extrator Etéreo alcança o raio configurado.
 				clique.MaxActivationDistance = Config.Extrator.Raio
 				clique.Parent = nucleo
-				prompt(nucleo, "Extrair Fragmentos", Config.Extrator.Raio)
+				prompt(nucleo, "Extrair Fragmentos", math.min(Config.Extrator.Raio, 12))
 				cluster.Parent = cristais
 				table.insert(posicoesCristais, destino)
 				table.insert(posicoesIniciais[i], destino)
@@ -1858,12 +1980,12 @@ function Builder.build(): Folder
 
 		-- Billboard com RichText por raridade.
 		local corR = {
-			Comum = "#CFCFCF",
-			Incomum = "#6BEA8A",
-			Raro = "#66D9FF",
-			Epico = "#C38CFF",
-			Lendario = "#FFCC66",
-			Mitico = "#FF6EDB",
+			Comum = "#F2F5F7",
+			Incomum = "#7CFFB2",
+			Raro = "#5FE0FF",
+			Epico = "#C77DFF",
+			Lendario = "#FFD166",
+			Mitico = "#FF8AD8",
 		}
 		local partesTxt = {}
 		for _, pet in ipairs(ovo.Pets) do
@@ -1883,11 +2005,11 @@ function Builder.build(): Folder
 		local alturaOvo = modeloOvo:GetExtentsSize().Y + 1.6
 		local bg = Instance.new("BillboardGui")
 		bg.Name = "EtiquetaOvo"
-		bg.Size = UDim2.new(0, 320, 0, 92)
-		bg.StudsOffsetWorldSpace = Vector3.new(0, alturaOvo, 0)
+		bg.Size = UDim2.new(0, 336, 0, 104)
+		bg.StudsOffsetWorldSpace = Vector3.new(0, alturaOvo + 1.4, 0)
 		bg.AlwaysOnTop = false
 		bg.LightInfluence = 0.2
-		bg.MaxDistance = 70
+		bg.MaxDistance = 38
 		bg.Parent = ancoraLabel
 		local fundo = Instance.new("Frame")
 		fundo.Size = UDim2.fromScale(1, 1)
@@ -1902,41 +2024,46 @@ function Builder.build(): Folder
 		borda.Parent = fundo
 		local t1 = Instance.new("TextLabel")
 		t1.BackgroundTransparency = 1
-		t1.Size = UDim2.new(1, -16, 0.45, 0)
-		t1.Position = UDim2.new(0, 8, 0, 4)
+		t1.Size = UDim2.new(1, -20, 0.42, 0)
+		t1.Position = UDim2.new(0, 10, 0, 5)
 		t1.Text = string.upper(tostring(ovo.Nome))
 		t1.TextColor3 = Color3.new(1, 1, 1)
 		t1.Font = Enum.Font.GothamBold
 		t1.TextScaled = true
+		t1.TextWrapped = true
 		t1.TextStrokeTransparency = 0.2
 		t1.Parent = fundo
 		local t2 = Instance.new("TextLabel")
 		t2.BackgroundTransparency = 1
-		t2.Size = UDim2.new(1, -12, 0.45, 0)
-		t2.Position = UDim2.new(0, 6, 0.5, 0)
+		t2.Size = UDim2.new(1, -18, 0.52, 0)
+		t2.Position = UDim2.new(0, 9, 0.42, 0)
 		t2.RichText = true
-		t2.Text = tostring(ovo.Preco) .. " ouro | " .. table.concat(partesTxt, " ")
+		t2.Text = string.format(
+			'<font color="#FFE08A"><b>Preço: %d ouro</b></font>\n%s',
+			ovo.Preco,
+			table.concat(partesTxt, " ")
+		)
 		t2.TextColor3 = Color3.new(1, 1, 1)
 		t2.Font = Enum.Font.GothamBold
 		t2.TextScaled = true
-		t2.TextStrokeTransparency = 0.3
+		t2.TextWrapped = true
+		t2.TextStrokeTransparency = 0.25
 		t2.Parent = fundo
 
-		-- Prompt perto do centro visual do ovo.
-		local promptAnchor: Instance = pedestal
-		local ancoraPrompt = Instance.new("Part")
-		ancoraPrompt.Name = "PromptAnchorOvo"
-		ancoraPrompt.Anchored = true
-		ancoraPrompt.CanCollide = false
-		ancoraPrompt.CanTouch = false
-		ancoraPrompt.CanQuery = false
-		ancoraPrompt.Transparency = 1
-		ancoraPrompt.Size = Vector3.new(1, 1, 1)
+		-- Prompt no centro real do ovo (alcance confortável).
+		local cfOvo, _ = modeloOvo:GetBoundingBox()
+		local aindaPrompt = Instance.new("Part")
+		aindaPrompt.Name = "PromptAnchorOvo"
+		aindaPrompt.Anchored = true
+		aindaPrompt.CanCollide = false
+		aindaPrompt.CanTouch = false
+		aindaPrompt.CanQuery = false
+		aindaPrompt.Transparency = 1
+		aindaPrompt.Size = Vector3.new(1, 1, 1)
 		local basePed = if pedestal then pedestal.Position else posicoesOvos[i]
-		ancoraPrompt.Position = basePed + Vector3.new(0, math.max(2.8, alturaOvo * 0.45), 0)
-		ancoraPrompt.Parent = modeloOvo
-		promptAnchor = ancoraPrompt
-		prompt(promptAnchor, "Comprar Ovo", 10)
+		aindaPrompt.Position = if cfOvo then cfOvo.Position else basePed + Vector3.new(0, 4.2, 0)
+		aindaPrompt.Parent = modeloOvo
+		prompt(aindaPrompt, "Abrir Ovo", 12)
 		luz(pedestal, ovo.Cor, 16, 1.0)
 	end
 

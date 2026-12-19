@@ -118,9 +118,9 @@ local Config = {
 			Custo = 0,
 			Poder = 8,
 			Cor = Color3.fromRGB(140, 120, 100),
-			-- Cabo para cima na mão: a picareta fica em pé, sem invadir o rosto.
+			-- Cabo apoiado na palma, ponta inclinada para frente/cima.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -1.0, -0.2) * CFrame.Angles(math.rad(-90), 0, 0),
+			Grip = CFrame.new(0, -0.35, -0.12) * CFrame.Angles(math.rad(-25), 0, 0),
 		},
 		{
 			Tier = 2,
@@ -131,9 +131,9 @@ local Config = {
 			Custo = 400,
 			Poder = 18,
 			Cor = Color3.fromRGB(80, 230, 255),
-			-- Broca apontada para a frente, alinhada ao braço.
+			-- Broca quase horizontal apontando para frente.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -0.9, -0.3) * CFrame.Angles(math.rad(-90), 0, math.rad(-90)),
+			Grip = CFrame.new(0, -0.3, -0.18) * CFrame.Angles(math.rad(-72), 0, 0),
 		},
 		{
 			Tier = 3,
@@ -144,9 +144,9 @@ local Config = {
 			Custo = 3000,
 			Poder = 42,
 			Cor = Color3.fromRGB(255, 130, 50),
-			-- Lança em pé, como cajado; a mão pega a base do cabo.
+			-- Lança firme na palma, lâmina inclinada para frente.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -1.0, -0.2) * CFrame.Angles(math.rad(-90), 0, 0),
+			Grip = CFrame.new(0, -0.45, -0.15) * CFrame.Angles(math.rad(-38), 0, 0),
 		},
 		{
 			Tier = 4,
@@ -157,8 +157,9 @@ local Config = {
 			Custo = 12000,
 			Poder = 100,
 			Cor = Color3.fromRGB(190, 90, 255),
+			-- Manopla abraça a mão, garras levemente para frente/cima.
 			Escala = 0.95,
-			Grip = CFrame.new(0, -0.8, -0.1) * CFrame.Angles(0, math.rad(90), math.rad(-90)),
+			Grip = CFrame.new(0, -0.1, -0.08) * CFrame.Angles(math.rad(-18), 0, 0),
 		},
 		{
 			Tier = 5,
@@ -171,7 +172,8 @@ local Config = {
 			Poder = 240,
 			Cor = Color3.fromRGB(255, 215, 80),
 			Escala = 1.6,
-			Grip = CFrame.new(0, -0.9, -0.3) * CFrame.Angles(math.rad(-90), 0, math.rad(90)),
+			-- Cetro inclinado para frente/cima com o núcleo visível.
+			Grip = CFrame.new(0, -0.55, -0.16) * CFrame.Angles(math.rad(-42), 0, 0),
 		},
 	},
 

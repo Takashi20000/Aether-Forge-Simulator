@@ -53,6 +53,10 @@ AetherNotify.OnClientEvent:Connect(function(acao, carga)
 		Hud.alternar("Rebirth")
 	elseif acao == "AbrirCodigos" then
 		Hud.alternar("CodigosHub")
+	elseif acao == "AbrirSantuarioEter" then
+		Hud.alternar("SantuarioEter")
+	elseif acao == "Missoes" and type(carga) == "table" then
+		Hud.atualizarMissoes(carga)
 	elseif acao == "CodigoOk" then
 		Hud.codigoOk(carga)
 	elseif acao == "CodigoErro" then

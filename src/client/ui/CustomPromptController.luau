@@ -37,8 +37,8 @@ local function texto(pai: Instance, nome: string, cor: Color3, fonte: Enum.Font)
 	label.TextWrapped = false
 	-- Piso mais alto: a ação e a tecla mantêm o mesmo tamanho legível.
 	local limite = Instance.new("UITextSizeConstraint")
-	limite.MinTextSize = 16
-	limite.MaxTextSize = 22
+	limite.MinTextSize = 11
+	limite.MaxTextSize = 20
 	limite.Parent = label
 	label.Parent = pai
 	return label
@@ -71,18 +71,15 @@ local function construir(prompt: ProximityPrompt)
 
 	local balao = Instance.new("BillboardGui")
 	balao.Name = "AetherPrompt"
-	balao.AlwaysOnTop = true
-	balao.MaxDistance = 42
+	-- Sem AlwaysOnTop: nunca cobre BarraTopo nem a Dynamic Island no mobile.
+	balao.AlwaysOnTop = false
+	balao.MaxDistance = 24
 	balao.LightInfluence = 0
 	-- Adornee precisa de BasePart: um Model deixaria o balão sem posição.
 	balao.Adornee = parte
-	balao.StudsOffsetWorldSpace = Vector3.new(0, parte.Size.Y * 0.5 + 2, 0)
-	-- Offset do BillboardGui é em PIXELS (escala seria em studs):
-	-- 4,8 x 1,4 px deixava o balão invisível. 210 x 58 px acomoda a tecla e a
-	-- ação agora que o piso tipográfico subiu de 8 para 16.
-	balao.Size = UDim2.new(0, 210, 0, 58)
-	-- Evita invadir ícones nativos do topo esquerdo (chat/menu Roblox) em câmeras próximas.
-	balao.StudsOffsetWorldSpace = Vector3.new(1.2, parte.Size.Y * 0.5 + 3.4, 0)
+	-- Tamanho em pixels; menor para não invadir o topo do HUD em telas pequenas.
+	balao.Size = UDim2.new(0, 186, 0, 50)
+	balao.StudsOffsetWorldSpace = Vector3.new(0.8, parte.Size.Y * 0.5 + 2.2, 0)
 	-- PlayerGui direto: BillboardGui dentro de Folder/ScreenGui não renderiza.
 	balao.Parent = jogador:WaitForChild("PlayerGui")
 
@@ -140,8 +137,8 @@ local function construir(prompt: ProximityPrompt)
 		acao.Size = UDim2.new(0.84, 0, 1, 0)
 		acao.TextXAlignment = Enum.TextXAlignment.Center
 		acao.Text = (prompt.ActionText ~= "" and prompt.ActionText or "Interagir")
-		-- Alvo maior para toque.
-		balao.Size = UDim2.new(0, 240, 0, 64)
+		-- Alvo confortável para toque, porém compacto para não cobrir o topo.
+		balao.Size = UDim2.new(0, 168, 0, 42)
 		pilula.BackgroundTransparency = 0.02
 	end
 

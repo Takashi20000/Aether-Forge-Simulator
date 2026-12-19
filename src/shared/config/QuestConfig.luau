@@ -20,6 +20,7 @@ export type Capitulo = {
 
 export type Recompensa = {
 	Gemas: number?,
+	Ouro: number?,
 	Pocao: string?,
 }
 
@@ -126,17 +127,17 @@ QuestConfig.Diarias = {
 		Texto = "Extraia 25 cristais",
 		Tipo = "Extrair",
 		Quantidade = 25,
-		Recompensa = { Gemas = 3 },
+		Recompensa = { Gemas = 3, Ouro = 250 },
 	},
 	{
 		Id = "diaria_vender",
 		Texto = "Venda 1.000 de valor em cristais",
 		Tipo = "Vender",
 		Quantidade = 1000,
-		Recompensa = { Gemas = 3 },
+		Recompensa = { Gemas = 3, Ouro = 400 },
 	},
 	{ Id = "diaria_ovos", Texto = "Abra 5 ovos", Tipo = "AbrirOvoTotal", Quantidade = 5, Recompensa = { Gemas = 3 } },
-	{ Id = "diaria_fusao", Texto = "Faça 2 fusões", Tipo = "Fusao", Quantidade = 2, Recompensa = { Gemas = 3 } },
+	{ Id = "diaria_fusao", Texto = "Faça 2 fusões", Tipo = "Fusao", Quantidade = 2, Recompensa = { Gemas = 4 } },
 	{
 		Id = "diaria_ouro",
 		Texto = "Acumule 5.000 de ouro",
@@ -149,21 +150,21 @@ QuestConfig.Diarias = {
 		Texto = "Encontre 3 cristais raros",
 		Tipo = "CristalRaro",
 		Quantidade = 3,
-		Recompensa = { Gemas = 3 },
+		Recompensa = { Gemas = 4 },
 	},
 	{
 		Id = "diaria_pocao",
 		Texto = "Use 1 poção de boost",
 		Tipo = "Pocao",
 		Quantidade = 1,
-		Recompensa = { Pocao = "vel_15" },
+		Recompensa = { Pocao = "vel_15", Gemas = 2 },
 	},
 	{
 		Id = "diaria_presente",
 		Texto = "Resgate 1 presente",
 		Tipo = "Presente",
 		Quantidade = 1,
-		Recompensa = { Gemas = 3 },
+		Recompensa = { Gemas = 3, Ouro = 200 },
 	},
 } :: { Diaria }
 
