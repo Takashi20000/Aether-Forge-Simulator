@@ -118,11 +118,9 @@ local Config = {
 			Custo = 0,
 			Poder = 8,
 			Cor = Color3.fromRGB(140, 120, 100),
-			-- Cabo apoiado na palma, ponta inclinada para frente/cima.
+			-- Cabo apoiado na palma; broca (-X local) para frente e leve para cima.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -0.35, -0.12)
-				* CFrame.Angles(math.rad(-25), 0, 0)
-				* CFrame.Angles(0, math.rad(-12), math.rad(-8)),
+			Grip = CFrame.new(0, -0.25, -0.3) * CFrame.Angles(0, math.rad(97), 0) * CFrame.Angles(math.rad(-12), 0, 0),
 		},
 		{
 			Tier = 2,
@@ -133,11 +131,9 @@ local Config = {
 			Custo = 400,
 			Poder = 18,
 			Cor = Color3.fromRGB(80, 230, 255),
-			-- Broca quase horizontal apontando para frente.
+			-- Broca quase horizontal apontando para frente e um pouco acima.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -0.3, -0.18)
-				* CFrame.Angles(math.rad(-72), 0, 0)
-				* CFrame.Angles(0, math.rad(-12), math.rad(-8)),
+			Grip = CFrame.new(0, -0.3, -0.32) * CFrame.Angles(0, math.rad(97), 0) * CFrame.Angles(math.rad(-10), 0, 0),
 		},
 		{
 			Tier = 3,
@@ -148,11 +144,9 @@ local Config = {
 			Custo = 3000,
 			Poder = 42,
 			Cor = Color3.fromRGB(255, 130, 50),
-			-- Lança firme na palma, lâmina inclinada para frente.
+			-- Lança firme na palma, lâmina para frente e levemente para cima.
 			Escala = 1.2,
-			Grip = CFrame.new(0, -0.45, -0.15)
-				* CFrame.Angles(math.rad(-38), 0, 0)
-				* CFrame.Angles(0, math.rad(-12), math.rad(-8)),
+			Grip = CFrame.new(0, -0.4, -0.3) * CFrame.Angles(0, math.rad(97), 0) * CFrame.Angles(math.rad(-16), 0, 0),
 		},
 		{
 			Tier = 4,
@@ -165,9 +159,7 @@ local Config = {
 			Cor = Color3.fromRGB(190, 90, 255),
 			-- Manopla abraça a mão, garras levemente para frente/cima.
 			Escala = 0.95,
-			Grip = CFrame.new(0, -0.1, -0.08)
-				* CFrame.Angles(math.rad(-18), 0, 0)
-				* CFrame.Angles(0, math.rad(-12), math.rad(-8)),
+			Grip = CFrame.new(0, -0.1, -0.24) * CFrame.Angles(0, math.rad(97), 0) * CFrame.Angles(math.rad(-8), 0, 0),
 		},
 		{
 			Tier = 5,
@@ -181,9 +173,7 @@ local Config = {
 			Cor = Color3.fromRGB(255, 215, 80),
 			Escala = 1.6,
 			-- Cetro inclinado para frente/cima com o núcleo visível.
-			Grip = CFrame.new(0, -0.55, -0.16)
-				* CFrame.Angles(math.rad(-42), 0, 0)
-				* CFrame.Angles(0, math.rad(-12), math.rad(-8)),
+			Grip = CFrame.new(0, -0.45, -0.36) * CFrame.Angles(0, math.rad(97), 0) * CFrame.Angles(math.rad(-20), 0, 0),
 		},
 	},
 

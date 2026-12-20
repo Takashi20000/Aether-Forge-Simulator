@@ -860,8 +860,9 @@ local function normalizarOvos(estacoes: Folder)
 				for _, bg in ipairs(ovo:GetDescendants()) do
 					if bg:IsA("BillboardGui") then
 						bg.Adornee = pontoOvo
-						bg.StudsOffsetWorldSpace = Vector3.new(0, 6.6, 0)
-						bg.Size = UDim2.fromOffset(430, 132)
+						-- 35% menor que o billboard antigo (430x132), entre a BarraTopo e o prompt.
+						bg.StudsOffsetWorldSpace = Vector3.new(0, 6.4, 0)
+						bg.Size = UDim2.fromOffset(280, 86)
 						bg.MaxDistance = 40
 						bg.AlwaysOnTop = false
 						bg.LightInfluence = 0.15
@@ -871,6 +872,15 @@ local function normalizarOvos(estacoes: Folder)
 								txt.TextWrapped = true
 								txt.Font = Enum.Font.GothamBold
 								txt.TextStrokeTransparency = 0.25
+								-- O billboard salvo dava 60% ao título e só 32% ao subtítulo;
+								-- rebalanceia para 30px de título + 49px de preço/raridades.
+								if txt.Name == "Titulo" then
+									txt.Size = UDim2.new(1, -16, 0, 30)
+									txt.Position = UDim2.new(0, 8, 0, 3)
+								elseif txt.Name == "Subtitulo" then
+									txt.Size = UDim2.new(1, -14, 0, 49)
+									txt.Position = UDim2.new(0, 7, 0, 33)
+								end
 							end
 						end
 					end
@@ -886,17 +896,23 @@ local function normalizarOvos(estacoes: Folder)
 					Lendario = "#FFD166",
 					Mitico = "#FF8AD8",
 				}
+				-- Rótulos com acento; a cor continua vindo pela chave original.
+				local rotulosRar: { [string]: string } = {
+					Epico = "Épico",
+					Lendario = "Lendário",
+				}
 				local partesTxt: { string } = {}
 				if cfgOvo then
 					for _, pet in ipairs(cfgOvo.Pets) do
 						local rar = tostring(pet.Raridade)
 						local hex = coresRar[rar] or "#FFFFFF"
+						local rotulo = rotulosRar[rar] or rar
 						table.insert(
 							partesTxt,
 							string.format(
 								'<font color="%s"><stroke color="#111111" thickness="2">%s %d%%</stroke></font>',
 								hex,
-								rar,
+								rotulo,
 								math.floor((pet.Chance or 0) * 100)
 							)
 						)
@@ -908,14 +924,22 @@ local function normalizarOvos(estacoes: Folder)
 							if txt:IsA("TextLabel") then
 								if string.find(txt.Text, "%%") then
 									txt.RichText = true
+									-- Neste Roblox TextScaled e TextWrapped andam juntos; o texto
+									-- quebra em linhas curtas (preço + 2 linhas de raridade) para caber.
 									txt.TextWrapped = true
 									txt.TextYAlignment = Enum.TextYAlignment.Center
 									txt.TextStrokeTransparency = 0.15
 									if cfgOvo and #partesTxt > 0 then
+										local linhasRar: { string } = {}
+										local meio = math.ceil(#partesTxt / 2)
+										table.insert(linhasRar, table.concat(partesTxt, " ", 1, meio))
+										if #partesTxt > meio then
+											table.insert(linhasRar, table.concat(partesTxt, " ", meio + 1))
+										end
 										txt.Text = string.format(
 											'<font color="#FFD166"><b>Ovo — %d ouro</b></font>\n%s',
 											cfgOvo.Preco,
-											table.concat(partesTxt, " ")
+											table.concat(linhasRar, "\n")
 										)
 									end
 								else
@@ -1326,6 +1350,33 @@ local function limparArtefatosLegados(mapa: Folder)
 	end
 end
 
+-- Lanternas do MapaFixo salvo: a versão antiga tinha poste de 6 studs e
+-- lâmpada 1.4, parecendo uma esfera gigante perto da cratera. Ajusta no lugar
+-- para a escala atual (poste 3.4, lâmpada 0.9, luz 11) sem recriar o modelo.
+local function normalizarLanternas(mapa: Folder)
+	for _, modelo in ipairs(mapa:GetChildren()) do
+		if modelo:IsA("Model") and modelo.Name == "Lanterna" then
+			local poste = modelo:FindFirstChild("Poste")
+			local lampada = modelo:FindFirstChild("Lampada")
+			if poste and poste:IsA("BasePart") and poste.Size.X > 4 then
+				-- O cilindro é rotacionado 90° em Z: Size.X é a altura real.
+				local chao = poste.Position.Y - poste.Size.X * 0.5
+				poste.Size = Vector3.new(3.4, 0.32, 0.32)
+				poste.Position = Vector3.new(poste.Position.X, chao + 1.7, poste.Position.Z)
+				if lampada and lampada:IsA("BasePart") then
+					lampada.Size = Vector3.new(0.9, 0.9, 0.9)
+					lampada.Position = Vector3.new(lampada.Position.X, chao + 3.7, lampada.Position.Z)
+					local brilho = lampada:FindFirstChildWhichIsA("PointLight")
+					if brilho then
+						brilho.Range = 11
+						brilho.Brightness = 0.9
+					end
+				end
+			end
+		end
+	end
+end
+
 local function normalizarMapaFixo(mapa: Folder)
 	local estacoes = mapa:FindFirstChild("Estacoes")
 	-- Baú de Códigos: a placa flutuante colidia com a GUIA/chips no topo; o prompt já identifica o baú.
@@ -1368,8 +1419,8 @@ local function normalizarMapaFixo(mapa: Folder)
 			mapa:SetAttribute("AltarNormV", 5)
 			normalizarAltar(estacoes)
 		end
-		if mapa:GetAttribute("OvosNormV") ~= 3 then
-			mapa:SetAttribute("OvosNormV", 3)
+		if mapa:GetAttribute("OvosNormV") ~= 8 then
+			mapa:SetAttribute("OvosNormV", 8)
 			normalizarOvos(estacoes)
 		end
 	end
@@ -1390,6 +1441,11 @@ local function normalizarMapaFixo(mapa: Folder)
 	if mapa:GetAttribute("ArvoresNormV3") ~= true then
 		mapa:SetAttribute("ArvoresNormV3", true)
 		normalizarArvores(mapa)
+	end
+	-- Lanternas V1: o MapaFixo salvo ainda guarda a lanterna alta antiga.
+	if mapa:GetAttribute("LanternasNormV") ~= 1 then
+		mapa:SetAttribute("LanternasNormV", 1)
+		normalizarLanternas(mapa)
 	end
 end
 
@@ -2047,16 +2103,22 @@ function Builder.build(): Folder
 			Lendario = "#FFD166",
 			Mitico = "#FF8AD8",
 		}
+		-- Rótulos exibidos com acento; a cor continua vindo pela chave original.
+		local rotuloR: { [string]: string } = {
+			Epico = "Épico",
+			Lendario = "Lendário",
+		}
 		local partesTxt = {}
 		for _, pet in ipairs(ovo.Pets) do
 			local rar = tostring(pet.Raridade)
 			local hex = corR[rar] or "#FFFFFF"
+			local rotulo = rotuloR[rar] or rar
 			table.insert(
 				partesTxt,
 				string.format(
 					'<font color="%s"><stroke color="#111111" thickness="2">%s %d%%</stroke></font>',
 					hex,
-					rar,
+					rotulo,
 					math.floor((pet.Chance or 0) * 100)
 				)
 			)
@@ -2064,8 +2126,9 @@ function Builder.build(): Folder
 		local ancoraLabel = modeloOvo.PrimaryPart or pedestal
 		local alturaOvo = modeloOvo:GetExtentsSize().Y + 1.6
 		local bg = Instance.new("BillboardGui")
+		-- ~35% menor: cabe sobre o ovo sem tampar o Altar/BarraTopo.
 		bg.Name = "EtiquetaOvo"
-		bg.Size = UDim2.new(0, 336, 0, 104)
+		bg.Size = UDim2.new(0, 280, 0, 86)
 		bg.StudsOffsetWorldSpace = Vector3.new(0, alturaOvo + 1.4, 0)
 		bg.AlwaysOnTop = false
 		bg.LightInfluence = 0.2
@@ -2077,10 +2140,10 @@ function Builder.build(): Folder
 		fundo.BackgroundTransparency = 0.12
 		fundo.BorderSizePixel = 0
 		fundo.Parent = bg
-		Instance.new("UICorner", fundo).CornerRadius = UDim.new(0, 14)
+		Instance.new("UICorner", fundo).CornerRadius = UDim.new(0, 10)
 		local borda = Instance.new("UIStroke")
 		borda.Color = Color3.fromRGB(6, 8, 14)
-		borda.Thickness = 2
+		borda.Thickness = 1.5
 		borda.Parent = fundo
 		local t1 = Instance.new("TextLabel")
 		t1.BackgroundTransparency = 1
@@ -2098,10 +2161,19 @@ function Builder.build(): Folder
 		t2.Size = UDim2.new(1, -18, 0.52, 0)
 		t2.Position = UDim2.new(0, 9, 0.42, 0)
 		t2.RichText = true
+		-- Preço + duas linhas curtas de raridade: TextScaled/TextWrapped cabem sem cortar.
+		local linhasRarLegado: { string } = {}
+		local meioLegado = math.ceil(#partesTxt / 2)
+		if #partesTxt > 0 then
+			table.insert(linhasRarLegado, table.concat(partesTxt, " ", 1, meioLegado))
+		end
+		if #partesTxt > meioLegado then
+			table.insert(linhasRarLegado, table.concat(partesTxt, " ", meioLegado + 1))
+		end
 		t2.Text = string.format(
 			'<font color="#FFE08A"><b>Preço: %d ouro</b></font>\n%s',
 			ovo.Preco,
-			table.concat(partesTxt, " ")
+			table.concat(linhasRarLegado, "\n")
 		)
 		t2.TextColor3 = Color3.new(1, 1, 1)
 		t2.Font = Enum.Font.GothamBold

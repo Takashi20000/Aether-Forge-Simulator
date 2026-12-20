@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local UiTheme = require(script.Parent.Parent.UiTheme)
 
 local UserInputService = game:GetService("UserInputService")
+local TextService = game:GetService("TextService")
 
 local Controller = {}
 
@@ -44,6 +45,11 @@ local function texto(pai: Instance, nome: string, cor: Color3, fonte: Enum.Font)
 	return label
 end
 
+-- Largura real do texto na fonte final: a cápsula abraça o conteúdo sem vazio.
+local function larguraTexto(conteudo: string, tamanho: number, fonte: Enum.Font): number
+	return TextService:GetTextSize(conteudo, tamanho, fonte, Vector2.new(1000, 100)).X
+end
+
 -- Resolve a peça que serve de adornee: prompts às vezes moram em um Model.
 local function parteDe(inst: Instance): BasePart?
 	if inst:IsA("BasePart") then
@@ -69,16 +75,28 @@ local function construir(prompt: ProximityPrompt)
 	end
 	promptAtivo = nil
 
+	-- B8 mobile: sem teclado físico, esconde "[E]" e mantém só a ação em toque.
+	local touchSemTeclado = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local acaoTxt = if prompt.ActionText ~= "" then prompt.ActionText else "Interagir"
+	local fonteAcao = if touchSemTeclado then 12 else 15
+	local alturaBalao = if touchSemTeclado then 30 else 36
+	local teclaW = 26
+	local padEsq = if touchSemTeclado then 12 else 8
+	local gapTecla = if touchSemTeclado then 0 else 6
+	local larguraAcao = math.ceil(larguraTexto(acaoTxt, fonteAcao, Enum.Font.GothamBold))
+	-- Soma apenas tecla + respiros: nunca sobra faixa vazia à direita.
+	local larguraBalao =
+		math.clamp(padEsq + (if touchSemTeclado then 0 else teclaW + gapTecla) + larguraAcao + 12, 84, 250)
+
 	local balao = Instance.new("BillboardGui")
 	balao.Name = "AetherPrompt"
-	-- Sem AlwaysOnTop: nunca cobre BarraTopo nem a Dynamic Island no mobile.
-	balao.AlwaysOnTop = false
-	balao.MaxDistance = 24
+	-- Só o prompt ativo fica na frente e some cedo: não cobre BarraTopo/avatar.
+	balao.AlwaysOnTop = true
+	balao.MaxDistance = 18
 	balao.LightInfluence = 0
 	-- Adornee precisa de BasePart: um Model deixaria o balão sem posição.
 	balao.Adornee = parte
-	-- Tamanho em pixels; menor para não invadir o topo do HUD em telas pequenas.
-	balao.Size = UDim2.new(0, 186, 0, 50)
+	balao.Size = UDim2.fromOffset(larguraBalao, alturaBalao)
 	balao.StudsOffsetWorldSpace = Vector3.new(0.8, parte.Size.Y * 0.5 + 2.2, 0)
 	-- PlayerGui direto: BillboardGui dentro de Folder/ScreenGui não renderiza.
 	balao.Parent = jogador:WaitForChild("PlayerGui")
@@ -104,8 +122,9 @@ local function construir(prompt: ProximityPrompt)
 
 	local tecla = Instance.new("Frame")
 	tecla.Name = "Tecla"
-	tecla.Size = UDim2.new(0.24, 0, 0.64, 0)
-	tecla.Position = UDim2.new(0.04, 0, 0.18, 0)
+	tecla.AnchorPoint = Vector2.new(0, 0.5)
+	tecla.Size = UDim2.fromOffset(teclaW, alturaBalao - 10)
+	tecla.Position = UDim2.new(0, padEsq, 0.5, 0)
 	tecla.BackgroundColor3 = UiTheme.Cartao
 	tecla.BorderSizePixel = 0
 	tecla.Parent = pilula
@@ -124,27 +143,23 @@ local function construir(prompt: ProximityPrompt)
 	letra.Size = UDim2.new(1, 0, 1, 0)
 
 	local acao = texto(pilula, "Acao", UiTheme.Texto, UiTheme.Corpo)
-	acao.Text = prompt.ActionText
+	acao.Text = acaoTxt
 	acao.TextXAlignment = Enum.TextXAlignment.Left
-	acao.Size = UDim2.new(0.64, 0, 1, 0)
-	acao.Position = UDim2.new(0.3, 0, 0, 0)
+	acao.Position = UDim2.new(0, padEsq + teclaW + gapTecla, 0, 0)
+	acao.Size = UDim2.new(1, -(padEsq + teclaW + gapTecla + 12), 1, 0)
+	local limiteAcao = acao:FindFirstChildOfClass("UITextSizeConstraint")
+	if limiteAcao then
+		limiteAcao.MinTextSize = 10
+		limiteAcao.MaxTextSize = fonteAcao
+	end
 
-	-- B8 mobile: sem teclado físico, esconde "[E]" e mostra ação em toque amigável.
-	local touchSemTeclado = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	tecla.Visible = not touchSemTeclado
 	if touchSemTeclado then
-		acao.Position = UDim2.new(0.08, 0, 0, 0)
-		acao.Size = UDim2.new(0.84, 0, 1, 0)
+		acao.Position = UDim2.new(0, padEsq, 0, 0)
+		acao.Size = UDim2.new(1, -(padEsq + 12), 1, 0)
 		acao.TextXAlignment = Enum.TextXAlignment.Center
-		acao.Text = (prompt.ActionText ~= "" and prompt.ActionText or "Interagir")
 		-- Alvo de toque compacto: não cobre buffs nem o avatar em telas pequenas.
-		balao.Size = UDim2.new(0, 128, 0, 30)
 		balao.StudsOffsetWorldSpace = Vector3.new(0.6, parte.Size.Y * 0.5 + 1.6, 0)
-		local limiteAcao = acao:FindFirstChildOfClass("UITextSizeConstraint")
-		if limiteAcao then
-			limiteAcao.MinTextSize = 8
-			limiteAcao.MaxTextSize = 12
-		end
 		pilula.BackgroundTransparency = 0.02
 	end
 

@@ -1998,14 +1998,23 @@ local function spawnMeteor(zonaForcada: number?)
 		m
 	-- Pedras/detritos só nascem depois do pouso, já no chão real (nunca no céu).
 	local bg = Instance.new("BillboardGui")
+	-- Etiqueta menor e mais perto do topo da rocha; o fundo escuro leve separa o texto do fogo.
 	bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
 		"Etiqueta",
-		UDim2.fromOffset(210, 54),
-		Vector3.new(0, (chaoY + tamCaixa.Y) - alvoQueda.Position.Y + 2.6, 0),
+		UDim2.fromOffset(236, 62),
+		Vector3.new(0, (chaoY + tamCaixa.Y) - alvoQueda.Position.Y - 1.6, 0),
 		false,
-		0.2,
+		0.1,
 		42
+	local fundo = Instance.new("Frame")
+	fundo.Name, fundo.Size, fundo.BackgroundColor3, fundo.BackgroundTransparency, fundo.BorderSizePixel =
+		"Fundo", UDim2.new(1, 0, 1, 0), Color3.fromRGB(10, 14, 22), 0.22, 0
+	fundo.Parent = bg
+	local cantoFundo = Instance.new("UICorner")
+	cantoFundo.CornerRadius = UDim.new(0, 8)
+	cantoFundo.Parent = fundo
 	local label = Instance.new("TextLabel")
+	-- TextScaled exige TextWrapped=true neste Roblox; as duas linhas já são explícitas.
 	label.Name, label.Size, label.BackgroundTransparency, label.Text, label.TextColor3, label.TextScaled, label.TextWrapped, label.Font, label.TextStrokeTransparency, label.Parent =
 		"Texto",
 		UDim2.new(1, 0, 1, 0),
@@ -2013,9 +2022,9 @@ local function spawnMeteor(zonaForcada: number?)
 		"METEORO ETÉREO\n" .. Config.Meteoro.Vida .. " / " .. Config.Meteoro.Vida,
 		Color3.new(1, 1, 1),
 		true,
-		false,
+		true,
 		Enum.Font.GothamBold,
-		0.35,
+		0.1,
 		bg
 	bg.Parent = m
 

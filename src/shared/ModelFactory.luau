@@ -758,20 +758,20 @@ function ModelFactory.pedra(pos: Vector3, escala: number): Model
 	return m
 end
 
--- Poste de lanterna quente.
+-- Poste de lanterna quente, proporcional ao avatar (~3,7 studs de altura).
 function ModelFactory.lanterna(pos: Vector3): Model
 	local m = novoModelo("Lanterna")
-	local poste = cilindro("Poste", Vector3.new(0, 3, 0), 6, 0.55, Color3.fromRGB(82, 62, 46), Enum.Material.Wood)
+	local poste = cilindro("Poste", Vector3.new(0, 1.7, 0), 3.4, 0.32, Color3.fromRGB(82, 62, 46), Enum.Material.Wood)
 	poste.Parent = m
 	local lampada = esfera(
 		"Lampada",
-		Vector3.new(0, 6.5, 0),
-		Vector3.new(1.4, 1.4, 1.4),
+		Vector3.new(0, 3.7, 0),
+		Vector3.new(0.9, 0.9, 0.9),
 		Color3.fromRGB(255, 205, 110),
 		Enum.Material.Neon
 	)
 	lampada.Parent = m
-	luz(lampada, Color3.fromRGB(255, 200, 110), 16, 1.0)
+	luz(lampada, Color3.fromRGB(255, 200, 110), 11, 0.9)
 	m.PrimaryPart = poste
 	ModelFactory.assentar(m, pos)
 	return m

@@ -1,5 +1,18 @@
 
 
+### 19/12/2026 - Micro-rodada de polimento visual (Grip, Prompt, Ovos/Meteoro, Lanterna, Vender)
+
+- **Agente:** OpenCode (principal, sem subagentes); zero mudança de gameplay e `ClientAnimationController.client.luau` intocado. **`tools/publicar_roblox.py` NÃO executado.**
+- **Grip (`GameConfig.luau`):** os 5 `Grip` viraram `CFrame.new(pos) * CFrame.Angles(0, rad(97), 0) * CFrame.Angles(rad(pitch), 0, 0)` (broca = -X local; yaw 97° põe a ponta para frente e pitch negativo sobe). T1 `(0,-0.25,-0.3)`/P −12°, T2 `(0,-0.3,-0.32)`/P −10°, T3 `(0,-0.4,-0.3)`/P −16°, T4 `(0,-0.1,-0.24)`/P −8°, T5 `(0,-0.45,-0.36)`/P −20°. Medido T1 no Play: `dotFrente=0,9715`, `dotCima=0,2279`.
+- **Prompts (`CustomPromptController.luau`):** `TextService:GetTextSize` (GothamBold, ação 15 desktop/12 touch) → pílula justa (medida 117×36 para `[E] Abrir Ovo`, cobre `Minerar Meteoro`/`Extrair Fragmentos`); `AlwaysOnTop=true`, `MaxDistance=18`; touch esconde `[E]`, centraliza ação, altura 30.
+- **Ovo (`WorldBuilder.luau`):** billboard 280×86 (~35% menor que 430×132), offset 6,4, acentos `Épico`/`Lendário` em `rotulosRar`/`rotuloR`; `TextWrapped=true` junto de `TextScaled` e subtítulo em 2 linhas curtas; `Titulo` 30px e `Subtitulo` 49px medidos (264×30 / 266×49), tudo legível abaixo da barra `GUIA`; `OvosNormV=8`.
+- **Meteoro (`GameServer.luau`):** billboard 236×62, offset `(chaoY+tamCaixa.Y)-alvoQueda.Y-1,6` (medido 4,56), `Fundo` escuro `(10,14,22)` 0,22 + `UICorner` 8, stroke 0,1, `LightInfluence=0,1`, `TextWrapped=true` para `TextScaled` em `METEORO ETÉREO\n2700 / 3000`; capture mostra rótulo legível sobre a rocha.
+- **Lanterna (`ModelFactory.luau` + `WorldBuilder.luau`):** poste 3,4×0,32, lâmpada 0,9 em Y=3,7, luz 11/0,9; novo `normalizarLanternas` ajusta in-place as 5 lanternas do `MapaFixo` (detecta `Poste.Size.X > 4`, mantém o chão) com gate `LanternasNormV=1`.
+- **Vender Agora (`Hud.luau`):** `TextSize=15`, texto branco puro `(1,1,1)`, contorno escuro `(8,26,14)` transparência 0,3, fundo `(24,138,76)`; medido no Play (stroke 0,35, fundo `0.094,0.541,0.298`), mesmo peso de `Pets`/`Loja`/`Diário`.
+- **Evidências:** `debug_screenshots/etapa_b/{extrator_novo,ovo_prompt_novo,meteoro_novo2}.png` (cópias em `.opencode/screenshots/etapa_b/`); Play final sem `MessageError` (só avisos esperados de DataStore e o aviso pré-existente de juntas do pet). Relatório: `docs/qa/2026-12-19-polimento-visual-micro.md`.
+- **Gates:** `tools/ci/verify.ps1` 5/5 (`luau-lsp 0/0`), `tools/verificar_handoff.ps1` `HANDOFF OK`.
+- **Status da Sessão:** `AUDITADO_E_PUSHED`
+
 ### 19/12/2026 - Verificação pós-2d56a1b: rótulo do Vender e timer do Santuário de Éter
 
 - **Agente:** OpenCode (principal, verificação + correção mínima em `Hud.luau`).

@@ -3,6 +3,16 @@
 Registro de arquitetura, entregas, testes e ideias futuras.
 
 
+## 2026-12-19 - Micro-rodada de polimento visual (Grip, Prompt, Ovos/Meteoro, Lanterna, Vender)
+
+- **Grip (`GameConfig.luau`):** orientação dos 5 extratores via `Angles(0, 97°, 0) * Angles(pitch, 0, 0)` — broca (-X local) para frente e leve para cima; pitches −12/−10/−16/−8/−20. T1 medido: `dotFrente=0,9715`, `dotCima=0,2279`. `extrator_novo.png`.
+- **Prompts (`CustomPromptController.luau`):** largura justa por `TextService:GetTextSize` (desktop 117×36 medido; touch 30 de altura sem `[E]`), `AlwaysOnTop=true` e `MaxDistance=18`.
+- **Ovo (`WorldBuilder.luau`):** billboard 280×86 / offset 6,4 (`OvosNormV=8`), acentos `Épico`/`Lendário`, `TextWrapped` + subtítulo em 2 linhas (`Titulo` 264×30, `Subtitulo` 266×49 medidos). `ovo_prompt_novo.png`.
+- **Meteoro (`GameServer.luau`):** billboard 236×62, offset −1,6 do topo (4,56 medido), pill escura arredondada + stroke 0,1, `TextWrapped=true`; `meteoro_novo2.png`.
+- **Lanterna (`ModelFactory.luau` + `WorldBuilder.luau`):** poste 3,4×0,32, lâmpada 0,9, luz 11/0,9; `normalizarLanternas` in-place nas 5 lanternas do `MapaFixo` (`LanternasNormV=1`).
+- **Vender Agora (`Hud.luau`):** TextSize 15, branco puro com contorno escuro sutil e verde mais fechado; mesmo realce dos botões principais.
+- **Validação:** `verify.ps1` 5/5 (`luau-lsp 0/0`), `HANDOFF OK`, Play MCP sem `MessageError`; prints em `debug_screenshots/etapa_b/`. **Sem publicar.**
+
 ## 2026-12-19 - Verificação: Gamepasses/Vender no Studio e timer do Santuário de Éter
 
 - **Cards todos ATIVO no Studio:** Play local com `IsStudio=true`/`GameId=0`; `MarketplaceService:UserOwnsGamePassAsync` retornou `true` para todos os 11 passes do usuário de teste. O fluxo `MonetizationServer.carregar` → `MonetizationEvent` → `Hud.monetizacao` não consulta ADM. Save `Nv.1/R0` é o DataStore em memória do place local.

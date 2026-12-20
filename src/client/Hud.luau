@@ -2381,12 +2381,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 	end)
 	btVender.TextScaled = false
-	btVender.TextSize = 14
+	btVender.TextSize = 15
 	btVender.Font = Enum.Font.GothamBlack
 	btVender.TextColor3 = Color3.new(1, 1, 1)
-	btVender.TextStrokeColor3 = Color3.fromRGB(12, 22, 14)
-	btVender.TextStrokeTransparency = 0.05
-	btVender.BackgroundColor3 = Color3.fromRGB(38, 170, 96)
+	btVender.TextStrokeColor3 = Color3.fromRGB(8, 26, 14)
+	btVender.TextStrokeTransparency = 0.3
+	btVender.BackgroundColor3 = Color3.fromRGB(24, 138, 76)
 	local padVender = btVender:FindFirstChildOfClass("UIPadding")
 	if padVender then
 		padVender.PaddingLeft = UDim.new(0, 4)
