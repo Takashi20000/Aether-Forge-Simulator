@@ -1,7 +1,7 @@
 # QA — Etapa B final (Altar 3D, Coleção, Rebirth, polimentos)
 
 - Data: 2026-12-19
-- Commit: pendente (rodada atual)
+- Commit: `2d56a1b`
 - Gates: selene 0/0 · stylua ok · luau-lsp 0/0 · rojo build ok · verify.ps1 5/5 · HANDOFF OK
 - Runtime: Play no `build.rbxlx` novo; sem `MessageError` de scripts. Aviso esperado de DataStore em Studio (API Services desligado).
 - HUD: Coleção 0/12 coerente no Play novo; 8/12 validado em `diario_8de12.png`; modal Rebirth compacto sem círculo/faixa vazia; Gamepasses com `Ímã Etéreo` e `MELHOR VALOR` com respiro; Santuário com rodapé 13 px.

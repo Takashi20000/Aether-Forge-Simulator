@@ -1,5 +1,14 @@
 
 
+### 19/12/2026 - Verificação pós-2d56a1b: rótulo do Vender e timer do Santuário de Éter
+
+- **Agente:** OpenCode (principal, verificação + correção mínima em `Hud.luau`).
+- **Gamepasses no Studio:** no Play local (`IsStudio=true`, `GameId=0`), `MarketplaceService:UserOwnsGamePassAsync(Tugossauro/186553542, id)` retornou `true` para todos os 11 passes; `MonetizationServer.carregar` → `Monetization.sincronizar` → `Hud.monetizacao` pintou os 6 cards como `POSSUI`/`ATIVO`. Não há checagem de ADM nesse fluxo; é o comportamento do Marketplace no Play local de Studio, e o `Nv.1/R0` é o save em memória (DataStore indisponível em place local).
+- **Bug real do botão Vender:** `BtVenderAgora` mora em `Botoes.Legado`, mas `piscarVenda` e `Hud.monetizacao` usavam `FindFirstChild("BtVenderAgora")` não recursivo e nunca achavam o botão. Corrigido para busca recursiva + `IconeTexto.aplicarEm` (remove o cadeado textual sem duplicar ícone). Resultado validado pelo caminho real do evento `MonetizationEvent`: todos os passes (Studio) → botão `Vender Agora` ↔ cards `POSSUI/ATIVO`; parcial com `MestreForja`+`DobroXP` → botão `Vender Agora` ↔ esses 2 cards `ATIVO`/demais `COMPRAR`; sem passes → botão `Vender 10 R$` ↔ todos `COMPRAR`. Evidência: `debug_screenshots/etapa_b/{gamepasses_novo,santuario_novo}.png`.
+- **Santuário de Éter:** o `--:--` de `santuario_novo.png` era artefato da captura: o `Hud.alternar("SantuarioEter")` chamado direto pelo `execute_luau` do MCP usa uma cópia de módulo sem `montar` (sem refs), então só tornava o frame visível e não chamava `atualizar()`. No fluxo real (`AbrirSantuarioEter` do servidor → `init.client` → `SantuarioEterPanel.abrir()`), `atualizar()` roda na abertura + loop 0,25 s e mostra `MM:SS`: medido `00:12`, `00:16 → 00:14` e `00:03` na captura nova `santuario_novo.png`.
+- **`EterStatus` sem nil:** servidor cria a pasta com `Ativo=false`, `Restante=Config.Eter.PrimeiroAtraso (45)`, `Vida/MaxVida=1800`, `Zona=2` antes de qualquer jogador; `publicarEter` atualiza a cada 0,5 s; cliente lê com `tonumber(...) or 0`/`or MaxHP`. Medido client `Restante 26→15→14` com atributos completos; nenhum `nil`.
+- **Gates:** `tools/ci/verify.ps1` 5/5 (selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK); `tools/verificar_handoff.ps1` HANDOFF OK; Play novo sem `MessageError` de script (só avisos esperados de DataStore). **Publicação não executada** (instrução explícita).
+
 ### 19/12/2026 - Rodada cirúrgica: Coleção 8/12, Altar 3D assentado, Rebirth compacto e polimentos
 
 - **Agente:** OpenCode (principal, rodada autônoma/textual).

@@ -3,6 +3,13 @@
 Registro de arquitetura, entregas, testes e ideias futuras.
 
 
+## 2026-12-19 - Verificação: Gamepasses/Vender no Studio e timer do Santuário de Éter
+
+- **Cards todos ATIVO no Studio:** Play local com `IsStudio=true`/`GameId=0`; `MarketplaceService:UserOwnsGamePassAsync` retornou `true` para todos os 11 passes do usuário de teste. O fluxo `MonetizationServer.carregar` → `MonetizationEvent` → `Hud.monetizacao` não consulta ADM. Save `Nv.1/R0` é o DataStore em memória do place local.
+- **Bug do botão Vender (`Hud.luau`):** `BtVenderAgora` está em `Botoes.Legado`; `piscarVenda` e `Hud.monetizacao` procuravam só em `Botoes`. Trocado para `FindFirstChild("BtVenderAgora", true)` + `IconeTexto.aplicarEm`. Validado via `MonetizationEvent:FireClient`: `{}=>botão "Vender 10 R$"/cards COMPRAR`; `{MestreForja,DobroXP}=>botão "Vender Agora"/Mestre da Forja ATIVO`; estado real do servidor (todos)=>botão "Vender Agora"/6 cards POSSUI+ATIVO.
+- **Santuário (`--:--`):** artefato do MCP (`require` em cópia de módulo sem refs); no fluxo real `AbrirSantuarioEter` o painel atualiza na abertura e a cada 0,25 s (`00:12`, `00:16→00:14`, `00:03`). `EterStatus` nasce com `Ativo=false`, `Restante=45`, `Vida/MaxVida=1800`, `Zona=2` e é republicado a cada 0,5 s; cliente lê com defaults seguros. Nenhum nil.
+- **Evidências:** `debug_screenshots/etapa_b/santuario_novo.png` e `gamepasses_novo.png` regravados no fluxo normal. Gates 5/5, HANDOFF OK, Play sem `MessageError`; **sem publicar**.
+
 ## 2026-12-19 - Correção final: Altar 3D, Coleção 8/12, Rebirth compacto e polimentos
 
 - **Altar (`WorldBuilder.luau`):** `apoiarTemplo` usa `MeshPart.Size.Y` (34,125) para o offset de 30% da base visível; o `GetBoundingBox()` do Model troca Y/Z (24,79/34,13) e deixava ~10 studs de vão. `AltarNormV=5`. Play: bottom -6,898, piso 3,34, cristal top 6,06; base assentada e cristal visível (`altar_3d_novo.png`).

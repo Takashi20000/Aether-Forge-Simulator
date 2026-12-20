@@ -296,7 +296,8 @@ end
 -- Feedback curto: troca o texto por "Vendendo..." e restaura em 0,6 s.
 local function piscarVenda()
 	local botoes = gui and gui:FindFirstChild("Botoes")
-	local b = botoes and botoes:FindFirstChild("BtVenderAgora")
+	-- O botão fica dentro de Botoes.Legado: busca recursiva acha o alvo real.
+	local b = botoes and botoes:FindFirstChild("BtVenderAgora", true)
 	if not (b and b:IsA("TextButton")) then
 		return
 	end
@@ -305,6 +306,8 @@ local function piscarVenda()
 	task.delay(0.6, function()
 		if b.Parent then
 			b.Text = rotuloVenda()
+			-- Remove o cadeado textual sem duplicar ícone (botão é centrado).
+			IconeTexto.aplicarEm(b)
 			b.TextColor3 = Color3.new(1, 1, 1)
 		end
 	end)
@@ -4636,9 +4639,11 @@ function Hud.monetizacao(d: { [string]: any })
 		passesOwned[chave] = true
 	end
 	local botoes = gui:FindFirstChild("Botoes")
-	local botaoVenda = botoes and botoes:FindFirstChild("BtVenderAgora")
+	-- O botão fica em Botoes.Legado; busca recursiva mantém rótulo e cards juntos.
+	local botaoVenda = botoes and botoes:FindFirstChild("BtVenderAgora", true)
 	if botaoVenda and botaoVenda:IsA("TextButton") then
 		botaoVenda.Text = rotuloVenda()
+		IconeTexto.aplicarEm(botaoVenda)
 		botaoVenda.TextColor3 = Color3.new(1, 1, 1)
 	end
 	local loja = gui:FindFirstChild("JanelaLoja")
