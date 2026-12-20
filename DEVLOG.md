@@ -3,6 +3,13 @@
 Registro de arquitetura, entregas, testes e ideias futuras.
 
 
+## 2026-12-20 - Publicação v260 registrada e fechamento pós-publish
+
+- **Versão 260 no ar:** `HTTP 200`, universe `10780483876`, place `109182943303424`, `https://www.roblox.com/games/109182943303424`, `build.rbxl` (`1001.2 KB`), base `60150fd`. **Sem executar `tools/publicar_roblox.py`.**
+- **Ajustes da v260:** Altar 3D, Coleção, Rebirth, `BtVenderAgora`, Santuário, Extratores, Prompts `[E]`, Ovo, Meteoro, Lanternas.
+- **Smoke check (`build.rbxlx`, Play MCP):** lanternas 5× poste `3,4×0,32`, lâmpada `0,9`, luz `11/0,9`, base `Y=1,0` no chão (`lanternas_v260.png`); `MonetizationEvent {}` → 6 `COMPRAR` + `Vender 10 R$`; `{MestreForja}` → `POSSUI/ATIVO` + `Vender Agora` branco/contorno escuro (`v260_mestre_forja.png`); mobile/touch revisado matematicamente (container 6 px acima da zona de pulo em 844×390, 667×375 e 1280×720; prompt touch 84/116/131×30 sem `[E]`; `x366 ouro  x59 XP` = 93 px em 192 px; `FORJA`/`OVO DE PEDRA` sem corte); Santuário com timer `MM:SS` ao vivo (`v260_santuario.png`); Coleção 0/12→3/12 (25%) coerente com `ContarDescobertos`; `MessageError=0`.
+- **Limpeza/Git:** `.opencode/objetivo_rodada*.md` removidos; `assets/refs-ui/` mantido fora do commit; relatório em `docs/qa/2026-12-20-fechamento-v260.md`; `verify.ps1` 5/5 e `HANDOFF OK`. Pendente só validação em aparelho físico/publicado real.
+
 ## 2026-12-19 - Micro-rodada de polimento visual (Grip, Prompt, Ovos/Meteoro, Lanterna, Vender)
 
 - **Grip (`GameConfig.luau`):** orientação dos 5 extratores via `Angles(0, 97°, 0) * Angles(pitch, 0, 0)` — broca (-X local) para frente e leve para cima; pitches −12/−10/−16/−8/−20. T1 medido: `dotFrente=0,9715`, `dotCima=0,2279`. `extrator_novo.png`.

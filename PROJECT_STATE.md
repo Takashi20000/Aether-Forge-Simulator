@@ -1,5 +1,22 @@
 
 
+### 20/12/2026 - Publicação da versão 260 e fechamento pós-publish
+
+- **Agente:** OpenCode (principal, fechamento autônomo).
+- **Publicação registrada (já no ar):** **versão 260**, `HTTP 200`, universe `10780483876`, place `109182943303424`, `https://www.roblox.com/games/109182943303424`, `build.rbxl` (`1001.2 KB` / `1.025.181` bytes), base `60150fd`. **`tools/publicar_roblox.py` NÃO executado nesta sessão.**
+- **Ajustes que subiram na v260:** Altar 3D, Coleção, Rebirth, `BtVenderAgora`, Santuário, Extratores, Prompts `[E]`, Ovo, Meteoro, Lanternas.
+- **Smoke check no `build.rbxlx` (`60150fd`, Play MCP):**
+  - **Lanternas (`LanternasNormV=1`):** 5 lanternas com poste `3,4×0,32×0,32`, lâmpada `0,9`, luz `Range 11`/`Brightness 0,9`; base `Y=1,0` vs chão `Y≈1,0` (raycast). Print limpo de perto: `debug_screenshots/etapa_b/lanternas_v260.png`.
+  - **Monetização:** `MonetizationEvent` com `{}` → 6 cards visíveis `COMPRAR` + botão `Vender 10 R$`; com `{"MestreForja"}` → 1 card `POSSUI`/`ATIVO` + 5 `COMPRAR` + botão `Vender Agora` branco puro `(1,1,1)` com contorno escuro, `TextSize=15` (`v260_mestre_forja.png`).
+  - **Mobile/touch (revisão matemática; emulador não acessível via MCP):** `Botoes` no touch termina em `vp.Y-156`, 6 px acima da zona de pulo `150×150` em `844×390`, `667×375` e `1280×720`; `Config/Vender Agora/Runas` ficam na linha inferior do container, todos fora da zona. Prompt touch esconde `[E]`, `altura=30`, larguras `84/116/131` para `Abrir Ovo`/`Minerar Meteoro`/`Extrair Fragmentos`. `x366 ouro  x59 XP` mede 93 px em label lógico de 192 px (`TextWrapped=true`, sem truncate). `FORJA` `TextFits=true` (26 px em caixa de 40 px). `OVO DE PEDRA` completo em `v260_ovo.png` (Titulo `264×30`, `TextFits=true`).
+  - **Santuário:** fluxo `AbrirSantuarioEter` → modal com `ATIVO AGORA em Vale Cristalino`, `HP 1800/1800`, timer `MM:SS` ao vivo (`00:01` → `Próximo evento em 01:05` → `00:50` → `00:37` → `00:07`; `v260_santuario.png`).
+  - **Coleção:** `0/12 (0%)` antes; após seed de 3 pets, `3/12 (25%)`, 3 cards `Descoberto`, marcos coerentes; `ContarDescobertos` ignora chave inexistente e retorna 0 para `nil`.
+  - **Console:** `MessageError = 0`; só avisos esperados de DataStore em place local e a stack do próprio harness (`AssistantCommand`/`VirtualInputManager`).
+- **Limpeza:** `.opencode/objetivo_rodada*.md` removidos; `build.rbxl*`, `sourcemap.json`, `debug_screenshots/` e `.opencode/auto_loop_logs/` confirmados no `.gitignore`; `assets/refs-ui/` intocado e fora do commit.
+- **Documentação:** `docs/qa/2026-12-20-fechamento-v260.md`; `DEVLOG.md` e `PROJECT_STATE.md` atualizados.
+- **Gates:** `tools/ci/verify.ps1` 5/5 (`luau-lsp 0/0`, `selene 0/0`, `stylua OK`, `rojo build OK`); `tools/verificar_handoff.ps1` `HANDOFF OK`.
+- **Status da Sessão:** `AUDITADO_E_PUSHED`
+
 ### 19/12/2026 - Micro-rodada de polimento visual (Grip, Prompt, Ovos/Meteoro, Lanterna, Vender)
 
 - **Agente:** OpenCode (principal, sem subagentes); zero mudança de gameplay e `ClientAnimationController.client.luau` intocado. **`tools/publicar_roblox.py` NÃO executado.**
