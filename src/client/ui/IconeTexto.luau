@@ -116,6 +116,10 @@ end
 -- Aplica em um rótulo: devolve true se algo mudou.
 function IconeTexto.aplicarEm(rotulo: Instance): boolean
 	local alvo = rotulo :: any
+	-- Rótulos com estrelas/raridade literais podem optar por não virar ícone.
+	if alvo:GetAttribute("SemIconeTexto") == true then
+		return false
+	end
 	local chave, resto = IconeTexto.extrair(alvo.Text)
 	if chave == nil then
 		return false

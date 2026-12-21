@@ -8,6 +8,7 @@ local _Economy = require(ReplicatedStorage.Shared.Economy)
 local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
 local IconsConfig = require(ReplicatedStorage.Shared.config.IconsConfig)
+local ModelFactory = require(ReplicatedStorage.Shared.ModelFactory)
 
 type Estado = { [string]: any }
 
@@ -44,6 +45,55 @@ local function textoEstrelas(raridade: string): string
 	local n = math.clamp(ESTRELAS[raridade] or 1, 1, 5)
 	-- 5 estrelas reais: cheias coloridas + vazias discretas.
 	return string.rep("★", n) .. string.rep("☆", 5 - n)
+end
+
+-- Miniatura real da espécie para o card da Coleção: ViewportFrame estático.
+local function criarMiniaturaPet(preview: Frame, nomePet: string): ViewportFrame?
+	local modelo = ModelFactory.petVisual(nomePet)
+	if not modelo then
+		return nil
+	end
+	for _, p in ipairs(modelo:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+			if p.Material == Enum.Material.Neon then
+				p.Material = Enum.Material.SmoothPlastic
+			end
+		elseif p:IsA("BillboardGui") or p:IsA("ParticleEmitter") or p:IsA("Trail") or p:IsA("Beam") then
+			p:Destroy()
+		end
+	end
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Miniatura"
+	vp.AnchorPoint = Vector2.new(0.5, 0.5)
+	vp.Position = UDim2.fromScale(0.5, 0.5)
+	vp.Size = UDim2.fromOffset(36, 36)
+	vp.BackgroundTransparency = 1
+	vp.ZIndex = 4
+	vp.Parent = preview
+	local world = Instance.new("WorldModel")
+	world.Parent = vp
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.Parent = vp
+	vp.CurrentCamera = camera
+	modelo.Parent = world
+	local ok, cf, size = pcall(function()
+		return modelo:GetBoundingBox()
+	end)
+	if ok and size.Magnitude > 0 then
+		local centro = cf.Position
+		local dist = math.max(size.X, size.Y, size.Z, 1) * 1.85
+		camera.CFrame = CFrame.lookAt(centro + Vector3.new(0, size.Y * 0.2, -dist), centro)
+	else
+		modelo:Destroy()
+		vp:Destroy()
+		return nil
+	end
+	return vp
 end
 
 -- Nome amigável de poção (ex.: vel_15 -> "Poção Velocidade +25% (15min)").
@@ -122,6 +172,49 @@ local function estilizarBotao(b: TextButton, texto: string, cor: Color3?)
 	b.TextStrokeTransparency = 0.4
 end
 
+-- Marco do Diário: 4 linhas separadas (título, progresso, recompensa e status) sem stroke.
+local function montarMarco(bt: TextButton, alvo: string, progresso: string, rec: string)
+	bt.Text = ""
+	local function linha(nome: string, y: number, h: number, size: number, cor: Color3)
+		local l = Instance.new("TextLabel")
+		l.Name = nome
+		l.BackgroundTransparency = 1
+		l.Position = UDim2.fromOffset(8, y)
+		l.Size = UDim2.new(1, -16, 0, h)
+		l.TextColor3 = cor
+		l.Font = Enum.Font.GothamBold
+		l.TextSize = size
+		l.TextXAlignment = Enum.TextXAlignment.Center
+		l.TextYAlignment = Enum.TextYAlignment.Center
+		l.TextWrapped = false
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		l.TextStrokeTransparency = 1
+		l.ZIndex = 8
+		l.Parent = bt
+		return l
+	end
+	local titulo = bt:FindFirstChild("Titulo")
+	if not (titulo and titulo:IsA("TextLabel")) then
+		titulo = linha("Titulo", 5, 18, 14, UiTheme.Texto)
+		linha("Progresso", 24, 15, 12, Color3.fromRGB(200, 212, 230))
+		linha("Recompensa", 40, 15, 12, Color3.fromRGB(255, 220, 130))
+		local status = linha("Status", 57, 20, 12, UiTheme.Texto)
+		status.BackgroundTransparency = 0
+		local canto = Instance.new("UICorner")
+		canto.CornerRadius = UDim.new(0, 6)
+		canto.Parent = status
+	end
+	(titulo :: TextLabel).Text = alvo
+	local prog = bt:FindFirstChild("Progresso")
+	if prog and prog:IsA("TextLabel") then
+		prog.Text = progresso
+	end
+	local recLbl = bt:FindFirstChild("Recompensa")
+	if recLbl and recLbl:IsA("TextLabel") then
+		recLbl.Text = rec
+	end
+end
+
 local function mkLabel(
 	pai: Instance,
 	nome: string,
@@ -180,12 +273,13 @@ local function mostrarAba(nome: string)
 		local bt = janela:FindFirstChild(id)
 		if bt and bt:IsA("TextButton") then
 			local ativo = (id == "AbaColecao" and nome == "Colecao") or (id == "AbaMissoes" and nome == "Missoes")
-			-- Aba inativa legível: cinza-azulado mais claro que o fundo do modal.
+			-- Aba inativa legível: texto claro suave, sem contorno pesado.
 			bt.BackgroundColor3 = if ativo then UiTheme.Dourado else Color3.fromRGB(104, 116, 138)
-			bt.TextColor3 = if ativo then Color3.fromRGB(24, 20, 8) else Color3.fromRGB(240, 244, 252)
+			bt.TextColor3 = if ativo then Color3.fromRGB(24, 20, 8) else Color3.fromRGB(215, 224, 240)
+			bt.TextStrokeTransparency = 1
 			local bordaAba = bt:FindFirstChildOfClass("UIStroke")
 			if bordaAba then
-				bordaAba.Transparency = if ativo then 1 else 0.35
+				bordaAba.Transparency = if ativo then 1 else 0.55
 			end
 		end
 	end
@@ -405,7 +499,8 @@ local function garantirJanela(): Frame?
 	abaMissoes.Size = UDim2.new(0.5, -22, 0, 32)
 	abaMissoes.Parent = janela
 	estilizarBotao(abaMissoes, "Missões", Color3.fromRGB(104, 116, 138))
-	abaMissoes.TextColor3 = Color3.fromRGB(240, 244, 252)
+	abaMissoes.TextColor3 = Color3.fromRGB(215, 224, 240)
+	abaMissoes.TextStrokeTransparency = 1
 	abaMissoes.MouseButton1Click:Connect(function()
 		mostrarAba("Missoes")
 	end)
@@ -484,17 +579,25 @@ local function garantirJanela(): Frame?
 	padMarcos.PaddingLeft = UDim.new(0, 4)
 	padMarcos.PaddingRight = UDim.new(0, 4)
 	padMarcos.Parent = marcos
+	-- Marcos: 4 linhas separadas (título, progresso, recompensa e status) sem stroke.
 	for i, marcoAny in ipairs(DiarioConfig.Marcos) do
 		local marco = marcoAny :: any
 		local bt = Instance.new("TextButton")
 		bt.Name = "Marco_" .. marco.Id
 		bt.Size = UDim2.new(0, 182, 0, 84)
 		bt.LayoutOrder = i
+		bt.BackgroundColor3 = Color3.fromRGB(70, 78, 92)
+		bt.BorderSizePixel = 0
+		bt.AutoButtonColor = true
 		bt.Parent = marcos
-		estilizarBotao(bt, tostring(marco.Texto) .. "\n" .. textoRecompensaMarco(marco), Color3.fromRGB(70, 78, 92))
-		bt.TextSize = 12
-		bt.TextWrapped = true
-		bt.Font = Enum.Font.GothamBold
+		local cantoMarco = Instance.new("UICorner")
+		cantoMarco.CornerRadius = UDim.new(0, 10)
+		cantoMarco.Parent = bt
+		local bordaMarco = Instance.new("UIStroke")
+		bordaMarco.Color = Color3.fromRGB(24, 28, 40)
+		bordaMarco.Thickness = 1.5
+		bordaMarco.Parent = bt
+		montarMarco(bt, tostring(marco.Texto or ""), "0/" .. tostring(marco.Quantidade), textoRecompensaMarco(marco))
 		bt.MouseButton1Click:Connect(function()
 			if eventoRef then
 				eventoRef:FireServer("ResgatarMarcoDiario", marco.Id)
@@ -608,6 +711,12 @@ local function garantirJanela(): Frame?
 		iconeLetra.Visible = false
 		iconeLetra.ZIndex = 4
 
+		-- Miniatura 3D real da espécie; a pata fica só como fallback.
+		local miniaturaPet = criarMiniaturaPet(preview, nomePet)
+		if miniaturaPet then
+			miniaturaPet.Visible = false
+		end
+
 		local check = Instance.new("Frame")
 		check.Name = "Check"
 		check.AnchorPoint = Vector2.new(1, 1)
@@ -678,7 +787,7 @@ local function garantirJanela(): Frame?
 		end
 
 		local nomeLbl =
-			mkLabel(card, "Nome", "???", UDim2.fromOffset(8, 47), UDim2.new(1, -16, 0, 16), UiTheme.Texto, 13)
+			mkLabel(card, "Nome", "???", UDim2.fromOffset(8, 47), UDim2.new(1, -16, 0, 15), UiTheme.Texto, 13)
 		nomeLbl.Font = Enum.Font.GothamBold
 		nomeLbl.TextXAlignment = Enum.TextXAlignment.Center
 		nomeLbl.TextWrapped = false
@@ -688,10 +797,10 @@ local function garantirJanela(): Frame?
 			card,
 			"Raridade",
 			"??? Bloqueado",
-			UDim2.fromOffset(8, 62),
-			UDim2.new(1, -16, 0, 13),
-			Color3.fromRGB(120, 126, 140),
-			10
+			UDim2.fromOffset(8, 61),
+			UDim2.new(1, -16, 0, 14),
+			Color3.fromRGB(205, 214, 230),
+			12
 		)
 		rarLbl.TextXAlignment = Enum.TextXAlignment.Center
 		rarLbl.TextWrapped = false
@@ -701,10 +810,10 @@ local function garantirJanela(): Frame?
 			card,
 			"Status",
 			"Abra ovos para revelar",
-			UDim2.fromOffset(6, 77),
+			UDim2.fromOffset(6, 76),
 			UDim2.new(1, -12, 0, 17),
-			Color3.fromRGB(150, 156, 170),
-			10
+			Color3.fromRGB(178, 190, 210),
+			11
 		)
 		statusLbl.TextXAlignment = Enum.TextXAlignment.Center
 		statusLbl.TextWrapped = true
@@ -867,27 +976,44 @@ function DiarioPanel.atualizar(estado: Estado)
 					local pronto = qtd >= marco.Quantidade and not ja
 					local rec = textoRecompensaMarco(marco)
 					local alvo = tostring(marco.Texto or (tostring(marco.Quantidade) .. " pets"))
+					montarMarco(bt, alvo, tostring(qtd) .. "/" .. tostring(marco.Quantidade), rec)
+					local status = bt:FindFirstChild("Status")
+					local corFundo: Color3
+					local textoStatus: string
+					local corStatusText: Color3
+					local corStatusBg: Color3
 					if ja then
-						estilizarBotao(bt, alvo .. "\nRESGATADO · " .. rec, Color3.fromRGB(70, 78, 92))
+						corFundo = Color3.fromRGB(56, 64, 78)
+						textoStatus = "RESGATADO"
+						corStatusText = Color3.fromRGB(206, 214, 228)
+						corStatusBg = Color3.fromRGB(40, 46, 58)
 						bt.Active = false
 						bt.AutoButtonColor = false
 					elseif pronto then
-						estilizarBotao(bt, alvo .. "\nPEGAR " .. rec, UiTheme.Verde)
+						corFundo = UiTheme.Verde
+						textoStatus = "RESGATAR"
+						corStatusText = Color3.fromRGB(12, 34, 18)
+						corStatusBg = Color3.fromRGB(230, 255, 235)
 						bt.Active = true
 						bt.AutoButtonColor = true
 					else
-						estilizarBotao(
-							bt,
-							alvo .. " (" .. tostring(qtd) .. "/" .. tostring(marco.Quantidade) .. ")\n" .. rec,
-							Color3.fromRGB(70, 78, 92)
-						)
+						corFundo = Color3.fromRGB(70, 78, 92)
+						textoStatus = "BLOQUEADO"
+						corStatusText = Color3.fromRGB(196, 204, 218)
+						corStatusBg = Color3.fromRGB(44, 50, 64)
 						bt.Active = false
 						bt.AutoButtonColor = false
 					end
-					bt.TextSize = 12
-					bt.TextWrapped = true
-					bt.Font = Enum.Font.GothamBold
-					bt.TextColor3 = if ja then Color3.fromRGB(206, 214, 228) else Color3.new(1, 1, 1)
+					bt.BackgroundColor3 = corFundo
+					if status and status:IsA("TextLabel") then
+						status.Text = textoStatus
+						status.TextColor3 = corStatusText
+						status.BackgroundColor3 = corStatusBg
+					end
+					local tituloLbl = bt:FindFirstChild("Titulo")
+					if tituloLbl and tituloLbl:IsA("TextLabel") then
+						tituloLbl.TextColor3 = Color3.new(1, 1, 1)
+					end
 				end
 			end
 		end
@@ -907,16 +1033,20 @@ function DiarioPanel.atualizar(estado: Estado)
 					local stroke = card:FindFirstChildOfClass("UIStroke")
 					local cor = corRaridade(raridade)
 					if nomeLbl and nomeLbl:IsA("TextLabel") then
-						nomeLbl.Text = if descoberto then nomePet else "???"
+						nomeLbl.Text = if descoberto then UiTheme.nomePet(nomePet) else "???"
 					end
 					if rarLbl and rarLbl:IsA("TextLabel") then
 						-- Descoberto mostra raridade; bloqueado fica em silhueta.
 						rarLbl.Text = if descoberto then textoEstrelas(raridade) .. " " .. raridade else "??? Bloqueado"
-						rarLbl.TextColor3 = if descoberto then cor else Color3.fromRGB(120, 126, 140)
+						rarLbl.TextColor3 = if descoberto
+							then cor:Lerp(Color3.new(1, 1, 1), 0.28)
+							else Color3.fromRGB(214, 222, 238)
 					end
 					if statusLbl and statusLbl:IsA("TextLabel") then
 						statusLbl.Text = if descoberto then "Descoberto" else "Abra ovos para revelar"
-						statusLbl.TextColor3 = if descoberto then UiTheme.Verde else Color3.fromRGB(150, 156, 170)
+						statusLbl.TextColor3 = if descoberto
+							then Color3.fromRGB(130, 245, 170)
+							else Color3.fromRGB(174, 186, 208)
 					end
 					if preview and preview:IsA("Frame") then
 						preview.BackgroundColor3 = if descoberto
@@ -931,16 +1061,21 @@ function DiarioPanel.atualizar(estado: Estado)
 						if silhueta and silhueta:IsA("TextLabel") then
 							silhueta.Visible = not descoberto
 						end
+						local miniatura = preview:FindFirstChild("Miniatura")
+						local temMiniatura = miniatura ~= nil
+						if miniatura and miniatura:IsA("ViewportFrame") then
+							miniatura.Visible = descoberto
+						end
 						local icone = preview:FindFirstChild("Icone")
 						if icone and icone:IsA("ImageLabel") then
-							icone.Visible = descoberto and icone.Image ~= ""
+							icone.Visible = descoberto and not temMiniatura and icone.Image ~= ""
 							-- Tinge a pata com a cor da raridade: preview colorido por pet.
 							icone.ImageColor3 = cor
 						end
 						local iconeLetra = preview:FindFirstChild("IconeLetra")
 						if iconeLetra and iconeLetra:IsA("TextLabel") then
 							local semUrl = not (icone and icone:IsA("ImageLabel") and icone.Image ~= "")
-							iconeLetra.Visible = descoberto and semUrl
+							iconeLetra.Visible = descoberto and not temMiniatura and semUrl
 							iconeLetra.TextColor3 = cor
 						end
 						local check = preview:FindFirstChild("Check")

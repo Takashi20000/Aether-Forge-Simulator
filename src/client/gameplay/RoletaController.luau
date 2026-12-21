@@ -23,8 +23,8 @@ local META: { [string]: MetaFatia } = {
 	ouro_grande = { Chave = "FatiaOuro", Curto = "Ouro Grande", Emblema = "OG" },
 	pocao_ouro = { Chave = "FatiaPocaoOuro", Curto = "Poção de Ouro", Emblema = "PO" },
 	pocao_dano = { Chave = "FatiaPocaoDano", Curto = "Poção de Dano", Emblema = "PD" },
-	pocao_xp = { Chave = "PocaoXP", Curto = "Poção de XP", Emblema = "XP" },
-	pocao_sorte = { Chave = "PocaoSorte", Curto = "Poção de Sorte", Emblema = "PS" },
+	pocao_xp = { Chave = "XP", Curto = "Poção de XP", Emblema = "XP" },
+	pocao_sorte = { Chave = "FichaGiro", Curto = "Poção de Sorte", Emblema = "PS" },
 	pet_lendario = { Chave = "FatiaPet", Curto = "Dragão Prismático", Emblema = "DP" },
 }
 
@@ -107,13 +107,15 @@ local function preencherEmblema(caixa: Frame, chave: string, emblema: string, ta
 			filho:Destroy()
 		end
 	end
-	caixa.BackgroundColor3 = Color3.fromRGB(16, 12, 34)
-	caixa.BackgroundTransparency = 0.22
+	-- Dragão na fatia roxa: medalhão mais claro, aro dourado e ícone ampliado.
+	local destaquePet = chave == "FatiaPet"
+	caixa.BackgroundColor3 = if destaquePet then Color3.fromRGB(86, 58, 168) else Color3.fromRGB(16, 12, 34)
+	caixa.BackgroundTransparency = if destaquePet then 0 else 0.22
 	local borda = Instance.new("UIStroke")
 	borda.Name = "BordaEmblema"
-	borda.Color = Color3.new(1, 1, 1)
-	borda.Thickness = 2
-	borda.Transparency = 0.35
+	borda.Color = if destaquePet then Color3.fromRGB(255, 224, 130) else Color3.new(1, 1, 1)
+	borda.Thickness = if destaquePet then 2.5 else 2
+	borda.Transparency = if destaquePet then 0 else 0.35
 	borda.Parent = caixa
 	local url = IconsConfig.url(chave)
 	if url ~= "" then
@@ -124,7 +126,10 @@ local function preencherEmblema(caixa: Frame, chave: string, emblema: string, ta
 		img.ScaleType = Enum.ScaleType.Fit
 		img.AnchorPoint = Vector2.new(0.5, 0.5)
 		img.Position = UDim2.fromScale(0.5, 0.5)
-		img.Size = UDim2.fromScale(0.78, 0.78)
+		img.Size = if destaquePet then UDim2.fromScale(0.9, 0.9) else UDim2.fromScale(0.78, 0.78)
+		if destaquePet then
+			img.ImageColor3 = Color3.fromRGB(255, 248, 255)
+		end
 		img.ZIndex = caixa.ZIndex + 1
 		img.Parent = caixa
 	else

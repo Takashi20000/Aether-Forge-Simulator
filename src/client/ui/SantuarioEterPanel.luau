@@ -16,6 +16,7 @@ local cristalValor: TextLabel? = nil
 local cristalDetalhe: TextLabel? = nil
 local token = 0
 
+-- Rótulo padrão do painel: sem contorno em texto pequeno (evita borrão).
 local function label(
 	pai: Instance,
 	nome: string,
@@ -35,8 +36,7 @@ local function label(
 	l.TextSize = tamanho
 	l.Font = Enum.Font.GothamBold
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-	l.TextStrokeTransparency = 0.55
+	l.TextStrokeTransparency = 1
 	l.ZIndex = 12
 	l.Parent = pai
 	return l
@@ -47,8 +47,8 @@ local function cartao(pai: Instance, nome: string, pos: UDim2, tam: UDim2, cor: 
 	f.Name = nome
 	f.Position = pos
 	f.Size = tam
-	f.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
-	f.BackgroundTransparency = 0.05
+	f.BackgroundColor3 = Color3.fromRGB(24, 30, 44)
+	f.BackgroundTransparency = 0
 	f.BorderSizePixel = 0
 	f.ZIndex = 11
 	f.Parent = pai
@@ -57,7 +57,7 @@ local function cartao(pai: Instance, nome: string, pos: UDim2, tam: UDim2, cor: 
 	c.Parent = f
 	local s = Instance.new("UIStroke")
 	s.Color = cor
-	s.Thickness = 1.3
+	s.Thickness = 1.4
 	s.Transparency = 0.35
 	s.Parent = f
 	return f
@@ -80,7 +80,7 @@ local function atualizar()
 		local vida = tonumber(pasta and pasta:GetAttribute("Vida")) or Config.Eter.MaxHP
 		local maxVida = tonumber(pasta and pasta:GetAttribute("MaxVida")) or Config.Eter.MaxHP
 		if statusLbl then
-			statusLbl.Text = "ATIVO AGORA em Vale Cristalino"
+			statusLbl.Text = "ATIVO AGORA · Vale Cristalino"
 			statusLbl.TextColor3 = Color3.fromRGB(120, 255, 175)
 		end
 		if cristalValor then
@@ -100,7 +100,25 @@ local function atualizar()
 			cristalValor.TextColor3 = Color3.fromRGB(210, 220, 238)
 		end
 		if cristalDetalhe then
-			cristalDetalhe.Text = "Nasce no Vale Cristalino (Zona 2)"
+			cristalDetalhe.Text = "Surge no Vale Cristalino (Zona 2)"
+		end
+	end
+end
+
+-- Recupera a janela já montada: robusto mesmo se abrir() rodar antes da hora.
+local function vincularRaiz()
+	local g = _guiRef
+	if not g then
+		return
+	end
+	local existente = g:FindFirstChild("JanelaSantuarioEter")
+	if existente and existente:IsA("Frame") then
+		raiz = existente
+		statusLbl = existente:FindFirstChild("Status") :: TextLabel?
+		local cardCristalExistente = existente:FindFirstChild("CardCristal")
+		if cardCristalExistente then
+			cristalValor = cardCristalExistente:FindFirstChild("Valor") :: TextLabel?
+			cristalDetalhe = cardCristalExistente:FindFirstChild("Detalhe") :: TextLabel?
 		end
 	end
 end
@@ -110,15 +128,8 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 	eventoRef = evento
 	fecharFn = aoFechar
 	if gui:FindFirstChild("JanelaSantuarioEter") then
-		local existente = gui:FindFirstChild("JanelaSantuarioEter") :: Frame
-		raiz = existente
-		-- Recupera as referências dos rótulos se o painel já foi montado no boot.
-		statusLbl = existente:FindFirstChild("Status") :: TextLabel?
-		local cardCristalExistente = existente:FindFirstChild("CardCristal")
-		if cardCristalExistente then
-			cristalValor = cardCristalExistente:FindFirstChild("Valor") :: TextLabel?
-			cristalDetalhe = cardCristalExistente:FindFirstChild("Detalhe") :: TextLabel?
-		end
+		-- Reaproveita a janela existente e restaura as referências dos rótulos.
+		vincularRaiz()
 		return
 	end
 
@@ -127,7 +138,7 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
 	f.Position = UDim2.fromScale(0.5, 0.5)
 	-- Compacto: cabe entre a BarraTopo e a faixa da hotbar no desktop/mobile.
-	f.Size = UDim2.fromScale(0.60, 0.53)
+	f.Size = UDim2.fromScale(0.62, 0.52)
 	f.BackgroundColor3 = UiTheme.Fundo
 	f.BackgroundTransparency = 0
 	f.BorderSizePixel = 0
@@ -136,8 +147,8 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 	f.ZIndex = 10
 	f.Parent = gui
 	local limite = Instance.new("UISizeConstraint")
-	limite.MinSize = Vector2.new(340, 370)
-	limite.MaxSize = Vector2.new(640, 470)
+	limite.MinSize = Vector2.new(340, 400)
+	limite.MaxSize = Vector2.new(640, 440)
 	limite.Parent = f
 	local canto = Instance.new("UICorner")
 	canto.CornerRadius = UDim.new(0, 14)
@@ -164,30 +175,36 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 		20
 	)
 	titulo.Font = Enum.Font.GothamBlack
-	local fechar = Instance.new("TextButton")
-	fechar.Name = "Fechar"
-	fechar.Size = UDim2.fromOffset(30, 30)
-	fechar.Position = UDim2.new(1, -40, 0, 8)
-	fechar.Text = "X"
-	fechar.Font = Enum.Font.GothamBold
-	fechar.TextSize = 16
-	fechar.BackgroundColor3 = Color3.fromRGB(196, 62, 74)
-	fechar.TextColor3 = Color3.new(1, 1, 1)
-	fechar.BorderSizePixel = 0
-	fechar.ZIndex = 13
-	fechar.Parent = f
-	Instance.new("UICorner", fechar).CornerRadius = UDim.new(0, 8)
-	fechar.MouseButton1Click:Connect(function()
-		if fecharFn then
-			fecharFn()
-		end
-	end)
+
+	-- X vermelho glossy do Design System, sempre acima do conteúdo.
+	local fechar = UiTheme.botao({
+		pai = f,
+		nome = "Fechar",
+		texto = "X",
+		posicao = UDim2.new(1, -44, 0, 8),
+		tamanho = UDim2.fromOffset(34, 34),
+		cor = UiTheme.Vermelho,
+		raio = 10,
+		fonte = UiTheme.Titulo,
+		tamanhoTexto = 20,
+		minTexto = 16,
+		clique = function()
+			if fecharFn then
+				fecharFn()
+			end
+		end,
+	})
+	fechar.ZIndex = 14
+	local fundoFechar = fechar:FindFirstChild("Fundo")
+	if fundoFechar and fundoFechar:IsA("GuiObject") then
+		fundoFechar.ZIndex = 13
+	end
 
 	statusLbl = label(
 		f,
 		"Status",
 		"Próximo evento em --:--",
-		UDim2.new(0, 18, 0, 42),
+		UDim2.new(0, 18, 0, 44),
 		UDim2.new(1, -36, 0, 24),
 		Color3.fromRGB(255, 210, 120),
 		15
@@ -196,64 +213,63 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 		f,
 		"Explicacao",
 		string.format(
-			"O %s nasce a cada %ds no Vale Cristalino e fica %ds. Todos podem atacar: quebre para ganhar fragmentos, ouro e buff de dano de extração. Requer Extrator Tier %d.",
-			Config.Eter.Nome,
+			"O Cristal de Éter surge a cada %ds no Vale Cristalino e dura %ds. Bata para ganhar fragmentos, ouro e buff de dano (requer Extrator Tier %d).",
 			Config.Eter.Intervalo,
 			Config.Eter.Duracao,
 			Config.Eter.RequiredTier
 		),
-		UDim2.new(0, 18, 0, 68),
-		UDim2.new(1, -36, 0, 46),
+		UDim2.new(0, 18, 0, 72),
+		UDim2.new(1, -36, 0, 72),
 		Color3.fromRGB(214, 224, 240),
-		12
+		13
 	)
 	explicacao.TextWrapped = true
 	explicacao.TextYAlignment = Enum.TextYAlignment.Top
-	explicacao.Font = Enum.Font.GothamMedium
+	explicacao.Font = Enum.Font.Gotham
 
 	local cardCristal =
-		cartao(f, "CardCristal", UDim2.new(0, 16, 0, 124), UDim2.new(1, -32, 0, 68), Color3.fromRGB(100, 220, 255))
+		cartao(f, "CardCristal", UDim2.new(0, 16, 0, 152), UDim2.new(1, -32, 0, 74), Color3.fromRGB(100, 220, 255))
 	label(
 		cardCristal,
 		"Titulo",
 		"CRISTAL DE ÉTER",
-		UDim2.new(0, 12, 0, 4),
+		UDim2.new(0, 12, 0, 6),
 		UDim2.new(1, -24, 0, 16),
 		Color3.fromRGB(150, 230, 255),
-		10
+		12
 	)
 	cristalValor = label(
 		cardCristal,
 		"Valor",
 		"AGUARDANDO",
-		UDim2.new(0, 12, 0, 20),
+		UDim2.new(0, 12, 0, 22),
 		UDim2.new(1, -24, 0, 24),
 		Color3.fromRGB(210, 220, 238),
-		16
+		17
 	)
 	cristalDetalhe = label(
 		cardCristal,
 		"Detalhe",
-		"Nasce no Vale Cristalino (Zona 2)",
-		UDim2.new(0, 12, 0, 45),
-		UDim2.new(1, -24, 0, 16),
+		"Surge no Vale Cristalino (Zona 2)",
+		UDim2.new(0, 12, 0, 46),
+		UDim2.new(1, -24, 0, 20),
 		Color3.fromRGB(180, 194, 214),
-		11
+		12
 	)
 	if cristalDetalhe then
-		cristalDetalhe.Font = Enum.Font.GothamMedium
+		cristalDetalhe.Font = Enum.Font.Gotham
 	end
 
 	local cardRecompensa =
-		cartao(f, "CardRecompensa", UDim2.new(0, 16, 0, 200), UDim2.new(0.48, -8, 0, 72), Color3.fromRGB(255, 205, 90))
+		cartao(f, "CardRecompensa", UDim2.new(0, 16, 0, 236), UDim2.new(0.48, -8, 0, 74), Color3.fromRGB(255, 205, 90))
 	label(
 		cardRecompensa,
 		"Titulo",
 		"RECOMPENSA",
-		UDim2.new(0, 12, 0, 4),
+		UDim2.new(0, 12, 0, 6),
 		UDim2.new(1, -24, 0, 16),
 		Color3.fromRGB(255, 220, 130),
-		10
+		12
 	)
 	label(
 		cardRecompensa,
@@ -262,30 +278,34 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 		UDim2.new(0, 12, 0, 22),
 		UDim2.new(1, -24, 0, 24),
 		Color3.fromRGB(255, 225, 140),
-		15
+		16
 	)
 	label(
 		cardRecompensa,
 		"Detalhe",
 		"+" .. tostring(Config.Eter.OuroBonus) .. " ouro ao quebrar",
 		UDim2.new(0, 12, 0, 46),
-		UDim2.new(1, -24, 0, 16),
+		UDim2.new(1, -24, 0, 20),
 		Color3.fromRGB(214, 202, 174),
-		11
+		12
 	)
 
 	local cardBuff =
-		cartao(f, "CardBuff", UDim2.new(0.52, 0, 0, 200), UDim2.new(0.48, -16, 0, 72), Color3.fromRGB(150, 235, 180))
+		cartao(f, "CardBuff", UDim2.new(0.52, 0, 0, 236), UDim2.new(0.48, -16, 0, 74), Color3.fromRGB(150, 235, 180))
 	label(
 		cardBuff,
 		"Titulo",
 		"BUFF DO ÉTER",
-		UDim2.new(0, 12, 0, 4),
+		UDim2.new(0, 12, 0, 6),
 		UDim2.new(1, -24, 0, 16),
 		Color3.fromRGB(150, 235, 180),
-		10
+		12
 	)
-	local buffValor = string.format("x%.1f dano", Config.Eter.BuffDano):gsub("%.", ",")
+	local buffValor = string.format(
+		"x%d,%d dano",
+		math.floor(Config.Eter.BuffDano),
+		math.floor((Config.Eter.BuffDano % 1) * 10 + 0.5)
+	)
 	label(
 		cardBuff,
 		"Valor",
@@ -300,21 +320,21 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 		"Detalhe",
 		"por " .. tostring(Config.Eter.BuffDuracao) .. "s na extração",
 		UDim2.new(0, 12, 0, 46),
-		UDim2.new(1, -24, 0, 16),
+		UDim2.new(1, -24, 0, 20),
 		Color3.fromRGB(190, 214, 198),
-		11
+		12
 	)
 
 	local rodape = label(
 		f,
 		"Rodape",
 		"Evento global: o cristal aparece para todos no servidor.",
-		UDim2.new(0, 18, 1, -104),
-		UDim2.new(1, -36, 0, 22),
+		UDim2.new(0, 18, 1, -82),
+		UDim2.new(1, -36, 0, 20),
 		Color3.fromRGB(214, 226, 242),
-		13
+		12
 	)
-	rodape.Font = Enum.Font.GothamMedium
+	rodape.Font = Enum.Font.Gotham
 	rodape.TextXAlignment = Enum.TextXAlignment.Center
 
 	local btIr = Instance.new("TextButton")
@@ -323,13 +343,21 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 	btIr.Size = UDim2.new(0.62, -24, 0, 40)
 	btIr.Text = "IR ATÉ O CRISTAL"
 	btIr.Font = Enum.Font.GothamBlack
-	btIr.TextSize = 13
+	btIr.TextSize = 14
 	btIr.TextColor3 = Color3.fromRGB(24, 18, 6)
 	btIr.BackgroundColor3 = Color3.fromRGB(255, 205, 74)
 	btIr.BorderSizePixel = 0
 	btIr.ZIndex = 13
 	btIr.Parent = f
 	Instance.new("UICorner", btIr).CornerRadius = UDim.new(0, 10)
+	local gradienteIr = Instance.new("UIGradient")
+	gradienteIr.Color = ColorSequence.new(Color3.fromRGB(255, 224, 120), Color3.fromRGB(222, 160, 38))
+	gradienteIr.Rotation = 90
+	gradienteIr.Parent = btIr
+	local bordaIr = Instance.new("UIStroke")
+	bordaIr.Color = Color3.fromRGB(120, 82, 18)
+	bordaIr.Thickness = 1.5
+	bordaIr.Parent = btIr
 	btIr.MouseButton1Click:Connect(function()
 		local ev = eventoRef
 		if ev then
@@ -340,30 +368,38 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 		end
 	end)
 
-	local btFechar = Instance.new("TextButton")
-	btFechar.Name = "BtFechar"
-	btFechar.Position = UDim2.new(0.64, 8, 1, -54)
-	btFechar.Size = UDim2.new(0.36, -24, 0, 40)
-	btFechar.Text = "FECHAR"
-	btFechar.Font = Enum.Font.GothamBold
-	btFechar.TextSize = 13
-	btFechar.TextColor3 = Color3.new(1, 1, 1)
-	btFechar.BackgroundColor3 = Color3.fromRGB(70, 78, 92)
-	btFechar.BorderSizePixel = 0
+	-- FECHAR glossy do Design System.
+	local btFechar = UiTheme.botao({
+		pai = f,
+		nome = "BtFechar",
+		texto = "FECHAR",
+		posicao = UDim2.new(0.64, 8, 1, -54),
+		tamanho = UDim2.new(0.36, -24, 0, 40),
+		cor = Color3.fromRGB(70, 78, 92),
+		raio = 10,
+		fonte = UiTheme.CorpoBold,
+		tamanhoTexto = 16,
+		minTexto = 12,
+		clique = function()
+			if fecharFn then
+				fecharFn()
+			end
+		end,
+	})
 	btFechar.ZIndex = 13
-	btFechar.Parent = f
-	Instance.new("UICorner", btFechar).CornerRadius = UDim.new(0, 10)
-	btFechar.MouseButton1Click:Connect(function()
-		if fecharFn then
-			fecharFn()
-		end
-	end)
+	local fundoBtFechar = btFechar:FindFirstChild("Fundo")
+	if fundoBtFechar and fundoBtFechar:IsA("GuiObject") then
+		fundoBtFechar.ZIndex = 12
+	end
 
 	raiz = f
 	atualizar()
 end
 
 function SantuarioEterPanel.abrir()
+	if not raiz then
+		vincularRaiz()
+	end
 	if not raiz then
 		return
 	end

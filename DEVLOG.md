@@ -3,6 +3,16 @@
 Registro de arquitetura, entregas, testes e ideias futuras.
 
 
+## 2026-12-21 - Lote 3: menus secundarios, Rebirth/Santuario e safe zones mobile
+
+- **Base `d092da9`; sem publicar** (`tools/publicar_roblox.py` nao executado); `ClientAnimationController.client.luau` intocado; aprovados dos Lotes 0–2 preservados.
+- **Parte A (`Hud.luau`, `DiarioPanel.luau`, `RoletaController.luau`, `UiTheme.luau`, `IconeTexto.luau`):** 5 botoes menores 13 px branco puro com contorno; `Roleta da Sorte` com titulo a esquerda e `GRATIS!` no canto superior direito; abas inativas `(215,224,240)` sem stroke pesado; Poções com `COMPRAR`/`USAR-ESGOTADO` empilhados; Gamepasses com textos 13–14 px e `COMPRAR` 140×34; Roleta com icones reais (`XP`, `FichaGiro`) e Dragon Prismatico destacado em roxo/dourado; Pets com miniaturas `ViewportFrame` reais, estrelas sem `Confete` e nomes acentuados (`UiTheme.nomePet`); Fusão com previews reais; Diario com marcos verdes limpos, bloqueados legiveis e miniaturas reais.
+- **Parte B (`Hud.luau`, `SantuarioEterPanel.luau`):** Codigos/Runas/Gear/Presentes/Config em tema escuro via Design System; Codigos com faixa fixa de status e sem popup; Presentes com barra por card e estados PRONTO/RESGATADO/AGUARDANDO; Runas com labels em `ZIndex=4`; Santuario reescrito preservando API/`EterStatus`/timer vivo `MM:SS`; Rebirth com trilhos visiveis em 0% e botao verde/dourado; Mochila com fill/texto acima do fundo; X dos modais em `ZIndex=40`.
+- **Mobile/safe zones:** margens de `Botoes` em px fisicos (`162/escalaGui` no touch = zona de pulo 150 + 12), `BarraTopo` fora da PlayerList, `Lateral` abaixo de `BtAdmin` com altura convertida por `escalaGui`, `Mult` em 2 linhas; tabela matematica 844×390/667×375/1280×720 no relatorio.
+- **Validacao:** `verify.ps1` 5/5 (`selene 0/0`, `stylua OK`, `luau-lsp 0/0`, `rojo build OK`), `HANDOFF OK`, Play MCP no `build.rbxlx` final com `MessageError = 0` (so avisos esperados de DataStore). 18 prints em `debug_screenshots/lote03/`; relatorio `docs/qa/2026-12-21-lote-3-secundarios-rebirth-santuario-mobile.md`.
+- **Gemini:** tentativa com `gemini-3.5-flash-lite` bloqueada por **HTTP 403 billing/permission** do provedor; auditoria visual manual registrada.
+- `debug_screenshots/`, `assets/refs-ui/` e `.opencode/` fora do commit.
+
 ## 2026-12-21 - Lote 2: Roleta, Pets/Fusão, Loja, Diário e ajustes herdados
 
 - **Base `fd40c6b`; sem publicar** (`tools/publicar_roblox.py` não executado); `ClientAnimationController.client.luau` intocado; Runas/Gear/Presentes/Códigos/Config/Admin não redesenhados (Lotes 3–4).

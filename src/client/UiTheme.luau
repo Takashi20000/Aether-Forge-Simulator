@@ -291,4 +291,15 @@ function UiTheme.numero(valor: number): string
 	return sinal .. texto .. SUFIXOS[i + 1]
 end
 
+-- Nomes de exibição com acentuação correta; a chave interna continua ASCII.
+local NOMES_PET_BONITOS: { [string]: string } = {
+	["Dragao Prismatico"] = "Dragão Prismático",
+	["Fenix de Quartzo"] = "Fênix de Quartzo",
+	["Tita Ancestral"] = "Titã Ancestral",
+}
+
+function UiTheme.nomePet(nome: string): string
+	return NOMES_PET_BONITOS[nome] or nome
+end
+
 return UiTheme
