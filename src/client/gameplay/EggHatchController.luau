@@ -12,7 +12,6 @@ local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local AutoHatch = require(script.Parent.AutoHatchController)
 local AlertPopupController = require(script.Parent.Parent.ui.AlertPopupController)
-local IconeTexto = require(script.Parent.Parent.ui.IconeTexto)
 local WorldRefs = require(ReplicatedStorage.Shared.world.WorldRefs)
 
 -- Tipos locais: mantêm o strict feliz e documentam o payload esperado.
@@ -72,6 +71,9 @@ local ui: any = {}
 local auto: AutoHatch.Auto? = nil
 local Evento: RemoteEvent? = nil
 local chaveAtual: string? = nil
+-- Billboard 3D do ovo oculto enquanto o modal está aberto (restaura ao fechar).
+local etiquetaOculta: BillboardGui? = nil
+local etiquetaAntes = true
 local animando = false
 local revelacao = false
 -- Câmera lenta só em Studio (gancho de QA); o padrão nunca afeta o jogador.
@@ -102,13 +104,34 @@ local function corRaridade(raridade: string): Color3
 	return mapa[raridade] or UiTheme.Texto
 end
 
-local function resumoChances(ovo: OvoDef): string
-	local partes: { string } = {}
-	for _, pet in ipairs(ovo.Pets) do
-		local pct = math.floor(pet.Chance * 100 + 0.5)
-		table.insert(partes, string.format("%s %d%%", pet.Raridade, pct))
+-- Rótulos exibidos: as chaves do GameConfig continuam sem acento.
+local NOME_RARIDADE: { [string]: string } = {
+	Comum = "Comum",
+	Incomum = "Incomum",
+	Raro = "Raro",
+	Epico = "Épico",
+	Lendario = "Lendário",
+	Mitico = "Mítico",
+	Cosmico = "Cósmico",
+}
+
+type TrocaNome = { de: string, para: string }
+
+local TROCAS_NOME: { TrocaNome } = {
+	{ de = "Fenix", para = "Fênix" },
+	{ de = "Dragao", para = "Dragão" },
+	{ de = "Prismatico", para = "Prismático" },
+	{ de = "Tita", para = "Titã" },
+	{ de = "Nucleo", para = "Núcleo" },
+	{ de = "Pocao", para = "Poção" },
+}
+
+local function nomePetExibicao(nome: string): string
+	local resultado = nome
+	for _, troca in ipairs(TROCAS_NOME) do
+		resultado = string.gsub(resultado, troca.de, troca.para)
 	end
-	return "Chances: " .. table.concat(partes, "  ·  ")
+	return resultado
 end
 
 -- Contraste: fundo claro pede texto escuro, fundo escuro pede texto branco.
@@ -120,22 +143,16 @@ local function corDoTexto(fundo: Color3): Color3
 	return Color3.new(1, 1, 1)
 end
 
-local function criarBotao(pai: Instance, texto: string, cor: Color3): TextButton
-	local botao = Instance.new("TextButton")
-	botao.Size = UDim2.fromOffset(260, 58)
-	botao.BackgroundColor3 = cor
-	botao.BorderSizePixel = 0
-	botao.AutoButtonColor = true
-	botao.Text = texto
-	botao.TextColor3 = corDoTexto(cor)
-	botao.TextSize = 20
-	botao.Font = UiTheme.Titulo
-	botao.Parent = pai
-	local canto = Instance.new("UICorner")
-	canto.CornerRadius = UDim.new(0, 12)
-	canto.Parent = botao
-	UiTheme.glossy(botao, cor)
-	UiTheme.animar(botao)
+local function criarBotao(pai: Instance, texto: string, cor: Color3, tamanho: UDim2?): TextButton
+	local botao = UiTheme.botao({
+		pai = pai,
+		nome = "Botao",
+		texto = texto,
+		cor = cor,
+		tamanho = tamanho or UDim2.fromOffset(250, 54),
+		raio = 12,
+		tamanhoTexto = 20,
+	})
 	return botao
 end
 
@@ -167,7 +184,8 @@ local function criarInterface()
 
 	local painel = Instance.new("Frame")
 	painel.Name = "Painel"
-	painel.Size = UDim2.fromOffset(640, 500)
+	-- Compacto: 620×340 cobre título, chances, botões e dica sem vazio inferior.
+	painel.Size = UDim2.fromOffset(620, 340)
 	painel.AnchorPoint = Vector2.new(0.5, 0.5)
 	painel.Position = UDim2.fromScale(0.5, 0.5)
 	painel.BackgroundColor3 = UiTheme.Cartao
@@ -182,25 +200,27 @@ local function criarInterface()
 
 	local titulo = Instance.new("TextLabel")
 	titulo.Name = "Titulo"
-	titulo.Size = UDim2.new(1, -140, 0, 56)
-	titulo.Position = UDim2.fromOffset(26, 16)
+	titulo.Size = UDim2.new(1, -120, 0, 40)
+	titulo.Position = UDim2.fromOffset(24, 12)
 	titulo.BackgroundTransparency = 1
 	titulo.Font = UiTheme.Titulo
-	titulo.TextSize = 30
+	titulo.TextSize = 26
 	titulo.TextXAlignment = Enum.TextXAlignment.Left
-	titulo.Text = "Ovo"
-	titulo.TextColor3 = UiTheme.Texto
+	titulo.Text = "OVO"
+	titulo.TextColor3 = UiTheme.Dourado
 	titulo.Parent = painel
 	ui.titulo = titulo
 
 	local fechar = Instance.new("TextButton")
 	fechar.Name = "Fechar"
-	fechar.Size = UDim2.fromOffset(46, 46)
-	fechar.Position = UDim2.new(1, -62, 0, 16)
+	fechar.Size = UDim2.fromOffset(42, 42)
+	fechar.Position = UDim2.new(1, -56, 0, 12)
 	fechar.BackgroundColor3 = UiTheme.Vermelho
 	fechar.BorderSizePixel = 0
 	fechar.Text = "X"
-	fechar.TextSize = 24
+	fechar.TextSize = 22
+	fechar.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+	fechar.TextStrokeTransparency = 0.3
 	fechar.Font = UiTheme.Titulo
 	fechar.TextColor3 = Color3.new(1, 1, 1)
 	fechar.Parent = painel
@@ -212,76 +232,76 @@ local function criarInterface()
 
 	local conteudo = Instance.new("Frame")
 	conteudo.Name = "Conteudo"
-	conteudo.Position = UDim2.fromOffset(26, 82)
-	conteudo.Size = UDim2.new(1, -52, 0, 388)
+	conteudo.Position = UDim2.fromOffset(24, 58)
+	conteudo.Size = UDim2.new(1, -48, 0, 262)
 	conteudo.BackgroundTransparency = 1
 	conteudo.Parent = painel
 	ui.conteudo = conteudo
 
 	local preco = Instance.new("TextLabel")
 	preco.Name = "Preco"
-	preco.Size = UDim2.new(1, 0, 0, 26)
+	preco.Size = UDim2.new(1, 0, 0, 24)
 	preco.BackgroundTransparency = 1
-	preco.Font = UiTheme.Corpo
-	preco.TextSize = 18
+	preco.Font = UiTheme.CorpoBold
+	preco.TextSize = 16
 	preco.TextXAlignment = Enum.TextXAlignment.Left
 	preco.TextColor3 = UiTheme.Dourado
 	preco.Text = "Preço unitário"
 	preco.Parent = conteudo
 	ui.preco = preco
 
-	local chances = Instance.new("TextLabel")
+	-- Chances viram chips coloridos por raridade (preenchidos em montarChips).
+	local chances = Instance.new("Frame")
 	chances.Name = "Chances"
-	chances.Position = UDim2.fromOffset(0, 30)
-	chances.Size = UDim2.new(1, 0, 0, 58)
+	chances.Position = UDim2.fromOffset(0, 28)
+	chances.Size = UDim2.new(1, 0, 0, 36)
 	chances.BackgroundTransparency = 1
-	chances.Font = UiTheme.Corpo
-	chances.TextSize = 15
-	chances.TextWrapped = true
-	chances.TextXAlignment = Enum.TextXAlignment.Left
-	chances.TextColor3 = Color3.fromRGB(200, 208, 220)
-	chances.Text = "Chances"
 	chances.Parent = conteudo
+	local layoutChances = Instance.new("UIListLayout")
+	layoutChances.FillDirection = Enum.FillDirection.Horizontal
+	layoutChances.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	layoutChances.VerticalAlignment = Enum.VerticalAlignment.Center
+	layoutChances.Padding = UDim.new(0, 8)
+	layoutChances.Parent = chances
 	ui.chances = chances
 
 	local linha = Instance.new("Frame")
 	linha.Name = "LinhaBotoes"
-	linha.Position = UDim2.fromOffset(0, 112)
-	linha.Size = UDim2.new(1, 0, 0, 62)
+	linha.Position = UDim2.fromOffset(0, 74)
+	linha.Size = UDim2.new(1, 0, 0, 54)
 	linha.BackgroundTransparency = 1
 	linha.Parent = conteudo
 	local layoutLinha = Instance.new("UIListLayout")
 	layoutLinha.FillDirection = Enum.FillDirection.Horizontal
 	layoutLinha.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layoutLinha.Padding = UDim.new(0, 16)
+	layoutLinha.Padding = UDim.new(0, 14)
 	layoutLinha.Parent = linha
 
-	ui.botao1 = criarBotao(linha, "Abrir 1x", UiTheme.Verde)
-	ui.botao3 = criarBotao(linha, "🔒 Ovo Triplo & Auto", UiTheme.Roxo)
+	ui.botao1 = criarBotao(linha, "Abrir 1x", UiTheme.Verde, UDim2.fromOffset(250, 54))
+	ui.botao3 = criarBotao(linha, "Abrir 3x", UiTheme.Roxo, UDim2.fromOffset(250, 54))
 
 	-- Auto: botão próprio centralizado abaixo da linha de 1x/3x.
-	local botaoAuto = criarBotao(conteudo, "Auto: OFF", Color3.fromRGB(66, 58, 78))
+	local botaoAuto = criarBotao(conteudo, "Auto: Desligado", Color3.fromRGB(66, 58, 78), UDim2.fromOffset(250, 44))
 	botaoAuto.Name = "Auto"
-	botaoAuto.Size = UDim2.fromOffset(260, 48)
 	botaoAuto.AnchorPoint = Vector2.new(0.5, 0)
-	botaoAuto.Position = UDim2.new(0.5, 0, 0, 178)
+	botaoAuto.Position = UDim2.new(0.5, 0, 0, 138)
 	ui.botaoAuto = botaoAuto
 
 	local dica = Instance.new("TextLabel")
 	dica.Name = "Dica"
-	dica.Position = UDim2.fromOffset(0, 236)
-	dica.Size = UDim2.new(1, 0, 0, 24)
+	dica.Position = UDim2.fromOffset(0, 190)
+	dica.Size = UDim2.new(1, 0, 0, 20)
 	dica.BackgroundTransparency = 1
 	dica.Font = UiTheme.Corpo
-	dica.TextSize = 15
+	dica.TextSize = 13
 	dica.TextColor3 = Color3.fromRGB(160, 170, 185)
 	dica.Text = "O servidor valida saldo, vagas e cooldown a cada abertura."
 	dica.Parent = conteudo
 
 	local palco = Instance.new("Frame")
 	palco.Name = "Palco"
-	palco.Position = UDim2.fromOffset(26, 82)
-	palco.Size = UDim2.new(1, -52, 0, 388)
+	palco.Position = UDim2.fromOffset(24, 58)
+	palco.Size = UDim2.new(1, -48, 0, 262)
 	palco.BackgroundTransparency = 1
 	palco.Visible = false
 	palco.Parent = painel
@@ -289,8 +309,8 @@ local function criarInterface()
 
 	local resultado = Instance.new("Frame")
 	resultado.Name = "Resultado"
-	resultado.Position = UDim2.fromOffset(26, 82)
-	resultado.Size = UDim2.new(1, -52, 0, 388)
+	resultado.Position = UDim2.fromOffset(24, 58)
+	resultado.Size = UDim2.new(1, -48, 0, 262)
 	resultado.BackgroundTransparency = 1
 	resultado.Visible = false
 	resultado.Parent = painel
@@ -298,7 +318,7 @@ local function criarInterface()
 
 	local cards = Instance.new("Frame")
 	cards.Name = "Cards"
-	cards.Size = UDim2.new(1, 0, 0, 300)
+	cards.Size = UDim2.new(1, 0, 0, 210)
 	cards.BackgroundTransparency = 1
 	cards.Parent = resultado
 	local layoutCards = Instance.new("UIListLayout")
@@ -309,12 +329,54 @@ local function criarInterface()
 	layoutCards.Parent = cards
 	ui.cards = cards
 
-	local continuar = criarBotao(resultado, "Continuar", UiTheme.Ciano)
+	local continuar = criarBotao(resultado, "Continuar", UiTheme.Ciano, UDim2.fromOffset(220, 48))
 	continuar.AnchorPoint = Vector2.new(0.5, 0)
-	continuar.Position = UDim2.new(0.5, 0, 1, -64)
+	continuar.Position = UDim2.new(0.5, 0, 1, -48)
 	ui.continuar = continuar
-	-- Emojis dos botões (cadeado, raio) viram ImageLabel do IconsConfig.
-	IconeTexto.aplicar(gui)
+end
+
+-- Chips de chance: um card curto por raridade, com a cor e o nome acentuado.
+local function montarChips(ovo: OvoDef)
+	local chances = ui.chances
+	if not (chances and chances:IsA("Frame")) then
+		return
+	end
+	for _, filho in ipairs(chances:GetChildren()) do
+		if not filho:IsA("UIListLayout") then
+			filho:Destroy()
+		end
+	end
+	for _, pet in ipairs(ovo.Pets) do
+		local cor = corRaridade(pet.Raridade)
+		local chip = Instance.new("Frame")
+		chip.Name = "Chip_" .. pet.Raridade
+		chip.Size = UDim2.fromOffset(132, 34)
+		chip.BackgroundColor3 = cor
+		chip.BackgroundTransparency = 0.78
+		chip.BorderSizePixel = 0
+		chip.Parent = chances
+		local canto = Instance.new("UICorner")
+		canto.CornerRadius = UDim.new(0, 10)
+		canto.Parent = chip
+		local borda = Instance.new("UIStroke")
+		borda.Color = cor
+		borda.Thickness = 1.5
+		borda.Transparency = 0.25
+		borda.Parent = chip
+		local pct = math.floor(pet.Chance * 100 + 0.5)
+		local label = Instance.new("TextLabel")
+		label.Name = "Texto"
+		label.Size = UDim2.new(1, -12, 1, 0)
+		label.Position = UDim2.fromOffset(6, 0)
+		label.BackgroundTransparency = 1
+		label.Font = UiTheme.CorpoBold
+		label.TextSize = 13
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+		label.TextStrokeTransparency = 0.45
+		label.Text = (NOME_RARIDADE[pet.Raridade] or pet.Raridade) .. " " .. pct .. "%"
+		label.Parent = chip
+	end
 end
 
 local function atualizarBotoes()
@@ -335,16 +397,14 @@ local function atualizarBotoes()
 	local pode3 = (not travado) and temPass and estado.Ouro >= ovo.Preco * 3
 
 	ui.botao1.Text = "Abrir 1x — " .. UiTheme.numero(ovo.Preco) .. " ouro"
-	ui.botao1.Active = pode1
-	ui.botao1.BackgroundColor3 = if pode1 then UiTheme.Verde else Color3.fromRGB(58, 68, 60)
+	UiTheme.estadoBotao(ui.botao1, if pode1 then "normal" else "disabled")
 
 	if temPass then
 		ui.botao3.Text = "Abrir 3x — " .. UiTheme.numero(ovo.Preco * 3) .. " ouro"
 	else
-		ui.botao3.Text = "🔒 Ovo Triplo & Auto"
+		ui.botao3.Text = "Ovo Triplo & Auto"
 	end
-	ui.botao3.Active = pode3
-	ui.botao3.BackgroundColor3 = if pode3 then UiTheme.Roxo else Color3.fromRGB(66, 58, 78)
+	UiTheme.estadoBotao(ui.botao3, if pode3 then "normal" else "disabled")
 end
 
 -- Rótulo/cor do botão Auto: trava sem o passe, ciano enquanto ligado.
@@ -355,19 +415,17 @@ local function atualizarBotaoAuto()
 	end
 	local temPass = estado.Passes.TriploOvoAuto == true
 	local ligado = auto ~= nil and auto.Ativo()
-	botao.Active = temPass
 	if not temPass then
-		botao.Text = "🔒 Auto (Ovo Triplo & Auto)"
-		botao.BackgroundColor3 = Color3.fromRGB(66, 58, 78)
+		botao.Text = "Auto (Ovo Triplo & Auto)"
+		UiTheme.estadoBotao(botao, "disabled")
 	elseif ligado then
-		botao.Text = "Auto: ON"
-		botao.BackgroundColor3 = UiTheme.Ciano
+		botao.Text = "Auto: Ligado"
+		UiTheme.estadoBotao(botao, "normal", UiTheme.Ciano)
 	else
-		botao.Text = "Auto: OFF"
-		botao.BackgroundColor3 = Color3.fromRGB(66, 58, 78)
+		botao.Text = "Auto: Desligado"
+		-- Cinza-azulado médio: lê como botão, mas claramente secundário.
+		UiTheme.estadoBotao(botao, "normal", Color3.fromRGB(72, 82, 104))
 	end
-	-- Texto acompanha o fundo: ciano claro pede texto escuro, cinza-roxo pede branco.
-	botao.TextColor3 = corDoTexto(botao.BackgroundColor3)
 end
 
 local function limparPalco()
@@ -610,7 +668,7 @@ local function criarCard(pet: PetSorteado, largura: number): Frame
 	nome.TextSize = if largura > 200 then 22 else 18
 	nome.TextWrapped = true
 	nome.TextColor3 = UiTheme.Texto
-	nome.Text = pet.Nome
+	nome.Text = nomePetExibicao(pet.Nome)
 	nome.Parent = card
 
 	local badge = Instance.new("TextLabel")
@@ -620,10 +678,10 @@ local function criarCard(pet: PetSorteado, largura: number): Frame
 	badge.BackgroundColor3 = cor
 	badge.BackgroundTransparency = 0.15
 	badge.BorderSizePixel = 0
-	badge.Font = UiTheme.Corpo
+	badge.Font = UiTheme.CorpoBold
 	badge.TextSize = 16
-	badge.TextColor3 = Color3.new(0, 0, 0)
-	badge.Text = pet.Raridade
+	badge.TextColor3 = corDoTexto(cor)
+	badge.Text = NOME_RARIDADE[pet.Raridade] or pet.Raridade
 	badge.Parent = card
 	local cantoBadge = Instance.new("UICorner")
 	cantoBadge.CornerRadius = UDim.new(1, 0)
@@ -691,6 +749,31 @@ local function encerrarRevelacao()
 	atualizarBotoes()
 end
 
+local function restaurarEtiquetaOvo()
+	if etiquetaOculta and etiquetaOculta.Parent then
+		etiquetaOculta.Enabled = etiquetaAntes
+	end
+	etiquetaOculta = nil
+end
+
+-- Esconde a etiqueta 3D do ovo aberto: ela não pode vazar atrás do modal.
+local function ocultarEtiquetaOvo(chave: string)
+	restaurarEtiquetaOvo()
+	local estacoes = WorldRefs.estacoes()
+	local estacao = estacoes and estacoes:FindFirstChild("Ovo_" .. chave)
+	if not estacao then
+		return
+	end
+	for _, item in ipairs(estacao:GetDescendants()) do
+		if item:IsA("BillboardGui") then
+			etiquetaOculta = item
+			etiquetaAntes = item.Enabled
+			item.Enabled = false
+			break
+		end
+	end
+end
+
 local function fecharModal()
 	sessao += 1
 	animando = false
@@ -711,6 +794,8 @@ local function fecharModal()
 	if ui.gui then
 		ui.gui.Enabled = false
 	end
+	-- Devolve a etiqueta 3D do ovo ao mundo.
+	restaurarEtiquetaOvo()
 end
 
 local function abrirModal(chave: string)
@@ -731,20 +816,21 @@ local function abrirModal(chave: string)
 	if ui.fundo then
 		ui.fundo.Visible = true
 	end
-	ui.titulo.Text = ovo.Nome
-	ui.titulo.TextColor3 = ovo.Cor
+	ocultarEtiquetaOvo(chave)
+	ui.titulo.Text = string.upper(ovo.Nome)
+	ui.titulo.TextColor3 = UiTheme.Dourado
 	ui.preco.Text = "Preço unitário: " .. UiTheme.numero(ovo.Preco) .. " ouro"
-	ui.chances.Text = resumoChances(ovo)
+	montarChips(ovo)
 	ui.conteudo.Visible = true
 	ui.palco.Visible = false
 	ui.resultado.Visible = false
 	ui.gui.Enabled = true
 	atualizarBotoes()
 
-	-- Entrada elástica do painel.
-	ui.painel.Size = UDim2.fromOffset(560, 440)
+	-- Entrada elástica do painel compacto.
+	ui.painel.Size = UDim2.fromOffset(540, 300)
 	TweenService:Create(ui.painel, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.fromOffset(640, 500),
+		Size = UDim2.fromOffset(620, 340),
 	}):Play()
 end
 

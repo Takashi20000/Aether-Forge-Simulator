@@ -3,34 +3,238 @@
 local TweenService = game:GetService("TweenService")
 
 local UiTheme = {
+	-- Paleta escura única: todo painel nasce destas três bases.
 	Fundo = Color3.fromRGB(18, 22, 32),
 	Cartao = Color3.fromRGB(28, 34, 48),
+	CartaoClaro = Color3.fromRGB(36, 44, 62),
+	Borda = Color3.fromRGB(70, 88, 120),
 	Dourado = Color3.fromRGB(255, 205, 90),
 	Ciano = Color3.fromRGB(100, 225, 255),
 	Roxo = Color3.fromRGB(190, 120, 255),
 	Verde = Color3.fromRGB(110, 230, 150),
 	Vermelho = Color3.fromRGB(255, 100, 100),
 	Texto = Color3.new(1, 1, 1),
+	TextoSuave = Color3.fromRGB(210, 218, 230),
+	TextoEscuro = Color3.fromRGB(14, 18, 26),
 	Titulo = Enum.Font.FredokaOne,
 	Corpo = Enum.Font.Gotham,
+	CorpoBold = Enum.Font.GothamBold,
+	CorpoBlack = Enum.Font.GothamBlack,
 }
 
--- Aplica sombra, gradiente e borda a um botão ou painel.
+-- Semântica de cor: os botões novos pedem a intenção, não um RGB solto.
+UiTheme.sucesso = Color3.fromRGB(46, 186, 108)
+UiTheme.acao = Color3.fromRGB(52, 152, 235)
+UiTheme.aviso = Color3.fromRGB(255, 196, 64)
+UiTheme.perigo = Color3.fromRGB(214, 72, 86)
+UiTheme.info = Color3.fromRGB(120, 180, 255)
+UiTheme.premium = Color3.fromRGB(156, 96, 235)
+
+-- Raios, espaçamentos e escala tipográfica: nada abaixo de 12 px.
+UiTheme.raio = { pequeno = 6, medio = 10, grande = 16, pilula = 999 }
+UiTheme.espaco = { xs = 4, sm = 8, md = 12, lg = 16, xl = 24 }
+UiTheme.fonte = { mini = 12, pequena = 14, corpo = 16, titulo = 20, destaque = 28 }
+
+-- Gradiente vertical de fundo: topo iluminado, base sombreada.
+local function gradienteGlossy(objeto: GuiObject, cor: Color3)
+	local existente = objeto:FindFirstChild("Brilho")
+	local brilho: UIGradient
+	if existente and existente:IsA("UIGradient") then
+		brilho = existente
+	else
+		local novo = Instance.new("UIGradient")
+		novo.Name = "Brilho"
+		novo.Rotation = 90
+		novo.Parent = objeto
+		brilho = novo
+	end
+	brilho.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, cor:Lerp(Color3.new(1, 1, 1), 0.26)),
+		ColorSequenceKeypoint.new(0.55, cor),
+		ColorSequenceKeypoint.new(1, cor:Lerp(Color3.new(0, 0, 0), 0.2)),
+	})
+end
+
+-- Aplica profundidade e borda sem criar nenhum Frame sobre o texto.
+-- Em botões o gradiente vive num Fundo atrás (ZIndex menor); em painéis ele
+-- fica no próprio objeto, pois não há texto para tingir.
 function UiTheme.glossy(objeto: GuiObject, cor: Color3): UIStroke
-	local sombra = Instance.new("Frame")
-	sombra.Size = UDim2.new(1, 0, 1, 0)
-	sombra.Position = UDim2.new(0, 4, 0, 4)
-	sombra.BackgroundColor3 = Color3.new(0, 0, 0)
-	sombra.BackgroundTransparency = 0.5
-	sombra.Parent = objeto
-	local gradiente = Instance.new("UIGradient")
-	gradiente.Color = ColorSequence.new(Color3.new(1, 1, 1), cor)
-	gradiente.Parent = objeto
-	local borda = Instance.new("UIStroke")
-	borda.Color = cor
-	borda.Thickness = 2.5
-	borda.Parent = objeto
+	local borda: UIStroke
+	if objeto:IsA("GuiButton") then
+		objeto.BackgroundTransparency = 1
+		-- O botão precisa vencer o painel: o fundo brilha uma camada atrás.
+		if objeto.ZIndex < 2 then
+			objeto.ZIndex = 2
+		end
+		local existenteFundo = objeto:FindFirstChild("BrilhoFundo")
+		local quadro: Frame
+		if existenteFundo and existenteFundo:IsA("Frame") then
+			quadro = existenteFundo
+		else
+			local novo = Instance.new("Frame")
+			novo.Name = "BrilhoFundo"
+			novo.Size = UDim2.fromScale(1, 1)
+			novo.Position = UDim2.fromScale(0, 0)
+			novo.BorderSizePixel = 0
+			novo.Parent = objeto
+			local canto = Instance.new("UICorner")
+			canto.CornerRadius = UDim.new(0, 10)
+			canto.Parent = novo
+			quadro = novo
+		end
+		quadro.ZIndex = math.max(0, objeto.ZIndex - 1)
+		quadro.BackgroundColor3 = cor
+		-- Copia o raio do botão quando ele já declarou o próprio canto.
+		local cantoPai = objeto:FindFirstChildOfClass("UICorner")
+		local cantoFundo = quadro:FindFirstChildOfClass("UICorner")
+		if cantoPai and cantoFundo then
+			cantoFundo.CornerRadius = cantoPai.CornerRadius
+		end
+		gradienteGlossy(quadro, cor)
+		local existenteBorda = quadro:FindFirstChildOfClass("UIStroke")
+		if existenteBorda then
+			borda = existenteBorda :: UIStroke
+		else
+			local nova = Instance.new("UIStroke")
+			nova.Parent = quadro
+			borda = nova
+		end
+		borda.Color = cor:Lerp(Color3.new(0, 0, 0), 0.55)
+		borda.Thickness = 2
+		borda.Transparency = 0.15
+		borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	else
+		if objeto.BackgroundTransparency >= 1 then
+			objeto.BackgroundColor3 = cor
+		end
+		gradienteGlossy(objeto, cor)
+		local existenteBorda = objeto:FindFirstChildOfClass("UIStroke")
+		if existenteBorda then
+			borda = existenteBorda :: UIStroke
+		else
+			local nova = Instance.new("UIStroke")
+			nova.Parent = objeto
+			borda = nova
+		end
+		borda.Color = cor:Lerp(Color3.new(0, 0, 0), 0.4)
+		borda.Thickness = 1.5
+		borda.Transparency = 0.2
+		borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end
 	return borda
+end
+
+-- Estado visual de um botão criado por UiTheme.botao (ou compatível com Fundo).
+local function aplicarVisual(botao: TextButton, estado: string, cor: Color3?)
+	local fundo = botao:FindFirstChild("Fundo")
+	if not (fundo and fundo:IsA("Frame")) then
+		return
+	end
+	local base = cor or (botao:GetAttribute("CorBase") :: Color3?) or UiTheme.acao
+	if estado ~= "disabled" then
+		botao:SetAttribute("CorBase", base)
+	end
+	local desabilitado = estado == "disabled"
+	local corFundo = if desabilitado
+		then Color3.fromRGB(52, 58, 74)
+		elseif estado == "hover" then base:Lerp(Color3.new(1, 1, 1), 0.14)
+		else base
+	fundo.BackgroundColor3 = corFundo
+	gradienteGlossy(fundo, corFundo)
+	if desabilitado then
+		botao.TextColor3 = UiTheme.TextoSuave
+		botao.TextStrokeTransparency = 0.7
+	else
+		botao.TextColor3 = UiTheme.Texto
+		botao.TextStrokeTransparency = 0.35
+	end
+	botao.Active = not desabilitado
+	botao.Selectable = not desabilitado
+	botao:SetAttribute("Desabilitado", desabilitado)
+end
+
+export type OpcoesBotao = {
+	pai: Instance,
+	nome: string?,
+	texto: string?,
+	posicao: UDim2?,
+	tamanho: UDim2?,
+	cor: Color3?,
+	desabilitado: boolean?,
+	clique: (() -> ())?,
+	raio: number?,
+	fonte: Enum.Font?,
+	tamanhoTexto: number?,
+	minTexto: number?,
+}
+
+-- Fábrica única de botão: fundo atrás do texto, um contorno escuro e hover.
+function UiTheme.botao(opcoes: OpcoesBotao): TextButton
+	local cor = opcoes.cor or UiTheme.acao
+	local botao = Instance.new("TextButton")
+	botao.Name = opcoes.nome or "Botao"
+	botao.Size = opcoes.tamanho or UDim2.fromOffset(220, 48)
+	botao.Position = opcoes.posicao or UDim2.fromOffset(0, 0)
+	botao.BackgroundTransparency = 1
+	botao.BorderSizePixel = 0
+	botao.AutoButtonColor = false
+	botao.Text = opcoes.texto or ""
+	botao.TextColor3 = UiTheme.Texto
+	botao.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+	botao.TextStrokeTransparency = 0.35
+	botao.Font = opcoes.fonte or Enum.Font.GothamBold
+	botao.TextScaled = true
+	botao.TextWrapped = false
+	botao.ZIndex = 2
+	local limite = Instance.new("UITextSizeConstraint")
+	limite.MinTextSize = opcoes.minTexto or 12
+	limite.MaxTextSize = opcoes.tamanhoTexto or 20
+	limite.Parent = botao
+	local canto = Instance.new("UICorner")
+	canto.CornerRadius = UDim.new(0, opcoes.raio or 10)
+	canto.Parent = botao
+
+	local fundo = Instance.new("Frame")
+	fundo.Name = "Fundo"
+	fundo.Size = UDim2.fromScale(1, 1)
+	fundo.BackgroundColor3 = cor
+	fundo.BorderSizePixel = 0
+	fundo.ZIndex = 1
+	fundo.Parent = botao
+	local cantoFundo = Instance.new("UICorner")
+	cantoFundo.CornerRadius = UDim.new(0, opcoes.raio or 10)
+	cantoFundo.Parent = fundo
+	gradienteGlossy(fundo, cor)
+	local borda = Instance.new("UIStroke")
+	borda.Name = "Borda"
+	borda.Color = Color3.fromRGB(12, 15, 22)
+	borda.Thickness = 2
+	borda.Transparency = 0.25
+	borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	borda.Parent = fundo
+	botao:SetAttribute("CorBase", cor)
+
+	botao.MouseEnter:Connect(function()
+		if botao:GetAttribute("Desabilitado") ~= true then
+			aplicarVisual(botao, "hover")
+		end
+	end)
+	botao.MouseLeave:Connect(function()
+		if botao:GetAttribute("Desabilitado") ~= true then
+			aplicarVisual(botao, "normal")
+		end
+	end)
+	if opcoes.clique then
+		botao.MouseButton1Click:Connect(opcoes.clique)
+	end
+	botao.Parent = opcoes.pai
+	aplicarVisual(botao, if opcoes.desabilitado then "disabled" else "normal")
+	return botao
+end
+
+-- Atualiza estado/cor de um botão já criado (normal, hover ou disabled).
+function UiTheme.estadoBotao(botao: TextButton, estado: string, cor: Color3?)
+	aplicarVisual(botao, estado, cor)
 end
 
 -- Anima hover e clique do botão.

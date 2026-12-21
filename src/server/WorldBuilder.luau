@@ -861,7 +861,7 @@ local function normalizarOvos(estacoes: Folder)
 					if bg:IsA("BillboardGui") then
 						bg.Adornee = pontoOvo
 						-- 35% menor que o billboard antigo (430x132), entre a BarraTopo e o prompt.
-						bg.StudsOffsetWorldSpace = Vector3.new(0, 6.4, 0)
+						bg.StudsOffsetWorldSpace = Vector3.new(0, 5.4, 0)
 						bg.Size = UDim2.fromOffset(280, 86)
 						bg.MaxDistance = 40
 						bg.AlwaysOnTop = false

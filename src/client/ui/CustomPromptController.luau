@@ -15,6 +15,15 @@ local jogador = Players.LocalPlayer
 local ativo: BillboardGui? = nil
 local promptAtivo: ProximityPrompt? = nil
 
+-- Marca no HUD que um ovo está em foco: a guia some para não cobrir o billboard.
+local function marcarOvo(ativoOvo: boolean)
+	local playerGui = jogador:FindFirstChild("PlayerGui")
+	local hud = playerGui and playerGui:FindFirstChild("AetherHud")
+	if hud then
+		hud:SetAttribute("PromptOvo", ativoOvo)
+	end
+end
+
 -- Ajusta o prompt: estilo próprio e distância curta, exceto cristais (Extrator).
 local function configurar(prompt: ProximityPrompt)
 	prompt.Style = Enum.ProximityPromptStyle.Custom
@@ -78,6 +87,7 @@ local function construir(prompt: ProximityPrompt)
 	-- B8 mobile: sem teclado físico, esconde "[E]" e mantém só a ação em toque.
 	local touchSemTeclado = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local acaoTxt = if prompt.ActionText ~= "" then prompt.ActionText else "Interagir"
+	marcarOvo(acaoTxt == "Abrir Ovo")
 	local fonteAcao = if touchSemTeclado then 12 else 15
 	local alturaBalao = if touchSemTeclado then 30 else 36
 	local teclaW = 26
@@ -90,14 +100,24 @@ local function construir(prompt: ProximityPrompt)
 
 	local balao = Instance.new("BillboardGui")
 	balao.Name = "AetherPrompt"
-	-- Só o prompt ativo fica na frente e some cedo: não cobre BarraTopo/avatar.
+	-- Sempre na frente; MaxDistance amplo evita sumir por distância da câmera
+	-- (a ativação já é limitada por MaxActivationDistance do próprio prompt).
 	balao.AlwaysOnTop = true
-	balao.MaxDistance = 18
+	balao.MaxDistance = 40
 	balao.LightInfluence = 0
 	-- Adornee precisa de BasePart: um Model deixaria o balão sem posição.
 	balao.Adornee = parte
 	balao.Size = UDim2.fromOffset(larguraBalao, alturaBalao)
-	balao.StudsOffsetWorldSpace = Vector3.new(0.8, parte.Size.Y * 0.5 + 2.2, 0)
+	-- Peças grandes (Forja/Altar/Meteoro) não podem jogar o balão para o céu.
+	local baseAltura = if touchSemTeclado
+		then math.min(parte.Size.Y * 0.5, 2.0) + 1.6
+		else math.min(parte.Size.Y * 0.5, 2.6) + 2.2
+	-- Ovo: o billboard 3D tem 280 px fixos; a pílula desce um pouco e sai para
+	-- o lado (X negativo = direita na vista frontal) para não cobrir as chances.
+	local eOvo = acaoTxt == "Abrir Ovo"
+	local alturaOffset = if eOvo then baseAltura - (if touchSemTeclado then 0.6 else 1.0) else baseAltura
+	local deslocX = if eOvo then (if touchSemTeclado then -3.6 else -4.4) else (if touchSemTeclado then 0.6 else 0.8)
+	balao.StudsOffsetWorldSpace = Vector3.new(deslocX, alturaOffset, 0)
 	-- PlayerGui direto: BillboardGui dentro de Folder/ScreenGui não renderiza.
 	balao.Parent = jogador:WaitForChild("PlayerGui")
 
@@ -158,8 +178,7 @@ local function construir(prompt: ProximityPrompt)
 		acao.Position = UDim2.new(0, padEsq, 0, 0)
 		acao.Size = UDim2.new(1, -(padEsq + 12), 1, 0)
 		acao.TextXAlignment = Enum.TextXAlignment.Center
-		-- Alvo de toque compacto: não cobre buffs nem o avatar em telas pequenas.
-		balao.StudsOffsetWorldSpace = Vector3.new(0.6, parte.Size.Y * 0.5 + 1.6, 0)
+		-- Alvo de toque compacto: offset já calculado acima (inclui o desvio do ovo).
 		pilula.BackgroundTransparency = 0.02
 	end
 
@@ -194,6 +213,7 @@ function Controller.iniciar()
 				ativo = nil
 			end
 			promptAtivo = nil
+			marcarOvo(false)
 		end
 	end)
 end

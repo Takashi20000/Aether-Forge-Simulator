@@ -9,11 +9,14 @@ local AlertPopupController = {}
 
 -- Constantes de layout: alvo final e ponto de partida da animação de entrada.
 local NOME = "AlertaPopup"
--- Abaixo da Guia (topo+guia ocupam ~140px) e fora do centro de prompts 3D.
-local Y_ALVO = 150
+-- A pilha do topo (BarraTopo -> Anuncio -> Guia -> Chips) termina em ~178 px;
+-- o Hud reposiciona este alvo com AlertPopupController.definirY quando muda.
+local Y_ALVO = 180
 local Y_FORA = -60
 -- Largura elástica: 480 px a menos que a tela, mas presa pelo UISizeConstraint.
 local LARGURA = UDim2.new(0, 340, 0, 36)
+-- Alvo dinâmico: a última linha da pilha de topo define onde o alerta para.
+local yAlvo = Y_ALVO
 
 -- Versão e tweens: cada mensagem invalida a animação anterior.
 local versao = 0
@@ -74,8 +77,8 @@ function AlertPopupController.criar(parent: Instance): ()
 	frame.AnchorPoint = Vector2.new(1, 0)
 	frame.Position = UDim2.new(1, -16, 0, Y_FORA)
 	frame.Size = LARGURA
-	frame.BackgroundColor3 = UiTheme.Fundo
-	frame.BackgroundTransparency = 0.06
+	frame.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+	frame.BackgroundTransparency = 0.04
 	frame.BorderSizePixel = 0
 	-- Acima das janelas (10) e abaixo do ✕ delas (12).
 	frame.ZIndex = 11
@@ -115,7 +118,9 @@ function AlertPopupController.criar(parent: Instance): ()
 	textoLabel.Text = ""
 	textoLabel.TextColor3 = UiTheme.Texto
 	textoLabel.TextScaled = true
-	textoLabel.TextStrokeTransparency = 0.35
+	textoLabel.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
+	textoLabel.TextStrokeTransparency = 0.25
+	textoLabel:SetAttribute("SemContorno", true)
 	textoLabel.Font = Enum.Font.GothamBold
 	textoLabel.TextXAlignment = Enum.TextXAlignment.Left
 	textoLabel.TextWrapped = false
@@ -123,7 +128,7 @@ function AlertPopupController.criar(parent: Instance): ()
 	textoLabel.ZIndex = 12
 	textoLabel.Parent = frame
 	local limiteTexto = Instance.new("UITextSizeConstraint")
-	limiteTexto.MinTextSize = 11
+	limiteTexto.MinTextSize = 12
 	limiteTexto.MaxTextSize = 18
 	limiteTexto.Parent = textoLabel
 
@@ -185,8 +190,8 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 
 	local entradaTween =
 		TweenService:Create(frame, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.new(1, -16, 0, Y_ALVO),
-			BackgroundTransparency = 0.06,
+			Position = UDim2.new(1, -16, 0, yAlvo),
+			BackgroundTransparency = 0.04,
 		})
 	entrada = entradaTween
 	entradaTween:Play()
@@ -247,6 +252,15 @@ function AlertPopupController.limpar(): ()
 	local etiqueta = frame:FindFirstChild("Texto")
 	if etiqueta and etiqueta:IsA("TextLabel") then
 		etiqueta.Text = ""
+	end
+end
+
+-- Recalcula o alvo do alerta quando a pilha do topo muda de altura.
+function AlertPopupController.definirY(y: number): ()
+	yAlvo = math.max(120, y)
+	local frame = atual
+	if frame and frame.Visible then
+		frame.Position = UDim2.new(1, -16, 0, yAlvo)
 	end
 end
 

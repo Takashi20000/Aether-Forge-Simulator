@@ -201,6 +201,9 @@ local retencaoTitulo: TextLabel? = nil
 local alertaMochila: TextLabel? = nil
 local badgePresentes: TextLabel? = nil
 local pulsoBadge: Tween? = nil
+-- Pilha do topo: guia some perto de ovos para não cobrir o billboard 3D.
+local promptOvoAtivo = false
+local compactoAtual = false
 
 -- Gradiente vertical do fundo: topo iluminado, base sombreada (efeito glossy).
 local function sequenciaBrilho(cor: Color3): ColorSequence
@@ -236,9 +239,12 @@ local function estilizar(b: TextButton, cor: Color3?)
 	b.BackgroundTransparency = 1
 	b.ZIndex = camada + 1
 	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = UiTheme.Corpo
+	b.Font = UiTheme.CorpoBold
 	b.BorderSizePixel = 0
 	b.AutoButtonColor = true
+	-- Um único contorno escuro no texto; nada de UIStroke contextual duplicando.
+	b.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+	b.TextStrokeTransparency = 0.45
 	local fundo = Instance.new("Frame")
 	fundo.Name = "Fundo"
 	fundo.Size = UDim2.new(1, 0, 1, 0)
@@ -250,15 +256,8 @@ local function estilizar(b: TextButton, cor: Color3?)
 	canto.CornerRadius = UDim.new(0, 8)
 	canto.Parent = fundo
 	gradiente(fundo, base)
-	-- Contextual: o contorno escuro acompanha as letras e garante leitura.
-	-- Reaproveita a borda criada por aplicarContornos: criar outra duplicaria o traço.
-	local existente = b:FindFirstChildOfClass("UIStroke")
-	local borda: UIStroke = existente or Instance.new("UIStroke")
-	borda.Parent = b
-	borda.Color = Color3.fromRGB(15, 18, 28)
-	borda.Thickness = 2
-	borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-	borda.Transparency = 0.15
+	-- O contorno do texto é o TextStroke acima: um UIStroke contextual aqui
+	-- desenharia uma segunda linha borrada em volta das letras.
 	UiTheme.animar(b)
 end
 
@@ -469,45 +468,78 @@ local function textoRecurso(lateral: Instance, nome: string, texto: string)
 	end
 end
 
--- Padrão global de texto: branco puro + contorno preto em TODA a interface.
--- Uma única passagem cobre HUD, modais e o que for criado depois (lista de pets).
+-- Política de contorno: nunca troca a cor autoral nem cria UIStroke no texto.
+-- Só textos claros e grandes recebem UM TextStroke escuro; textos pequenos
+-- (<= 13 px), coloridos (status/raridade) ou marcados com SemContorno ficam
+-- limpos. Isso remove o contorno duplo de Roleta, Códigos, Admin e Rebirth.
 local function aplicarContornos(raiz: Instance)
+	local function corClara(c: Color3): boolean
+		local r, g, b = c.R, c.G, c.B
+		local maior = math.max(r, g, b)
+		local menor = math.min(r, g, b)
+		return menor >= 0.78 and (maior - menor) <= 0.2
+	end
 	local function em(inst: Instance)
-		if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
-			local alvo: any = inst
-			alvo.TextColor3 = Color3.fromRGB(255, 255, 255)
-			alvo.TextStrokeColor3 = Color3.fromRGB(15, 15, 20)
-			alvo.TextStrokeTransparency = 0.35
-			if inst:IsA("TextBox") then
-				inst.PlaceholderColor3 = Color3.fromRGB(214, 218, 228)
-			end
-			local espessura = math.clamp(alvo.TextSize * 0.08, 1.5, 2.5)
-			local achado = alvo:FindFirstChildOfClass("UIStroke")
-			local borda: UIStroke
-			if achado and achado:IsA("UIStroke") then
-				borda = achado
-			else
-				borda = Instance.new("UIStroke")
-				borda.Parent = alvo
-			end
-			borda.Color = Color3.fromRGB(15, 15, 20)
-			borda.Thickness = espessura
-			borda.Transparency = 0
-			borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-			-- Som de clique: liga uma vez por botão, inclusive nos criados depois.
-			if inst:IsA("GuiButton") and inst:GetAttribute("SomClique") ~= true then
-				inst:SetAttribute("SomClique", true)
-				inst.MouseButton1Click:Connect(function()
-					Sons.tocar("Clique")
-				end)
-			end
+		if not (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")) then
+			return
+		end
+		local alvo: any = inst
+		if inst:IsA("TextBox") then
+			inst.PlaceholderColor3 = Color3.fromRGB(214, 218, 228)
+		end
+		local optIn = inst:GetAttribute("Contorno") == true
+		local optOut = inst:GetAttribute("SemContorno") == true
+		local pequeno = alvo.TextSize <= 13
+		local claro = corClara(alvo.TextColor3)
+		if optIn or (not optOut and not pequeno and claro) then
+			alvo.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+			alvo.TextStrokeTransparency = 0.5
+		end
+		-- Som de clique: liga uma vez por botão, inclusive nos criados depois.
+		if inst:IsA("GuiButton") and inst:GetAttribute("SomClique") ~= true then
+			inst:SetAttribute("SomClique", true)
+			inst.MouseButton1Click:Connect(function()
+				Sons.tocar("Clique")
+			end)
 		end
 	end
 	for _, d in ipairs(raiz:GetDescendants()) do
 		em(d)
 	end
-	-- Textos criados depois (lista de pets, avisos) também recebem contorno.
+	-- Textos criados depois (lista de pets, avisos) seguem a mesma política.
 	raiz.DescendantAdded:Connect(em)
+end
+
+-- Pilha vertical única do topo: BarraTopo -> Anuncio -> Guia -> Chips -> Alerta.
+-- O anúncio tem altura automática; a guia e os chips descem enquanto ele existe.
+local function posicionarPilhaTopo()
+	if not (gui and gui.Parent) then
+		return
+	end
+	local topoFrame = gui:FindFirstChild("BarraTopo")
+	local anuncioFrame = gui:FindFirstChild("Anuncio")
+	local guiaFrame = gui:FindFirstChild("GuiaObjetivo")
+	local chipsFrame = gui:FindFirstChild("ChipsBuffs")
+	if not (topoFrame and anuncioFrame and guiaFrame and chipsFrame) then
+		return
+	end
+	local topoGui = topoFrame :: GuiObject
+	local banner = anuncioFrame :: Frame
+	local guiaLabel = guiaFrame :: TextLabel
+	local chipsGui = chipsFrame :: GuiObject
+	local alturaTopo = math.max(96, topoGui.AbsoluteSize.Y)
+	local y = 8 + alturaTopo + 8
+	if banner.Visible then
+		banner.Position = UDim2.new(0.5, 0, 0, y)
+		-- Antes do layout, AbsoluteSize.Y é 0: reserva a altura mínima segura.
+		local alturaBanner = math.max(42, banner.AbsoluteSize.Y)
+		y += alturaBanner + 8
+	end
+	guiaLabel.Position = UDim2.new(0.5, 0, 0, y)
+	y += 28 + 6
+	chipsGui.Position = UDim2.new(0.5, 0, 0, y)
+	y += 24 + 8
+	AlertPopupController.definirY(y + 2)
 end
 
 -- ---------------------------------------------------------------------------
@@ -699,7 +731,7 @@ local function montarDetalhePet(chave: string?)
 	local eq = petEqCache[chave] or 0
 	local status = if eq > 0
 		then string.format("Equipado %d/%d", math.min(eq, math.max(qtd, 1)), math.max(qtd, 1))
-		else "No inventario"
+		else "No inventário"
 
 	if nomeLbl and nomeLbl:IsA("TextLabel") then
 		nomeLbl.Text = nomePet
@@ -922,7 +954,7 @@ atualizarCartaoPet = function(cartao: Frame, chave: string, qtd: number, equipad
 	if qtdLabel and qtdLabel:IsA("TextLabel") then
 		qtdLabel.Text = if qtd > 1
 			then ("Qtd: " .. qtd .. "  Eq: " .. equipadas)
-			else (if completo then "Equipado" else "No inventario")
+			else (if completo then "Equipado" else "No inventário")
 	end
 	local marca = cartao:FindFirstChild("Marca")
 	if marca and marca:IsA("TextButton") then
@@ -1677,7 +1709,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			guia.AnchorPoint = Vector2.new(0.5, 0)
 			guia.Size = UDim2.new(0, larguraGuia, 0, 28)
 			guia.Position = UDim2.new(0.5, 0, 0, topoBottom + 6)
-			guia.Visible = (not touch) and not muitoPequeno
+			-- Prompt de ovo em foco: a guia sai da frente do billboard 3D.
+			guia.Visible = (not touch) and not muitoPequeno and not promptOvoAtivo
 		end
 
 		local chips = gui:FindFirstChild("ChipsBuffs")
@@ -2076,8 +2109,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Banner de marco: frame escuro com filete dourado, logo abaixo da barra superior.
 	local banner = Instance.new("Frame")
 	banner.Name = "Anuncio"
-	banner.Size = UDim2.new(0, 320, 0, 36)
-	banner.Position = UDim2.new(0.5, 0, 0, 170)
+	-- Altura automática + quebra de linha: nunca trunca nem encosta na Guia.
+	banner.Size = UDim2.new(0, 420, 0, 0)
+	banner.AutomaticSize = Enum.AutomaticSize.Y
+	banner.Position = UDim2.new(0.5, 0, 0, 112)
 	banner.AnchorPoint = Vector2.new(0.5, 0)
 	banner.BackgroundColor3 = UiTheme.Fundo
 	banner.BackgroundTransparency = 0.08
@@ -2086,7 +2121,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	banner.Parent = gui
 	-- Largura limitada: em telas largas encolhe e nunca invade a PlayerList.
 	local limiteBanner = Instance.new("UISizeConstraint")
-	limiteBanner.MaxSize = Vector2.new(420, 42)
+	limiteBanner.MaxSize = Vector2.new(420, 84)
 	limiteBanner.MinSize = Vector2.new(220, 34)
 	limiteBanner.Parent = banner
 	local cantoBanner = Instance.new("UICorner")
@@ -2104,21 +2139,21 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	fileteBanner.BackgroundColor3 = UiTheme.Dourado
 	fileteBanner.BorderSizePixel = 0
 	fileteBanner.Parent = banner
-	-- Texto escalável: o banner encolhe no celular sem perder legibilidade.
+	-- Texto com quebra real: o banner cresce em linhas completas, sem reticências.
 	local textoBanner = Instance.new("TextLabel")
 	textoBanner.Name = "Texto"
-	textoBanner.Size = UDim2.new(1, -24, 1, -10)
-	textoBanner.Position = UDim2.new(0, 12, 0, 5)
+	textoBanner.Size = UDim2.new(1, -24, 0, 0)
+	textoBanner.AutomaticSize = Enum.AutomaticSize.Y
+	textoBanner.Position = UDim2.new(0, 12, 0, 6)
 	textoBanner.BackgroundTransparency = 1
 	textoBanner.Text = ""
 	textoBanner.TextColor3 = UiTheme.Dourado
-	textoBanner.TextScaled = true
+	textoBanner.TextWrapped = true
+	textoBanner.TextScaled = false
+	textoBanner.TextSize = 14
+	textoBanner.TextYAlignment = Enum.TextYAlignment.Center
 	textoBanner.Font = Enum.Font.GothamBold
 	textoBanner.Parent = banner
-	local limiteTexto = Instance.new("UITextSizeConstraint")
-	limiteTexto.MaxTextSize = 26
-	limiteTexto.MinTextSize = 12
-	limiteTexto.Parent = textoBanner
 
 	-- Alerta único do topo-centro: todos os bloqueios passam por aqui.
 	AlertPopupController.criar(gui)
@@ -2199,7 +2234,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		badge.BackgroundTransparency = 0
 		badge.Text = ""
 		badge.TextColor3 = Color3.new(1, 1, 1)
-		badge.TextSize = 10
+		badge.TextSize = 12
 		badge.Font = Enum.Font.GothamBlack
 		badge.Visible = false
 		badge.ZIndex = 5
@@ -2236,7 +2271,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	)
 	cardAcao(
 		"BtMissoes",
-		"Diario",
+		"Diário",
 		UDim2.new(0, 240, 0, 0),
 		UDim2.new(0, 114, 0, 54),
 		Color3.fromRGB(255, 120, 148),
@@ -2246,7 +2281,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	)
 	cardAcao(
 		"BtPocoes",
-		"Pocoes",
+		"Poções",
 		UDim2.new(0, 0, 0, 54),
 		UDim2.new(0, 114, 0, 54),
 		Color3.fromRGB(120, 180, 255),
@@ -2450,7 +2485,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	inventarioPets.Size = UDim2.new(0, 170, 0, 20)
 	inventarioPets.Position = UDim2.new(0, 192, 0, 34)
 	inventarioPets.BackgroundTransparency = 1
-	inventarioPets.Text = "Inventario: 0 pets"
+	inventarioPets.Text = "Inventário: 0 pets"
 	inventarioPets.TextColor3 = Color3.fromRGB(170, 180, 196)
 	inventarioPets.Font = UiTheme.Corpo
 	inventarioPets.TextXAlignment = Enum.TextXAlignment.Left
@@ -3155,7 +3190,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		)
 		nome.Size = UDim2.new(1, -220, 0, 22)
 		local qtd =
-			rotulo(cartao, "Qtd", "No inventario: 0", UDim2.new(0, 10, 0, 34), Color3.fromRGB(190, 200, 215), 12)
+			rotulo(cartao, "Qtd", "No inventário: 0", UDim2.new(0, 10, 0, 34), Color3.fromRGB(190, 200, 215), 12)
 		qtd.Size = UDim2.new(1, -220, 0, 18)
 
 		local btComprar = Instance.new("TextButton")
@@ -3413,7 +3448,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	avisoRebirth.TextXAlignment = Enum.TextXAlignment.Center
 	botao(rebirth, "BtRebirth", "REALIZAR REBIRTH", UDim2.new(0.5, -160, 0, 212), function()
 		evento:FireServer("Rebirth")
-	end, UDim2.new(0, 320, 0, 44), UiTheme.Roxo)
+	end, UDim2.new(0, 320, 0, 44), UiTheme.sucesso)
 
 	-- Missões: duas abas no topo (Principais / Diárias) com barras de progresso.
 	-- Escala relativa + teto: as 5 missões (e as 4 diárias) cabem sem corte.
@@ -4143,13 +4178,13 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 									end
 									if resta > 0 then
 										qtdLbl.Text = string.format(
-											"No inventario: %d  |  Ativo: %dm%02ds",
+											"No inventário: %d  |  Ativo: %dm%02ds",
 											qtd,
 											resta // 60,
 											resta % 60
 										)
 									else
-										qtdLbl.Text = "No inventario: " .. tostring(qtd)
+										qtdLbl.Text = "No inventário: " .. tostring(qtd)
 									end
 								end
 								local btAtivar = filho:FindFirstChild("Ativar")
@@ -4293,7 +4328,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Último passo: nenhum texto fica sem contorno.
 	aplicarContornos(gui)
 	-- Guia objetivo: pílula escura semitransparente (legível contra grama/céu).
-	local guiaObjetivo = rotulo(gui, "GuiaObjetivo", "", UDim2.new(0.5, 0, 0, 114), Color3.new(1, 1, 1), 14)
+	local guiaObjetivo = rotulo(gui, "GuiaObjetivo", "", UDim2.new(0.5, 0, 0, 112), Color3.new(1, 1, 1), 14)
 	guiaObjetivo.AnchorPoint = Vector2.new(0.5, 0)
 	guiaObjetivo.Size = UDim2.new(0, 420, 0, 28)
 	guiaObjetivo.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
@@ -4322,11 +4357,26 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local chipsBuffs = Instance.new("Frame")
 	chipsBuffs.Name = "ChipsBuffs"
 	chipsBuffs.AnchorPoint = Vector2.new(0.5, 0)
-	chipsBuffs.Position = UDim2.new(0.5, 0, 0, 136)
+	chipsBuffs.Position = UDim2.new(0.5, 0, 0, 146)
 	chipsBuffs.Size = UDim2.new(0, 520, 0, 24)
 	chipsBuffs.BackgroundTransparency = 1
 	chipsBuffs.ZIndex = 4
 	chipsBuffs.Parent = gui
+
+	-- Pilha vertical única do topo: BarraTopo -> Anuncio -> Guia -> Chips -> Alerta.
+	-- Perto de um ovo, a guia some para não cobrir o billboard 3D nem o prompt.
+	gui:SetAttribute("PromptOvo", false)
+	gui:GetAttributeChangedSignal("PromptOvo"):Connect(function()
+		promptOvoAtivo = gui:GetAttribute("PromptOvo") == true
+		local guia = gui:FindFirstChild("GuiaObjetivo")
+		if guia and guia:IsA("TextLabel") then
+			guia.Visible = not compactoAtual
+				and not UserInputService.TouchEnabled
+				and guia.Text ~= ""
+				and not promptOvoAtivo
+		end
+	end)
+	posicionarPilhaTopo()
 
 	-- B2: barra da mochila acima da hotbar (centralizada), sem cobrir botões centrais.
 	local barraMochilaHUD = Instance.new("Frame")
@@ -4569,7 +4619,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				end
 			end
 			-- Guia do objetivo (barato): mantem orientacao sem re-render completo.
-			guiaObjetivo.Visible = Preferencias.Guia
+			-- Com prompt de ovo ativo ela fica oculta (o billboard do ovo manda).
+			guiaObjetivo.Visible = Preferencias.Guia and not promptOvoAtivo
 			local frag = tonumber(estadoAtual.Fragmentos) or 0
 			local cap = tonumber(estadoAtual.Capacidade) or 200
 			local ouro = tonumber(estadoAtual.Ouro) or 0
@@ -5127,11 +5178,13 @@ function Hud.anunciar(texto: string)
 	end
 	rotuloBanner.Text = texto
 	frame.Visible = true
-	frame.Position = UDim2.new(0.5, 0, 0, 130)
+	-- A pilha posiciona o banner logo abaixo da BarraTopo e empurra guia/chips.
+	posicionarPilhaTopo()
+	-- Depois do layout automático (texto quebrado em 2 linhas) recalcula de novo.
+	task.defer(posicionarPilhaTopo)
 	frame.BackgroundTransparency = 0.4
 	rotuloBanner.TextTransparency = 1
-	anuncioEntrada = TweenService:Create(frame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Position = UDim2.new(0.5, 0, 0, 96),
+	anuncioEntrada = TweenService:Create(frame, TweenInfo.new(0.25), {
 		BackgroundTransparency = 0.08,
 	})
 	-- Local explícito: o campo do módulo é opcional e não pode ser chamado direto.
@@ -5145,7 +5198,6 @@ function Hud.anunciar(texto: string)
 			return
 		end
 		local saida = TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-			Position = UDim2.new(0.5, 0, 0, 130),
 			BackgroundTransparency = 1,
 		})
 		anuncioSaida = saida
@@ -5153,6 +5205,8 @@ function Hud.anunciar(texto: string)
 		saida.Completed:Once(function()
 			if versao == anuncioVersao then
 				frame.Visible = false
+				-- Sem banner, guia e chips voltam para a posição compacta.
+				posicionarPilhaTopo()
 			end
 		end)
 		saida:Play()
@@ -5246,10 +5300,11 @@ function Hud.atualizar(d: { [string]: any })
 	if cam then
 		local vp = cam.ViewportSize
 		local compacto = vp.X < 900 or vp.Y < 540
+		compactoAtual = compacto
 		local guia = gui:FindFirstChild("GuiaObjetivo")
 		if guia and guia:IsA("TextLabel") then
-			guia.Visible = (not compacto) and not UserInputService.TouchEnabled and guia.Text ~= ""
-			guia.TextSize = if compacto then 11 else 14
+			guia.Visible = not compacto and not UserInputService.TouchEnabled and guia.Text ~= "" and not promptOvoAtivo
+			guia.TextSize = if compacto then 12 else 14
 		end
 		local nivelLbl = topoFrame and topoFrame:FindFirstChild("Nivel")
 		if nivelLbl and nivelLbl:IsA("TextLabel") then
@@ -5260,6 +5315,7 @@ function Hud.atualizar(d: { [string]: any })
 		if xpTxt and xpTxt:IsA("TextLabel") then
 			xpTxt.TextSize = if compacto then 11 else 14
 		end
+		posicionarPilhaTopo()
 	end
 
 	-- BarraMochilaHUD (acima da hotbar, centralizada).
@@ -5482,7 +5538,7 @@ function Hud.atualizar(d: { [string]: any })
 	end
 	local inventarioLabel = janelaPets.Cabecalho:FindFirstChild("Inventario")
 	if inventarioLabel and inventarioLabel:IsA("TextLabel") then
-		inventarioLabel.Text = "Inventario: " .. totalCopias .. (if totalCopias == 1 then " pet" else " pets")
+		inventarioLabel.Text = "Inventário: " .. totalCopias .. (if totalCopias == 1 then " pet" else " pets")
 	end
 
 	if total == 0 then
@@ -5548,7 +5604,7 @@ function Hud.atualizar(d: { [string]: any })
 					if statusLbl and statusLbl:IsA("TextLabel") then
 						statusLbl.Text = if eq > 0
 							then string.format("Equipado %d/%d", math.min(eq, math.max(qtd, 1)), math.max(qtd, 1))
-							else "No inventario"
+							else "No inventário"
 						statusLbl.TextColor3 = if eq > 0 then UiTheme.Verde else Color3.fromRGB(185, 190, 200)
 					end
 				end
@@ -5641,17 +5697,20 @@ function Hud.atualizar(d: { [string]: any })
 			labelOuro.Text = "Ouro: " .. UiTheme.numero(d.Ouro) .. " / " .. UiTheme.numero(reqAltar.Ouro)
 			labelOuro.TextColor3 = if okOuro then UiTheme.Verde else corErro
 		end
-		local barraNivel = janelaRebirth:FindFirstChild("BarraNivelFill")
+		-- Os fills moram dentro de BarraNivelFundo/BarraOuroFundo: busca recursiva.
+		local barraNivel = janelaRebirth:FindFirstChild("BarraNivelFill", true)
 		if barraNivel and barraNivel:IsA("Frame") then
 			local ratio = if reqAltar.Nivel > 0 then math.clamp(d.Nivel / reqAltar.Nivel, 0, 1) else 1
 			barraNivel.Size = UDim2.fromScale(ratio, 1)
-			barraNivel.BackgroundColor3 = if okNivel then UiTheme.Verde else UiTheme.Ciano
+			-- Verde vibrante ao completar; ciano forte no progresso parcial.
+			barraNivel.BackgroundColor3 = if okNivel then Color3.fromRGB(96, 236, 150) else Color3.fromRGB(86, 180, 255)
 		end
-		local barraOuro = janelaRebirth:FindFirstChild("BarraOuroFill")
+		local barraOuro = janelaRebirth:FindFirstChild("BarraOuroFill", true)
 		if barraOuro and barraOuro:IsA("Frame") then
 			local ratio = if reqAltar.Ouro > 0 then math.clamp(d.Ouro / reqAltar.Ouro, 0, 1) else 1
 			barraOuro.Size = UDim2.fromScale(ratio, 1)
-			barraOuro.BackgroundColor3 = if okOuro then UiTheme.Verde else UiTheme.Dourado
+			-- Dourado vibrante ao completar; âmbar visível no progresso parcial.
+			barraOuro.BackgroundColor3 = if okOuro then Color3.fromRGB(255, 210, 86) else Color3.fromRGB(255, 176, 72)
 		end
 		local comparacao = janelaRebirth:FindFirstChild("Comparacao")
 		if comparacao and comparacao:IsA("TextLabel") then
@@ -5685,15 +5744,31 @@ function Hud.atualizar(d: { [string]: any })
 		if btRebirth and btRebirth:IsA("TextButton") then
 			local liberado = okNivel and okOuro
 			-- Desabilitado por Selectable/Interactable: o servidor segue validando.
-			btRebirth.Active = liberado
 			btRebirth.Interactable = liberado
-			btRebirth.AutoButtonColor = liberado
-			btRebirth.Selectable = liberado
 			btRebirth.Text = if liberado then "REALIZAR REBIRTH" else "REBIRTH BLOQUEADO"
-			btRebirth.TextColor3 = if liberado then Color3.new(1, 1, 1) else Color3.fromRGB(224, 230, 242)
+			-- Botão único: verde esmeralda + contorno dourado quando liberado;
+			-- estado disabled usa fundo neutro e texto claro (nunca escuro no escuro).
+			UiTheme.estadoBotao(
+				btRebirth,
+				if liberado then "normal" else "disabled",
+				if liberado then UiTheme.sucesso else nil
+			)
 			local fundo = btRebirth:FindFirstChild("Fundo")
 			if fundo and fundo:IsA("Frame") then
-				fundo.BackgroundColor3 = if liberado then UiTheme.Roxo else Color3.fromRGB(70, 78, 92)
+				local bordaExistente = fundo:FindFirstChild("BordaDourada")
+				local traco: UIStroke
+				if bordaExistente and bordaExistente:IsA("UIStroke") then
+					traco = bordaExistente
+				else
+					local nova = Instance.new("UIStroke")
+					nova.Name = "BordaDourada"
+					nova.Parent = fundo
+					traco = nova
+				end
+				traco.Color = if liberado then UiTheme.Dourado else Color3.fromRGB(120, 128, 145)
+				traco.Thickness = 2
+				traco.Transparency = if liberado then 0.1 else 0.55
+				traco.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 			end
 		end
 	end
@@ -5783,7 +5858,7 @@ function Hud.atualizar(d: { [string]: any })
 					end
 					local btAtivar = filho:FindFirstChild("Ativar")
 					if btAtivar and btAtivar:IsA("TextButton") then
-						btAtivar.Text = if inv > 0 then "USAR" else "SEM"
+						btAtivar.Text = if inv > 0 then "USAR" else "ESGOTADO"
 						btAtivar.BackgroundColor3 = if inv > 0 then UiTheme.Verde else Color3.fromRGB(70, 78, 92)
 						btAtivar.Active = inv > 0
 						btAtivar.AutoButtonColor = inv > 0

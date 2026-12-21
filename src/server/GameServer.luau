@@ -751,7 +751,7 @@ local function criarBarraCristal(parte: BasePart)
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BarraCristal"
-	gui.Size = UDim2.fromScale(3.0, 1.0)
+	gui.Size = UDim2.fromScale(2.8, 0.95)
 	-- Não fica por cima dos ícones nativos do HUD (topo-esquerdo mobile).
 	gui.AlwaysOnTop = false
 	gui.LightInfluence = 0
@@ -759,6 +759,23 @@ local function criarBarraCristal(parte: BasePart)
 	gui.StudsOffset = Vector3.new(0, 4.4, 0) -- acima do prompt nativo [E]
 	gui.Adornee = parte
 	gui.Parent = parte
+
+	-- Placa escura atrás de tudo: Tier e HP ficam legíveis contra o cenário.
+	local placa = Instance.new("Frame")
+	placa.Name = "Placa"
+	placa.Size = UDim2.fromScale(1, 1)
+	placa.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
+	placa.BackgroundTransparency = 0.22
+	placa.BorderSizePixel = 0
+	placa.Parent = gui
+	local cantoPlaca = Instance.new("UICorner")
+	cantoPlaca.CornerRadius = UDim.new(0, 8)
+	cantoPlaca.Parent = placa
+	local bordaPlaca = Instance.new("UIStroke")
+	bordaPlaca.Color = Color3.fromRGB(70, 92, 130)
+	bordaPlaca.Thickness = 1
+	bordaPlaca.Transparency = 0.35
+	bordaPlaca.Parent = placa
 
 	local nome = (parte:GetAttribute("NomeExibicao") :: string?) or ((modelo and modelo.Name) or parte.Name)
 	local raridade = (parte:GetAttribute("Raridade") :: string?) or "Comum"
@@ -769,7 +786,8 @@ local function criarBarraCristal(parte: BasePart)
 	titulo.Font = Enum.Font.GothamBold
 	titulo.TextScaled = true
 	titulo.TextColor3 = Color3.fromRGB(240, 248, 255)
-	titulo.TextStrokeTransparency = 0.35
+	titulo.TextStrokeColor3 = Color3.fromRGB(6, 9, 14)
+	titulo.TextStrokeTransparency = 0.15
 	titulo.Text = string.gsub(nome, "_", " ") .. " · " .. (RARIDADE_ROTULO[raridade] or raridade)
 	titulo.Parent = gui
 
@@ -778,10 +796,11 @@ local function criarBarraCristal(parte: BasePart)
 	tier.BackgroundTransparency = 1
 	tier.Position = UDim2.fromScale(0, 0.27)
 	tier.Size = UDim2.fromScale(1, 0.2)
-	tier.Font = Enum.Font.Gotham
+	tier.Font = Enum.Font.GothamBold
 	tier.TextScaled = true
-	tier.TextColor3 = Color3.fromRGB(210, 225, 245)
-	tier.TextStrokeTransparency = 0.5
+	tier.TextColor3 = Color3.fromRGB(228, 240, 255)
+	tier.TextStrokeColor3 = Color3.fromRGB(6, 9, 14)
+	tier.TextStrokeTransparency = 0.25
 	tier.Text = "Tier " .. ((parte:GetAttribute("RequiredTier") :: number?) or 1) .. "+"
 	tier.Parent = gui
 
@@ -807,12 +826,26 @@ local function criarBarraCristal(parte: BasePart)
 	hp.BackgroundTransparency = 1
 	hp.Position = UDim2.fromScale(0, 0.7)
 	hp.Size = UDim2.fromScale(1, 0.26)
-	hp.Font = Enum.Font.Gotham
+	hp.Font = Enum.Font.GothamBold
 	hp.TextScaled = true
-	hp.TextColor3 = Color3.fromRGB(220, 235, 255)
-	hp.TextStrokeTransparency = 0.5
+	hp.TextColor3 = Color3.fromRGB(235, 245, 255)
+	hp.TextStrokeColor3 = Color3.fromRGB(6, 9, 14)
+	hp.TextStrokeTransparency = 0.2
 	hp.Text = "HP: 0 / 0"
 	hp.Parent = gui
+end
+
+-- Esconde as barras de cristal perto do meteoro: o card do evento tem prioridade.
+local function ocultarBarrasCristal(centro: Vector3, raio: number, ocultar: boolean)
+	for _, gui in ipairs(cristaisFolder:GetDescendants()) do
+		if gui:IsA("BillboardGui") and gui.Name == "BarraCristal" then
+			local adornee = gui.Adornee
+			local parte: Instance? = if adornee and adornee:IsA("BasePart") then adornee else gui.Parent
+			if parte and parte:IsA("BasePart") and (parte.Position - centro).Magnitude <= raio then
+				gui.Enabled = not ocultar
+			end
+		end
+	end
 end
 
 -- Atualiza textos e barra (nunca altera estado de jogo).
@@ -1885,6 +1918,8 @@ local function danificarMeteoro(jogador: Player, dano: number)
 		end
 		contribuidores = {}
 		AetherNotify:FireAllClients("Anuncio", "O meteoro foi destruído pelos mineradores!")
+		-- O evento acabou: as barras de cristal da cratera voltam a aparecer.
+		ocultarBarrasCristal(m.Position, 55, false)
 		if meteorModelo then
 			meteorModelo:Destroy()
 			meteorModelo = nil
@@ -2055,6 +2090,8 @@ local function spawnMeteor(zonaForcada: number?)
 		if meteorAtual ~= m then
 			return
 		end
+		-- Prioridade do card do evento: some com barras de cristal no raio da cratera.
+		ocultarBarrasCristal(alvoQueda.Position, 55, true)
 		-- Rocha visual: sempre âncora, sem empurrar/carregar o jogador.
 		for _, peca in ipairs(modeloMeteoro:GetDescendants()) do
 			if peca:IsA("BasePart") then
@@ -2186,6 +2223,7 @@ local function spawnMeteor(zonaForcada: number?)
 	task.delay(Config.Meteoro.Alerta + 60.7, function()
 		if meteorAtual == m then
 			contribuidores = {}
+			ocultarBarrasCristal(m.Position, 55, false)
 			if meteorModelo then
 				meteorModelo:Destroy()
 				meteorModelo = nil

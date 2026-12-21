@@ -3,6 +3,18 @@
 Registro de arquitetura, entregas, testes e ideias futuras.
 
 
+## 2026-12-20 - Lote 0 e 1: Design System, Ovos, pilha de topo, prompts e Meteoro
+
+- **Base `3ceaee0`; sem publicar** (`tools/publicar_roblox.py` não executado); `ClientAnimationController.client.luau` intocado; Roleta/Pets/Loja/Diário/Códigos/Runas/Admin não redesenhados (Lotes 2–4).
+- **Design System (`UiTheme.luau`):** tokens de cor/semântica/raio/espaçamento/tipografia (12/14/16/20/28); `glossy` sem Frame sobre texto (botão: `BrilhoFundo` atrás com `ZIndex` menor e botão `ZIndex>=2`; painel: `UIGradient` + borda); `UiTheme.botao` com estados normal/hover/disabled (texto branco bold + contorno único; disabled neutro com texto `(210,218,230)`) e `UiTheme.estadoBotao`.
+- **Contornos (`Hud.luau`):** `aplicarContornos` reescrita — não força `TextColor3` branco, não cria `UIStroke` em texto, só aplica contorno em texto claro `>=14 px` (ou atributo `Contorno`), respeita `SemContorno`, ignora `<=13 px`; removido UIStroke duplicado de `estilizar`. i18n: `Diário`, `Poções`, `No inventário`, `Inventário`, `SEM`→`ESGOTADO`.
+- **Causa raiz dos prompts invisíveis:** `CustomPromptController` com `MaxDistance = 18`; câmera a ~18,5 studs do billboard (offset incluso) → Roblox fazia culling (`AbsoluteSize=0,0`) mesmo com `PromptShown`. Corrigido `MaxDistance = 40` e offset vertical `min(parte.Size.Y*0.5, 2.6)+2.2`; `Abrir Ovo` deslocado à direita/abaixo (`X=-4.4`, `Y=-1.0` no desktop) e atributo `PromptOvo` oculta a `GuiaObjetivo`.
+- **Ovos (`EggHatchController.luau`):** modal 620×340, título caixa alta, X vermelho glossy, chips coloridos por raridade, `Abrir 1x`/`Abrir 3x`/`Auto: Desligado` via `UiTheme.botao` (sem `🔒`), acentos nos pets/raridades, billboard 3D oculto ao abrir/restaurado ao fechar. `GameConfig`: `Ovo Cósmico`, `Núcleo Singularidade`, `Núcleo Máx`, `Espaço do Inventário`; `WorldBuilder`: billboard do ovo 6,4 → 5,4.
+- **Pilha de topo (`Hud.luau` + `AlertPopupController.luau`):** `BarraTopo → Anuncio → GuiaObjetivo → ChipsBuffs → Alerta`; banner com quebra/altura dinâmica (34–84 px, 420 px de largura); `definirY(y)`.
+- **Meteoro (`GameServer.luau`):** `Placa` escura + `Tier`/`HP` em GothamBold com contorno; `ocultarBarrasCristal` (raio 55) esconde barras de cristal da cratera enquanto o meteoro está ativo (11 ocultas) e restaura ao fim.
+- **Rebirth (`Hud.luau`):** `BarraNivelFill`/`BarraOuroFill` via busca recursiva; barras verde/dourada vibrantes; `REALIZAR REBIRTH` verde esmeralda + borda dourada quando liberado.
+- **Validação:** `verify.ps1` 5/5 (`selene 0/0`, `stylua OK`, `luau-lsp 0/0`, `rojo build OK`), `HANDOFF OK`, Play MCP no `build.rbxlx` final com `MessageError = 0` (só 2 avisos esperados de DataStore). Prints em `debug_screenshots/lote01/` (`25–27`, `30–33`, `35`, `19b`, `13`) e JSONs Gemini (`gemini-3.5-flash-lite`); relatório `docs/qa/2026-12-20-lote-0-1-design-system-prompts.md`. `debug_screenshots/`, `assets/refs-ui/` e `.opencode/` fora do commit.
+
 ## 2026-12-20 - Publicação v260 registrada e fechamento pós-publish
 
 - **Versão 260 no ar:** `HTTP 200`, universe `10780483876`, place `109182943303424`, `https://www.roblox.com/games/109182943303424`, `build.rbxl` (`1001.2 KB`), base `60150fd`. **Sem executar `tools/publicar_roblox.py`.**

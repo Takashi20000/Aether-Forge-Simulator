@@ -163,8 +163,8 @@ local Config = {
 		},
 		{
 			Tier = 5,
-			Nome = "Nucleo Singularidade",
-			NomeHotbar = "Nucleo Max",
+			Nome = "Núcleo Singularidade",
+			NomeHotbar = "Núcleo Máx",
 			Dano = 240,
 			Cooldown = 0.55,
 			Nivel = 15,
@@ -201,7 +201,7 @@ local Config = {
 			},
 		},
 		Cosmico = {
-			Nome = "Ovo Cosmico",
+			Nome = "Ovo Cósmico",
 			Preco = 10000,
 			Cor = Color3.fromRGB(180, 120, 255),
 			Pets = {
@@ -218,7 +218,7 @@ local Config = {
 	-- Upgrades com custo geométrico: Preco * Crescimento ^ nivelAtual.
 	Upgrades = {
 		Mochila = { Nome = "Capacidade de Mochila", Preco = 200, Crescimento = 1.85, MaxLevel = 20 },
-		Inventario = { Nome = "Espaco do Inventario", Preco = 300, Crescimento = 2.3, MaxLevel = 15 },
+		Inventario = { Nome = "Espaço do Inventário", Preco = 300, Crescimento = 2.3, MaxLevel = 15 },
 		Velocidade = { Nome = "Velocidade de Movimento", Preco = 150, Crescimento = 2.45, MaxLevel = 10 },
 		SlotPet = { Nome = "+1 Slot de Pet", Preco = 1500, Crescimento = 10, MaxLevel = 3 },
 	},

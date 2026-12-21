@@ -1,5 +1,25 @@
 
 
+### 20/12/2026 - Lote 0 e 1: Design System, Ovos, pilha de topo, prompts e Meteoro (base `3ceaee0`)
+
+- **Agente:** OpenCode (principal, fechamento autônomo); `src/client/ClientAnimationController.client.luau` intocado. **`tools/publicar_roblox.py` NÃO executado.** Roleta, Pets, Loja, Diário, Códigos, Runas e Admin **não** redesenhados (Lotes 2–4).
+- **Lote 0 (Design System):**
+  - `UiTheme.luau`: tokens de paleta/semântica/raio/espaçamento/tipografia (`12/14/16/20/28`); `glossy` sem Frame sobre texto (em botão: `BrilhoFundo` com `ZIndex` menor, botão elevado a `ZIndex>=2`; em painel: `UIGradient`+borda); novo `UiTheme.botao` (normal/hover/disabled, texto branco bold + contorno único, disabled neutro com texto `(210,218,230)`) e `UiTheme.estadoBotao`.
+  - `Hud.luau`: `aplicarContornos` reescrita (nunca altera `TextColor3`, sem `UIStroke` em texto, contorno só em texto claro `>=14 px` ou atributo `Contorno`, respeita `SemContorno`, ignora `<=13 px`); `estilizar` sem UIStroke contextual; i18n (`Diário`, `Poções`, `No inventário`, `Inventário`, `SEM`→`ESGOTADO`); badge `Diário` 12 px e oculto em `0`.
+- **Lote 1:**
+  - **Causa raiz dos prompts invisíveis:** `CustomPromptController` usava `MaxDistance = 18`; com o offset vertical a câmera ficava a ~18,5 studs do billboard e o Roblox fazia culling (`AbsoluteSize=0,0`) mesmo com `PromptShown`. Corrigido `MaxDistance = 40` e offset vertical limitado (`min(Size.Y*0.5, 2.6)+2.2`); prompt `Abrir Ovo` deslocado à direita/abaixo (`X=-4.4`, `Y=-1.0`) e `PromptOvo` oculta a `GuiaObjetivo`.
+  - **Ovos (`EggHatchController.luau`):** modal 620×340, título caixa alta (`OVO DE PEDRA`/`CRISTALINO`/`CÓSMICO`), X vermelho glossy, chips de chances por raridade, botões `Abrir 1x`/`Abrir 3x`/`Auto: Desligado` via `UiTheme.botao` (sem `🔒`), cards com acentos (Fênix/Dragão/Prismático/Titã/Núcleo/Poção), `Etiqueta` 3D do ovo ocultada ao abrir e restaurada ao fechar. `GameConfig`: `Ovo Cósmico`, `Núcleo Singularidade`, `Núcleo Máx`, `Espaço do Inventário`.
+  - **Pilha de topo (`Hud.luau`):** `BarraTopo → Anuncio → GuiaObjetivo → ChipsBuffs → AlertPopup`; anúncio 420 px com quebra/altura dinâmica (34–84); `AlertPopupController.definirY`.
+  - **`WorldBuilder.luau`:** billboard do ovo de 6,4 → 5,4 studs.
+  - **Meteoro (`GameServer.luau`):** `Placa` escura + `Tier`/`HP` GothamBold com contorno para contraste; `ocultarBarrasCristal` (raio 55) esconde `BarraCristal` da cratera enquanto o meteoro está ativo (11 barras ocultas) e restaura ao destruir/expirar.
+  - **Rebirth (`Hud.luau`):** fills via busca recursiva, barras verde/dourada vibrantes, `REALIZAR REBIRTH` verde esmeralda + borda dourada quando liberado.
+- **Play MCP (`build.rbxlx` final):** `MessageError = 0` (só 2 avisos esperados de DataStore). Prompts visíveis: Forja (`Vender Fragmentos`, 188×36), Altar (`Rebirth`, 104×36), Ovo (`Abrir Ovo`, Guia oculta), Baú (`Abrir Códigos`, 146×36), Meteoro (`Minerar Meteoro`). Rebirth com `Nível 10/10`/`Ouro 15K/10K` e `REALIZAR REBIRTH` ativo.
+- **Prints/Gemini:** `debug_screenshots/lote01/` com `25/26/27_ovo_*.png`, `30_ovo_prompt.png`, `31_forja_prompt.png`, `32_bau_prompt.png`, `33_altar_prompt.png`, `35_meteoro.png`, `19b_rebirth_liberado.png`, `13_roleta.png` + 10 JSONs em `relatorios_json/` (`gemini-3.5-flash-lite`). Falso positivo em `30` (crop comprova ausência de sobreposição); pendências pré-existentes da Roleta/`ADM` registradas para Lotes 2–4.
+- **Gates:** `tools/ci/verify.ps1` 5/5 (`rojo sourcemap OK`, `selene 0/0`, `stylua OK`, `luau-lsp 0/0`, `rojo build OK`); `tools/verificar_handoff.ps1` `HANDOFF OK`.
+- **Documentação:** `docs/qa/2026-12-20-lote-0-1-design-system-prompts.md`; `DEVLOG.md` e `PROJECT_STATE.md` atualizados. `debug_screenshots/`, `assets/refs-ui/` e `.opencode/` fora do commit.
+- **Status da Sessão:** `AUDITADO_E_PUSHED`
+- **Próximos passos:** Lote 2 (Pets, Loja, Diário, Roleta), Lote 3 (secundários + mobile), Lote 4 (Admin/polimento); publicar manualmente (`python tools/publicar_roblox.py`) quando autorizado.
+
 ### 20/12/2026 - Publicação da versão 260 e fechamento pós-publish
 
 - **Agente:** OpenCode (principal, fechamento autônomo).
