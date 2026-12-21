@@ -7,6 +7,7 @@ local UiTheme = require(script.Parent.Parent.UiTheme)
 local _Economy = require(ReplicatedStorage.Shared.Economy)
 local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
+local IconsConfig = require(ReplicatedStorage.Shared.config.IconsConfig)
 
 type Estado = { [string]: any }
 
@@ -40,7 +41,9 @@ local function corRaridade(nome: string): Color3
 end
 
 local function textoEstrelas(raridade: string): string
-	return string.rep("*", ESTRELAS[raridade] or 1)
+	local n = math.clamp(ESTRELAS[raridade] or 1, 1, 5)
+	-- 5 estrelas reais: cheias coloridas + vazias discretas.
+	return string.rep("★", n) .. string.rep("☆", 5 - n)
 end
 
 -- Nome amigável de poção (ex.: vel_15 -> "Poção Velocidade +25% (15min)").
@@ -114,6 +117,9 @@ local function estilizarBotao(b: TextButton, texto: string, cor: Color3?)
 	stroke.Color = Color3.fromRGB(20, 24, 34)
 	stroke.Thickness = 1.5
 	stroke.Parent = b
+	-- Texto branco com um contorno escuro para manter leitura sobre qualquer cor.
+	b.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+	b.TextStrokeTransparency = 0.4
 end
 
 local function mkLabel(
@@ -191,21 +197,22 @@ local function criarLinhaMissao(pai: Instance, nome: string, ordem: number): Fra
 	linha.BackgroundColor3 = Color3.fromRGB(28, 34, 48)
 	linha.BorderSizePixel = 0
 	linha.LayoutOrder = ordem
-	linha.Size = UDim2.new(1, -8, 0, 74)
+	linha.Size = UDim2.new(1, 0, 0, 74)
 	linha.Parent = pai
 	local canto = Instance.new("UICorner")
 	canto.CornerRadius = UDim.new(0, 8)
 	canto.Parent = linha
-	local txt = mkLabel(linha, "Texto", "...", UDim2.new(0, 10, 0, 5), UDim2.new(1, -150, 0, 20), UiTheme.Texto, 13)
+	local txt = mkLabel(linha, "Texto", "...", UDim2.new(0, 10, 0, 5), UDim2.new(1, -164, 0, 20), UiTheme.Texto, 13)
 	txt.Font = Enum.Font.GothamBold
 	txt.TextTruncate = Enum.TextTruncate.AtEnd
-	mkLabel(linha, "Progresso", "0/1", UDim2.new(0, 10, 0, 27), UDim2.new(0, 120, 0, 16), UiTheme.Ciano, 12)
+	mkLabel(linha, "Progresso", "0/1", UDim2.new(0, 10, 0, 27), UDim2.new(0, 100, 0, 16), UiTheme.Ciano, 12)
+	-- Recompensa fica à esquerda do botão de resgate, sem sobreposição.
 	local recompensa = mkLabel(
 		linha,
 		"Recompensa",
 		"",
-		UDim2.new(1, -150, 0, 27),
-		UDim2.new(0, 140, 0, 16),
+		UDim2.new(0, 116, 0, 27),
+		UDim2.new(1, -292, 0, 16),
 		Color3.fromRGB(255, 214, 120),
 		11
 	)
@@ -429,13 +436,20 @@ local function garantirJanela(): Frame?
 	local barraFundo = Instance.new("Frame")
 	barraFundo.Name = "BarraFundo"
 	barraFundo.Position = UDim2.new(0, 4, 0, 24)
-	barraFundo.Size = UDim2.new(1, -8, 0, 12)
+	barraFundo.Size = UDim2.new(1, -8, 0, 14)
 	barraFundo.BackgroundColor3 = Color3.fromRGB(42, 48, 64)
 	barraFundo.BorderSizePixel = 0
+	barraFundo.ClipsDescendants = true
 	barraFundo.Parent = colecao
 	local cBarra = Instance.new("UICorner")
 	cBarra.CornerRadius = UDim.new(1, 0)
 	cBarra.Parent = barraFundo
+	-- Borda discreta: a barra continua visível mesmo com 0/12 (trilho vazio).
+	local bordaBarra = Instance.new("UIStroke")
+	bordaBarra.Color = Color3.fromRGB(92, 108, 142)
+	bordaBarra.Thickness = 1
+	bordaBarra.Transparency = 0.3
+	bordaBarra.Parent = barraFundo
 	local barra = Instance.new("Frame")
 	barra.Name = "Barra"
 	barra.Size = UDim2.new(0, 0, 1, 0)
@@ -446,14 +460,14 @@ local function garantirJanela(): Frame?
 	cBarra2.CornerRadius = UDim.new(1, 0)
 	cBarra2.Parent = barra
 
-	-- Marcos em rolagem horizontal para caber os 5 com fonte legível em qualquer tela.
+	-- Marcos com respiro: 5 botões de 182x84 cabem lado a lado no desktop.
 	local marcos = Instance.new("ScrollingFrame")
 	marcos.Name = "Marcos"
 	marcos.BackgroundTransparency = 1
 	marcos.BorderSizePixel = 0
-	marcos.Position = UDim2.new(0, 0, 0, 44)
-	marcos.Size = UDim2.new(1, -8, 0, 78)
-	marcos.CanvasSize = UDim2.new(0, #DiarioConfig.Marcos * 178, 0, 0)
+	marcos.Position = UDim2.new(0, 0, 0, 46)
+	marcos.Size = UDim2.new(1, -6, 0, 104)
+	marcos.CanvasSize = UDim2.new(0, 0, 0, 0)
 	marcos.AutomaticCanvasSize = Enum.AutomaticSize.X
 	marcos.ScrollingDirection = Enum.ScrollingDirection.X
 	marcos.ScrollBarThickness = 5
@@ -465,16 +479,19 @@ local function garantirJanela(): Frame?
 	layoutMarcos.SortOrder = Enum.SortOrder.LayoutOrder
 	layoutMarcos.Parent = marcos
 	local padMarcos = Instance.new("UIPadding")
-	padMarcos.PaddingBottom = UDim.new(0, 8)
+	padMarcos.PaddingTop = UDim.new(0, 4)
+	padMarcos.PaddingBottom = UDim.new(0, 12)
+	padMarcos.PaddingLeft = UDim.new(0, 4)
+	padMarcos.PaddingRight = UDim.new(0, 4)
 	padMarcos.Parent = marcos
 	for i, marcoAny in ipairs(DiarioConfig.Marcos) do
 		local marco = marcoAny :: any
 		local bt = Instance.new("TextButton")
 		bt.Name = "Marco_" .. marco.Id
-		bt.Size = UDim2.new(0, 170, 0, 68)
+		bt.Size = UDim2.new(0, 182, 0, 84)
 		bt.LayoutOrder = i
 		bt.Parent = marcos
-		estilizarBotao(bt, tostring(marco.Quantidade) .. " pets\n" .. tostring(marco.Texto), Color3.fromRGB(70, 78, 92))
+		estilizarBotao(bt, tostring(marco.Texto) .. "\n" .. textoRecompensaMarco(marco), Color3.fromRGB(70, 78, 92))
 		bt.TextSize = 12
 		bt.TextWrapped = true
 		bt.Font = Enum.Font.GothamBold
@@ -487,74 +504,211 @@ local function garantirJanela(): Frame?
 
 	local lista = Instance.new("ScrollingFrame")
 	lista.Name = "Lista"
-	lista.Position = UDim2.new(0, 0, 0, 128)
-	lista.Size = UDim2.new(1, -10, 1, -128)
+	lista.Position = UDim2.new(0, 0, 0, 154)
+	lista.Size = UDim2.new(1, -6, 1, -154)
 	lista.BackgroundTransparency = 1
 	lista.BorderSizePixel = 0
 	lista.ScrollBarThickness = 6
+	lista.ScrollBarImageColor3 = UiTheme.Dourado
 	lista.CanvasSize = UDim2.new(0, 0, 0, 0)
 	lista.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	lista.ScrollingDirection = Enum.ScrollingDirection.Y
 	lista.Parent = colecao
+	-- 4 colunas x 3 linhas: os 12 cards cabem inteiros, com cards mais largos.
 	local grade = Instance.new("UIGridLayout")
-	grade.CellPadding = UDim2.new(0, 10, 0, 10)
-	grade.CellSize = UDim2.new(0, 150, 0, 106)
+	grade.CellPadding = UDim2.new(0, 8, 0, 8)
+	grade.CellSize = UDim2.new(0.25, -12, 0, 96)
 	grade.SortOrder = Enum.SortOrder.LayoutOrder
 	grade.Parent = lista
 	local pad = Instance.new("UIPadding")
-	pad.PaddingBottom = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 10)
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.PaddingLeft = UDim.new(0, 4)
+	pad.PaddingRight = UDim.new(0, 12)
 	pad.Parent = lista
 
+	local urlPetIcone = IconsConfig.url("BtnPets")
+	local urlCadeado = IconsConfig.url("Cadeado")
 	for i, entryAny in ipairs(DiarioConfig.Catalogo) do
 		local entry = entryAny :: any
 		local nomePet = tostring(entry.Nome)
-		local raridade = tostring(entry.Raridade or "Comum")
 		local card = Instance.new("Frame")
 		card.Name = "Pet_" .. nomePet
-		card.BackgroundColor3 = Color3.fromRGB(30, 36, 50)
+		card.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
 		card.BorderSizePixel = 0
 		card.LayoutOrder = i
 		card.Parent = lista
 		local cc = Instance.new("UICorner")
-		cc.CornerRadius = UDim.new(0, 10)
+		cc.CornerRadius = UDim.new(0, 12)
 		cc.Parent = card
 		local stroke = Instance.new("UIStroke")
+		stroke.Name = "Borda"
 		stroke.Color = Color3.fromRGB(80, 88, 104)
-		stroke.Thickness = 1.5
+		stroke.Thickness = 1.2
 		stroke.Parent = card
+
+		-- Prévia: '?' + cadeado quando bloqueado; ícone + check quando descoberto.
+		local preview = Instance.new("Frame")
+		preview.Name = "Preview"
+		preview.AnchorPoint = Vector2.new(0.5, 0)
+		preview.Position = UDim2.new(0.5, 0, 0, 4)
+		preview.Size = UDim2.fromOffset(42, 42)
+		preview.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
+		preview.BorderSizePixel = 0
+		preview.ZIndex = 3
+		preview.Parent = card
+		local cantoPreview = Instance.new("UICorner")
+		cantoPreview.CornerRadius = UDim.new(0, 14)
+		cantoPreview.Parent = preview
+		local bordaPreview = Instance.new("UIStroke")
+		bordaPreview.Color = Color3.fromRGB(80, 88, 104)
+		bordaPreview.Thickness = 1.2
+		bordaPreview.Parent = preview
+
 		local silhueta = mkLabel(
-			card,
+			preview,
 			"Silhueta",
 			"?",
-			UDim2.new(0, 0, 0, 28),
-			UDim2.new(1, 0, 0, 46),
-			Color3.fromRGB(74, 82, 100),
-			42
+			UDim2.fromScale(0, 0),
+			UDim2.fromScale(1, 1),
+			Color3.fromRGB(100, 110, 130),
+			30
 		)
 		silhueta.Font = Enum.Font.GothamBold
 		silhueta.TextXAlignment = Enum.TextXAlignment.Center
-		mkLabel(card, "Nome", "???", UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 18), UiTheme.Texto, 13).Font =
-			Enum.Font.GothamBold
-		mkLabel(
+		silhueta.TextYAlignment = Enum.TextYAlignment.Center
+		silhueta.TextWrapped = false
+		silhueta.ZIndex = 4
+
+		local icone = Instance.new("ImageLabel")
+		icone.Name = "Icone"
+		icone.AnchorPoint = Vector2.new(0.5, 0.5)
+		icone.Position = UDim2.fromScale(0.5, 0.5)
+		icone.Size = UDim2.fromOffset(30, 30)
+		icone.BackgroundTransparency = 1
+		icone.Image = urlPetIcone
+		icone.ScaleType = Enum.ScaleType.Fit
+		icone.Visible = false
+		icone.ZIndex = 4
+		icone.Parent = preview
+
+		local iconeLetra = mkLabel(
+			preview,
+			"IconeLetra",
+			string.sub(nomePet, 1, 1),
+			UDim2.fromScale(0, 0),
+			UDim2.fromScale(1, 1),
+			UiTheme.Dourado,
+			24
+		)
+		iconeLetra.Font = Enum.Font.GothamBlack
+		iconeLetra.TextXAlignment = Enum.TextXAlignment.Center
+		iconeLetra.TextYAlignment = Enum.TextYAlignment.Center
+		iconeLetra.TextWrapped = false
+		iconeLetra.Visible = false
+		iconeLetra.ZIndex = 4
+
+		local check = Instance.new("Frame")
+		check.Name = "Check"
+		check.AnchorPoint = Vector2.new(1, 1)
+		check.Position = UDim2.new(1, 2, 1, 2)
+		check.Size = UDim2.fromOffset(20, 20)
+		check.BackgroundColor3 = UiTheme.sucesso
+		check.BorderSizePixel = 0
+		check.Visible = false
+		check.ZIndex = 6
+		check.Parent = preview
+		local cantoCheck = Instance.new("UICorner")
+		cantoCheck.CornerRadius = UDim.new(1, 0)
+		cantoCheck.Parent = check
+		local bordaCheck = Instance.new("UIStroke")
+		bordaCheck.Color = Color3.fromRGB(12, 26, 18)
+		bordaCheck.Thickness = 1.5
+		bordaCheck.Parent = check
+		local checkTxt =
+			mkLabel(check, "Texto", "✓", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 12)
+		checkTxt.Font = Enum.Font.GothamBold
+		checkTxt.TextXAlignment = Enum.TextXAlignment.Center
+		checkTxt.TextYAlignment = Enum.TextYAlignment.Center
+		checkTxt.TextWrapped = false
+		checkTxt.ZIndex = 7
+
+		local cadeado = Instance.new("Frame")
+		cadeado.Name = "Cadeado"
+		cadeado.AnchorPoint = Vector2.new(1, 1)
+		cadeado.Position = UDim2.new(1, 2, 1, 2)
+		cadeado.Size = UDim2.fromOffset(20, 20)
+		cadeado.BackgroundColor3 = Color3.fromRGB(18, 22, 34)
+		cadeado.BorderSizePixel = 0
+		cadeado.ZIndex = 6
+		cadeado.Parent = preview
+		local cantoCadeado = Instance.new("UICorner")
+		cantoCadeado.CornerRadius = UDim.new(1, 0)
+		cantoCadeado.Parent = cadeado
+		local bordaCadeado = Instance.new("UIStroke")
+		bordaCadeado.Color = Color3.fromRGB(104, 114, 138)
+		bordaCadeado.Thickness = 1.2
+		bordaCadeado.Parent = cadeado
+		if urlCadeado ~= "" then
+			local imgCad = Instance.new("ImageLabel")
+			imgCad.Name = "Icone"
+			imgCad.AnchorPoint = Vector2.new(0.5, 0.5)
+			imgCad.Position = UDim2.fromScale(0.5, 0.5)
+			imgCad.Size = UDim2.fromOffset(14, 14)
+			imgCad.BackgroundTransparency = 1
+			imgCad.Image = urlCadeado
+			imgCad.ScaleType = Enum.ScaleType.Fit
+			imgCad.ZIndex = 7
+			imgCad.Parent = cadeado
+		else
+			local cadLetra = mkLabel(
+				cadeado,
+				"Icone",
+				"C",
+				UDim2.fromScale(0, 0),
+				UDim2.fromScale(1, 1),
+				Color3.fromRGB(190, 198, 214),
+				10
+			)
+			cadLetra.Font = Enum.Font.GothamBold
+			cadLetra.TextXAlignment = Enum.TextXAlignment.Center
+			cadLetra.TextYAlignment = Enum.TextYAlignment.Center
+			cadLetra.TextWrapped = false
+			cadLetra.ZIndex = 7
+		end
+
+		local nomeLbl =
+			mkLabel(card, "Nome", "???", UDim2.fromOffset(8, 47), UDim2.new(1, -16, 0, 16), UiTheme.Texto, 13)
+		nomeLbl.Font = Enum.Font.GothamBold
+		nomeLbl.TextXAlignment = Enum.TextXAlignment.Center
+		nomeLbl.TextWrapped = false
+		nomeLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+		local rarLbl = mkLabel(
 			card,
 			"Raridade",
-			textoEstrelas(raridade),
-			UDim2.new(0, 10, 0, 26),
-			UDim2.new(1, -20, 0, 15),
-			corRaridade(raridade),
-			11
+			"??? Bloqueado",
+			UDim2.fromOffset(8, 62),
+			UDim2.new(1, -16, 0, 13),
+			Color3.fromRGB(120, 126, 140),
+			10
 		)
-		mkLabel(
+		rarLbl.TextXAlignment = Enum.TextXAlignment.Center
+		rarLbl.TextWrapped = false
+		rarLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+		local statusLbl = mkLabel(
 			card,
 			"Status",
-			"Bloqueado",
-			UDim2.new(0, 10, 0, 82),
-			UDim2.new(1, -20, 0, 18),
-			Color3.fromRGB(170, 176, 190),
-			11
-		).TextXAlignment =
-			Enum.TextXAlignment.Center
+			"Abra ovos para revelar",
+			UDim2.fromOffset(6, 77),
+			UDim2.new(1, -12, 0, 17),
+			Color3.fromRGB(150, 156, 170),
+			10
+		)
+		statusLbl.TextXAlignment = Enum.TextXAlignment.Center
+		statusLbl.TextWrapped = true
+		statusLbl.TextYAlignment = Enum.TextYAlignment.Top
 	end
 
 	local missoes = Instance.new("Frame")
@@ -571,16 +725,21 @@ local function garantirJanela(): Frame?
 	local listaMissoes = Instance.new("ScrollingFrame")
 	listaMissoes.Name = "Lista"
 	listaMissoes.Position = UDim2.new(0, 0, 0, 28)
-	listaMissoes.Size = UDim2.new(1, -10, 1, -28)
+	-- Largura reduzida + padding direito: a scrollbar fica afastada do conteúdo.
+	listaMissoes.Size = UDim2.new(1, -6, 1, -28)
 	listaMissoes.BackgroundTransparency = 1
 	listaMissoes.BorderSizePixel = 0
 	listaMissoes.ScrollBarThickness = 6
+	listaMissoes.ScrollBarImageColor3 = UiTheme.Dourado
 	listaMissoes.CanvasSize = UDim2.new(0, 0, 0, 0)
 	listaMissoes.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	listaMissoes.ScrollingDirection = Enum.ScrollingDirection.Y
 	listaMissoes.Parent = missoes
 	local padMissoes = Instance.new("UIPadding")
-	padMissoes.PaddingBottom = UDim.new(0, 12)
-	padMissoes.PaddingRight = UDim.new(0, 8)
+	padMissoes.PaddingTop = UDim.new(0, 2)
+	padMissoes.PaddingBottom = UDim.new(0, 20)
+	padMissoes.PaddingLeft = UDim.new(0, 2)
+	padMissoes.PaddingRight = UDim.new(0, 14)
 	padMissoes.Parent = listaMissoes
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 8)
@@ -601,9 +760,11 @@ local function garantirJanela(): Frame?
 	end
 
 	local sep =
-		mkLabel(listaMissoes, "Separador", "DIÁRIAS", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 22), UiTheme.Ciano, 13)
+		mkLabel(listaMissoes, "Separador", "DIÁRIAS", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 30), UiTheme.Ciano, 13)
 	sep.LayoutOrder = 100
 	sep.Font = Enum.Font.GothamBold
+	sep.TextWrapped = true
+	sep.TextYAlignment = Enum.TextYAlignment.Center
 	for i = 1, 4 do
 		local linha = criarLinhaMissao(listaMissoes, "Diaria" .. i, 100 + i)
 		local bt = linha:FindFirstChild("Resgatar")
@@ -707,7 +868,7 @@ function DiarioPanel.atualizar(estado: Estado)
 					local rec = textoRecompensaMarco(marco)
 					local alvo = tostring(marco.Texto or (tostring(marco.Quantidade) .. " pets"))
 					if ja then
-						estilizarBotao(bt, alvo .. "\nRESGATADO", Color3.fromRGB(70, 78, 92))
+						estilizarBotao(bt, alvo .. "\nRESGATADO · " .. rec, Color3.fromRGB(70, 78, 92))
 						bt.Active = false
 						bt.AutoButtonColor = false
 					elseif pronto then
@@ -742,25 +903,57 @@ function DiarioPanel.atualizar(estado: Estado)
 					local nomeLbl = card:FindFirstChild("Nome")
 					local statusLbl = card:FindFirstChild("Status")
 					local rarLbl = card:FindFirstChild("Raridade")
-					local silhueta = card:FindFirstChild("Silhueta")
+					local preview = card:FindFirstChild("Preview")
 					local stroke = card:FindFirstChildOfClass("UIStroke")
+					local cor = corRaridade(raridade)
 					if nomeLbl and nomeLbl:IsA("TextLabel") then
 						nomeLbl.Text = if descoberto then nomePet else "???"
 					end
 					if rarLbl and rarLbl:IsA("TextLabel") then
 						-- Descoberto mostra raridade; bloqueado fica em silhueta.
 						rarLbl.Text = if descoberto then textoEstrelas(raridade) .. " " .. raridade else "??? Bloqueado"
-						rarLbl.TextColor3 = if descoberto then corRaridade(raridade) else Color3.fromRGB(120, 126, 140)
-					end
-					if silhueta and silhueta:IsA("TextLabel") then
-						silhueta.Visible = not descoberto
+						rarLbl.TextColor3 = if descoberto then cor else Color3.fromRGB(120, 126, 140)
 					end
 					if statusLbl and statusLbl:IsA("TextLabel") then
 						statusLbl.Text = if descoberto then "Descoberto" else "Abra ovos para revelar"
 						statusLbl.TextColor3 = if descoberto then UiTheme.Verde else Color3.fromRGB(150, 156, 170)
 					end
+					if preview and preview:IsA("Frame") then
+						preview.BackgroundColor3 = if descoberto
+							then cor:Lerp(Color3.fromRGB(12, 16, 26), 0.6)
+							else Color3.fromRGB(22, 26, 38)
+						local bordaPreview = preview:FindFirstChildOfClass("UIStroke")
+						if bordaPreview then
+							bordaPreview.Color = if descoberto then cor else Color3.fromRGB(80, 88, 104)
+							bordaPreview.Thickness = if descoberto then 1.8 else 1.2
+						end
+						local silhueta = preview:FindFirstChild("Silhueta")
+						if silhueta and silhueta:IsA("TextLabel") then
+							silhueta.Visible = not descoberto
+						end
+						local icone = preview:FindFirstChild("Icone")
+						if icone and icone:IsA("ImageLabel") then
+							icone.Visible = descoberto and icone.Image ~= ""
+							-- Tinge a pata com a cor da raridade: preview colorido por pet.
+							icone.ImageColor3 = cor
+						end
+						local iconeLetra = preview:FindFirstChild("IconeLetra")
+						if iconeLetra and iconeLetra:IsA("TextLabel") then
+							local semUrl = not (icone and icone:IsA("ImageLabel") and icone.Image ~= "")
+							iconeLetra.Visible = descoberto and semUrl
+							iconeLetra.TextColor3 = cor
+						end
+						local check = preview:FindFirstChild("Check")
+						if check and check:IsA("Frame") then
+							check.Visible = descoberto
+						end
+						local cadeado = preview:FindFirstChild("Cadeado")
+						if cadeado and cadeado:IsA("Frame") then
+							cadeado.Visible = not descoberto
+						end
+					end
 					if stroke then
-						stroke.Color = if descoberto then corRaridade(raridade) else Color3.fromRGB(80, 88, 104)
+						stroke.Color = if descoberto then cor else Color3.fromRGB(80, 88, 104)
 						stroke.Thickness = if descoberto then 2 else 1.2
 					end
 					card.BackgroundColor3 = if descoberto
@@ -799,7 +992,7 @@ function DiarioPanel.atualizar(estado: Estado)
 				else {}
 			local sep = listaMissoes:FindFirstChild("Separador")
 			if sep and sep:IsA("TextLabel") then
-				sep.Text = "DIÁRIAS DE HOJE - recompensas resgatáveis"
+				sep.Text = "DIÁRIAS DE HOJE · recompensas resgatáveis"
 			end
 			for i = 1, 4 do
 				local m = if type(diarias) == "table" then (diarias :: any)[i] else nil

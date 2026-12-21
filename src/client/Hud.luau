@@ -15,6 +15,7 @@ local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
+local IconsConfig = require(ReplicatedStorage.Shared.config.IconsConfig)
 local _RoletaConfig = require(ReplicatedStorage.Shared.config.RoletaConfig)
 local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
 local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
@@ -49,18 +50,19 @@ local PASS_TEMAS: { [string]: Color3 } = {
 	PoderTitanico = Color3.fromRGB(255, 104, 104),
 	ImperadorVIP = Color3.fromRGB(255, 196, 64),
 }
+-- Chaves reais do IconsConfig: o card usa o PNG oficial quando disponível.
 local PASS_ICONES: { [string]: string } = {
-	PassoVeloz = "VEL",
-	MochilaDupla = "BAG",
-	ImaEtereo = "IMA",
-	MestreForja = "FOR",
-	DobroXP = "XP2",
-	DobroOuro = "2$",
-	MaisSlotsPet = "+2",
-	SorteDivina = "SRT",
-	TriploOvoAuto = "3X",
-	PoderTitanico = "PWR",
-	ImperadorVIP = "VIP",
+	PassoVeloz = "PocaoVelocidade",
+	MochilaDupla = "Mochila",
+	ImaEtereo = "CristalEter",
+	MestreForja = "PlacaForja",
+	DobroXP = "XP",
+	DobroOuro = "Ouro",
+	MaisSlotsPet = "FatiaPet",
+	SorteDivina = "BtnRoleta",
+	TriploOvoAuto = "OvoPedra",
+	PoderTitanico = "Frenesi",
+	ImperadorVIP = "PasseVIP",
 }
 local PASS_BULLETS: { [string]: string } = {
 	PassoVeloz = "• +30% WalkSpeed\n• Rastro nos pés",
@@ -105,18 +107,17 @@ local function aplicarCardPass(card: Frame, pass: any, dono: boolean): ()
 		badgeIcone.BackgroundColor3 = if dono
 			then Color3.fromRGB(30, 116, 72)
 			else cor:Lerp(Color3.fromRGB(12, 16, 26), 0.35)
+		local tracoIcone = badgeIcone:FindFirstChildOfClass("UIStroke")
+		if tracoIcone then
+			tracoIcone.Color = if dono then Color3.fromRGB(120, 240, 170) else cor
+			tracoIcone.Transparency = if dono then 0.15 else 0.35
+		end
 	end
+	-- Um único estado por card: dono ("POSSUI") ou preço + "COMPRAR"; nunca os dois repetidos.
 	local status = card:FindFirstChild("Status")
 	if status and status:IsA("TextLabel") then
-		if id <= 0 then
-			status.Text = "EM BREVE"
-			status.BackgroundColor3 = Color3.fromRGB(72, 78, 92)
-			status.TextColor3 = Color3.fromRGB(210, 216, 228)
-		elseif dono then
-			status.Text = "POSSUI"
-			status.BackgroundColor3 = Color3.fromRGB(30, 116, 72)
-			status.TextColor3 = Color3.fromRGB(150, 255, 190)
-		else
+		status.Visible = not dono and id > 0
+		if status.Visible then
 			status.Text = Economy.FormatarRobux(tonumber(pass.Preco) or 0)
 			status.BackgroundColor3 = Color3.fromRGB(50, 42, 24)
 			status.TextColor3 = Color3.fromRGB(255, 214, 110)
@@ -126,30 +127,17 @@ local function aplicarCardPass(card: Frame, pass: any, dono: boolean): ()
 	if bt and bt:IsA("TextButton") then
 		if id <= 0 then
 			bt.Text = "EM BREVE"
-			bt.BackgroundColor3 = Color3.fromRGB(72, 78, 92)
-			bt.TextColor3 = Color3.fromRGB(190, 196, 208)
-			bt.Interactable = false
-			bt.Active = false
-			bt.Selectable = false
-			bt.AutoButtonColor = false
+			UiTheme.estadoBotao(bt, "disabled")
+			bt.Interactable, bt.Active, bt.Selectable, bt.AutoButtonColor = false, false, false, false
 		elseif dono then
-			bt.Text = "ATIVO"
-			bt.BackgroundColor3 = Color3.fromRGB(28, 108, 70)
-			bt.TextColor3 = Color3.fromRGB(220, 255, 232)
-			bt.Interactable = false
-			bt.Active = false
-			bt.Selectable = false
-			bt.AutoButtonColor = false
+			bt.Text = "POSSUI"
+			-- Verde de conquista, mas travado: o passe já está ativo.
+			UiTheme.estadoBotao(bt, "normal", UiTheme.sucesso)
+			bt.Interactable, bt.Active, bt.Selectable, bt.AutoButtonColor = false, false, false, false
 		else
 			bt.Text = "COMPRAR"
-			bt.BackgroundColor3 = if destaque
-				then Color3.fromRGB(224, 168, 40)
-				else cor:Lerp(Color3.fromRGB(8, 10, 18), 0.35)
-			bt.TextColor3 = if destaque then Color3.fromRGB(24, 18, 6) else Color3.new(1, 1, 1)
+			UiTheme.estadoBotao(bt, "normal", if destaque then UiTheme.aviso else cor)
 			bt.Interactable = true
-			bt.Active = true
-			bt.Selectable = true
-			bt.AutoButtonColor = true
 		end
 	end
 end
@@ -556,6 +544,7 @@ local inicioSessao = os.clock()
 -- Cores por raridade: mesma paleta no selo, na borda e na esfera do card.
 local CORES_RARIDADE: { [string]: Color3 } = {
 	Comum = Color3.fromRGB(170, 178, 190),
+	Incomum = Color3.fromRGB(110, 220, 140),
 	Raro = Color3.fromRGB(90, 160, 255),
 	Epico = Color3.fromRGB(190, 120, 255),
 	Lendario = Color3.fromRGB(255, 205, 90),
@@ -563,9 +552,21 @@ local CORES_RARIDADE: { [string]: Color3 } = {
 	Cosmico = Color3.fromRGB(255, 245, 210),
 }
 
+-- Estrelas por raridade: 5 estrelas reais (Comum..Lendário), nunca "*----".
+local ESTRELAS_RARIDADE: { [string]: number } = {
+	Comum = 1,
+	Incomum = 2,
+	Raro = 3,
+	Epico = 4,
+	Lendario = 5,
+	Mitico = 5,
+	Cosmico = 5,
+}
+
 -- Nomes exibidos com acento: as chaves do Economy continuam sem acento.
 local NOME_RARIDADE: { [string]: string } = {
 	Comum = "Comum",
+	Incomum = "Incomum",
 	Raro = "Raro",
 	Epico = "Épico",
 	Lendario = "Lendário",
@@ -669,9 +670,8 @@ end
 -- Retrato do pet: esfera + dois olhos + piso escuro, montado dentro do quadro.
 -- B1: UI de pets leve (sem ViewportFrame por card) + detalhe unico 3D rotativo.
 local function estrelasRaridade(raridade: string): string
-	local def = Config.Raridades[raridade]
-	local n = if def and type(def.Estrela) == "number" then math.clamp(math.floor(def.Estrela), 1, 5) else 1
-	return string.rep("*", n) .. string.rep("-", 5 - n)
+	local n = math.clamp(ESTRELAS_RARIDADE[raridade] or 1, 1, 5)
+	return string.rep("★", n) .. string.rep("☆", 5 - n)
 end
 
 local function limparDetalhePet()
@@ -682,6 +682,12 @@ local function limparDetalhePet()
 	if petDetalheModelo then
 		petDetalheModelo:Destroy()
 		petDetalheModelo = nil
+	end
+	local pJanela = gui and gui:FindFirstChild("JanelaPets")
+	local detalhe = pJanela and pJanela:FindFirstChild("Detalhe")
+	local fallback = detalhe and detalhe:FindFirstChild("Fallback")
+	if fallback then
+		fallback:Destroy()
 	end
 end
 
@@ -702,6 +708,9 @@ local function montarDetalhePet(chave: string?)
 	limparDetalhePet()
 
 	if not chave or chave == "" then
+		if vp and vp:IsA("ViewportFrame") then
+			vp.Visible = true
+		end
 		if nomeLbl and nomeLbl:IsA("TextLabel") then
 			nomeLbl.Text = "Selecione um pet"
 			nomeLbl.TextColor3 = UiTheme.Texto
@@ -755,6 +764,7 @@ local function montarDetalhePet(chave: string?)
 		return
 	end
 	vp:ClearAllChildren()
+	vp.Visible = true
 	local world = Instance.new("WorldModel")
 	world.Name = "World"
 	world.Parent = vp
@@ -764,14 +774,81 @@ local function montarDetalhePet(chave: string?)
 
 	local modelo = ModelFactory.petVisual(nomePet)
 	if not modelo then
+		-- Fallback de ícone: sem modelo 3D o detalhe mostra medalhão com a pata
+		-- (ou a inicial do pet) em vez de um quadro vazio.
+		vp.Visible = false
+		local fallback = Instance.new("Frame")
+		fallback.Name = "Fallback"
+		fallback.Size = UDim2.fromOffset(260, 220)
+		fallback.Position = UDim2.new(0.5, -130, 0, 10)
+		fallback.BackgroundColor3 = Color3.fromRGB(16, 20, 32)
+		fallback.BorderSizePixel = 0
+		fallback.ZIndex = 4
+		fallback.Parent = detalhe
+		local cantoFb = Instance.new("UICorner")
+		cantoFb.CornerRadius = UDim.new(0, 10)
+		cantoFb.Parent = fallback
+		local bordaFb = Instance.new("UIStroke")
+		bordaFb.Color = cor
+		bordaFb.Thickness = 1.5
+		bordaFb.Transparency = 0.25
+		bordaFb.Parent = fallback
+		local medalha = Instance.new("Frame")
+		medalha.Name = "Medalha"
+		medalha.AnchorPoint = Vector2.new(0.5, 0.5)
+		medalha.Position = UDim2.new(0.5, 0, 0.5, -10)
+		medalha.Size = UDim2.fromOffset(104, 104)
+		medalha.BackgroundColor3 = cor:Lerp(Color3.fromRGB(16, 20, 32), 0.72)
+		medalha.BorderSizePixel = 0
+		medalha.ZIndex = 5
+		medalha.Parent = fallback
+		local cantoMed = Instance.new("UICorner")
+		cantoMed.CornerRadius = UDim.new(1, 0)
+		cantoMed.Parent = medalha
+		local bordaMed = Instance.new("UIStroke")
+		bordaMed.Color = cor
+		bordaMed.Thickness = 2
+		bordaMed.Transparency = 0.1
+		bordaMed.Parent = medalha
+		local urlPet = IconsConfig.url("BtnPets")
+		if urlPet ~= "" then
+			local img = Instance.new("ImageLabel")
+			img.Name = "IconeFallback"
+			img.Size = UDim2.fromOffset(68, 68)
+			img.Position = UDim2.new(0.5, -34, 0.5, -34)
+			img.BackgroundTransparency = 1
+			img.Image = urlPet
+			img.ScaleType = Enum.ScaleType.Fit
+			img.ZIndex = 6
+			img.Parent = medalha
+		else
+			local letra = Instance.new("TextLabel")
+			letra.Name = "IconeFallback"
+			letra.Size = UDim2.fromScale(1, 1)
+			letra.BackgroundTransparency = 1
+			letra.Text = string.upper(string.sub(nomePet, 1, 1))
+			letra.TextColor3 = cor
+			letra.Font = Enum.Font.GothamBlack
+			letra.TextScaled = true
+			letra.ZIndex = 6
+			letra.Parent = medalha
+			local limLetra = Instance.new("UITextSizeConstraint")
+			limLetra.MinTextSize = 24
+			limLetra.MaxTextSize = 46
+			limLetra.Parent = letra
+		end
 		local aviso = Instance.new("TextLabel")
-		aviso.Size = UDim2.fromScale(1, 1)
+		aviso.Name = "AvisoFallback"
+		aviso.AnchorPoint = Vector2.new(0.5, 1)
+		aviso.Position = UDim2.new(0.5, 0, 1, -14)
+		aviso.Size = UDim2.fromOffset(220, 20)
 		aviso.BackgroundTransparency = 1
 		aviso.Text = "Sem modelo 3D"
-		aviso.TextColor3 = Color3.fromRGB(180, 185, 195)
-		aviso.TextScaled = true
+		aviso.TextColor3 = Color3.fromRGB(170, 180, 196)
 		aviso.Font = UiTheme.Corpo
-		aviso.Parent = vp
+		aviso.TextSize = 12
+		aviso.ZIndex = 6
+		aviso.Parent = fallback
 		return
 	end
 	for _, p in ipairs(modelo:GetDescendants()) do
@@ -815,7 +892,7 @@ local atualizarCartaoPet: (Frame, string, number, number, boolean) -> ()
 local function criarCartaoPet(pai: Instance, chave: string): Frame
 	local cartao = Instance.new("Frame")
 	cartao.Name = "Pet_" .. chave
-	cartao.Size = UDim2.new(0, 196, 0, 96)
+	cartao.Size = UDim2.new(0, 188, 0, 108)
 	cartao.BackgroundColor3 = Color3.fromRGB(30, 36, 50)
 	cartao.BorderSizePixel = 0
 	cartao.ZIndex = 2
@@ -828,10 +905,43 @@ local function criarCartaoPet(pai: Instance, chave: string): Frame
 	borda.Thickness = 1.5
 	borda.Parent = cartao
 
+	-- Ícone colorido por raridade: leitura imediata sem ViewportFrame por card.
+	local icone = Instance.new("Frame")
+	icone.Name = "Icone"
+	icone.Size = UDim2.fromOffset(44, 44)
+	icone.Position = UDim2.fromOffset(8, 8)
+	icone.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
+	icone.BorderSizePixel = 0
+	icone.ZIndex = 3
+	icone.Parent = cartao
+	local cantoIcone = Instance.new("UICorner")
+	cantoIcone.CornerRadius = UDim.new(0, 10)
+	cantoIcone.Parent = icone
+	local bordaIcone = Instance.new("UIStroke")
+	bordaIcone.Color = CORES_RARIDADE.Comum
+	bordaIcone.Thickness = 1.5
+	bordaIcone.Parent = icone
+	local inicial = Instance.new("TextLabel")
+	inicial.Name = "Inicial"
+	inicial.Size = UDim2.fromScale(1, 1)
+	inicial.BackgroundTransparency = 1
+	inicial.Text = "?"
+	inicial.TextColor3 = Color3.new(1, 1, 1)
+	inicial.Font = Enum.Font.GothamBlack
+	inicial.TextScaled = true
+	inicial.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+	inicial.TextStrokeTransparency = 0.35
+	inicial.ZIndex = 4
+	inicial.Parent = icone
+	local limInicial = Instance.new("UITextSizeConstraint")
+	limInicial.MinTextSize = 10
+	limInicial.MaxTextSize = 22
+	limInicial.Parent = inicial
+
 	local nomePet = Instance.new("TextLabel")
 	nomePet.Name = "Nome"
-	nomePet.Size = UDim2.new(1, -16, 0, 20)
-	nomePet.Position = UDim2.new(0, 8, 0, 6)
+	nomePet.Size = UDim2.new(1, -66, 0, 20)
+	nomePet.Position = UDim2.new(0, 58, 0, 6)
 	nomePet.BackgroundTransparency = 1
 	nomePet.Text = ""
 	nomePet.TextColor3 = UiTheme.Texto
@@ -844,21 +954,22 @@ local function criarCartaoPet(pai: Instance, chave: string): Frame
 
 	local selo = Instance.new("TextLabel")
 	selo.Name = "Raridade"
-	selo.Size = UDim2.new(1, -16, 0, 16)
-	selo.Position = UDim2.new(0, 8, 0, 28)
+	selo.Size = UDim2.new(1, -66, 0, 16)
+	selo.Position = UDim2.new(0, 58, 0, 26)
 	selo.BackgroundTransparency = 1
 	selo.Text = ""
 	selo.TextColor3 = UiTheme.Dourado
-	selo.Font = UiTheme.Corpo
+	selo.Font = Enum.Font.GothamBold
 	selo.TextXAlignment = Enum.TextXAlignment.Left
+	selo.TextTruncate = Enum.TextTruncate.AtEnd
 	selo.ZIndex = 3
 	selo.Parent = cartao
-	ajustarTexto(selo, 9, 12)
+	ajustarTexto(selo, 8, 11)
 
 	local multLabel = Instance.new("TextLabel")
 	multLabel.Name = "Multiplicador"
-	multLabel.Size = UDim2.new(1, -16, 0, 18)
-	multLabel.Position = UDim2.new(0, 8, 0, 48)
+	multLabel.Size = UDim2.new(1, -66, 0, 18)
+	multLabel.Position = UDim2.new(0, 58, 0, 44)
 	multLabel.BackgroundTransparency = 1
 	multLabel.Text = ""
 	multLabel.TextColor3 = UiTheme.Dourado
@@ -870,31 +981,36 @@ local function criarCartaoPet(pai: Instance, chave: string): Frame
 
 	local qtdLabel = Instance.new("TextLabel")
 	qtdLabel.Name = "Quantidade"
-	qtdLabel.Size = UDim2.new(1, -46, 0, 16)
-	qtdLabel.Position = UDim2.new(0, 8, 0, 72)
+	qtdLabel.Size = UDim2.new(1, -50, 0, 18)
+	qtdLabel.Position = UDim2.new(0, 8, 0, 80)
 	qtdLabel.BackgroundTransparency = 1
 	qtdLabel.Text = ""
 	qtdLabel.TextColor3 = Color3.fromRGB(170, 180, 196)
 	qtdLabel.Font = UiTheme.Corpo
 	qtdLabel.TextXAlignment = Enum.TextXAlignment.Left
+	qtdLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	qtdLabel.ZIndex = 3
 	qtdLabel.Parent = cartao
 	ajustarTexto(qtdLabel, 9, 12)
 
+	-- Check de seleção para exclusão em lote: 28x28, claro e legível.
 	local marca = Instance.new("TextButton")
 	marca.Name = "Marca"
-	marca.Size = UDim2.new(0, 28, 0, 28)
-	marca.Position = UDim2.new(1, -34, 1, -34)
-	marca.BackgroundColor3 = Color3.fromRGB(38, 44, 60)
+	marca.Size = UDim2.fromOffset(28, 28)
+	marca.Position = UDim2.new(1, -36, 1, -34)
+	marca.BackgroundColor3 = Color3.fromRGB(52, 62, 84)
 	marca.Text = ""
+	marca.TextColor3 = Color3.new(1, 1, 1)
+	marca.Font = Enum.Font.GothamBold
+	marca.TextSize = 17
 	marca.AutoButtonColor = false
 	marca.ZIndex = 5
 	marca.Parent = cartao
 	local cantoMarca = Instance.new("UICorner")
-	cantoMarca.CornerRadius = UDim.new(0, 6)
+	cantoMarca.CornerRadius = UDim.new(0, 7)
 	cantoMarca.Parent = marca
 	local bordaMarca = Instance.new("UIStroke")
-	bordaMarca.Color = Color3.fromRGB(90, 100, 120)
+	bordaMarca.Color = Color3.fromRGB(150, 164, 190)
 	bordaMarca.Thickness = 1.5
 	bordaMarca.Parent = marca
 
@@ -935,6 +1051,20 @@ atualizarCartaoPet = function(cartao: Frame, chave: string, qtd: number, equipad
 		borda.Color = if completo then UiTheme.Verde else cor
 		borda.Thickness = if completo then 2 else 1.5
 	end
+	local icone = cartao:FindFirstChild("Icone")
+	if icone and icone:IsA("Frame") then
+		icone.BackgroundColor3 = cor:Lerp(Color3.fromRGB(18, 22, 34), 0.74)
+		local bordaIcone = icone:FindFirstChildOfClass("UIStroke")
+		if bordaIcone then
+			bordaIcone.Color = if completo then UiTheme.Verde else cor
+		end
+	end
+	local iconeFrame = cartao:FindFirstChild("Icone")
+	local inicial = iconeFrame and iconeFrame:FindFirstChild("Inicial")
+	if inicial and inicial:IsA("TextLabel") then
+		inicial.Text = string.upper(string.sub(nome, 1, 1))
+		inicial.TextColor3 = cor:Lerp(Color3.new(1, 1, 1), 0.25)
+	end
 	local nomePet = cartao:FindFirstChild("Nome")
 	if nomePet and nomePet:IsA("TextLabel") then
 		nomePet.Text = nome
@@ -958,12 +1088,12 @@ atualizarCartaoPet = function(cartao: Frame, chave: string, qtd: number, equipad
 	end
 	local marca = cartao:FindFirstChild("Marca")
 	if marca and marca:IsA("TextButton") then
-		marca.Text = if marcado then "X" else ""
-		marca.TextColor3 = UiTheme.Verde
-		marca.BackgroundColor3 = if marcado then Color3.fromRGB(30, 78, 44) else Color3.fromRGB(38, 44, 60)
+		marca.Text = if marcado then "✓" else ""
+		marca.TextColor3 = Color3.new(1, 1, 1)
+		marca.BackgroundColor3 = if marcado then Color3.fromRGB(46, 164, 96) else Color3.fromRGB(52, 62, 84)
 		local bordaMarca = marca:FindFirstChildOfClass("UIStroke")
 		if bordaMarca then
-			bordaMarca.Color = if marcado then UiTheme.Verde else Color3.fromRGB(90, 100, 120)
+			bordaMarca.Color = if marcado then Color3.fromRGB(150, 246, 184) else Color3.fromRGB(150, 164, 190)
 		end
 	end
 end
@@ -1290,56 +1420,184 @@ local CORES_ESTAGIO: { [string]: Color3 } = {
 }
 
 -- Slot único da receita: quadrado escuro com o diamante na cor do estágio.
-local function slotFusao(pai: Instance, x: number, y: number, estagio: string): TextLabel
+local COR_FUSAO = Color3.fromRGB(232, 124, 50)
+local function slotFusao(pai: Instance, x: number, y: number, estagio: string, tamanho: number?): TextLabel
+	local tam = tamanho or 26
 	local cor = CORES_ESTAGIO[estagio] or CORES_ESTAGIO.Normal
 	local slot = Instance.new("TextLabel")
 	slot.Name = "Slot" .. estagio .. x
-	slot.Size = UDim2.new(0, 22, 0, 22)
-	slot.Position = UDim2.new(0, x, 0, y)
-	slot.BackgroundColor3 = Color3.fromRGB(22, 27, 38)
+	slot.Size = UDim2.fromOffset(tam, tam)
+	slot.Position = UDim2.fromOffset(x, y)
+	slot.BackgroundColor3 = Color3.fromRGB(18, 22, 36)
 	slot.Text = "◆"
 	slot.TextColor3 = cor
-	slot.Font = UiTheme.Corpo
+	slot.Font = Enum.Font.GothamBold
 	slot.TextScaled = true
+	slot.ZIndex = 13
 	slot.Parent = pai
 	local canto = Instance.new("UICorner")
-	canto.CornerRadius = UDim.new(0, 5)
+	canto.CornerRadius = UDim.new(0, 6)
 	canto.Parent = slot
 	local borda = Instance.new("UIStroke")
 	borda.Color = cor
-	borda.Thickness = 1.5
+	borda.Thickness = 1.8
+	borda.Transparency = 0.1
 	borda.Parent = slot
 	return slot
 end
 
--- Linha da receita: 3 slots de entrada, seta, resultado e multiplicadores.
+-- Linha da receita: 3 slots de entrada -> seta -> resultado, com multiplicadores.
 local function linhaReceita(pai: Instance, y: number, de: string, para: string, multDe: number, multPara: number)
+	local tamSlot = 26
+	local xSlots = 12
 	for s = 1, Config.Fusao.Necessario do
-		slotFusao(pai, 10 + (s - 1) * 26, y, de)
+		slotFusao(pai, xSlots + (s - 1) * (tamSlot + 4), y + 2, de, tamSlot)
 	end
+	local xSeta = xSlots + Config.Fusao.Necessario * (tamSlot + 4) + 1
 	local seta = Instance.new("TextLabel")
 	seta.Name = "Seta"
-	seta.Size = UDim2.new(0, 16, 0, 22)
-	seta.Position = UDim2.new(0, 10 + Config.Fusao.Necessario * 26, 0, y)
+	seta.Size = UDim2.fromOffset(24, 28)
+	seta.Position = UDim2.fromOffset(xSeta, y + 1)
 	seta.BackgroundTransparency = 1
-	seta.Text = ">>"
-	seta.TextColor3 = Color3.fromRGB(210, 220, 235)
+	seta.Text = "→"
+	seta.TextColor3 = Color3.fromRGB(235, 240, 250)
 	seta.Font = Enum.Font.GothamBold
-	seta.TextScaled = true
+	seta.TextSize = 20
+	seta.TextXAlignment = Enum.TextXAlignment.Center
+	seta.TextYAlignment = Enum.TextYAlignment.Center
+	seta.ZIndex = 13
 	seta.Parent = pai
-	slotFusao(pai, 10 + Config.Fusao.Necessario * 26 + 18, y, para)
+	slotFusao(pai, xSeta + 30, y + 1, para, 28)
 	local texto = Instance.new("TextLabel")
 	texto.Name = "Info"
-	texto.Size = UDim2.new(1, -170, 0, 22)
-	texto.Position = UDim2.new(0, 152, 0, y)
+	texto.Size = UDim2.new(1, -184, 0, 16)
+	texto.Position = UDim2.fromOffset(170, y)
 	texto.BackgroundTransparency = 1
-	texto.Text = string.format("1x %s · ⚡ x%.2f >> x%.2f", nomeEstagio(para), multDe, multPara)
-	texto.TextColor3 = Color3.fromRGB(200, 220, 240)
-	texto.Font = UiTheme.Corpo
-	texto.TextSize = 12
+	texto.Text = string.format("3x %s  →  1x %s", nomeEstagio(de), nomeEstagio(para))
+	texto.TextColor3 = Color3.new(1, 1, 1)
+	texto.Font = Enum.Font.GothamBold
+	texto.TextSize = 13
 	texto.TextXAlignment = Enum.TextXAlignment.Left
 	texto.TextTruncate = Enum.TextTruncate.AtEnd
+	texto.ZIndex = 13
 	texto.Parent = pai
+	local mult = Instance.new("TextLabel")
+	mult.Name = "Multi"
+	mult.Size = UDim2.new(1, -184, 0, 14)
+	mult.Position = UDim2.fromOffset(170, y + 16)
+	mult.BackgroundTransparency = 1
+	mult.Text = string.format("Multiplicador: x%.2f  →  x%.2f", multDe, multPara)
+	mult.TextColor3 = UiTheme.Dourado
+	mult.Font = UiTheme.Corpo
+	mult.TextSize = 11
+	mult.TextXAlignment = Enum.TextXAlignment.Left
+	mult.TextTruncate = Enum.TextTruncate.AtEnd
+	mult.ZIndex = 13
+	mult.Parent = pai
+end
+
+-- Linha reutilizável da lista de fusão: ícone, receita, multiplicadores e FUNDIR.
+-- A criação acontece uma vez por chave; o sync só atualiza os textos.
+local function criarLinhaFusao(pai: Instance, chave: string): Frame
+	local linha = Instance.new("Frame")
+	linha.Name = "Fusao_" .. chave
+	linha.Size = UDim2.new(1, 0, 0, 66)
+	linha.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
+	linha.BorderSizePixel = 0
+	linha.ZIndex = 12
+	linha.Parent = pai
+	local canto = Instance.new("UICorner")
+	canto.CornerRadius = UDim.new(0, 12)
+	canto.Parent = linha
+	local borda = Instance.new("UIStroke")
+	borda.Name = "Borda"
+	borda.Color = Color3.fromRGB(80, 90, 120)
+	borda.Thickness = 1.2
+	borda.Parent = linha
+
+	local icone = Instance.new("TextLabel")
+	icone.Name = "Icone"
+	icone.Size = UDim2.fromOffset(40, 40)
+	icone.Position = UDim2.fromOffset(8, 13)
+	icone.BackgroundColor3 = Color3.fromRGB(18, 22, 36)
+	icone.Text = "◆"
+	icone.TextColor3 = CORES_ESTAGIO.Normal
+	icone.Font = Enum.Font.GothamBold
+	icone.TextScaled = true
+	icone.ZIndex = 13
+	icone.Parent = linha
+	local cantoIcone = Instance.new("UICorner")
+	cantoIcone.CornerRadius = UDim.new(0, 10)
+	cantoIcone.Parent = icone
+	local bordaIcone = Instance.new("UIStroke")
+	bordaIcone.Name = "Borda"
+	bordaIcone.Color = CORES_ESTAGIO.Normal
+	bordaIcone.Thickness = 1.6
+	bordaIcone.Parent = icone
+
+	local nome = Instance.new("TextLabel")
+	nome.Name = "Nome"
+	nome.Size = UDim2.new(1, -150, 0, 18)
+	nome.Position = UDim2.fromOffset(56, 5)
+	nome.BackgroundTransparency = 1
+	nome.TextColor3 = Color3.new(1, 1, 1)
+	nome.Font = Enum.Font.GothamBold
+	nome.TextSize = 14
+	nome.TextXAlignment = Enum.TextXAlignment.Left
+	nome.TextTruncate = Enum.TextTruncate.AtEnd
+	nome.ZIndex = 13
+	nome.Parent = linha
+
+	local receita = Instance.new("TextLabel")
+	receita.Name = "Receita"
+	receita.Size = UDim2.new(1, -150, 0, 16)
+	receita.Position = UDim2.fromOffset(56, 23)
+	receita.BackgroundTransparency = 1
+	receita.TextColor3 = Color3.fromRGB(200, 208, 222)
+	receita.Font = Enum.Font.GothamBold
+	receita.TextSize = 12
+	receita.TextXAlignment = Enum.TextXAlignment.Left
+	receita.TextTruncate = Enum.TextTruncate.AtEnd
+	receita.ZIndex = 13
+	receita.Parent = linha
+
+	local multi = Instance.new("TextLabel")
+	multi.Name = "Multi"
+	multi.Size = UDim2.new(1, -150, 0, 16)
+	multi.Position = UDim2.fromOffset(56, 41)
+	multi.BackgroundTransparency = 1
+	multi.TextColor3 = UiTheme.Dourado
+	multi.Font = UiTheme.Corpo
+	multi.TextSize = 11
+	multi.TextXAlignment = Enum.TextXAlignment.Left
+	multi.TextTruncate = Enum.TextTruncate.AtEnd
+	multi.ZIndex = 13
+	multi.Parent = linha
+
+	local fundir = UiTheme.botao({
+		pai = linha,
+		nome = "Fundir",
+		texto = "FUNDIR",
+		posicao = UDim2.new(1, -8, 0.5, 0),
+		tamanho = UDim2.fromOffset(78, 34),
+		cor = COR_FUSAO,
+		clique = function()
+			-- O servidor valida o trio; a UI apenas pede a fusão daquela chave.
+			evento:FireServer("Fusao", chave)
+		end,
+		raio = 9,
+		fonte = Enum.Font.GothamBold,
+		tamanhoTexto = 14,
+		minTexto = 10,
+	})
+	fundir.AnchorPoint = Vector2.new(1, 0.5)
+	fundir.Position = UDim2.new(1, -8, 0.5, 0)
+	fundir.ZIndex = 14
+	local fundoFundir = fundir:FindFirstChild("Fundo")
+	if fundoFundir and fundoFundir:IsA("GuiObject") then
+		fundoFundir.ZIndex = 13
+	end
+	return linha
 end
 
 -- Cronômetro da virada diária: o servidor conta dias por os.time() // 86400.
@@ -1506,7 +1764,7 @@ local function atualizarBadgesMenu(d: { [string]: any }?)
 		end
 	end
 	if claimDiario > 0 then
-		setBadge("BtMissoes", tostring(claimDiario), Color3.fromRGB(255, 120, 148))
+		setBadge("BtMissoes", tostring(claimDiario), Color3.fromRGB(220, 56, 72))
 	else
 		setBadge("BtMissoes", nil, nil)
 	end
@@ -1570,6 +1828,107 @@ local function atualizarAdmin()
 	if label and label:IsA("TextLabel") and type(res) == "table" then
 		label.Text = tostring(res.mensagem or "")
 		label.TextColor3 = if res.ok == true then UiTheme.Verde else UiTheme.Vermelho
+	end
+end
+
+-- Aba da Loja: ativa em dourado com texto escuro; inativa em cinza com texto claro.
+local function pintarAbaLoja(bt: TextButton, ativo: boolean)
+	bt.BackgroundColor3 = if ativo then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
+	bt.TextColor3 = if ativo then Color3.fromRGB(24, 20, 8) else Color3.fromRGB(235, 240, 250)
+	bt.Font = if ativo then Enum.Font.GothamBold else UiTheme.Corpo
+	bt.TextStrokeTransparency = 1
+	local st = bt:FindFirstChildOfClass("UIStroke")
+	if st and st:IsA("UIStroke") then
+		st.Color = if ativo then Color3.fromRGB(120, 86, 20) else Color3.fromRGB(20, 24, 34)
+		st.Thickness = if ativo then 2 else 1.5
+	end
+end
+
+-- Cores e ícones dos frascos por tipo de boost (fonte única para a Loja).
+local CORES_POCAO: { [string]: Color3 } = {
+	Dano = Color3.fromRGB(255, 104, 104),
+	Ouro = Color3.fromRGB(255, 205, 90),
+	Velocidade = Color3.fromRGB(100, 225, 255),
+	Sorte = Color3.fromRGB(190, 120, 255),
+	XP = Color3.fromRGB(110, 230, 150),
+}
+local ICONES_POCAO: { [string]: string } = {
+	Dano = "PocaoDano",
+	Ouro = "PocaoOuro",
+	Velocidade = "PocaoVelocidade",
+	Sorte = "FatiaPocaoOuro",
+	XP = "BtnPocoes",
+}
+
+-- Atualiza os cards de poção da Loja (inventário, boost ativo e botões).
+local function atualizarPocoesLoja(estado: { [string]: any })
+	if not (gui and gui.Parent) then
+		return
+	end
+	local loja = gui:FindFirstChild("JanelaLoja")
+	local conteudo = loja and loja:FindFirstChild("Conteudo")
+	local pagina = conteudo and conteudo:FindFirstChild("Pagina_Pocoes")
+	if not (pagina and pagina:IsA("ScrollingFrame")) then
+		return
+	end
+	local agora = os.time()
+	local ativos: any = estado.ActiveBoosts or {}
+	local inv: any = estado.BoostInventory or {}
+	for _, filho in ipairs(pagina:GetChildren()) do
+		if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Pocao_" then
+			local chave = string.sub(filho.Name, 7)
+			local item: any = (BoostConfig.Itens :: any)[chave]
+			if type(item) == "table" then
+				local qtd = tonumber(inv[chave]) or 0
+				local tipo = tostring(item.Tipo or "")
+				local ativo: any = (ativos :: any)[tipo]
+				local resta = 0
+				if type(ativo) == "table" and type(ativo.ExpiresAt) == "number" then
+					resta = math.max(0, math.floor(ativo.ExpiresAt - agora))
+				end
+				local qtdLbl = filho:FindFirstChild("Qtd")
+				if qtdLbl and qtdLbl:IsA("TextLabel") then
+					if resta > 0 then
+						qtdLbl.Text = string.format(
+							"No inventário: %d · Ativo: %dm %02ds",
+							qtd,
+							math.floor(resta / 60),
+							resta % 60
+						)
+						qtdLbl.TextColor3 = UiTheme.Verde
+					else
+						qtdLbl.Text = "No inventário: " .. tostring(qtd)
+						qtdLbl.TextColor3 = Color3.fromRGB(190, 200, 215)
+					end
+				end
+				local badge = filho:FindFirstChild("BadgeQtd")
+				if badge and badge:IsA("TextLabel") then
+					badge.Text = "x" .. tostring(qtd)
+					badge.BackgroundColor3 = if qtd > 0 then UiTheme.sucesso else Color3.fromRGB(70, 78, 92)
+				end
+				local btAtivar = filho:FindFirstChild("Ativar")
+				if btAtivar and btAtivar:IsA("TextButton") then
+					if qtd > 0 then
+						btAtivar.Text = "USAR"
+						UiTheme.estadoBotao(btAtivar, "normal", UiTheme.sucesso)
+						btAtivar.Interactable, btAtivar.Active, btAtivar.Selectable = true, true, true
+						btAtivar.AutoButtonColor = false
+					else
+						btAtivar.Text = "ESGOTADO"
+						UiTheme.estadoBotao(btAtivar, "disabled")
+						btAtivar.Interactable, btAtivar.Active, btAtivar.Selectable = false, false, false
+						btAtivar.AutoButtonColor = false
+					end
+				end
+				local btComprar = filho:FindFirstChild("Comprar")
+				if btComprar and btComprar:IsA("TextButton") then
+					local preco = tonumber(item.PrecoGemas or item.Preco or item.Gemas) or 0
+					btComprar.Text = "COMPRAR " .. tostring(preco) .. "G"
+					UiTheme.estadoBotao(btComprar, "normal", UiTheme.Roxo)
+					btComprar.Interactable = true
+				end
+			end
+		end
 	end
 end
 
@@ -2219,6 +2578,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		limiteTx.MaxTextSize = 17
 		limiteTx.Parent = tx
 		tx.Font = Enum.Font.GothamBlack
+		tx.TextColor3 = Color3.new(1, 1, 1)
+		tx.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+		tx.TextStrokeTransparency = 0.35
+		tx:SetAttribute("SemContorno", true)
 		tx.TextXAlignment = Enum.TextXAlignment.Center
 		tx.TextTruncate = Enum.TextTruncate.None
 		tx.ZIndex = 4
@@ -2227,15 +2590,16 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		local badge = Instance.new("TextLabel")
 		badge.Name = "Badge"
 		badge.AnchorPoint = Vector2.new(1, 0)
-		badge.Position = UDim2.new(1, -6, 0, 5)
+		badge.Position = UDim2.new(1, -6, 0, 4)
 		badge.AutomaticSize = Enum.AutomaticSize.X
-		badge.Size = UDim2.new(0, 0, 0, 18)
-		badge.BackgroundColor3 = Color3.fromRGB(64, 214, 122)
+		badge.Size = UDim2.new(0, 0, 0, 19)
+		badge.BackgroundColor3 = Color3.fromRGB(220, 56, 72)
 		badge.BackgroundTransparency = 0
 		badge.Text = ""
 		badge.TextColor3 = Color3.new(1, 1, 1)
 		badge.TextSize = 12
-		badge.Font = Enum.Font.GothamBlack
+		badge.Font = Enum.Font.GothamBold
+		badge.TextYAlignment = Enum.TextYAlignment.Center
 		badge.Visible = false
 		badge.ZIndex = 5
 		badge.Parent = b
@@ -2308,18 +2672,20 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 180, 255)),
 		})
 	end
-	-- "GRATIS!" so aparece quando ha giro gratis real (atualizado no loop 1Hz).
+	-- Selo "GRÁTIS!" dentro do botão, no canto direito: não cruza borda nem gap.
 	local seloGratis = Instance.new("TextLabel")
 	seloGratis.Name = "Gratis"
-	-- Canto superior direito compacto: nunca disputa largura com "Roleta da Sorte".
-	seloGratis.AnchorPoint = Vector2.new(1, 0)
-	seloGratis.Position = UDim2.new(1, -4, 0, 3)
+	seloGratis.AnchorPoint = Vector2.new(1, 0.5)
+	seloGratis.Position = UDim2.new(1, -10, 0.5, 0)
 	seloGratis.AutomaticSize = Enum.AutomaticSize.X
-	seloGratis.Size = UDim2.new(0, 0, 0, 15)
-	seloGratis.BackgroundColor3 = Color3.fromRGB(64, 214, 122)
+	seloGratis.Size = UDim2.new(0, 0, 0, 20)
+	seloGratis.BackgroundColor3 = Color3.fromRGB(34, 160, 88)
 	seloGratis.Text = "GRÁTIS!"
-	seloGratis.TextSize = 9
-	seloGratis.Font = Enum.Font.GothamBlack
+	seloGratis.TextSize = 12
+	seloGratis.Font = Enum.Font.GothamBold
+	seloGratis.TextColor3 = Color3.new(1, 1, 1)
+	seloGratis.TextStrokeColor3 = Color3.fromRGB(8, 40, 20)
+	seloGratis.TextStrokeTransparency = 0.45
 	seloGratis.Visible = false
 	seloGratis.ZIndex = 5
 	seloGratis.Parent = btRoleta
@@ -2327,12 +2693,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cantoBadgeRoleta.CornerRadius = UDim.new(1, 0)
 	cantoBadgeRoleta.Parent = seloGratis
 	local padSelo = Instance.new("UIPadding")
-	padSelo.PaddingLeft = UDim.new(0, 5)
-	padSelo.PaddingRight = UDim.new(0, 5)
+	padSelo.PaddingLeft = UDim.new(0, 6)
+	padSelo.PaddingRight = UDim.new(0, 6)
 	padSelo.Parent = seloGratis
 	local bordaSelo = Instance.new("UIStroke")
-	bordaSelo.Color = Color3.fromRGB(15, 15, 20)
-	bordaSelo.Thickness = 1
+	bordaSelo.Color = Color3.fromRGB(12, 60, 30)
+	bordaSelo.Thickness = 1.5
 	bordaSelo.Parent = seloGratis
 	local escalaSelo = Instance.new("UIScale")
 	escalaSelo.Parent = seloGratis
@@ -2364,6 +2730,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		b.TextSize = 12
 		b.Font = Enum.Font.GothamBold
 		b.TextColor3 = Color3.new(1, 1, 1)
+		b.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+		b.TextStrokeTransparency = 0.4
 		b.AutoButtonColor = true
 		b.TextScaled = false
 		b.TextTruncate = Enum.TextTruncate.AtEnd
@@ -2387,7 +2755,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	botaoLegado("BtPresentes", "Presentes", 1, Color3.fromRGB(86, 214, 132), function()
 		Hud.alternar("Presentes")
 	end)
-	botaoLegado("BtCodigos", "Codigos", 2, Color3.fromRGB(86, 132, 255), function()
+	botaoLegado("BtCodigos", "Códigos", 2, Color3.fromRGB(86, 132, 255), function()
 		Hud.alternar("CodigosHub")
 	end)
 	local _btTempo = botaoLegado("BtTempo", "Tempo", 3, Color3.fromRGB(86, 110, 160), function()
@@ -2551,9 +2919,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Grade rolavel de cards leves (sem ViewportFrame por item).
 	local lista = Instance.new("ScrollingFrame")
 	lista.Name = "Lista"
-	lista.Size = UDim2.new(1, -316, 1, -170)
+	lista.Size = UDim2.new(1, -316, 1, -142)
 	lista.Position = UDim2.new(0, 12, 0, 60)
 	lista.ScrollBarThickness = 6
+	lista.ScrollBarImageColor3 = UiTheme.Dourado
 	lista.BackgroundColor3 = UiTheme.Cartao
 	lista.BackgroundTransparency = 0.15
 	lista.BorderSizePixel = 0
@@ -2564,54 +2933,195 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	lista.Parent = pets
 	local gradePets = Instance.new("UIGridLayout")
 	gradePets.Name = "Grade"
-	gradePets.CellSize = UDim2.new(0, 196, 0, 96)
+	gradePets.CellSize = UDim2.new(0, 188, 0, 108)
 	gradePets.CellPadding = UDim2.new(0, 12, 0, 12)
 	gradePets.SortOrder = Enum.SortOrder.LayoutOrder
 	gradePets.Parent = lista
 
-	-- Rodapé ancorado embaixo: três ações lado a lado.
+	-- Estado vazio do modal: ocupa a área da lista e dá o próximo passo ao jogador.
+	local vazioPets = Instance.new("Frame")
+	vazioPets.Name = "Vazio"
+	-- Sem pets a coluna de detalhe fica oculta: o vazio usa a largura toda do modal.
+	vazioPets.Size = UDim2.new(1, -24, 1, -142)
+	vazioPets.Position = UDim2.new(0, 12, 0, 60)
+	vazioPets.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
+	vazioPets.BackgroundTransparency = 0.1
+	vazioPets.BorderSizePixel = 0
+	vazioPets.Visible = false
+	vazioPets.ZIndex = 6
+	vazioPets.Parent = pets
+	local cantoVazioPets = Instance.new("UICorner")
+	cantoVazioPets.CornerRadius = UDim.new(0, 12)
+	cantoVazioPets.Parent = vazioPets
+	local bordaVazioPets = Instance.new("UIStroke")
+	bordaVazioPets.Color = Color3.fromRGB(70, 88, 120)
+	bordaVazioPets.Thickness = 1.2
+	bordaVazioPets.Transparency = 0.35
+	bordaVazioPets.Parent = vazioPets
+	local medalhaoVazio = Instance.new("Frame")
+	medalhaoVazio.Name = "Medalhao"
+	medalhaoVazio.AnchorPoint = Vector2.new(0.5, 0)
+	-- Conteúdo centralizado verticalmente no painel vazio (altura ~423 px).
+	medalhaoVazio.Position = UDim2.new(0.5, 0, 0, 90)
+	medalhaoVazio.Size = UDim2.fromOffset(92, 92)
+	medalhaoVazio.BackgroundColor3 = Color3.fromRGB(34, 44, 68)
+	medalhaoVazio.BorderSizePixel = 0
+	medalhaoVazio.ZIndex = 7
+	medalhaoVazio.Parent = vazioPets
+	local cantoMedalhao = Instance.new("UICorner")
+	cantoMedalhao.CornerRadius = UDim.new(1, 0)
+	cantoMedalhao.Parent = medalhaoVazio
+	local bordaMedalhao = Instance.new("UIStroke")
+	bordaMedalhao.Color = UiTheme.Dourado
+	bordaMedalhao.Thickness = 2
+	bordaMedalhao.Parent = medalhaoVazio
+	local urlPet = IconsConfig.url("BtnPets")
+	if urlPet ~= "" then
+		local imgPet = Instance.new("ImageLabel")
+		imgPet.Name = "Icone"
+		imgPet.AnchorPoint = Vector2.new(0.5, 0.5)
+		imgPet.Position = UDim2.fromScale(0.5, 0.5)
+		imgPet.Size = UDim2.fromOffset(64, 64)
+		imgPet.BackgroundTransparency = 1
+		imgPet.Image = urlPet
+		imgPet.ImageColor3 = Color3.new(1, 1, 1)
+		imgPet.ZIndex = 8
+		imgPet.Parent = medalhaoVazio
+	else
+		local letraPet = Instance.new("TextLabel")
+		letraPet.Name = "Icone"
+		letraPet.Size = UDim2.fromScale(1, 1)
+		letraPet.BackgroundTransparency = 1
+		letraPet.Text = "P"
+		letraPet.TextColor3 = UiTheme.Dourado
+		letraPet.Font = Enum.Font.GothamBlack
+		letraPet.TextScaled = true
+		letraPet.ZIndex = 8
+		letraPet.Parent = medalhaoVazio
+		local limLetra = Instance.new("UITextSizeConstraint")
+		limLetra.MinTextSize = 18
+		limLetra.MaxTextSize = 44
+		limLetra.Parent = letraPet
+	end
+	local tituloVazioPets = Instance.new("TextLabel")
+	tituloVazioPets.Name = "Titulo"
+	tituloVazioPets.Size = UDim2.new(1, -32, 0, 28)
+	tituloVazioPets.Position = UDim2.new(0, 16, 0, 198)
+	tituloVazioPets.BackgroundTransparency = 1
+	tituloVazioPets.Text = "Nenhum pet por aqui ainda"
+	tituloVazioPets.TextColor3 = Color3.new(1, 1, 1)
+	tituloVazioPets.Font = Enum.Font.GothamBold
+	tituloVazioPets.TextSize = 20
+	tituloVazioPets.ZIndex = 7
+	tituloVazioPets.Parent = vazioPets
+	local textoVazioPets = Instance.new("TextLabel")
+	textoVazioPets.Name = "Texto"
+	textoVazioPets.Size = UDim2.new(1, -48, 0, 46)
+	textoVazioPets.Position = UDim2.new(0, 24, 0, 230)
+	textoVazioPets.BackgroundTransparency = 1
+	textoVazioPets.Text =
+		"Abra um ovo no mapa para conseguir seu primeiro pet.\nDepois equipe-o e junte trios na fusão."
+	textoVazioPets.TextColor3 = Color3.fromRGB(200, 210, 226)
+	textoVazioPets.Font = UiTheme.Corpo
+	textoVazioPets.TextSize = 14
+	textoVazioPets.TextWrapped = true
+	textoVazioPets.ZIndex = 7
+	textoVazioPets.Parent = vazioPets
+	local ctaVazioPets = UiTheme.botao({
+		pai = vazioPets,
+		nome = "Cta",
+		texto = "ONDE ABRIR OVOS?",
+		posicao = UDim2.new(0.5, 0, 0, 292),
+		tamanho = UDim2.fromOffset(230, 42),
+		cor = UiTheme.acao,
+		clique = function()
+			Hud.alternar("Nada")
+			Hud.aviso("Siga a placa de ovos no mapa e interaja com o Ovo de Pedra.")
+		end,
+		raio = 10,
+		fonte = Enum.Font.GothamBold,
+		tamanhoTexto = 15,
+		minTexto = 11,
+	})
+	ctaVazioPets.AnchorPoint = Vector2.new(0.5, 0)
+	ctaVazioPets.Position = UDim2.new(0.5, 0, 0, 292)
+	ctaVazioPets.ZIndex = 8
+	local fundoCtaVazio = ctaVazioPets:FindFirstChild("Fundo")
+	if fundoCtaVazio and fundoCtaVazio:IsA("GuiObject") then
+		fundoCtaVazio.ZIndex = 7
+	end
+
+	-- Rodapé ancorado embaixo: três ações lado a lado, dentro da moldura.
 	local rodape = Instance.new("Frame")
 	rodape.Name = "Rodape"
-	rodape.Size = UDim2.new(1, -24, 0, 60)
-	rodape.Position = UDim2.new(0, 12, 1, -60)
+	rodape.Size = UDim2.new(1, -24, 0, 54)
+	rodape.Position = UDim2.new(0, 12, 1, -66)
 	rodape.BackgroundTransparency = 1
 	rodape.ZIndex = 3
 	rodape.Parent = pets
-	botao(rodape, "Melhores", "Equipar Melhores", UDim2.new(0, 0, 0, 10), function()
+	local btMelhores = botao(rodape, "Melhores", "Equipar Melhores", UDim2.new(0, 0, 0, 6), function()
 		evento:FireServer("Pet", { Acao = "Melhores" })
-	end, UDim2.new(0.3333, -8, 0, 40), UiTheme.Dourado)
-	botao(rodape, "DesequiparTodos", "Desequipar Todos", UDim2.new(0.3333, 4, 0, 10), function()
+	end, UDim2.new(0.3333, -8, 0, 42), UiTheme.Dourado)
+	local btDesequipar = botao(rodape, "DesequiparTodos", "Desequipar Todos", UDim2.new(0.3333, 4, 0, 6), function()
 		evento:FireServer("Pet", { Acao = "DesequiparTodos" })
-	end, UDim2.new(0.3333, -8, 0, 40))
-	botao(rodape, "ExcluirSelecionados", "Excluir Selecionados", UDim2.new(0.6666, 8, 0, 10), function()
-		local nomes: { string } = {}
-		for chave, marcado in pairs(selecionado) do
-			if marcado then
-				nomes[#nomes + 1] = chave
+	end, UDim2.new(0.3333, -8, 0, 42))
+	local btExcluir = botao(
+		rodape,
+		"ExcluirSelecionados",
+		"Excluir Selecionados",
+		UDim2.new(0.6666, 8, 0, 6),
+		function()
+			local nomes: { string } = {}
+			for chave, marcado in pairs(selecionado) do
+				if marcado then
+					nomes[#nomes + 1] = chave
+				end
 			end
+			if #nomes == 0 then
+				Hud.aviso("Selecione um pet")
+				return
+			end
+			-- Limpa a seleção local: o servidor confirma a exclusão e reenvia o estado.
+			selecionado = {}
+			evento:FireServer("Pet", { Acao = "ExcluirSelecionados", Nomes = nomes })
+		end,
+		UDim2.new(0.3333, -8, 0, 42),
+		Color3.fromRGB(196, 62, 74)
+	)
+	-- Teto 20 px: os três rótulos longos cabem com folga lateral no rodapé.
+	for _, btRodape in ipairs({ btMelhores, btDesequipar, btExcluir }) do
+		local limRodape = btRodape:FindFirstChildOfClass("UITextSizeConstraint")
+		if limRodape then
+			limRodape.MinTextSize = 12
+			limRodape.MaxTextSize = 20
 		end
-		if #nomes == 0 then
-			Hud.aviso("Selecione um pet")
-			return
-		end
-		-- Limpa a seleção local: o servidor confirma a exclusão e reenvia o estado.
-		selecionado = {}
-		evento:FireServer("Pet", { Acao = "ExcluirSelecionados", Nomes = nomes })
-	end, UDim2.new(0.3333, -8, 0, 40), Color3.fromRGB(196, 62, 74))
+	end
 
-	-- Máquina de Fusão: mesma moldura do painel de pets, aberta pela estação.
-	local fusao = janela("JanelaFusao", UDim2.new(0, 360, 0, 440))
-	rotulo(fusao, "Titulo", "MÁQUINA DE FUSÃO", UDim2.new(0, 10, 0, 6), UiTheme.Dourado, 16)
-	-- Receita explícita: três slots de entrada, resultado e multiplicadores do Config.
+	-- Máquina de Fusão: janela própria, alimentada pelo mesmo inventário.
+	local fusao = janela("JanelaFusao", UDim2.new(0, 420, 0, 480))
+	local tituloFusao = rotulo(fusao, "Titulo", "MÁQUINA DE FUSÃO", UDim2.new(0, 14, 0, 8), UiTheme.Dourado, 18)
+	tituloFusao.Size = UDim2.new(1, -56, 0, 26)
+	tituloFusao.Font = Enum.Font.GothamBold
+	tituloFusao.TextXAlignment = Enum.TextXAlignment.Left
+	-- Receita explícita: três slots de entrada, seta, resultado e multiplicadores.
 	local receita = Instance.new("Frame")
 	receita.Name = "Receita"
-	receita.Size = UDim2.new(1, -20, 0, 56)
-	receita.Position = UDim2.new(0, 10, 0, 28)
-	receita.BackgroundTransparency = 1
+	receita.Size = UDim2.new(1, -20, 0, 96)
+	receita.Position = UDim2.new(0, 10, 0, 44)
+	receita.BackgroundColor3 = Color3.fromRGB(22, 18, 44)
+	receita.BorderSizePixel = 0
+	receita.ZIndex = 2
 	receita.Parent = fusao
+	local cantoReceita = Instance.new("UICorner")
+	cantoReceita.CornerRadius = UDim.new(0, 12)
+	cantoReceita.Parent = receita
+	local bordaReceita = Instance.new("UIStroke")
+	bordaReceita.Color = Color3.fromRGB(96, 68, 178)
+	bordaReceita.Thickness = 1.4
+	bordaReceita.Parent = receita
 	linhaReceita(
 		receita,
-		0,
+		14,
 		"Normal",
 		"Dourado",
 		Config.Fusao.Multiplicadores.Normal,
@@ -2619,7 +3129,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	)
 	linhaReceita(
 		receita,
-		28,
+		54,
 		"Dourado",
 		"Etereo",
 		Config.Fusao.Multiplicadores.Dourado,
@@ -2627,26 +3137,125 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	)
 	local listaFusao = Instance.new("ScrollingFrame")
 	listaFusao.Name = "Lista"
-	listaFusao.Size = UDim2.new(1, -20, 1, -176)
-	listaFusao.Position = UDim2.new(0, 10, 0, 90)
-	listaFusao.ScrollBarThickness = 6
-	-- Mesmo fundo escuro da lista de pets: consistência entre os dois painéis.
-	listaFusao.BackgroundColor3 = UiTheme.Cartao
-	listaFusao.BackgroundTransparency = 0.15
+	listaFusao.Size = UDim2.new(1, -20, 1, -230)
+	listaFusao.Position = UDim2.new(0, 10, 0, 150)
+	listaFusao.ScrollBarThickness = 5
+	listaFusao.ScrollBarImageColor3 = UiTheme.Dourado
+	listaFusao.BackgroundColor3 = Color3.fromRGB(18, 22, 36)
+	listaFusao.BackgroundTransparency = 0.1
 	listaFusao.BorderSizePixel = 0
+	listaFusao.CanvasSize = UDim2.new(0, 0, 0, 0)
+	listaFusao.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	listaFusao.ScrollingDirection = Enum.ScrollingDirection.Y
+	listaFusao.ZIndex = 2
 	listaFusao.Parent = fusao
+	local cantoListaFusao = Instance.new("UICorner")
+	cantoListaFusao.CornerRadius = UDim.new(0, 10)
+	cantoListaFusao.Parent = listaFusao
+	local bordaListaFusao = Instance.new("UIStroke")
+	bordaListaFusao.Color = Color3.fromRGB(70, 88, 120)
+	bordaListaFusao.Thickness = 1
+	bordaListaFusao.Transparency = 0.45
+	bordaListaFusao.Parent = listaFusao
+	local padListaFusao = Instance.new("UIPadding")
+	padListaFusao.PaddingTop = UDim.new(0, 10)
+	padListaFusao.PaddingBottom = UDim.new(0, 10)
+	padListaFusao.PaddingLeft = UDim.new(0, 10)
+	padListaFusao.PaddingRight = UDim.new(0, 10)
+	padListaFusao.Parent = listaFusao
+	local layoutListaFusao = Instance.new("UIListLayout")
+	layoutListaFusao.Name = "Layout"
+	layoutListaFusao.FillDirection = Enum.FillDirection.Vertical
+	layoutListaFusao.SortOrder = Enum.SortOrder.LayoutOrder
+	layoutListaFusao.Padding = UDim.new(0, 8)
+	layoutListaFusao.Parent = listaFusao
+
+	-- Overlay de vazio: fica por cima da lista quando nenhum trio está pronto.
+	local vazioFusao = Instance.new("Frame")
+	vazioFusao.Name = "Vazio"
+	vazioFusao.Size = UDim2.new(1, -20, 1, -230)
+	vazioFusao.Position = UDim2.new(0, 10, 0, 150)
+	vazioFusao.BackgroundColor3 = Color3.fromRGB(18, 22, 36)
+	vazioFusao.BackgroundTransparency = 0.05
+	vazioFusao.BorderSizePixel = 0
+	vazioFusao.Visible = false
+	vazioFusao.ZIndex = 6
+	vazioFusao.Parent = fusao
+	local cantoVazioFusao = Instance.new("UICorner")
+	cantoVazioFusao.CornerRadius = UDim.new(0, 10)
+	cantoVazioFusao.Parent = vazioFusao
+	local bordaVazioFusao = Instance.new("UIStroke")
+	bordaVazioFusao.Color = Color3.fromRGB(70, 88, 120)
+	bordaVazioFusao.Thickness = 1
+	bordaVazioFusao.Transparency = 0.45
+	bordaVazioFusao.Parent = vazioFusao
+	local medalhaoFusao = Instance.new("Frame")
+	medalhaoFusao.Name = "Medalhao"
+	medalhaoFusao.AnchorPoint = Vector2.new(0.5, 0)
+	medalhaoFusao.Position = UDim2.new(0.5, 0, 0, 26)
+	medalhaoFusao.Size = UDim2.fromOffset(72, 72)
+	medalhaoFusao.BackgroundColor3 = Color3.fromRGB(34, 26, 66)
+	medalhaoFusao.BorderSizePixel = 0
+	medalhaoFusao.ZIndex = 7
+	medalhaoFusao.Parent = vazioFusao
+	local cantoMedalhaoFusao = Instance.new("UICorner")
+	cantoMedalhaoFusao.CornerRadius = UDim.new(1, 0)
+	cantoMedalhaoFusao.Parent = medalhaoFusao
+	local bordaMedalhaoFusao = Instance.new("UIStroke")
+	bordaMedalhaoFusao.Color = UiTheme.Dourado
+	bordaMedalhaoFusao.Thickness = 1.6
+	bordaMedalhaoFusao.Parent = medalhaoFusao
+	local iconeVazioFusao = Instance.new("TextLabel")
+	iconeVazioFusao.Name = "Icone"
+	iconeVazioFusao.Size = UDim2.fromScale(1, 1)
+	iconeVazioFusao.BackgroundTransparency = 1
+	iconeVazioFusao.Text = "◆"
+	iconeVazioFusao.TextColor3 = UiTheme.Dourado
+	iconeVazioFusao.Font = Enum.Font.GothamBold
+	iconeVazioFusao.TextScaled = true
+	iconeVazioFusao.ZIndex = 8
+	iconeVazioFusao.Parent = medalhaoFusao
+	local limIconeVazio = Instance.new("UITextSizeConstraint")
+	limIconeVazio.MinTextSize = 18
+	limIconeVazio.MaxTextSize = 38
+	limIconeVazio.Parent = iconeVazioFusao
+	local tituloVazioFusao = Instance.new("TextLabel")
+	tituloVazioFusao.Name = "Titulo"
+	tituloVazioFusao.Size = UDim2.new(1, -32, 0, 24)
+	tituloVazioFusao.Position = UDim2.new(0, 16, 0, 108)
+	tituloVazioFusao.BackgroundTransparency = 1
+	tituloVazioFusao.Text = "Nenhum trio pronto ainda"
+	tituloVazioFusao.TextColor3 = Color3.new(1, 1, 1)
+	tituloVazioFusao.Font = Enum.Font.GothamBold
+	tituloVazioFusao.TextSize = 17
+	tituloVazioFusao.ZIndex = 7
+	tituloVazioFusao.Parent = vazioFusao
+	local textoVazioFusao = Instance.new("TextLabel")
+	textoVazioFusao.Name = "Texto"
+	textoVazioFusao.Size = UDim2.new(1, -40, 0, 44)
+	textoVazioFusao.Position = UDim2.new(0, 20, 0, 138)
+	textoVazioFusao.BackgroundTransparency = 1
+	textoVazioFusao.Text = "Abra mais ovos ou junte 3 pets iguais\npara liberar uma fusão."
+	textoVazioFusao.TextColor3 = Color3.fromRGB(200, 210, 226)
+	textoVazioFusao.Font = UiTheme.Corpo
+	textoVazioFusao.TextSize = 13
+	textoVazioFusao.TextWrapped = true
+	textoVazioFusao.ZIndex = 7
+	textoVazioFusao.Parent = vazioFusao
+
 	-- Rodapé fixo: explica a regra sem ocupar espaço da lista rolável.
 	local dicaFusao = rotulo(
 		fusao,
 		"Dica",
 		"Junte 3 pets iguais no mesmo estágio: o resultado sobe para Dourado e depois Etéreo.",
-		UDim2.new(0, 10, 1, -66),
+		UDim2.new(0, 12, 1, -70),
 		nil,
 		13
 	)
-	dicaFusao.Size = UDim2.new(1, -20, 0, 56)
+	dicaFusao.Size = UDim2.new(1, -24, 0, 56)
 	dicaFusao.TextWrapped = true
 	dicaFusao.TextYAlignment = Enum.TextYAlignment.Top
+	dicaFusao.TextXAlignment = Enum.TextXAlignment.Center
 
 	-- Gear: só é acessível pela Bancada de Gear no mapa (AbrirBancada).
 	-- 68% x 72%: lista de tiers à esquerda e melhorias na coluna da direita.
@@ -2836,7 +3445,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Loja: runas e Game Passes. Ovos e Rebirth vivem nas estações do mapa.
 	-- B3: Loja com abas Gamepasses / Pocoes / Moedas (sem refs antigas quebradas).
-	local loja = janela("JanelaLoja", UDim2.fromScale(0.78, 0.74))
+	-- 0.88 de altura: as 5 linhas de poções cabem sem cortar a última.
+	local loja = janela("JanelaLoja", UDim2.fromScale(0.78, 0.88))
 	local tituloLoja = rotulo(loja, "TituloLoja", "LOJA", UDim2.new(0, 14, 0, 10), UiTheme.Dourado, 20)
 	tituloLoja.Size = UDim2.new(1, -64, 0, 26)
 	tituloLoja.Font = Enum.Font.GothamBold
@@ -2869,6 +3479,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		st.Color = Color3.fromRGB(20, 24, 34)
 		st.Thickness = 1.5
 		st.Parent = b
+		pintarAbaLoja(b, false)
 		return b
 	end
 
@@ -2894,15 +3505,27 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	paginaPocoes.BackgroundTransparency = 1
 	paginaPocoes.BorderSizePixel = 0
 	paginaPocoes.ScrollBarThickness = 6
+	paginaPocoes.ScrollBarImageColor3 = UiTheme.Dourado
 	paginaPocoes.Size = UDim2.fromScale(1, 1)
 	paginaPocoes.CanvasSize = UDim2.new(0, 0, 0, 0)
 	paginaPocoes.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	paginaPocoes.ScrollingDirection = Enum.ScrollingDirection.Y
 	paginaPocoes.Visible = false
 	paginaPocoes.Parent = conteudoLoja
-	local layoutPocoes = Instance.new("UIListLayout")
-	layoutPocoes.Padding = UDim.new(0, 8)
+	local layoutPocoes = Instance.new("UIGridLayout")
+	layoutPocoes.Name = "Grade"
+	layoutPocoes.CellSize = UDim2.new(0.5, -14, 0, 92)
+	layoutPocoes.CellPadding = UDim2.new(0, 10, 0, 10)
+	layoutPocoes.FillDirection = Enum.FillDirection.Horizontal
+	layoutPocoes.FillDirectionMaxCells = 2
 	layoutPocoes.SortOrder = Enum.SortOrder.LayoutOrder
 	layoutPocoes.Parent = paginaPocoes
+	local padPocoes = Instance.new("UIPadding")
+	padPocoes.PaddingTop = UDim.new(0, 8)
+	padPocoes.PaddingBottom = UDim.new(0, 8)
+	padPocoes.PaddingLeft = UDim.new(0, 8)
+	padPocoes.PaddingRight = UDim.new(0, 8)
+	padPocoes.Parent = paginaPocoes
 
 	local paginaMoedas = Instance.new("Frame")
 	paginaMoedas.Name = "Pagina_Moedas"
@@ -2913,13 +3536,161 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local avisoMoedas = rotulo(
 		paginaMoedas,
 		"Aviso",
-		"Pacotes de moedas em breve (sem Developer Product configurado).",
-		UDim2.new(0, 8, 0, 8),
+		"Pacotes de moedas com Robux chegam em breve — compras ainda indisponíveis.",
+		UDim2.new(0, 8, 0, 2),
 		Color3.fromRGB(210, 218, 232),
-		15
+		14
 	)
-	avisoMoedas.Size = UDim2.new(1, -16, 0, 48)
+	avisoMoedas.Size = UDim2.new(1, -16, 0, 26)
 	avisoMoedas.TextWrapped = true
+	avisoMoedas.TextXAlignment = Enum.TextXAlignment.Center
+
+	local gradeMoedas = Instance.new("ScrollingFrame")
+	gradeMoedas.Name = "Grade"
+	gradeMoedas.BackgroundTransparency = 1
+	gradeMoedas.BorderSizePixel = 0
+	gradeMoedas.ScrollBarThickness = 6
+	gradeMoedas.ScrollBarImageColor3 = UiTheme.Dourado
+	gradeMoedas.Position = UDim2.new(0, 0, 0, 34)
+	gradeMoedas.Size = UDim2.new(1, 0, 1, -40)
+	gradeMoedas.CanvasSize = UDim2.new(0, 0, 0, 0)
+	gradeMoedas.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	gradeMoedas.ScrollingDirection = Enum.ScrollingDirection.Y
+	gradeMoedas.Parent = paginaMoedas
+	local cantoGradeMoedas = Instance.new("UICorner")
+	cantoGradeMoedas.CornerRadius = UDim.new(0, 12)
+	cantoGradeMoedas.Parent = gradeMoedas
+	local gridMoedas = Instance.new("UIGridLayout")
+	gridMoedas.Name = "Grade"
+	gridMoedas.CellSize = UDim2.new(0.333, -8, 0, 188)
+	gridMoedas.CellPadding = UDim2.new(0, 10, 0, 10)
+	gridMoedas.SortOrder = Enum.SortOrder.LayoutOrder
+	gridMoedas.FillDirectionMaxCells = 3
+	gridMoedas.Parent = gradeMoedas
+	local padMoedas = Instance.new("UIPadding")
+	padMoedas.PaddingTop = UDim.new(0, 8)
+	padMoedas.PaddingBottom = UDim.new(0, 8)
+	padMoedas.PaddingLeft = UDim.new(0, 8)
+	padMoedas.PaddingRight = UDim.new(0, 8)
+	padMoedas.Parent = gradeMoedas
+
+	-- Pacotes de moedas apenas visuais: nenhum Developer Product é acionado.
+	local pacotesMoeda = {
+		{ Nome = "1.000 Ouro", Preco = "R$ 25", Cor = Color3.fromRGB(150, 190, 225), ChaveIcone = "Ouro" },
+		{ Nome = "5.000 Ouro", Preco = "R$ 99", Cor = Color3.fromRGB(110, 220, 150), ChaveIcone = "Ouro" },
+		{ Nome = "25.000 Ouro", Preco = "R$ 399", Cor = Color3.fromRGB(100, 190, 255), ChaveIcone = "Ouro" },
+		{ Nome = "150.000 Ouro", Preco = "R$ 1.999", Cor = Color3.fromRGB(190, 130, 255), ChaveIcone = "Ouro" },
+		{ Nome = "1M Ouro", Preco = "R$ 9.999", Cor = Color3.fromRGB(255, 190, 80), ChaveIcone = "Ouro" },
+		{ Nome = "5M Ouro", Preco = "R$ 39.999", Cor = Color3.fromRGB(255, 140, 90), ChaveIcone = "CoroaVIP" },
+	}
+	for i, pacote in ipairs(pacotesMoeda) do
+		local corPacote = pacote.Cor :: Color3
+		local cartao = Instance.new("Frame")
+		cartao.Name = "Pacote_" .. i
+		cartao.LayoutOrder = i
+		cartao.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
+		cartao.BorderSizePixel = 0
+		cartao.Parent = gradeMoedas
+		local cantoCartao = Instance.new("UICorner")
+		cantoCartao.CornerRadius = UDim.new(0, 12)
+		cantoCartao.Parent = cartao
+		local gradCartao = Instance.new("UIGradient")
+		gradCartao.Rotation = 90
+		gradCartao.Color =
+			ColorSequence.new(corPacote:Lerp(Color3.fromRGB(18, 22, 34), 0.74), Color3.fromRGB(14, 18, 28))
+		gradCartao.Parent = cartao
+		local bordaCartao = Instance.new("UIStroke")
+		bordaCartao.Color = corPacote
+		bordaCartao.Thickness = 1.4
+		bordaCartao.Transparency = 0.25
+		bordaCartao.Parent = cartao
+
+		local medalhao = Instance.new("Frame")
+		medalhao.Name = "Medalhao"
+		medalhao.Size = UDim2.fromOffset(52, 52)
+		medalhao.Position = UDim2.fromOffset(10, 10)
+		medalhao.BackgroundColor3 = corPacote:Lerp(Color3.fromRGB(12, 16, 26), 0.55)
+		medalhao.BorderSizePixel = 0
+		medalhao.ZIndex = 4
+		medalhao.Parent = cartao
+		local cantoMedalhaoMoeda = Instance.new("UICorner")
+		cantoMedalhaoMoeda.CornerRadius = UDim.new(0, 14)
+		cantoMedalhaoMoeda.Parent = medalhao
+		local bordaMedalhaoMoeda = Instance.new("UIStroke")
+		bordaMedalhaoMoeda.Color = corPacote
+		bordaMedalhaoMoeda.Thickness = 1.5
+		bordaMedalhaoMoeda.Transparency = 0.2
+		bordaMedalhaoMoeda.Parent = medalhao
+		local urlMoeda = IconsConfig.url(pacote.ChaveIcone)
+		if urlMoeda ~= "" then
+			local imgMoeda = Instance.new("ImageLabel")
+			imgMoeda.Name = "Icone"
+			imgMoeda.AnchorPoint = Vector2.new(0.5, 0.5)
+			imgMoeda.Position = UDim2.fromScale(0.5, 0.5)
+			imgMoeda.Size = UDim2.fromOffset(38, 38)
+			imgMoeda.BackgroundTransparency = 1
+			imgMoeda.Image = urlMoeda
+			imgMoeda.ZIndex = 5
+			imgMoeda.Parent = medalhao
+		else
+			local letraMoeda = Instance.new("TextLabel")
+			letraMoeda.Name = "Icone"
+			letraMoeda.Size = UDim2.fromScale(1, 1)
+			letraMoeda.BackgroundTransparency = 1
+			letraMoeda.Text = "G"
+			letraMoeda.TextColor3 = corPacote
+			letraMoeda.Font = Enum.Font.GothamBlack
+			letraMoeda.TextScaled = true
+			letraMoeda.ZIndex = 5
+			letraMoeda.Parent = medalhao
+			local limMoeda = Instance.new("UITextSizeConstraint")
+			limMoeda.MinTextSize = 12
+			limMoeda.MaxTextSize = 24
+			limMoeda.Parent = letraMoeda
+		end
+
+		local nomeMoeda = rotulo(cartao, "Nome", pacote.Nome, UDim2.fromOffset(72, 12), Color3.new(1, 1, 1), 17)
+		nomeMoeda.Size = UDim2.new(1, -82, 0, 22)
+		nomeMoeda.Font = Enum.Font.GothamBold
+		nomeMoeda.ZIndex = 4
+		local tipoMoeda =
+			rotulo(cartao, "Tipo", "Pacote de moedas", UDim2.fromOffset(72, 34), Color3.fromRGB(190, 200, 215), 12)
+		tipoMoeda.Size = UDim2.new(1, -82, 0, 16)
+		tipoMoeda.ZIndex = 4
+		local descMoeda = rotulo(
+			cartao,
+			"Desc",
+			"Ouro na hora para upgrades, extração e rebirth.",
+			UDim2.fromOffset(12, 76),
+			Color3.fromRGB(205, 214, 228),
+			12
+		)
+		descMoeda.Size = UDim2.new(1, -24, 0, 38)
+		descMoeda.TextWrapped = true
+		descMoeda.TextYAlignment = Enum.TextYAlignment.Top
+		descMoeda.ZIndex = 4
+		local precoMoeda = rotulo(cartao, "Preco", pacote.Preco, UDim2.fromOffset(12, 126), UiTheme.Dourado, 15)
+		precoMoeda.Size = UDim2.new(0, 120, 0, 22)
+		precoMoeda.Font = Enum.Font.GothamBold
+		precoMoeda.ZIndex = 4
+		local btMoeda = UiTheme.botao({
+			pai = cartao,
+			nome = "EmBreve",
+			texto = "EM BREVE",
+			posicao = UDim2.new(1, -10, 0, 146),
+			tamanho = UDim2.fromOffset(122, 32),
+			cor = Color3.fromRGB(92, 86, 140),
+			desabilitado = true,
+			raio = 9,
+			fonte = Enum.Font.GothamBold,
+			tamanhoTexto = 13,
+			minTexto = 9,
+		})
+		btMoeda.AnchorPoint = Vector2.new(1, 0)
+		btMoeda.Position = UDim2.new(1, -10, 0, 146)
+		btMoeda.Interactable = false
+		btMoeda.ZIndex = 5
+	end
 
 	local gradePasses = Instance.new("ScrollingFrame")
 	gradePasses.Name = "Grade"
@@ -2937,7 +3708,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cantoGrade.Parent = gradePasses
 	local gridPasses = Instance.new("UIGridLayout")
 	-- B3/B8: grade real 3x2 (3 colunas x 2 linhas visíveis = 6 passes).
-	gridPasses.CellSize = UDim2.new(0.333, -8, 0, 126)
+	gridPasses.CellSize = UDim2.new(0.333, -8, 0, 190)
 	gridPasses.CellPadding = UDim2.new(0, 10, 0, 10)
 	gridPasses.SortOrder = Enum.SortOrder.LayoutOrder
 	gridPasses.FillDirectionMaxCells = 3
@@ -2949,34 +3720,29 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	padPasses.PaddingRight = UDim.new(0, 8)
 	padPasses.Parent = gradePasses
 
-	local btnVerTodos = Instance.new("TextButton")
-	btnVerTodos.Name = "VerTodos"
+	local btnVerTodos = UiTheme.botao({
+		pai = paginaPasses,
+		nome = "VerTodos",
+		texto = "Ver todos os passes",
+		posicao = UDim2.new(0.5, 0, 1, -8),
+		tamanho = UDim2.fromOffset(220, 34),
+		cor = Color3.fromRGB(92, 86, 140),
+		raio = 8,
+		fonte = Enum.Font.GothamBold,
+		tamanhoTexto = 14,
+		minTexto = 10,
+	})
 	btnVerTodos.AnchorPoint = Vector2.new(0.5, 1)
 	btnVerTodos.Position = UDim2.new(0.5, 0, 1, -8)
-	btnVerTodos.Size = UDim2.new(0, 220, 0, 34)
-	btnVerTodos.Parent = paginaPasses
-	btnVerTodos.Text = "Ver todos os passes"
-	btnVerTodos.Font = UiTheme.Corpo
-	btnVerTodos.TextSize = 14
-	btnVerTodos.TextColor3 = Color3.new(1, 1, 1)
-	btnVerTodos.BackgroundColor3 = Color3.fromRGB(70, 78, 92)
-	btnVerTodos.BorderSizePixel = 0
-	local cVer = Instance.new("UICorner")
-	cVer.CornerRadius = UDim.new(0, 8)
-	cVer.Parent = btnVerTodos
-	local sVer = Instance.new("UIStroke")
-	sVer.Color = Color3.fromRGB(20, 24, 34)
-	sVer.Thickness = 1.5
-	sVer.Parent = btnVerTodos
 
 	local function aplicarAbaLoja(nome: string)
 		abaLojaAtualLocal = nome
 		paginaPasses.Visible = nome == "Gamepasses"
 		paginaPocoes.Visible = nome == "Poções"
 		paginaMoedas.Visible = nome == "Moedas"
-		btnAbaPasses.BackgroundColor3 = if nome == "Gamepasses" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
-		btnAbaPocoes.BackgroundColor3 = if nome == "Poções" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
-		btnAbaMoedas.BackgroundColor3 = if nome == "Moedas" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
+		pintarAbaLoja(btnAbaPasses, nome == "Gamepasses")
+		pintarAbaLoja(btnAbaPocoes, nome == "Poções")
+		pintarAbaLoja(btnAbaMoedas, nome == "Moedas")
 	end
 
 	-- Conexoes de aba feitas apos marcadores (fonte unica).
@@ -3002,41 +3768,61 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		borda.Transparency = 0.25
 		borda.Parent = cartao
 
-		-- Ícone/badge estilizado (sigla curta, sem texto repetido).
+		-- Ícone real do IconsConfig dentro de um medalhão na cor do passe.
 		local badgeIcone = Instance.new("Frame")
 		badgeIcone.Name = "IconeBadge"
-		badgeIcone.Size = UDim2.fromOffset(38, 38)
+		badgeIcone.Size = UDim2.fromOffset(52, 52)
 		badgeIcone.Position = UDim2.fromOffset(10, 10)
 		badgeIcone.BackgroundColor3 = passCor(pass)
 		badgeIcone.BorderSizePixel = 0
 		badgeIcone.ZIndex = 4
 		badgeIcone.Parent = cartao
 		local cantoIcone = Instance.new("UICorner")
-		cantoIcone.CornerRadius = UDim.new(0, 10)
+		cantoIcone.CornerRadius = UDim.new(0, 14)
 		cantoIcone.Parent = badgeIcone
-		local icone = Instance.new("TextLabel")
-		icone.Name = "Icone"
-		icone.Position = UDim2.fromOffset(4, 4)
-		icone.Size = UDim2.new(1, -8, 1, -8)
-		icone.BackgroundTransparency = 1
-		icone.Text = PASS_ICONES[tostring(pass.Chave)] or "★"
-		icone.TextColor3 = Color3.new(1, 1, 1)
-		icone.Font = Enum.Font.GothamBlack
-		icone.TextScaled = true
-		icone.TextStrokeTransparency = 0.5
-		icone.ZIndex = 5
-		icone.Parent = badgeIcone
-		local limIcone = Instance.new("UITextSizeConstraint")
-		limIcone.MinTextSize = 7
-		limIcone.MaxTextSize = 12
-		limIcone.Parent = icone
+		local tracoIcone = Instance.new("UIStroke")
+		tracoIcone.Color = passCor(pass)
+		tracoIcone.Thickness = 1.5
+		tracoIcone.Transparency = 0.35
+		tracoIcone.Parent = badgeIcone
+		local chaveIcone = PASS_ICONES[tostring(pass.Chave)] or ""
+		local urlIcone = if chaveIcone ~= "" then IconsConfig.url(chaveIcone) else ""
+		if urlIcone ~= "" then
+			local icone = Instance.new("ImageLabel")
+			icone.Name = "Icone"
+			icone.AnchorPoint = Vector2.new(0.5, 0.5)
+			icone.Position = UDim2.fromScale(0.5, 0.5)
+			icone.Size = UDim2.fromOffset(40, 40)
+			icone.BackgroundTransparency = 1
+			icone.Image = urlIcone
+			icone.ImageColor3 = Color3.new(1, 1, 1)
+			icone.ScaleType = Enum.ScaleType.Fit
+			icone.ZIndex = 5
+			icone.Parent = badgeIcone
+		else
+			local icone = Instance.new("TextLabel")
+			icone.Name = "Icone"
+			icone.Size = UDim2.fromScale(1, 1)
+			icone.BackgroundTransparency = 1
+			icone.Text = "★"
+			icone.TextColor3 = Color3.new(1, 1, 1)
+			icone.Font = Enum.Font.GothamBlack
+			icone.TextScaled = true
+			icone.ZIndex = 5
+			icone.Parent = badgeIcone
+			local limIcone = Instance.new("UITextSizeConstraint")
+			limIcone.MinTextSize = 12
+			limIcone.MaxTextSize = 26
+			limIcone.Parent = icone
+		end
 
 		local temSelo = pass.Badge ~= nil or pass.Destaque == true
 		local nome =
-			rotulo(cartao, "Nome", tostring(pass.Nome), UDim2.new(0, 56, 0, 8), Color3.fromRGB(245, 248, 255), 15)
-		nome.Size = if temSelo then UDim2.new(1, -142, 0, 20) else UDim2.new(1, -64, 0, 20)
-		nome.Font = Enum.Font.GothamBlack
-		ajustarTexto(nome, 10, 15)
+			rotulo(cartao, "Nome", tostring(pass.Nome), UDim2.fromOffset(72, 12), Color3.fromRGB(245, 248, 255), 17)
+		nome.Size = if temSelo then UDim2.new(1, -186, 0, 22) else UDim2.new(1, -84, 0, 22)
+		nome.Font = Enum.Font.GothamBold
+		ajustarTexto(nome, 11, 17)
+		nome.TextTruncate = Enum.TextTruncate.AtEnd
 		nome.ZIndex = 4
 		if temSelo then
 			local textoBadge = tostring(pass.Badge or "")
@@ -3044,9 +3830,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				then "MAIS POPULAR"
 				elseif textoBadge ~= "" then "MELHOR VALOR"
 				else "DESTAQUE"
-			local selo = rotulo(cartao, "Selo", seloTexto, UDim2.new(1, -8, 0, 8), Color3.fromRGB(255, 222, 120), 8)
+			local selo = rotulo(cartao, "Selo", seloTexto, UDim2.new(1, -8, 0, 12), Color3.fromRGB(255, 222, 120), 9)
 			selo.AnchorPoint = Vector2.new(1, 0)
-			selo.Size = UDim2.new(0, 74, 0, 15)
+			selo.Size = UDim2.fromOffset(96, 18)
 			selo.BackgroundColor3 = Color3.fromRGB(44, 34, 12)
 			selo.BackgroundTransparency = 0.05
 			selo.Font = Enum.Font.GothamBold
@@ -3066,11 +3852,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			cartao,
 			"Desc",
 			PASS_BULLETS[tostring(pass.Chave)] or ("• " .. tostring(pass.Descricao)),
-			UDim2.new(0, 56, 0, 34),
+			UDim2.fromOffset(12, 72),
 			Color3.fromRGB(214, 222, 236),
 			12
 		)
-		desc.Size = UDim2.new(1, -68, 0, 48)
+		desc.Size = UDim2.new(1, -24, 0, 42)
 		desc.Font = Enum.Font.GothamMedium
 		desc.TextWrapped = true
 		desc.TextXAlignment = Enum.TextXAlignment.Left
@@ -3079,39 +3865,44 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 		local status = Instance.new("TextLabel")
 		status.Name = "Status"
-		status.Position = UDim2.fromOffset(10, 92)
-		status.Size = UDim2.fromOffset(98, 24)
+		status.Position = UDim2.fromOffset(12, 120)
+		status.Size = UDim2.fromOffset(96, 22)
 		status.BackgroundTransparency = 0
 		status.BackgroundColor3 = Color3.fromRGB(50, 42, 24)
 		status.Text = ""
 		status.TextColor3 = Color3.fromRGB(255, 214, 110)
-		status.Font = Enum.Font.GothamBlack
-		status.TextSize = 11
+		status.Font = Enum.Font.GothamBold
+		status.TextSize = 12
 		status.ZIndex = 4
 		status.Parent = cartao
 		Instance.new("UICorner", status).CornerRadius = UDim.new(1, 0)
 
-		local bt = Instance.new("TextButton")
-		bt.Name = "Comprar"
+		local bt = UiTheme.botao({
+			pai = cartao,
+			nome = "Comprar",
+			texto = "COMPRAR",
+			posicao = UDim2.new(1, -10, 0, 146),
+			tamanho = UDim2.fromOffset(132, 34),
+			cor = passCor(pass),
+			clique = function()
+				local id = tonumber(pass.GamePassId) or 0
+				if id <= 0 or passesOwned[pass.Chave] == true then
+					return
+				end
+				monetCmd:FireServer("Comprar", pass.Chave)
+			end,
+			raio = 9,
+			fonte = Enum.Font.GothamBold,
+			tamanhoTexto = 14,
+			minTexto = 10,
+		})
 		bt.AnchorPoint = Vector2.new(1, 0)
-		bt.Position = UDim2.new(1, -10, 0, 88)
-		bt.Size = UDim2.new(0, 126, 0, 30)
-		bt.Text = "COMPRAR"
-		bt.Font = Enum.Font.GothamBlack
-		bt.TextSize = 12
-		bt.TextColor3 = Color3.new(1, 1, 1)
-		bt.BackgroundColor3 = passCor(pass)
-		bt.BorderSizePixel = 0
+		bt.Position = UDim2.new(1, -10, 0, 146)
 		bt.ZIndex = 5
-		bt.Parent = cartao
-		Instance.new("UICorner", bt).CornerRadius = UDim.new(0, 9)
-		bt.MouseButton1Click:Connect(function()
-			local id = tonumber(pass.GamePassId) or 0
-			if id <= 0 or passesOwned[pass.Chave] == true then
-				return
-			end
-			monetCmd:FireServer("Comprar", pass.Chave)
-		end)
+		local fundoBt = bt:FindFirstChild("Fundo")
+		if fundoBt and fundoBt:IsA("GuiObject") then
+			fundoBt.ZIndex = 4
+		end
 		aplicarCardPass(cartao, pass, passesOwned[pass.Chave] == true)
 		return cartao
 	end
@@ -3149,84 +3940,167 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		btnVerTodos.Visible = #MonetizationConfig.GamePasses > 6
 	end
 
-	btnVerTodos.MouseButton1Click:Connect(function()
-		mostrarTodosPassesLocal = not mostrarTodosPassesLocal
-		renderPasses()
-	end)
-
 	-- Pocoes: fonte unica (BoostConfig + BuyBoostPotion/ActivateBoostPotion).
 	local function criarCardPocao(chave: string, ordem: number)
-		local item = BoostConfig.Itens[chave]
-		if not item then
+		local item: any = (BoostConfig.Itens :: any)[chave]
+		if type(item) ~= "table" then
 			return
 		end
+		local tipo = tostring(item.Tipo or "")
+		local corTipo = CORES_POCAO[tipo] or Color3.fromRGB(160, 170, 190)
 		local cartao = Instance.new("Frame")
 		cartao.Name = "Pocao_" .. chave
-		cartao.Size = UDim2.new(1, -8, 0, 72)
-		cartao.BackgroundColor3 = Color3.fromRGB(38, 46, 62)
+		cartao.Size = UDim2.fromOffset(400, 92)
+		cartao.BackgroundColor3 = Color3.fromRGB(30, 38, 54)
 		cartao.BorderSizePixel = 0
 		cartao.LayoutOrder = ordem
 		cartao.Parent = paginaPocoes
 		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 10)
+		c.CornerRadius = UDim.new(0, 12)
 		c.Parent = cartao
 		local s = Instance.new("UIStroke")
-		s.Color = Color3.fromRGB(90, 100, 120)
-		s.Thickness = 1
+		s.Color = corTipo:Lerp(Color3.fromRGB(90, 100, 120), 0.45)
+		s.Thickness = 1.3
+		s.Transparency = 0.15
 		s.Parent = cartao
+
+		-- Frasco: medalhão na cor do tipo com ícone real do IconsConfig.
+		local frasco = Instance.new("Frame")
+		frasco.Name = "Frasco"
+		frasco.Size = UDim2.fromOffset(52, 52)
+		frasco.Position = UDim2.fromOffset(10, 20)
+		frasco.BackgroundColor3 = corTipo:Lerp(Color3.fromRGB(12, 16, 26), 0.58)
+		frasco.BorderSizePixel = 0
+		frasco.ZIndex = 4
+		frasco.Parent = cartao
+		local cantoFrasco = Instance.new("UICorner")
+		cantoFrasco.CornerRadius = UDim.new(0, 13)
+		cantoFrasco.Parent = frasco
+		local bordaFrasco = Instance.new("UIStroke")
+		bordaFrasco.Color = corTipo
+		bordaFrasco.Thickness = 1.5
+		bordaFrasco.Transparency = 0.2
+		bordaFrasco.Parent = frasco
+		local chaveIcone = ICONES_POCAO[tipo] or "BtnPocoes"
+		local urlIcone = IconsConfig.url(chaveIcone)
+		if urlIcone ~= "" then
+			local img = Instance.new("ImageLabel")
+			img.Name = "Icone"
+			img.AnchorPoint = Vector2.new(0.5, 0.5)
+			img.Position = UDim2.fromScale(0.5, 0.5)
+			img.Size = UDim2.fromOffset(40, 40)
+			img.BackgroundTransparency = 1
+			img.Image = urlIcone
+			img.ScaleType = Enum.ScaleType.Fit
+			img.ZIndex = 5
+			img.Parent = frasco
+		else
+			local letra = Instance.new("TextLabel")
+			letra.Name = "Icone"
+			letra.Size = UDim2.fromScale(1, 1)
+			letra.BackgroundTransparency = 1
+			letra.Text = "P"
+			letra.TextColor3 = corTipo
+			letra.Font = Enum.Font.GothamBlack
+			letra.TextScaled = true
+			letra.ZIndex = 5
+			letra.Parent = frasco
+			local lim = Instance.new("UITextSizeConstraint")
+			lim.MinTextSize = 12
+			lim.MaxTextSize = 26
+			lim.Parent = letra
+		end
+
+		-- Badge de quantidade sobreposto ao canto do frasco.
+		local badgeQtd = Instance.new("TextLabel")
+		badgeQtd.Name = "BadgeQtd"
+		badgeQtd.Size = UDim2.fromOffset(52, 18)
+		badgeQtd.Position = UDim2.fromOffset(6, 4)
+		badgeQtd.BackgroundColor3 = Color3.fromRGB(70, 78, 92)
+		badgeQtd.BorderSizePixel = 0
+		badgeQtd.Text = "x0"
+		badgeQtd.TextColor3 = Color3.new(1, 1, 1)
+		badgeQtd.Font = Enum.Font.GothamBold
+		badgeQtd.TextSize = 11
+		badgeQtd.ZIndex = 5
+		badgeQtd.Parent = cartao
+		local cantoBadge = Instance.new("UICorner")
+		cantoBadge.CornerRadius = UDim.new(1, 0)
+		cantoBadge.Parent = badgeQtd
+		local bordaBadge = Instance.new("UIStroke")
+		bordaBadge.Color = Color3.fromRGB(12, 16, 26)
+		bordaBadge.Thickness = 1.2
+		bordaBadge.Parent = badgeQtd
 
 		local nome = rotulo(
 			cartao,
 			"Nome",
-			string.format(
-				"%s +%d%% (%dm)",
-				tostring(item.Tipo),
-				math.floor((item.Bonus or 0) * 100),
-				math.floor((item.Duracao or 0) / 60)
-			),
-			UDim2.new(0, 10, 0, 8),
+			string.format("Poção de %s +%d%%", tipo, math.floor((tonumber(item.Bonus) or 0) * 100)),
+			UDim2.fromOffset(72, 7),
 			UiTheme.Texto,
-			15
+			14
 		)
-		nome.Size = UDim2.new(1, -220, 0, 22)
+		nome.Size = UDim2.new(1, -260, 0, 20)
+		nome.Font = Enum.Font.GothamBold
+		nome.TextTruncate = Enum.TextTruncate.AtEnd
+		nome.ZIndex = 4
+		local duracao = rotulo(
+			cartao,
+			"Duracao",
+			string.format("Duração: %d min", math.floor((tonumber(item.Duracao) or 0) / 60)),
+			UDim2.fromOffset(72, 26),
+			Color3.fromRGB(190, 200, 215),
+			12
+		)
+		duracao.Size = UDim2.new(1, -260, 0, 16)
+		duracao.TextTruncate = Enum.TextTruncate.AtEnd
+		duracao.ZIndex = 4
 		local qtd =
-			rotulo(cartao, "Qtd", "No inventário: 0", UDim2.new(0, 10, 0, 34), Color3.fromRGB(190, 200, 215), 12)
-		qtd.Size = UDim2.new(1, -220, 0, 18)
+			rotulo(cartao, "Qtd", "No inventário: 0", UDim2.fromOffset(72, 43), Color3.fromRGB(190, 200, 215), 11)
+		qtd.Size = UDim2.new(1, -260, 0, 16)
+		qtd.TextTruncate = Enum.TextTruncate.AtEnd
+		qtd.ZIndex = 4
 
-		local btComprar = Instance.new("TextButton")
-		btComprar.Name = "Comprar"
+		local precoGemas = tonumber(item.PrecoGemas or item.Preco or item.Gemas) or 0
+		local btComprar = UiTheme.botao({
+			pai = cartao,
+			nome = "Comprar",
+			texto = "COMPRAR " .. tostring(precoGemas) .. "G",
+			posicao = UDim2.new(1, -94, 0.5, 0),
+			tamanho = UDim2.fromOffset(88, 28),
+			cor = UiTheme.Roxo,
+			clique = function()
+				evento:FireServer("BuyBoostPotion", chave)
+			end,
+			raio = 8,
+			fonte = Enum.Font.GothamBold,
+			tamanhoTexto = 11,
+			minTexto = 8,
+		})
 		btComprar.AnchorPoint = Vector2.new(1, 0.5)
-		btComprar.Position = UDim2.new(1, -120, 0.5, 0)
-		btComprar.Size = UDim2.new(0, 100, 0, 34)
-		local precoGemas = tonumber((item :: any).PrecoGemas or (item :: any).Preco or (item :: any).Gemas) or 0
-		btComprar.Text = "COMPRAR " .. tostring(precoGemas) .. "G"
-		btComprar.Font = UiTheme.Corpo
-		btComprar.TextSize = 13
-		btComprar.TextColor3 = Color3.new(1, 1, 1)
-		btComprar.BackgroundColor3 = UiTheme.Roxo
-		btComprar.BorderSizePixel = 0
-		btComprar.Parent = cartao
-		Instance.new("UICorner", btComprar).CornerRadius = UDim.new(0, 8)
-		btComprar.MouseButton1Click:Connect(function()
-			evento:FireServer("BuyBoostPotion", chave)
-		end)
+		btComprar.Position = UDim2.new(1, -94, 0.5, 0)
+		btComprar.ZIndex = 5
 
-		local btAtivar = Instance.new("TextButton")
-		btAtivar.Name = "Ativar"
+		local btAtivar = UiTheme.botao({
+			pai = cartao,
+			nome = "Ativar",
+			texto = "ESGOTADO",
+			posicao = UDim2.new(1, -10, 0.5, 0),
+			tamanho = UDim2.fromOffset(78, 28),
+			cor = UiTheme.sucesso,
+			desabilitado = true,
+			clique = function()
+				evento:FireServer("ActivateBoostPotion", chave)
+			end,
+			raio = 8,
+			fonte = Enum.Font.GothamBold,
+			tamanhoTexto = 11,
+			minTexto = 8,
+		})
 		btAtivar.AnchorPoint = Vector2.new(1, 0.5)
 		btAtivar.Position = UDim2.new(1, -10, 0.5, 0)
-		btAtivar.Size = UDim2.new(0, 100, 0, 34)
-		btAtivar.Text = "USAR"
-		btAtivar.Font = UiTheme.Corpo
-		btAtivar.TextSize = 13
-		btAtivar.TextColor3 = Color3.new(1, 1, 1)
-		btAtivar.BackgroundColor3 = UiTheme.Verde
-		btAtivar.BorderSizePixel = 0
-		btAtivar.Parent = cartao
-		Instance.new("UICorner", btAtivar).CornerRadius = UDim.new(0, 8)
-		btAtivar.MouseButton1Click:Connect(function()
-			evento:FireServer("ActivateBoostPotion", chave)
-		end)
+		btAtivar.Interactable = false
+		btAtivar.ZIndex = 5
 	end
 
 	-- Fonte única dinâmica (BoostConfig.Ordem/Itens): sem lista hardcoded por tipo.
@@ -3263,6 +4137,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	for i, chave in ipairs(ordemPocoes) do
 		criarCardPocao(chave, i)
 	end
+	atualizarPocoesLoja(estadoAtual)
 
 	-- Mantem render e atualizacao de loja no ciclo de Hud.atualizar via atributos/nomes.
 	loja:SetAttribute("AbaLoja", abaLojaAtualLocal)
@@ -4146,7 +5021,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 	end)
 
-	-- Atualiza so textos de timer de pocoes na Loja (sem Hud.atualizar completo/rebuild).
+	-- Timer dos boosts na Loja: usa a mesma fonte unica dos cards de pocao.
 	task.spawn(function()
 		while gui and gui.Parent do
 			task.wait(1)
@@ -4157,48 +5032,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local jl = g:FindFirstChild("JanelaLoja")
 			if jl and jl:IsA("Frame") and jl.Visible then
 				local conteudo = jl:FindFirstChild("Conteudo")
-				local pagina = conteudo and (conteudo :: Instance):FindFirstChild("Pagina_Pocoes")
+				local pagina = conteudo and conteudo:FindFirstChild("Pagina_Pocoes")
 				if pagina and pagina:IsA("GuiObject") and pagina.Visible then
-					local agora = os.time()
-					local ativos: { [string]: any } = (estadoAtual.ActiveBoosts or {}) :: any
-					local inv: { [string]: number } = (estadoAtual.BoostInventory or {}) :: any
-					for _, filho in ipairs((pagina :: Instance):GetChildren()) do
-						if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Pocao_" then
-							local chave = string.sub(filho.Name, 7)
-							local item = (BoostConfig.Itens :: any)[chave]
-							if item then
-								local qtdLbl = filho:FindFirstChild("Qtd")
-								if qtdLbl and qtdLbl:IsA("TextLabel") then
-									local qtd = inv[chave] or 0
-									local tipo = tostring(item.Tipo or "")
-									local ativo = (ativos :: any)[tipo]
-									local resta = 0
-									if ativo and type((ativo :: any).ExpiresAt) == "number" then
-										resta = math.max(0, math.floor(((ativo :: any).ExpiresAt :: number) - agora))
-									end
-									if resta > 0 then
-										qtdLbl.Text = string.format(
-											"No inventário: %d  |  Ativo: %dm%02ds",
-											qtd,
-											resta // 60,
-											resta % 60
-										)
-									else
-										qtdLbl.Text = "No inventário: " .. tostring(qtd)
-									end
-								end
-								local btAtivar = filho:FindFirstChild("Ativar")
-								if btAtivar and btAtivar:IsA("TextButton") then
-									local qtd = inv[chave] or 0
-									btAtivar.Active = qtd > 0
-									btAtivar.AutoButtonColor = qtd > 0
-									btAtivar.BackgroundColor3 = if qtd > 0
-										then UiTheme.Verde
-										else Color3.fromRGB(70, 78, 92)
-								end
-							end
-						end
-					end
+					atualizarPocoesLoja(estadoAtual)
 				end
 			end
 		end
@@ -4366,8 +5202,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Pilha vertical única do topo: BarraTopo -> Anuncio -> Guia -> Chips -> Alerta.
 	-- Perto de um ovo, a guia some para não cobrir o billboard 3D nem o prompt.
 	gui:SetAttribute("PromptOvo", false)
-	gui:GetAttributeChangedSignal("PromptOvo"):Connect(function()
-		promptOvoAtivo = gui:GetAttribute("PromptOvo") == true
+	gui:SetAttribute("ModalOvo", false)
+	local function atualizarGuiaPrompt()
+		promptOvoAtivo = gui:GetAttribute("PromptOvo") == true or gui:GetAttribute("ModalOvo") == true
 		local guia = gui:FindFirstChild("GuiaObjetivo")
 		if guia and guia:IsA("TextLabel") then
 			guia.Visible = not compactoAtual
@@ -4375,7 +5212,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				and guia.Text ~= ""
 				and not promptOvoAtivo
 		end
-	end)
+	end
+	gui:GetAttributeChangedSignal("PromptOvo"):Connect(atualizarGuiaPrompt)
+	gui:GetAttributeChangedSignal("ModalOvo"):Connect(atualizarGuiaPrompt)
 	posicionarPilhaTopo()
 
 	-- B2: barra da mochila acima da hotbar (centralizada), sem cobrir botões centrais.
@@ -4576,10 +5415,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local gratisEm = tonumber(estadoAtual.RoletaGratisEm) or 0
 			local gratisAtivo = os.time() >= gratisEm
 			seloGratis.Visible = gratisAtivo
-			-- Rotulo mantem a largura total: o selo vive no canto superior direito.
+			-- Com o selo visível, o rótulo reserva a faixa da direita para não colidir.
 			local rotuloRoleta = btRoleta:FindFirstChild("Rotulo")
 			if rotuloRoleta and rotuloRoleta:IsA("TextLabel") then
-				rotuloRoleta.Size = UDim2.new(1, -16, 0, 30)
+				rotuloRoleta.Size = if gratisAtivo then UDim2.new(1, -76, 0, 30) else UDim2.new(1, -16, 0, 30)
+				rotuloRoleta.Position = if gratisAtivo then UDim2.new(0, 6, 0.5, 0) else UDim2.new(0, 8, 0.5, 0)
 			end
 			atualizarBadgePresentes()
 			atualizarAdmin()
@@ -5484,7 +6324,13 @@ function Hud.atualizar(d: { [string]: any })
 	-- Grade de pets: cards leves reutilizados por chave (B1: sem ViewportFrame por item).
 	local janelaPets = gui:FindFirstChild("JanelaPets") :: any
 	local lista = janelaPets.Lista :: ScrollingFrame
-	local vazio = lista:FindFirstChild("Vazio")
+	local vazio = janelaPets:FindFirstChild("Vazio")
+	local detalhePets = janelaPets:FindFirstChild("Detalhe")
+	-- Compatibilidade defensiva: removes qualquer label de vazio legado dentro da lista.
+	local vazioLegadoPets = lista:FindFirstChild("Vazio")
+	if vazioLegadoPets then
+		vazioLegadoPets:Destroy()
+	end
 	local chaves: { string } = {}
 	for chave in pairs(d.InventarioPets) do
 		chaves[#chaves + 1] = chave
@@ -5542,23 +6388,23 @@ function Hud.atualizar(d: { [string]: any })
 	end
 
 	if total == 0 then
-		if not vazio then
-			local dica = Instance.new("TextLabel")
-			dica.Name = "Vazio"
-			dica.Size = UDim2.new(0, 196, 0, 96)
-			dica.BackgroundTransparency = 1
-			dica.Text = "Nenhum pet ainda. Abra um ovo no mapa."
-			dica.TextColor3 = Color3.fromRGB(205, 216, 232)
-			dica.Font = UiTheme.Corpo
-			dica.TextWrapped = true
-			dica.ZIndex = 3
-			dica.Parent = lista
-			ajustarTexto(dica, 11, 15)
+		lista.Visible = false
+		if detalhePets and detalhePets:IsA("Frame") then
+			detalhePets.Visible = false
+		end
+		if vazio and vazio:IsA("Frame") then
+			vazio.Visible = true
 		end
 		petDetalheChave = nil
 		montarDetalhePet(nil)
-	elseif vazio then
-		vazio:Destroy()
+	else
+		lista.Visible = true
+		if detalhePets and detalhePets:IsA("Frame") then
+			detalhePets.Visible = true
+		end
+		if vazio and vazio:IsA("Frame") then
+			vazio.Visible = false
+		end
 	end
 
 	-- Detalhe unico (B1): mantem selecao atual ou escolhe o primeiro pet.
@@ -5615,18 +6461,27 @@ function Hud.atualizar(d: { [string]: any })
 	-- Máquina de Fusão: janela própria, alimentada pelo mesmo inventário.
 	local janelaFusao = gui:FindFirstChild("JanelaFusao") :: any
 	local listaFusao = janelaFusao.Lista :: ScrollingFrame
-	local vazioFusao = listaFusao:FindFirstChild("Vazio")
-	for _, filho in ipairs(listaFusao:GetChildren()) do
-		if filho ~= vazioFusao then
-			filho:Destroy()
-		end
+	local vazioFusao = janelaFusao:FindFirstChild("Vazio")
+	-- Remove label legado de vazio que ficava dentro da lista em versões antigas.
+	local vazioLegadoFusao = listaFusao:FindFirstChild("Vazio")
+	if vazioLegadoFusao then
+		vazioLegadoFusao:Destroy()
 	end
-	local yFusao = 0
+	local chavesFusao: { string } = {}
+	for chave in pairs(d.InventarioPets) do
+		chavesFusao[#chavesFusao + 1] = chave
+	end
+	table.sort(chavesFusao)
+	local vistosFusao: { [string]: boolean } = {}
 	local fundiveis = 0
-	for chave, qtd in pairs(d.InventarioPets) do
+	local ordemFusao = 0
+	for _, chave in ipairs(chavesFusao) do
+		local qtd: number = d.InventarioPets[chave] or 0
 		-- Só trios completos e ainda evoluíveis: etéreo é o topo da cadeia.
 		if qtd >= 3 and not string.find(chave, "|Etereo") then
 			fundiveis += 1
+			ordemFusao += 1
+			vistosFusao[chave] = true
 			local nome, estagio = Economy.SepararChave(chave)
 			local proximo = Economy.ProximoEstagio(estagio) or "Etereo"
 			local def = Economy.Pet(nome)
@@ -5634,44 +6489,61 @@ function Hud.atualizar(d: { [string]: any })
 			local base = if def then Economy.MultiplicadorPet(def) else 1
 			local atual = base * Economy.MultiplicadorEstagio(estagio)
 			local novo = base * Economy.MultiplicadorEstagio(proximo)
-			local linhaFusao = botao(
-				listaFusao,
-				"Fusao_" .. chave,
-				string.format(
-					"3x %s >> 1x %s · ⚡ x%.2f >> x%.2f · x%d",
-					nomeEstagio(estagio),
-					nomeEstagio(proximo),
-					atual,
-					novo,
-					qtd
-				),
-				UDim2.new(0, 0, 0, yFusao),
-				function()
-					-- A UI não decide nada: o servidor valida o trio e o estágio.
-					evento:FireServer("Fusao", chave)
+			local corEstagio = CORES_ESTAGIO[estagio] or CORES_ESTAGIO.Normal
+			local existente = listaFusao:FindFirstChild("Fusao_" .. chave)
+			local linhaFusao: Frame
+			if existente and existente:IsA("Frame") then
+				linhaFusao = existente
+			else
+				linhaFusao = criarLinhaFusao(listaFusao, chave)
+			end
+			linhaFusao.LayoutOrder = ordemFusao
+			local borda = linhaFusao:FindFirstChild("Borda")
+			if borda and borda:IsA("UIStroke") then
+				borda.Color = corEstagio:Lerp(Color3.fromRGB(70, 82, 112), 0.5)
+			end
+			local icone = linhaFusao:FindFirstChild("Icone")
+			if icone and icone:IsA("TextLabel") then
+				icone.TextColor3 = corEstagio
+				local bordaIcone = icone:FindFirstChild("Borda")
+				if bordaIcone and bordaIcone:IsA("UIStroke") then
+					bordaIcone.Color = corEstagio
 				end
-			)
-			ajustarTexto(linhaFusao, 11, 16)
-			yFusao += 34
+			end
+			local nomeLbl = linhaFusao:FindFirstChild("Nome")
+			if nomeLbl and nomeLbl:IsA("TextLabel") then
+				nomeLbl.Text = nome .. " · " .. nomeEstagio(estagio)
+			end
+			local receitaLbl = linhaFusao:FindFirstChild("Receita")
+			if receitaLbl and receitaLbl:IsA("TextLabel") then
+				receitaLbl.Text = string.format("3x %s → 1x %s", nomeEstagio(estagio), nomeEstagio(proximo))
+				receitaLbl.TextColor3 = corEstagio
+			end
+			local multiLbl = linhaFusao:FindFirstChild("Multi")
+			if multiLbl and multiLbl:IsA("TextLabel") then
+				multiLbl.Text = string.format("x%.2f → x%.2f · %d disponíveis", atual, novo, qtd)
+			end
 		end
 	end
-	listaFusao.CanvasSize = UDim2.new(0, 0, 0, yFusao)
-	if fundiveis == 0 then
-		if not vazioFusao then
-			local dica = Instance.new("TextLabel")
-			dica.Name = "Vazio"
-			dica.Size = UDim2.new(1, 0, 0, 64)
-			dica.Position = UDim2.new(0, 0, 0, 8)
-			dica.BackgroundTransparency = 1
-			dica.Text = "Sem 3 pets iguais por enquanto — choque mais ovos"
-			dica.TextColor3 = Color3.fromRGB(205, 216, 232)
-			dica.TextSize = 15
-			dica.Font = UiTheme.Corpo
-			dica.TextWrapped = true
-			dica.Parent = listaFusao
+	for _, filho in ipairs(listaFusao:GetChildren()) do
+		if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Fusao_" then
+			local chave = string.sub(filho.Name, 7)
+			if not vistosFusao[chave] then
+				filho:Destroy()
+			end
 		end
-	elseif vazioFusao then
-		vazioFusao:Destroy()
+	end
+	listaFusao.CanvasSize = UDim2.new(0, 0, 0, 0)
+	if fundiveis == 0 then
+		listaFusao.Visible = false
+		if vazioFusao and vazioFusao:IsA("Frame") then
+			vazioFusao.Visible = true
+		end
+	else
+		listaFusao.Visible = true
+		if vazioFusao and vazioFusao:IsA("Frame") then
+			vazioFusao.Visible = false
+		end
 	end
 
 	-- Altar: requisitos dinâmicos, recompensa e comparação com o estado real.
@@ -5787,27 +6659,28 @@ function Hud.atualizar(d: { [string]: any })
 		local marcadorAba = janelaLoja:FindFirstChild("AbaAtual")
 		local marcadorTodos = janelaLoja:FindFirstChild("MostrarTodos")
 		local abaLojaAtual = if marcadorAba and marcadorAba:IsA("StringValue") then marcadorAba.Value else "Gamepasses"
+		local abaNorm = if abaLojaAtual == "Pocoes" then "Poções" else abaLojaAtual
 		local mostrarTodosPasses = if marcadorTodos and marcadorTodos:IsA("BoolValue")
 			then marcadorTodos.Value
 			else false
 
 		if paginaPasses and paginaPasses:IsA("Frame") then
-			paginaPasses.Visible = abaLojaAtual == "Gamepasses"
+			paginaPasses.Visible = abaNorm == "Gamepasses"
 		end
 		if paginaPocoes and paginaPocoes:IsA("ScrollingFrame") then
-			paginaPocoes.Visible = abaLojaAtual == "Poções"
+			paginaPocoes.Visible = abaNorm == "Poções"
 		end
 		if paginaMoedas and paginaMoedas:IsA("Frame") then
-			paginaMoedas.Visible = abaLojaAtual == "Moedas"
+			paginaMoedas.Visible = abaNorm == "Moedas"
 		end
 		if abaP and abaP:IsA("TextButton") then
-			abaP.BackgroundColor3 = if abaLojaAtual == "Gamepasses" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
+			pintarAbaLoja(abaP, abaNorm == "Gamepasses")
 		end
 		if abaPo and abaPo:IsA("TextButton") then
-			abaPo.BackgroundColor3 = if abaLojaAtual == "Poções" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
+			pintarAbaLoja(abaPo, abaNorm == "Poções")
 		end
 		if abaM and abaM:IsA("TextButton") then
-			abaM.BackgroundColor3 = if abaLojaAtual == "Moedas" then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
+			pintarAbaLoja(abaM, abaNorm == "Moedas")
 		end
 
 		local grade = paginaPasses and paginaPasses:FindFirstChild("Grade")
@@ -5829,54 +6702,12 @@ function Hud.atualizar(d: { [string]: any })
 			end
 		end
 
-		if paginaPocoes and paginaPocoes:IsA("ScrollingFrame") then
-			local agora = os.time()
-			for _, filho in ipairs(paginaPocoes:GetChildren()) do
-				if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Pocao_" then
-					local chave = string.sub(filho.Name, 7)
-					local inv = (d.BoostInventory and d.BoostInventory[chave]) or 0
-					local item = (BoostConfig.Itens :: any)[chave]
-					local qtd = filho:FindFirstChild("Qtd")
-					if qtd and qtd:IsA("TextLabel") then
-						local ativoAte = 0
-						if type(d.ActiveBoosts) == "table" and type(item) == "table" then
-							local b = (d.ActiveBoosts :: any)[tostring((item :: any).Tipo)]
-							if type(b) == "table" and type((b :: any).ExpiresAt) == "number" then
-								ativoAte = math.max(0, math.floor((b :: any).ExpiresAt - agora))
-							end
-						end
-						if ativoAte > 0 then
-							qtd.Text = string.format(
-								"No inventário: %d | Ativo: %dm %02ds",
-								inv,
-								math.floor(ativoAte / 60),
-								ativoAte % 60
-							)
-						else
-							qtd.Text = "No inventário: " .. tostring(inv) .. " | Sem boost ativo"
-						end
-					end
-					local btAtivar = filho:FindFirstChild("Ativar")
-					if btAtivar and btAtivar:IsA("TextButton") then
-						btAtivar.Text = if inv > 0 then "USAR" else "ESGOTADO"
-						btAtivar.BackgroundColor3 = if inv > 0 then UiTheme.Verde else Color3.fromRGB(70, 78, 92)
-						btAtivar.Active = inv > 0
-						btAtivar.AutoButtonColor = inv > 0
-					end
-					local btComprar = filho:FindFirstChild("Comprar")
-					if btComprar and btComprar:IsA("TextButton") and type(item) == "table" then
-						local preco = tonumber((item :: any).PrecoGemas or (item :: any).Preco or (item :: any).Gemas)
-							or 0
-						btComprar.Text = "COMPRAR " .. tostring(preco) .. "G"
-					end
-				end
-			end
-		end
+		atualizarPocoesLoja(d)
 
 		if paginaMoedas and paginaMoedas:IsA("Frame") then
 			local aviso = paginaMoedas:FindFirstChild("Aviso")
 			if aviso and aviso:IsA("TextLabel") then
-				aviso.Text = "Pacotes de moedas em breve (sem Developer Product configurado)."
+				aviso.Text = "Pacotes de moedas com Robux chegam em breve — compras ainda indisponíveis."
 			end
 		end
 	end

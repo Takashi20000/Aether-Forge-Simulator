@@ -3,6 +3,16 @@
 Registro de arquitetura, entregas, testes e ideias futuras.
 
 
+## 2026-12-21 - Lote 2: Roleta, Pets/Fusão, Loja, Diário e ajustes herdados
+
+- **Base `fd40c6b`; sem publicar** (`tools/publicar_roblox.py` não executado); `ClientAnimationController.client.luau` intocado; Runas/Gear/Presentes/Códigos/Config/Admin não redesenhados (Lotes 3–4).
+- **Herdados (`Hud.luau`/`EggHatchController.luau`):** texto branco bold + 1 contorno em `Pets`/`Loja`/`Diário`/`Poções`/`Roleta da Sorte`/grade inferior; `Códigos` acentuado; `GRÁTIS!` dentro do botão; badge do Diário oculto em 0 e branco nítido em círculo vermelho; chips de chance ordenados `Comum → Raro → Épico → Lendário` (`LayoutOrder` + `SortOrder`); `GuiaObjetivo` oculta no modal de ovo (`ModalOvo`).
+- **Roleta (`RoletaController.luau`):** reescrita com tema escuro/roxo, moldura dourada, cabeçalho azul com coroa, X vermelho, roda 400×400 com 8 fatias/emblemas (`IconsConfig.url`, fallback de sigla, sem `??`), centro `SORTE`, ponteiro 12h, legenda, botões via `UiTheme.botao`, `ZIndexBehavior.Global` e escala com reserva de 56 px para a hotbar.
+- **Pets/Fusão (`Hud.luau`):** cards 188×108 com ícone/inicial, estrelas `★`/`☆`, `Marca` 28×28, detalhe `ViewportFrame` + fallback, vazio centralizado com CTA; rodapé de 3 botões no modal (texto 12–20 px); Fusão `3x Normal → 1x Dourado`, multiplicadores, `FUNDIR` via `UiTheme.botao`.
+- **Loja (`Hud.luau`):** modal 0.88; Gamepasses com ícones reais e estado único `POSSUI`/`COMPRAR N R$`; Poções com 10 cards (frasco, `xN`, duração, `No inventário`, `COMPRAR` + `USAR`/`ESGOTADO`); Moedas com 6 pacotes, `EM BREVE` sem prompt e aviso textual.
+- **Diário (`DiarioPanel.luau`):** Coleção com barra visível em 0/12, 5 marcos 182×84, grade 4×3, preview/check/`Descoberto` e bloqueados com `?`/cadeado; Missões com `AutomaticCanvasSize`, padding, `DIÁRIAS DE HOJE` e última linha inteira; `ContarDescobertos` preservado.
+- **Validação:** `verify.ps1` 5/5 (`selene 0/0`, `stylua OK`, `luau-lsp 0/0`, `rojo build OK`), `HANDOFF OK`, Play MCP no `build.rbxlx` final com `MessageError = 0` (só avisos de DataStore). 13 prints em `debug_screenshots/lote02/` + 13 JSONs Gemini (`gemini-3.5-flash-lite`); relatório `docs/qa/2026-12-21-lote-2-menus-principais.md`. `debug_screenshots/`, `assets/refs-ui/` e `.opencode/` fora do commit.
+
 ## 2026-12-20 - Lote 0 e 1: Design System, Ovos, pilha de topo, prompts e Meteoro
 
 - **Base `3ceaee0`; sem publicar** (`tools/publicar_roblox.py` não executado); `ClientAnimationController.client.luau` intocado; Roleta/Pets/Loja/Diário/Códigos/Runas/Admin não redesenhados (Lotes 2–4).

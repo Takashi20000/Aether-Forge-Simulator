@@ -1,5 +1,19 @@
 
 
+### 21/12/2026 - Lote 2: Roleta, Pets/Fusão, Loja, Diário e ajustes herdados (base `fd40c6b`)
+
+- **Agente:** OpenCode (principal, fechamento autônomo); `src/client/ClientAnimationController.client.luau` intocado. **`tools/publicar_roblox.py` NÃO executado.** Runas/Gear/Presentes/Códigos/Config/Admin não redesenhados (Lotes 3–4).
+- **Arquivos:** `src/client/Hud.luau`, `src/client/gameplay/RoletaController.luau`, `src/client/gameplay/EggHatchController.luau`, `src/client/ui/DiarioPanel.luau`.
+- **Herdados:** texto branco bold + 1 contorno em `Pets`/`Loja`/`Diário`/`Poções`/`Roleta da Sorte`/grade inferior; `Códigos` acentuado; selo `GRÁTIS!` dentro do botão; badge do Diário oculto em 0 e branco nítido em círculo vermelho; chips de chance ordenados `Comum → Raro → Épico → Lendário` (`LayoutOrder` + `SortOrder`); `GuiaObjetivo` oculta no modal de ovo (`ModalOvo`).
+- **Roleta (`RoletaController.luau`):** reescrita com tema escuro/roxo, moldura dourada grossa, cabeçalho azul com coroa e `ROLETA DA SORTE`, X vermelho glossy, roda 400×400 com 8 fatias/divisores/emblemas (`IconsConfig.url`, fallback de sigla, sem `??`), centro `SORTE`, ponteiro 12h, legenda `PRÊMIOS DA RODA`, botões `GIRAR GRÁTIS`/3 compras/Robux `em breve` via `UiTheme.botao`, `ZIndexBehavior.Global` e escala com reserva de 56 px para a hotbar (moldura 633×527 em y=12..539).
+- **Pets/Fusão (`Hud.luau`):** grade 188×108 com ícone/inicial, estrelas `★`/`☆`, `Marca` 28×28, detalhe com `ViewportFrame` + fallback, vazio centralizado com CTA `ONDE ABRIR OVOS?`; rodapé de 3 botões dentro do modal (limite de texto 12–20 px); Fusão com receita `3x Normal → 1x Dourado`, multiplicadores, `3 disponíveis`, `FUNDIR` via `UiTheme.botao` e overlay vazio.
+- **Loja (`Hud.luau`):** modal 0.88 de altura; Gamepasses com ícones reais (`PASS_ICONES`), estado único `POSSUI`/`COMPRAR N R$` via `UiTheme.botao`; Poções com 10 cards (frasco, `xN`, duração, `No inventário`, `COMPRAR NG` + `USAR`/`ESGOTADO`); Moedas com 6 pacotes, ícone `Ouro`/`CoroaVIP`, `EM BREVE` sem prompt e aviso textual.
+- **Diário (`DiarioPanel.luau`):** Coleção com barra visível em 0/12, 5 marcos 182×84, grade 4×3 (12 cards visíveis), preview tingido/check/`Descoberto` e bloqueados com `?`/cadeado/`Abra ovos para revelar` sem corte; Missões com `AutomaticCanvasSize`, padding, `DIÁRIAS DE HOJE · recompensas resgatáveis`, última linha inteira e scrollbar afastada; `ContarDescobertos` preservado.
+- **Validação:** `tools/ci/verify.ps1` 5/5 (`rojo sourcemap OK`, `selene 0/0`, `stylua OK`, `luau-lsp 0/0`, `rojo build OK`); Play MCP no `build.rbxlx` final com `MessageError = 0` (só 2 avisos esperados de DataStore); 13 prints em `debug_screenshots/lote02/` (`01`, `02`, `03`, `05`, `06`, `07`, `08`, `09`, `10`, `11`, `12`, `13`, `25`); Gemini `gemini-3.5-flash-lite` 13/13 JSONs (falsos positivos de hotbar/ordem da grade/ADM registrados no relatório).
+- **Documentação:** `docs/qa/2026-12-21-lote-2-menus-principais.md`; `DEVLOG.md` e `PROJECT_STATE.md` atualizados. `debug_screenshots/`, `assets/refs-ui/` e `.opencode/` fora do commit.
+- **Status da Sessão:** `AUDITADO_E_PUSHED`
+- **Próximos passos:** Lote 3 (Runas, Gear, Rebirth, Presentes, Códigos, Config, Santuário + revisão mobile), Lote 4 (Admin/polimento final); publicar manualmente (`python tools/publicar_roblox.py`) quando autorizado.
+
 ### 20/12/2026 - Lote 0 e 1: Design System, Ovos, pilha de topo, prompts e Meteoro (base `3ceaee0`)
 
 - **Agente:** OpenCode (principal, fechamento autônomo); `src/client/ClientAnimationController.client.luau` intocado. **`tools/publicar_roblox.py` NÃO executado.** Roleta, Pets, Loja, Diário, Códigos, Runas e Admin **não** redesenhados (Lotes 2–4).

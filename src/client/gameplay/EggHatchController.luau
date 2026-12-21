@@ -262,6 +262,8 @@ local function criarInterface()
 	layoutChances.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	layoutChances.VerticalAlignment = Enum.VerticalAlignment.Center
 	layoutChances.Padding = UDim.new(0, 8)
+	-- LayoutOrder explícito: o padrão (Name) ordenaria Epico/Lendario antes de Raro.
+	layoutChances.SortOrder = Enum.SortOrder.LayoutOrder
 	layoutChances.Parent = chances
 	ui.chances = chances
 
@@ -335,6 +337,26 @@ local function criarInterface()
 	ui.continuar = continuar
 end
 
+-- Ordem fixa dos chips de chance: comum primeiro, lendário por último.
+local ORDEM_RARIDADE: { [string]: number } = {
+	Comum = 1,
+	Incomum = 2,
+	Raro = 3,
+	Epico = 4,
+	Lendario = 5,
+	Mitico = 6,
+	Cosmico = 7,
+}
+
+-- Ovo aberto: a guia de objetivo some enquanto o modal está na tela.
+local function marcarModalOvo(aberto: boolean)
+	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local hud = pg and pg:FindFirstChild("AetherHud")
+	if hud then
+		hud:SetAttribute("ModalOvo", aberto)
+	end
+end
+
 -- Chips de chance: um card curto por raridade, com a cor e o nome acentuado.
 local function montarChips(ovo: OvoDef)
 	local chances = ui.chances
@@ -346,10 +368,16 @@ local function montarChips(ovo: OvoDef)
 			filho:Destroy()
 		end
 	end
-	for _, pet in ipairs(ovo.Pets) do
+	local PetsEmOrdem = table.clone(ovo.Pets)
+	table.sort(PetsEmOrdem, function(a, b)
+		return (ORDEM_RARIDADE[a.Raridade] or 99) < (ORDEM_RARIDADE[b.Raridade] or 99)
+	end)
+	for indice, pet in ipairs(PetsEmOrdem) do
 		local cor = corRaridade(pet.Raridade)
 		local chip = Instance.new("Frame")
 		chip.Name = "Chip_" .. pet.Raridade
+		-- LayoutOrder vence o desempate alfabético do UIListLayout.
+		chip.LayoutOrder = indice
 		chip.Size = UDim2.fromOffset(132, 34)
 		chip.BackgroundColor3 = cor
 		chip.BackgroundTransparency = 0.78
@@ -794,8 +822,9 @@ local function fecharModal()
 	if ui.gui then
 		ui.gui.Enabled = false
 	end
-	-- Devolve a etiqueta 3D do ovo ao mundo.
+	-- Devolve a etiqueta 3D do ovo ao mundo e a guia à tela.
 	restaurarEtiquetaOvo()
+	marcarModalOvo(false)
 end
 
 local function abrirModal(chave: string)
@@ -817,6 +846,7 @@ local function abrirModal(chave: string)
 		ui.fundo.Visible = true
 	end
 	ocultarEtiquetaOvo(chave)
+	marcarModalOvo(true)
 	ui.titulo.Text = string.upper(ovo.Nome)
 	ui.titulo.TextColor3 = UiTheme.Dourado
 	ui.preco.Text = "Preço unitário: " .. UiTheme.numero(ovo.Preco) .. " ouro"
