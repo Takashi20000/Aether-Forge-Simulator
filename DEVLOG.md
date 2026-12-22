@@ -2,6 +2,15 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## 2026-12-22 - Tooling: Blender MCP real, Obsidian, Figma MCP e SFXMint
+
+- **Base `3cce5c0`; sem publicar** (`tools/publicar_roblox.py` nao executado); v263 intacta; `src/client/ClientAnimationController.client.luau` intocado; nenhum `.luau` alterado.
+- **Blender 5.3.0 + MCP:** pacote `mcp-for-blender` 2.7.0 (addon 2.11/protocolo 23) ativado via CLI + `save_userpref`; smoke real no OpenCode (`get_addon_status`/`get_scene_info`/`execute_blender_code` criando `AetherMCP_Teste`) e Claude Code conectado. `tools/blender_pipeline/gerar_artefatos.py` gerou minicristal low-poly (GLB/FBX, 336 tris, base Z=0), rig de 7 ossos com acoes `idle`/`minerar` (1-30 @30fps) e render 1280x720 em `debug_screenshots/tooling/blender_test_render.png`; binarios em `assets/blender_src/` ignorados.
+- **Obsidian 1.12.7:** cofre raiz `C:\Projetos\NOME-DO-JOGO` com `.obsidian/app.json` versionado e `.gitignore` para estado local; 6 notas em `docs/vault/` (51 wikilinks, `VAULT_OK`) e smoke real de abertura; guia `docs/tooling/guia-obsidian.md`.
+- **Figma MCP:** remoto configurado no OpenCode e Claude Code; aguardando OAuth (`Needs authentication`), documentado em `docs/tooling/pipeline-figma.md` com mapeamento para `UiTheme.luau` e `UiIcons`.
+- **SFXMint MCP/API:** remoto conectado keyless (OpenCode/Claude); 15 sons CC0 reais curados em `assets/sfx/manifesto_sfx.json` com slug/URL/duracao/volume/licenca e `roblox_asset_id` vazio; nenhum arquivo baixado sem `SFXMINT_API_KEY`. Scripts `tools/sfxmint_fetch.py` e `tools/subir_sfx_roblox.py` (dry-run seguro) + guia `docs/tooling/pipeline-sfxmint.md`.
+- **Configs/kit docs:** backups `.bak.tooling-*` fora do Git; `opencode.json` atualizado (`uvx mcp-for-blender`, `figma`, `sfxmint`), `KITS-INSTALLED.md` e `KIT_ROBLOX.md` corrigidos.
+- **Validacao:** `tools/ci/verify.ps1` 5/5 (`selene 0/0`, `stylua OK`, `luau-lsp 0/0`, `rojo build OK`, `rojo sourcemap OK`), `py_compile` dos 4 scripts Python OK, JSONs validos, `tools/verificar_handoff.ps1` `HANDOFF OK`. `assets/refs-ui/`, `debug_screenshots/` e binarios fora do commit.
 
 ## 2026-12-21 - Lote 3: menus secundarios, Rebirth/Santuario e safe zones mobile
 

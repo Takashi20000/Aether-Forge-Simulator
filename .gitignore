@@ -116,3 +116,19 @@ STOP_LOOP
 assets/raw_glb/
 assets/rigged_fbx/
 assets/archive_test/
+
+# ===== Obsidian (cofre do projeto) =====
+# Config util (app.json/appearance.json) fica versionada; estado local nao.
+.obsidian/*
+!.obsidian/app.json
+!.obsidian/appearance.json
+
+# ===== Pipeline Blender (artefatos pesados gerados) =====
+assets/blender_src/*
+!assets/blender_src/README.md
+
+# ===== SFXMint (audios baixados ficam locais; manifesto fica versionado) =====
+assets/sfx/*.mp3
+assets/sfx/*.ogg
+assets/sfx/*.wav
+assets/sfx/*.flac
