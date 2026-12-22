@@ -11,7 +11,7 @@ tags: [home, guia, indice]
 
 # 001 - Context Router (Guia para Agentes)
 
-Regra de ouro: **nunca leia a vault inteira**. Rode `python tools/atualizar_vault.py --resumo-agente` (mapa compacto, < 600 tokens) ou use a tabela abaixo e abra apenas 1–2 notas + os arquivos-fonte indicados. [[000 - Home Aether Forge]] · [[002 - Glossario e Convencoes]].
+Regra de ouro: **nunca leia a vault inteira**. Rode `python tools/atualizar_vault.py --resumo-agente` (mapa compacto, < 650 tokens) e, **antes de iniciar qualquer tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>`** para revisar erros e acertos históricos daquele domínio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes, moderacao`; visão geral `--licoes all-resumo`). Depois use a tabela abaixo e abra apenas 1–2 notas + os arquivos-fonte indicados. [[000 - Home Aether Forge]] · [[002 - Glossario e Convencoes]].
 
 ## Tabela de rotas por tarefa
 
@@ -31,25 +31,27 @@ Regra de ouro: **nunca leia a vault inteira**. Rode `python tools/atualizar_vaul
 | Painel ADM | [[Painel ADM]] | `src/shared/config/AdminConfig.luau`, `src/server/core/AdminService.luau`, `src/client/gameplay/AdminPanel.luau` |
 | UI/UX, safe zones, telas | [[MOC - UI e UX]], [[Safe Zones Mobile e Desktop]] | `src/client/UiTheme.luau`, `src/client/Hud.luau`, `tools/qa/auditar_hud.luau` |
 | Figma -> Luau | [[Pipeline Figma para Luau]] | `docs/tooling/pipeline-figma.md`, `src/client/UiTheme.luau`, `src/shared/config/IconsConfig.luau` |
-| Blender, models 3D, skills | [[Pipeline Blender e Skills]], [[Catalogo de Assets 3D]] | `tools/blender_pipeline/gerar_artefatos.py`, `docs/tooling/pipeline-blender.md`, `debug_screenshots/tooling/blender_test_render.png` |
+| Blender, models 3D, skills | [[Pipeline Blender e Skills]], [[Catalogo de Assets 3D]] | `tools/blender_pipeline/gerar_artefatos.py`, `docs/tooling/pipeline-blender.md`, `debug_screenshots/tooling/blender_test_render_v3.png` |
 | SFX, SFXMint, áudio | [[Pipeline SFXMint e Manifesto]], [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]] | `assets/sfx/manifesto_sfx.json`, `tools/sfxmint_fetch.py`, `tools/sfxmint_daily.ps1`, `src/client/Sons.luau` |
 | Animações / trava do controller | [[Animacoes e Trava ClientAnimationController]], [[ADR-003 - Trava em ClientAnimationController]] | `src/client/ClientAnimationController.client.luau` (NÃO TOCAR), `src/shared/world/Assets3D.luau` |
-| Decisões e histórico | [[MOC - Memoria e ADRs]], [[Licoes Aprendidas e Bugs Resolvidos]], [[Historico de Releases (v260-v263)]] | `PROJECT_STATE.md`, `DEVLOG.md`, `docs/qa/` |
+| Decisões, diretrizes e ADRs | [[MOC - Memoria e ADRs]], [[Registro de Diretrizes e Principios]] | `AGENTS.md`, `docs/vault/50_Memoria_e_Decisoes/` |
+| História, releases e absorção | [[Linha do Tempo Completa do Projeto]], [[Historico de Releases (Completo)]], [[Absorcao do Cofre Legado e Relatorios]] | `PROJECT_STATE.md`, `DEVLOG.md`, `docs/qa/`, `vault/` (legado) |
+| Erros e acertos (ERR/WIN) | [[Licoes Aprendidas e Bugs Resolvidos]] + `--licoes <dominio>` | `docs/vault/50_Memoria_e_Decisoes/Aprendizados/` |
 | QA, auditoria, pre-publish | [[Status Auditoria HUD (8 Criticos e 18 Altos)]], [[Checklist Pre-Publish e Smoke Test]] | `tools/ci/verify.ps1`, `tools/verificar_handoff.ps1`, `docs/qa/2026-12-20-auditoria-completa-hud.md` |
 | Roadmap / próximos passos | [[Proximos Ciclos Pos-v263]], [[Backlog de Ideias]] | `docs/ROADMAP.md`, `PROJECT_STATE.md` |
 | Referências externas | [[Indice LihFolk Vault V2 (59 Secoes)]], [[Indice Blender Skills (Core + Catalogo)]] | `C:\Projetos\_referencias\...` (fora do repo, nunca copiar) |
 
 ## Regras invioláveis (checar antes de qualquer ação)
 
-1. **v263 publicada/congelada** (`3cce5c0`); `src/client/ClientAnimationController.client.luau` e intocavel sem animações reais aprovadas. Não publicar sem aprovação (nunca rodar `tools/publicar_roblox.py` por conta própria).
+1. **v263 publicada/congelada** (`3cce5c0`); `src/client/ClientAnimationController.client.luau` é intocável sem animações reais aprovadas. Não publicar sem aprovação (nunca rodar `tools/publicar_roblox.py` por conta própria; ver [[ADR-011 - Publicacao Manual Controlada]]).
 2. **Áudio ADR-006:** preferência permanente do usuário — zero sons irritantes/repetitivos/estridentes; randomizar `PlaybackSpeed` em **0.92–1.08** para todo `hit`, `footstep` e `pickup`; cooldown e limite de vozes. Obrigatório ao plugar qualquer SFX (ver [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]]).
 3. **SFXMint:** 3 downloads/dia (reset 00:00 UTC / 21:00 BRT); Task Scheduler `AetherForge-SFXMint-Daily` 21:05; `--status` não gasta cota; nunca inventar asset ID.
-4. **Contexto sob demanda:** roteie pela tabela; atualize blocos automáticos com `python tools/atualizar_vault.py`; valide com `python tools/atualizar_vault.py --check`.
-5. **Segurança:** segredos/tokens/`.env`/`.bak`/`workspace*.json`/logs/binarios nunca entram no Git; clones externos ficam em `C:\Projetos\_referencias`.
+4. **Contexto sob demanda e lições:** roteie pela tabela; rode `python tools/atualizar_vault.py --licoes <dominio>` antes da tarefa; atualize blocos automáticos com `python tools/atualizar_vault.py`; valide com `python tools/atualizar_vault.py --check`.
+5. **Segurança e Git:** segredos/tokens/`.env`/`.bak`/`workspace*.json`/logs/binários nunca entram no Git; clones externos ficam em `C:\Projetos\_referencias`; stage escopado (sessões concorrentes, nunca `git add .` cego).
 
 ## Fluxo padrão
 
-1. Rode `python tools/atualizar_vault.py --resumo-agente` ou consulte a tabela.
-2. Abra a(s) 1–2 nota(s) indicadas e apenas os arquivos-fonte necessários.
-3. Altere codigo/docs, rode `tools/ci/verify.ps1` e `tools/verificar_handoff.ps1`.
-4. Atualize `PROJECT_STATE.md`/`DEVLOG.md` e a nota afetada; rode `python tools/atualizar_vault.py` e `--check`.
+1. Identifique o domínio e rode `python tools/atualizar_vault.py --licoes <dominio>` + `python tools/atualizar_vault.py --resumo-agente` (ou consulte a tabela).
+2. Abra a(s) 1–2 nota(s) indicadas e apenas os arquivos-fonte necessários; números finais sempre em `src/`.
+3. Altere código/docs, rode `tools/ci/verify.ps1` e `tools/verificar_handoff.ps1`.
+4. Atualize `PROJECT_STATE.md`/`DEVLOG.md` e a nota afetada; rode `python tools/atualizar_vault.py` e `--check`; commit semântico (sem publish sem aprovação).

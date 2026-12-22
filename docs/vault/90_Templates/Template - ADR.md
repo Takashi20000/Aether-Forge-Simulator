@@ -11,7 +11,7 @@ tags: [template, decisao]
 
 # Template - ADR
 
-> Use para decisões duradouras. Próximo número em [[MOC - Memoria e ADRs]]. Exemplo real: [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]].
+> Use para decisões duradouras. Próximo número: **ADR-013** (numeração sequencial validada por `--check`; último criado: [[ADR-012 - Moeda Premium Robux e Escala por Rebirth]]). Exemplo real: [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]]. Índice completo em [[MOC - Memoria e ADRs]]. Para erros/acertos use [[Template - Aprendizado (ERR e WIN)]].
 
 ## Título
 

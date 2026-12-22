@@ -1,0 +1,362 @@
+{
+  "nodes": [
+    {
+      "id": "home",
+      "type": "file",
+      "file": "docs/vault/00_Home/000 - Home Aether Forge.md",
+      "x": 2280,
+      "y": -320,
+      "width": 400,
+      "height": 260
+    },
+    {
+      "id": "timeline",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Historia/Linha do Tempo Completa do Projeto.md",
+      "x": 0,
+      "y": -320,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "releases",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Historia/Historico de Releases (Completo).md",
+      "x": 460,
+      "y": -320,
+      "width": 400,
+      "height": 280
+    },
+    {
+      "id": "guidelines",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Historia/Registro de Diretrizes e Principios.md",
+      "x": 920,
+      "y": -320,
+      "width": 400,
+      "height": 280
+    },
+    {
+      "id": "absorption",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Historia/Absorcao do Cofre Legado e Relatorios.md",
+      "x": 1380,
+      "y": -320,
+      "width": 400,
+      "height": 280
+    },
+    {
+      "id": "index",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Licoes Aprendidas e Bugs Resolvidos.md",
+      "x": 1840,
+      "y": -320,
+      "width": 400,
+      "height": 280
+    },
+    {
+      "id": "era0",
+      "type": "text",
+      "text": "# Era 0 — 02/12/2026\nFundação e protótipo jogável\n82e919d · bf8bc97 · ea967d5",
+      "x": 0,
+      "y": 40,
+      "width": 380,
+      "height": 180,
+      "color": "5"
+    },
+    {
+      "id": "era1",
+      "type": "text",
+      "text": "# Era 1 — 03/12/2026\nMonetização, toolchain Luau e fábrica multi-agente\nfed3395 · 68d71e3 · 7df1340",
+      "x": 440,
+      "y": 40,
+      "width": 380,
+      "height": 180,
+      "color": "4"
+    },
+    {
+      "id": "era2",
+      "type": "text",
+      "text": "# Era 2 — 03–04/12/2026\nEntregas 6–13, reconstrução em 5 fases e economia v2.1\n7912a43 · e7090ac · fb1eb32",
+      "x": 880,
+      "y": 40,
+      "width": 380,
+      "height": 180,
+      "color": "5"
+    },
+    {
+      "id": "era3",
+      "type": "text",
+      "text": "# Era 3 — 12–14/12/2026\nConteúdo v2.2.0–v2.5.5, 72 ícones, refs 3D e 36 modelos\nf87ad68 · bbd48de · 0b55c2d",
+      "x": 1320,
+      "y": 40,
+      "width": 380,
+      "height": 180,
+      "color": "4"
+    },
+    {
+      "id": "era4",
+      "type": "text",
+      "text": "# Era 4 — 15–20/12/2026\nEtapa A/B, NormV3 e versões 223/229/257/260\n645f818 · d617435 · 730bdc2",
+      "x": 1760,
+      "y": 40,
+      "width": 380,
+      "height": 180,
+      "color": "5"
+    },
+    {
+      "id": "era5",
+      "type": "text",
+      "text": "# Era 5 — 20–21/12/2026\nAuditoria HUD, lotes 0–4 e versão 263\n3ceaee0 · 31a1b7b · 3cce5c0",
+      "x": 2200,
+      "y": 40,
+      "width": 380,
+      "height": 180,
+      "color": "4"
+    },
+    {
+      "id": "era6",
+      "type": "text",
+      "text": "# Era 6 — 22/12/2026\nTooling, vault, Blender v3 e SFX (sem publish)\nc68cc48 · bd70b37 · b3cb48a",
+      "x": 2640,
+      "y": 40,
+      "width": 380,
+      "height": 180,
+      "color": "6"
+    },
+    {
+      "id": "err001",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas.md",
+      "x": 0,
+      "y": 280,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "win001",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais.md",
+      "x": 440,
+      "y": 280,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err004",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-004 - Ancoragem fixarBaseCristal pelo centro real da bbox.md",
+      "x": 880,
+      "y": 280,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err005",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-005 - Bbox orientada troca eixos e off-by-one em GetComponents.md",
+      "x": 1320,
+      "y": 280,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err008",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais.md",
+      "x": 1760,
+      "y": 280,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err009",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-009 - Studio com place em memoria desatualizado frente ao src.md",
+      "x": 2200,
+      "y": 280,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err014",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-014 - SFXMint HTTP 429 e URLs pay vazando em logs.md",
+      "x": 2640,
+      "y": 280,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err015",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-015 - R$ ambiguo e teto 39.999 descolado do Rebirth.md",
+      "x": 0,
+      "y": 480,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err016",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-016 - Botoes glossy Roleta creme e prompts invisiveis na HUD.md",
+      "x": 440,
+      "y": 480,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err017",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4.md",
+      "x": 880,
+      "y": 480,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err018",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-018 - Sessoes concorrentes no Git e risco do git add cego.md",
+      "x": 1320,
+      "y": 480,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "err020",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/ERR-020 - Ruido no grafo do Obsidian e notas legadas misturadas.md",
+      "x": 1760,
+      "y": 480,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "win002",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/WIN-002 - No-op-first do SfxPlayer com IDs vazios e fallback legado.md",
+      "x": 2200,
+      "y": 480,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "win003",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/WIN-003 - Helper puro calcularOuroPacote com escala por Rebirth.md",
+      "x": 2640,
+      "y": 480,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "win009",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao.md",
+      "x": 0,
+      "y": 680,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "win010",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/Aprendizados/WIN-010 - Evidencia antes de pronto e publicacao como ato separado.md",
+      "x": 440,
+      "y": 680,
+      "width": 380,
+      "height": 170
+    },
+    {
+      "id": "adr007",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-007 - Autoridade do Servidor e Anti-Exploit.md",
+      "x": 880,
+      "y": 700,
+      "width": 380,
+      "height": 230
+    },
+    {
+      "id": "adr008",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-008 - DataStore AetherForge_v2 e Schema v2_S1.md",
+      "x": 1320,
+      "y": 700,
+      "width": 380,
+      "height": 230
+    },
+    {
+      "id": "adr009",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-009 - Isolamento de Kits (Roblox vs Web).md",
+      "x": 1760,
+      "y": 700,
+      "width": 380,
+      "height": 230
+    },
+    {
+      "id": "adr010",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-010 - Nomes Internos vs Exibicao e Moderacao.md",
+      "x": 2200,
+      "y": 700,
+      "width": 380,
+      "height": 230
+    },
+    {
+      "id": "adr011",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-011 - Publicacao Manual Controlada.md",
+      "x": 2640,
+      "y": 700,
+      "width": 380,
+      "height": 230
+    },
+    {
+      "id": "adr012",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-012 - Moeda Premium Robux e Escala por Rebirth.md",
+      "x": 3080,
+      "y": 700,
+      "width": 380,
+      "height": 230
+    }
+  ],
+  "edges": [
+    { "id": "e01", "fromNode": "home", "fromSide": "left", "toNode": "index", "toSide": "right" },
+    { "id": "e02", "fromNode": "home", "fromSide": "left", "toNode": "timeline", "toSide": "right" },
+    { "id": "e03", "fromNode": "timeline", "fromSide": "right", "toNode": "releases", "toSide": "left" },
+    { "id": "e04", "fromNode": "timeline", "fromSide": "right", "toNode": "guidelines", "toSide": "left" },
+    { "id": "e05", "fromNode": "timeline", "fromSide": "right", "toNode": "absorption", "toSide": "left" },
+    { "id": "e06", "fromNode": "guidelines", "fromSide": "right", "toNode": "index", "toSide": "left" },
+    { "id": "e07", "fromNode": "timeline", "fromSide": "bottom", "toNode": "era0", "toSide": "top" },
+    { "id": "e08", "fromNode": "era0", "fromSide": "right", "toNode": "era1", "toSide": "left" },
+    { "id": "e09", "fromNode": "era1", "fromSide": "right", "toNode": "era2", "toSide": "left" },
+    { "id": "e10", "fromNode": "era2", "fromSide": "right", "toNode": "era3", "toSide": "left" },
+    { "id": "e11", "fromNode": "era3", "fromSide": "right", "toNode": "era4", "toSide": "left" },
+    { "id": "e12", "fromNode": "era4", "fromSide": "right", "toNode": "era5", "toSide": "left" },
+    { "id": "e13", "fromNode": "era5", "fromSide": "right", "toNode": "era6", "toSide": "left" },
+    { "id": "e14", "fromNode": "era2", "fromSide": "bottom", "toNode": "err001", "toSide": "top" },
+    { "id": "e15", "fromNode": "era1", "fromSide": "bottom", "toNode": "win001", "toSide": "top" },
+    { "id": "e16", "fromNode": "era2", "fromSide": "bottom", "toNode": "err004", "toSide": "top" },
+    { "id": "e17", "fromNode": "era4", "fromSide": "bottom", "toNode": "err005", "toSide": "top" },
+    { "id": "e18", "fromNode": "era6", "fromSide": "bottom", "toNode": "err008", "toSide": "top" },
+    { "id": "e19", "fromNode": "era4", "fromSide": "bottom", "toNode": "err009", "toSide": "top" },
+    { "id": "e20", "fromNode": "era6", "fromSide": "bottom", "toNode": "err014", "toSide": "top" },
+    { "id": "e21", "fromNode": "era5", "fromSide": "bottom", "toNode": "err016", "toSide": "top" },
+    { "id": "e23", "fromNode": "era5", "fromSide": "bottom", "toNode": "err017", "toSide": "top" },
+    { "id": "e24", "fromNode": "era6", "fromSide": "bottom", "toNode": "err018", "toSide": "top" },
+    { "id": "e25", "fromNode": "era6", "fromSide": "bottom", "toNode": "err020", "toSide": "top" },
+    { "id": "e26", "fromNode": "era6", "fromSide": "bottom", "toNode": "win002", "toSide": "top" },
+    { "id": "e27", "fromNode": "era6", "fromSide": "bottom", "toNode": "win003", "toSide": "top" },
+    { "id": "e28", "fromNode": "era5", "fromSide": "bottom", "toNode": "win009", "toSide": "top" },
+    { "id": "e29", "fromNode": "era6", "fromSide": "bottom", "toNode": "win010", "toSide": "top" },
+    { "id": "e30", "fromNode": "era2", "fromSide": "bottom", "toNode": "adr007", "toSide": "top" },
+    { "id": "e31", "fromNode": "era2", "fromSide": "bottom", "toNode": "adr008", "toSide": "top" },
+    { "id": "e32", "fromNode": "era6", "fromSide": "bottom", "toNode": "adr009", "toSide": "top" },
+    { "id": "e33", "fromNode": "era2", "fromSide": "bottom", "toNode": "adr010", "toSide": "top" },
+    { "id": "e34", "fromNode": "era5", "fromSide": "bottom", "toNode": "adr011", "toSide": "top" },
+    { "id": "e35", "fromNode": "era6", "fromSide": "bottom", "toNode": "adr012", "toSide": "top" }
+  ]
+}

@@ -5,29 +5,71 @@ dominio: decisoes
 status: ativo
 versao_ref: v263
 atualizado_em: 2026-12-22
-arquivos_fonte: [tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1, AGENTS.md, docs/qa/2026-12-20-auditoria-completa-hud.md, docs/qa/2026-12-21-lote-4-admin-polimento-final.md]
-tags: [decisao, bug]
-aliases: ["Lições Aprendidas e Bugs Resolvidos"]
+arquivos_fonte: [docs/vault/50_Memoria_e_Decisoes/Aprendizados/, tools/atualizar_vault.py, DEVLOG.md, docs/qa/]
+tags: [decisao, bug, indice]
+aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR e WIN)"]
 ---
 
 # Lições Aprendidas e Bugs Resolvidos
 
-Registro curto para não repetir erros. Detalhes completos: [[MOC - QA e Auditorias]], [[MOC - Memoria e ADRs]], `DEVLOG.md`.
+Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **20 erros (`ERR-001..ERR-020`)** e **11 acertos (`WIN-001..WIN-011`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
 
-## Tooling (22/12/2026)
+> **Regra obrigatória:** antes de iniciar tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>` para revisar os erros e acertos históricos daquele domínio. Domínios: `ui`, `economia`, `arquitetura`, `blender`, `sfx`, `studio`, `ci`, `git`, `agentes`, `moderacao` (visão geral: `--licoes all-resumo`).
 
-- **SFXMint HTTP 429 (`download_limit`):** a cota diária e 3 downloads/dia e o corpo do erro pode conter URL assinada `/pay/...`. `tools/sfxmint_fetch.py` agora: para o loop imediatamente no 429, imprime baixados-esta-execução + prontos X/15 + faltam Y/15 + reset 00:00 UTC / 21:00 BRT e **redige URLs `/pay/...` e Bearer** em logs (`sanitizar_texto`). Idempotencia real: só pula arquivo existente com `tamanho > 0` (preserva `ui_click.ogg`, `ui_toggle.ogg`, `ui_notify.ogg`).
-- **Não repetir 429 de outro IP/endereco:** respeitar o limite; automatizar apenas após o reset.
-- **OpenCode — launcher x CLI real:** `where opencode` aponta para `C:\Users\w\AppData\Local\opencode-infinite\bin\opencode.cmd`, que e um stub do launcher `opencodeinf` (não e o CLI). O binário real do OpenCode Desktop e `C:\Users\w\AppData\Local\Programs\ai.opencode.desktop\resources\opencode-cli.exe` (**opencode v2.62.7**), que suporta `mcp list`/`mcp auth` e respondeu `figma connected`, `blender connected`, `sfxmint connected`.
-- **Claude Code x OpenCode para MCP:** `claude mcp list` pode mostrar `figma Needs authentication` mesmo com o OpenCode autenticado (cada cliente guarda seu próprio OAuth). Conferir o cliente certo antes de concluir que o MCP caiu.
-- **Obsidian:** estado volátil (`workspace*.json`, cache, plugins, `community-plugins.json`) nunca vai para o Git; só `app.json`, `appearance.json`, `graph.json` e `snippets/*.css` + `ATTRIBUTION.md`. Fazer backup antes de mexer em configs globais.
-- **Editar scripts PowerShell:** evitar `$Nome:` dentro de string (usar `${Nome}:`); validar com `[System.Management.Automation.Language.Parser]::ParseFile` antes de rodar.
-- **OpenCode Automations:** já existia a automação diária de gates (`verify.ps1`, 09:00 America/Sao_Paulo); não duplicar a coleta SFXMint no Automation — Task Scheduler (`AetherForge-SFXMint-Daily`, 21:05, `-StartWhenAvailable`) roda sem tokens e com o app fechado.
+- Voltar: [[000 - Home Aether Forge]] · [[MOC - Memoria e ADRs]] · [[001 - Context Router (Guia para Agentes)]]
+- Contexto: [[Linha do Tempo Completa do Projeto]] · [[Registro de Diretrizes e Principios]] · [[Historico de Releases (Completo)]]
 
-## Lotes 0–4 (auditoria HUD v263)
+## ui
 
-- **Lote 0–1 (20/12):** design system, ovos e pilha de topo; corrigiram botões borrados, Roleta creme/ilegivel, Config/Anuncio x Guia (18 px), prompts invisíveis e overlay do Meteoro. Lição: **prompt com `MaxDistance` alto fica oculto** — validar distância e ordem (`AlwaysOnTop`) em prints reais.
-- **Lote 2 (21/12):** menus principais (Roleta, Pets/Fusao, Loja, Diário); base commit `fd40c6b` -> `d092da9`.
-- **Lote 3 (21/12):** menus secundários, Rebirth, Santuário e safe zones mobile; base `d092da9` -> `c0f4ade`. Lição: **medir colisão matemática** (`tools/qa/auditar_hud.luau`) e não confiar só em screenshot; PlayerList nativa ocupa ~220 px a direita e a zona de pulo 150 px embaixo.
-- **Lote 4 (21/12):** Admin reescrito (`PAINEL ADM`), i18n e polimento final; base `c0f4ade` -> `31a1b7b`, **publicado v263** em 21/12 (build 1035,5 KB, HTTP 200). Fechou 8/8 críticos e 17/18 altos; **1 residual:** `Loja > Moedas` `EM BREVE` por falta de Developer Products reais ([[ADR-002 - Placeholders EM BREVE em Moedas]]).
-- **Lição geral:** nunca publicar junto de mudança de tooling; `ClientAnimationController` e outros arquivos da v263 permanecem intocados; gates e Play com `MessageError = 0` antes de qualquer declaracao de pronto.
+- **Erros:** [[ERR-016 - Botoes glossy Roleta creme e prompts invisiveis na HUD]] · [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]]
+- **Acertos:** [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]] · [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]]
+
+## economia
+
+- **Erros:** [[ERR-015 - R$ ambiguo e teto 39.999 descolado do Rebirth]]
+- **Acertos:** [[WIN-003 - Helper puro calcularOuroPacote com escala por Rebirth]]
+
+## arquitetura
+
+- **Erros:** [[ERR-004 - Ancoragem fixarBaseCristal pelo centro real da bbox]] · [[ERR-005 - Bbox orientada troca eixos e off-by-one em GetComponents]]
+- **Acertos:** — (decisões em [[ADR-007 - Autoridade do Servidor e Anti-Exploit]] e [[ADR-008 - DataStore AetherForge_v2 e Schema v2_S1]])
+
+## blender
+
+- **Erros:** [[ERR-006 - QA visual cristal v1 com hexagonos ocos verde-menta]] · [[ERR-007 - Minerador v2 com cabo atravessando a mao no close-up]] · [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]
+- **Acertos:** — (pipeline em [[Pipeline Blender e Skills]] e [[Catalogo de Assets 3D]])
+
+## sfx
+
+- **Erros:** [[ERR-014 - SFXMint HTTP 429 e URLs pay vazando em logs]]
+- **Acertos:** [[WIN-002 - No-op-first do SfxPlayer com IDs vazios e fallback legado]] · [[WIN-005 - SFXMint idempotente com DryRun e auto-remocao]]
+
+## studio
+
+- **Erros:** [[ERR-009 - Studio com place em memoria desatualizado frente ao src]]
+- **Acertos:** — (checklist em [[Checklist Pre-Publish e Smoke Test]])
+
+## ci
+
+- **Erros:** [[ERR-002 - Baseline luau-lsp 45 erros e gates falhando]] · [[ERR-003 - Binarios do rokit fora do PATH de subagentes]]
+- **Acertos:** [[WIN-010 - Evidencia antes de pronto e publicacao como ato separado]]
+
+## git
+
+- **Erros:** [[ERR-018 - Sessoes concorrentes no Git e risco do git add cego]]
+- **Acertos:** —
+
+## agentes
+
+- **Erros:** [[ERR-010 - OpenRouter HTTP 402 por max_tokens e saldo]] · [[ERR-011 - Gemini 503 429 timeout e lote 403 billing]] · [[ERR-012 - Stub opencode.cmd confundido com o CLI real]] · [[ERR-013 - Proxy local HTTPS_PROXY causando HTTP 403]] · [[ERR-019 - Spellcheck em ingles e marcadores AUTO visiveis no Obsidian]] · [[ERR-020 - Ruido no grafo do Obsidian e notas legadas misturadas]]
+- **Acertos:** [[WIN-004 - Blocos AUTO e --check sem sobrescrever texto humano]] · [[WIN-006 - Isolamento de kits Roblox vs Web por marcadores da raiz]] · [[WIN-007 - Fallback em cadeia e cooldown no auto_loop Gemini]] · [[WIN-008 - Skills externas sob demanda com clones fora do repo e atribuicao]] · [[WIN-011 - Ritual de continuidade entre sessoes]]
+
+## moderacao
+
+- **Erros:** [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]
+- **Acertos:** — (decisão em [[ADR-010 - Nomes Internos vs Exibicao e Moderacao]])
+
+## Ligações
+
+- [[Template - Aprendizado (ERR e WIN)]] · [[Template - Bug Post-Mortem]] · [[MOC - QA e Auditorias]] · [[Registro de Diretrizes e Principios]]
+- Canvas: [[docs/vault/99_Canvas/Linha do Tempo e Licoes.canvas|Linha do Tempo e Lições (canvas)]]

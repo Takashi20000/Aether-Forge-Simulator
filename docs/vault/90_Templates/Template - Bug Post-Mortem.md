@@ -11,7 +11,7 @@ tags: [template, bug]
 
 # Template - Bug Post-Mortem
 
-> Registrar em [[Licoes Aprendidas e Bugs Resolvidos]] quando o bug for relevante para sessões futuras.
+> Registre erros/acertos relevantes no índice [[Licoes Aprendidas e Bugs Resolvidos]] usando os cards `ERR-XXX`/`WIN-XXX` de [[Template - Aprendizado (ERR e WIN)]]; use este post-mortem curto quando quiser um relato livre. Consulte por domínio com `python tools/atualizar_vault.py --licoes <dominio>`.
 
 ## Sintoma
 

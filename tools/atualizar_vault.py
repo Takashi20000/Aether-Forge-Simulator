@@ -5,14 +5,20 @@
 O que faz:
 - Atualiza blocos `%% AUTO:START %% ... %% AUTO:END %%` em docs/vault a partir
   de leitura somente-leitura de src/, assets/sfx/manifesto_sfx.json e assets/blender_src/.
-- `--check`: valida 100% dos wikilinks, frontmatter obrigatorio, .canvas, JSONs do
-  .obsidian/, blocos AUTO sincronizados, conta notas/links/tags/orfas.
-- `--resumo-agente`: imprime o mapa de rotas sob demanda (< 600 tokens) para agentes.
+- `--check`: valida 100% dos wikilinks, frontmatter obrigatorio, cards ERR/WIN e
+  ADRs sequenciais, .canvas, JSONs do .obsidian/, blocos AUTO sincronizados, conta
+  notas/links/tags/orfas e confere o tamanho de `--licoes`.
+- `--resumo-agente`: imprime o mapa de rotas sob demanda (< 650 tokens) para agentes.
+- `--licoes <dominio>`: imprime apenas Regras Preventivas (ERR) e Quando Repetir (WIN)
+  do dominio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes,
+  moderacao`) ou `all-resumo` com a contagem por dominio.
 
 Uso:
     python tools/atualizar_vault.py
     python tools/atualizar_vault.py --check
     python tools/atualizar_vault.py --resumo-agente
+    python tools/atualizar_vault.py --licoes blender
+    python tools/atualizar_vault.py --licoes all-resumo
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -37,7 +44,46 @@ AUTO_START = "%% AUTO:START %%"
 AUTO_END = "%% AUTO:END %%"
 AUTO_LEGADO_START = "<!-- AUTO:START -->"
 AUTO_LEGADO_END = "<!-- AUTO:END -->"
+# Marcadores so contam quando estao sozinhos na linha (mencoes em prosa/codigo nao contam).
+AUTO_START_RE = re.compile(r"^[ \t]*%% AUTO:START %%[ \t]*$", re.MULTILINE)
+AUTO_END_RE = re.compile(r"^[ \t]*%% AUTO:END %%[ \t]*$", re.MULTILINE)
+AUTO_LEGADO_RE = re.compile(r"^[ \t]*<!-- AUTO:(?:START|END) -->[ \t]*$", re.MULTILINE)
 LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
+
+# Fronteira fixa do log Git no bloco AUTO da Linha do Tempo: bumpar a cada
+# rodada publicada no Git mantem o `--check` verde depois do commit atual.
+FRONTEIRA_GITLOG = "b3cb48a"
+PASTA_APRENDIZADOS = VAULT / "50_Memoria_e_Decisoes" / "Aprendizados"
+INDICE_APRENDIZADOS = (
+    VAULT / "50_Memoria_e_Decisoes" / "Licoes Aprendidas e Bugs Resolvidos.md"
+)
+DOMINIOS_LICOES = (
+    "ui",
+    "economia",
+    "arquitetura",
+    "blender",
+    "sfx",
+    "studio",
+    "ci",
+    "git",
+    "agentes",
+    "moderacao",
+)
+GRAVIDADES_ERR = ("critica", "alta", "media", "baixa")
+LIMITE_TOKENS_LICOES = 450
+LIMITE_TOKENS_RESUMO = 650
+CANVAS_OBRIGATORIOS = (
+    "Arquitetura Aether Forge.canvas",
+    "Ecossistema de Agentes e Ferramentas.canvas",
+    "Loop de Gameplay.canvas",
+    "Linha do Tempo e Licoes.canvas",
+)
+
+
+def estimar_tokens(texto: str) -> int:
+    """Estimativa conservadora de tokens (1 token ~= 4 caracteres)."""
+    return (len(texto) + 3) // 4
+
 
 CHAVES_FRONTMATTER = (
     "id",
@@ -111,6 +157,7 @@ PREFIXOS_IGNORADOS = (
 
 RESUMO_AGENTE = """# Aether Forge — rotas sob demanda (NUNCA leia a vault inteira)
 Regras invioláveis: v263 publicada/congelada; NÃO tocar src/client/ClientAnimationController.client.luau sem entrega aprovada; áudio ADR-006 = zero sons irritantes, PlaybackSpeed 0.92–1.08 em hit/footstep/pickup; SFXMint 3/dia (reset 00:00 UTC / 21:00 BRT), Task Scheduler 21:05; sem publish sem aprovação; segredos nunca no Git.
+Antes de tarefa num domínio: `python tools/atualizar_vault.py --licoes <dominio>` (ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes, moderacao; all-resumo = visão geral) para revisar erros/acertos históricos.
 
 Rotas (tarefa → leia 1–2 notas → fontes reais):
 - Arquitetura/remotes → 10_Arquitetura/MOC - Arquitetura + Contratos de Rede (Remotes) → src/server/GameServer.luau, MonetizationServer.luau, docs/contracts/RemoteEvents.md
@@ -118,13 +165,13 @@ Rotas (tarefa → leia 1–2 notas → fontes reais):
 - UI/HUD/safe zones → 30_UI_e_UX/MOC - UI e UX + Safe Zones Mobile e Desktop → src/client/UiTheme.luau, Hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md
 - 3D/Blender → 40_Arte_3D_e_Audio/Pipeline Blender e Skills + Catálogo de Assets 3D → docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py
 - SFX/SFXMint → 40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto + ADR-006 → assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1
-- Decisões/histórico → 50_Memoria_e_Decisoes/MOC - Memória e ADRs (ADR-006 áudio) + Lições Aprendidas
+- Decisões/histórico → 50_Memoria_e_Decisoes/MOC - Memória e ADRs (ADR-001..012) + Historia/Linha do Tempo + Lições (ERR/WIN)
 - QA/pre-publish → 60_QA_e_Auditorias/Checklist Pre-Publish e Smoke Test → tools/ci/verify.ps1, tools/verificar_handoff.ps1
 - Roadmap → 70_Roadmap_e_Producao/Próximos Ciclos Pós-v263
 - Externo/automação → 80_Biblioteca_Externa/Índice LihFolk Vault V2 + Índice Blender Skills; docs/GUIA_AUTOMATION.md
 Templates: 90_Templates. Canvas: 99_Canvas. Home: 00_Home/000 - Home Aether Forge.
 
-Fluxo: roteie pela tabela, abra só as notas/arquivos indicados; nunca despeje a vault; pós-editar rode `python tools/atualizar_vault.py` e `python tools/atualizar_vault.py --check`.
+Fluxo: rode --licoes do domínio, roteie pela tabela, abra só as notas/arquivos indicados; nunca despeje a vault; pós-editar rode `python tools/atualizar_vault.py` e `python tools/atualizar_vault.py --check`.
 """
 
 
@@ -168,6 +215,8 @@ def _bloco_home() -> str:
     canvas = list(VAULT.rglob("*.canvas")) if VAULT.exists() else []
     templates = [n for n in notas if n.parent.name == "90_Templates"]
     adrs = [n for n in notas if n.name.startswith("ADR-")]
+    errs = [n for n in notas if n.name.startswith("ERR-")]
+    wins = [n for n in notas if n.name.startswith("WIN-")]
     sfx = status_sfx()
     modulos = {
         pasta: len(list((RAIZ / "src" / pasta).rglob("*.luau")))
@@ -176,12 +225,55 @@ def _bloco_home() -> str:
     linhas = [
         "> [!aether-status] Resumo da rodada",
         "> - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada",
-        f"> - **Vault:** {len(notas)} notas · {len(canvas)} canvas · {len(templates)} templates · {len(adrs)} ADRs",
+        f"> - **Vault:** {len(notas)} notas · {len(canvas)} canvas · {len(templates)} templates · {len(adrs)} ADRs · {len(errs)} ERR · {len(wins)} WIN",
         f"> - **Módulos Luau (`server`/`client`/`shared`):** {modulos['server']}/{modulos['client']}/{modulos['shared']}",
         f"> - **SFX SFXMint:** {sfx['prontos']}/{sfx['total']} prontos · {sfx['faltando']}/{sfx['total']} faltando (reset 00:00 UTC / 21:00 BRT)",
         "> - **Áudio (ADR-006):** `PlaybackSpeed` 0.92–1.08 em `hit`/`footstep`/`pickup`, cooldown por evento e teto de vozes",
         "> - **Gates da rodada:** `verify.ps1` 5/5 · `verificar_handoff.ps1` HANDOFF OK · `atualizar_vault.py --check` OK",
     ]
+    return "\n".join(linhas)
+
+
+def _bloco_gitlog() -> str:
+    """Ultimos 15 commits ate a fronteira fixa FRONTEIRA_GITLOG (git log read-only)."""
+    cabecalho = (
+        f"Ultimos commits ate a fronteira fixa `{FRONTEIRA_GITLOG}` "
+        "(bumpar `FRONTEIRA_GITLOG` em `tools/atualizar_vault.py` ao fechar nova rodada):"
+    )
+    try:
+        proc = subprocess.run(
+            [
+                "git",
+                "log",
+                "--date=short",
+                "--pretty=format:%h|%ad|%s",
+                "-n",
+                "15",
+                FRONTEIRA_GITLOG,
+            ],
+            cwd=RAIZ,
+            capture_output=True,
+            check=False,
+            timeout=20,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"{cabecalho}\n\n_`git log` indisponivel: {exc}_"
+    if proc.returncode != 0:
+        erro = proc.stderr.decode("utf-8", "replace").strip()
+        return f"{cabecalho}\n\n_`git log` falhou ({proc.returncode}): {erro}_"
+    saida = proc.stdout.decode("utf-8", "replace")
+    linhas = [
+        cabecalho,
+        "",
+        "| Commit | Data | Assunto |",
+        "|---|---|---|",
+    ]
+    for linha in saida.splitlines():
+        partes = linha.split("|", 2)
+        if len(partes) != 3:
+            continue
+        hash_curto, data, assunto = partes
+        linhas.append(f"| `{hash_curto}` | {data} | {assunto.replace('|', '/')} |")
     return "\n".join(linhas)
 
 
@@ -452,6 +544,7 @@ GERADORES = {
     "40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto.md": _bloco_sfxmint,
     "40_Arte_3D_e_Audio/Catalogo de Assets 3D.md": _bloco_assets3d,
     "40_Arte_3D_e_Audio/Pipeline Blender e Skills.md": _bloco_blender_skills,
+    "50_Memoria_e_Decisoes/Historia/Linha do Tempo Completa do Projeto.md": _bloco_gitlog,
 }
 
 
@@ -464,18 +557,23 @@ def aplicar_blocos(*, escrever: bool) -> tuple[int, int, list[str]]:
         return 0, 0, [f"Vault ausente: {VAULT}"]
     for nota in sorted(VAULT.rglob("*.md")):
         texto = ler_texto(nota)
-        if AUTO_LEGADO_START in texto or AUTO_LEGADO_END in texto:
+        if AUTO_LEGADO_RE.search(texto):
             erros.append(
-                f"Marcadores AUTO legados (<!-- AUTO -->) em {rel(nota)}; use %% AUTO:START %% / %% AUTO:END %%"
+                f"Marcadores AUTO legados (comentario HTML) em {rel(nota)}; use %% AUTO:START %% / %% AUTO:END %%"
             )
             continue
-        qtd_ini = texto.count(AUTO_START)
-        qtd_fim = texto.count(AUTO_END)
+        inicios = list(AUTO_START_RE.finditer(texto))
+        fins = list(AUTO_END_RE.finditer(texto))
+        qtd_ini = len(inicios)
+        qtd_fim = len(fins)
         if qtd_ini == 0 and qtd_fim == 0:
             continue
         notas += 1
         if qtd_ini != qtd_fim or qtd_ini == 0:
             erros.append(f"Marcadores AUTO desbalanceados em {rel(nota)}")
+            continue
+        if any(ini.end() > fim.start() for ini, fim in zip(inicios, fins)):
+            erros.append(f"Marcadores AUTO fora de ordem em {rel(nota)}")
             continue
         chave = nota.relative_to(VAULT).as_posix()
         gerador = GERADORES.get(chave)
@@ -483,14 +581,9 @@ def aplicar_blocos(*, escrever: bool) -> tuple[int, int, list[str]]:
             erros.append(f"Sem gerador AUTO para {rel(nota)}")
             continue
         novo = texto
-        for _ in range(qtd_ini):
-            ini = novo.find(AUTO_START)
-            fim = novo.find(AUTO_END, ini)
-            if ini < 0 or fim < 0:
-                erros.append(f"Marcador AUTO invalido em {rel(nota)}")
-                break
+        for m_ini, m_fim in reversed(list(zip(inicios, fins))):
             conteudo_esperado = "\n" + gerador() + "\n"
-            conteudo_atual = novo[ini + len(AUTO_START) : fim]
+            conteudo_atual = novo[m_ini.end() : m_fim.start()]
             blocos += 1
             if conteudo_atual != conteudo_esperado:
                 if not escrever:
@@ -498,7 +591,7 @@ def aplicar_blocos(*, escrever: bool) -> tuple[int, int, list[str]]:
                         f"Bloco AUTO desatualizado em {rel(nota)} (rode python tools/atualizar_vault.py)"
                     )
                     break
-                novo = novo[: ini + len(AUTO_START)] + conteudo_esperado + novo[fim:]
+                novo = novo[: m_ini.end()] + conteudo_esperado + novo[m_fim.start() :]
         if escrever and novo != texto:
             nota.write_text(novo, encoding="utf-8", newline="\n")
     return notas, blocos, erros
@@ -588,6 +681,138 @@ def parse_frontmatter(texto: str) -> dict[str, Any] | None:
             if isinstance(dados.get(chave_atual), list):
                 dados[chave_atual].append(item)
     return dados
+
+
+def _extrair_secao(texto: str, titulo: str) -> str:
+    padrao = re.compile(rf"^##\s+{re.escape(titulo)}\s*$", re.MULTILINE)
+    achado = padrao.search(texto)
+    if not achado:
+        return ""
+    inicio = achado.end()
+    proximo = re.search(r"^##\s+", texto[inicio:], re.MULTILINE)
+    fim = inicio + proximo.start() if proximo else len(texto)
+    return texto[inicio:fim].strip()
+
+
+def _cards_aprendizados() -> list[dict[str, Any]]:
+    cards: list[dict[str, Any]] = []
+    if not PASTA_APRENDIZADOS.exists():
+        return cards
+    for arq in sorted(PASTA_APRENDIZADOS.glob("*.md")):
+        casou = re.match(r"^(ERR|WIN)-(\d{3}) - .+\.md$", arq.name)
+        if not casou:
+            continue
+        texto = ler_texto(arq)
+        cards.append(
+            {
+                "arquivo": arq,
+                "rel": rel(arq),
+                "texto": texto,
+                "fm": parse_frontmatter(texto) or {},
+                "tipo": casou.group(1),
+                "num": int(casou.group(2)),
+                "id": f"{casou.group(1)}-{casou.group(2)}",
+            }
+        )
+    return cards
+
+
+def _regra_card(card: dict[str, Any]) -> str:
+    titulo = "Regra preventiva" if card["tipo"] == "ERR" else "Quando repetir"
+    bruto = _extrair_secao(str(card["texto"]), titulo)
+    linhas = [
+        linha.strip()
+        for linha in bruto.splitlines()
+        if linha.strip() and not linha.strip().startswith(">")
+    ]
+    return " ".join(linhas)
+
+
+def _texto_licoes(dominio: str) -> str:
+    cards = [
+        c
+        for c in _cards_aprendizados()
+        if str(c["fm"].get("dominio") or "").strip() == dominio
+    ]
+    errs = sorted((c for c in cards if c["tipo"] == "ERR"), key=lambda c: c["num"])
+    wins = sorted((c for c in cards if c["tipo"] == "WIN"), key=lambda c: c["num"])
+    linhas = [f"# Lições — {dominio} ({len(errs)} ERR · {len(wins)} WIN)"]
+    if errs:
+        linhas.append("Regras preventivas (ERR):")
+        for card in errs:
+            regra = _regra_card(card)
+            if regra:
+                linhas.append(f"- {card['id']}: {regra}")
+    if wins:
+        linhas.append("Padrões de acerto (WIN):")
+        for card in wins:
+            regra = _regra_card(card)
+            if regra:
+                linhas.append(f"- {card['id']}: {regra}")
+    if not cards:
+        linhas.append("(sem cards neste domínio)")
+    return "\n".join(linhas)
+
+
+def _texto_licoes_resumo() -> str:
+    cards = _cards_aprendizados()
+    linhas = [
+        "# Lições por domínio (rode --licoes <dominio> para ver as regras)",
+        "",
+    ]
+    for dominio in DOMINIOS_LICOES:
+        do_dominio = [
+            c for c in cards if str(c["fm"].get("dominio") or "").strip() == dominio
+        ]
+        errs = sum(1 for c in do_dominio if c["tipo"] == "ERR")
+        wins = sum(1 for c in do_dominio if c["tipo"] == "WIN")
+        linhas.append(f"- {dominio}: {errs} ERR · {wins} WIN")
+    linhas += ["", "Ex.: python tools/atualizar_vault.py --licoes blender"]
+    return "\n".join(linhas)
+
+
+def validar_cards_aprendizados(erros: list[str]) -> list[dict[str, Any]]:
+    cards = _cards_aprendizados()
+    for tipo, tipo_fm in (("ERR", "erro"), ("WIN", "acerto")):
+        do_tipo = sorted(
+            (c for c in cards if c["tipo"] == tipo), key=lambda c: c["num"]
+        )
+        for esperado, card in enumerate(do_tipo, start=1):
+            if card["num"] != esperado:
+                erros.append(
+                    f"{tipo} fora de sequencia em {card['rel']}: "
+                    f"esperado {tipo}-{esperado:03d}"
+                )
+            fm = card["fm"]
+            if str(fm.get("id") or "") != card["id"]:
+                erros.append(f"{card['rel']}: frontmatter id deve ser {card['id']}")
+            if str(fm.get("tipo") or "") != tipo_fm:
+                erros.append(f"{card['rel']}: frontmatter tipo deve ser {tipo_fm}")
+            if str(fm.get("dominio") or "") not in DOMINIOS_LICOES:
+                erros.append(f"{card['rel']}: dominio invalido/ausente")
+            if tipo == "ERR" and str(fm.get("gravidade") or "") not in GRAVIDADES_ERR:
+                erros.append(
+                    f"{card['rel']}: gravidade invalida/ausente (use {GRAVIDADES_ERR})"
+                )
+            for chave in ("data", "commit", "status"):
+                if not str(fm.get(chave) or "").strip():
+                    erros.append(f"{card['rel']}: frontmatter sem '{chave}'")
+            secoes = (
+                ("Sintoma", "Causa raiz", "Correção aplicada", "Regra preventiva")
+                if tipo == "ERR"
+                else (
+                    "O que funcionou",
+                    "Por que deu certo",
+                    "Quando repetir",
+                    "Referência",
+                )
+            )
+            for secao in secoes:
+                if not _extrair_secao(str(card["texto"]), secao):
+                    erros.append(f"{card['rel']}: secao ausente/vazia '## {secao}'")
+            if not _regra_card(card):
+                erros.append(f"{card['rel']}: regra/padrao executavel vazio")
+    return cards
 
 
 def validar_obsidian() -> list[str]:
@@ -710,6 +935,7 @@ def rodar_check() -> int:
     erros += validar_obsidian()
     _, _, erros_auto = aplicar_blocos(escrever=False)
     erros += erros_auto
+    cards = validar_cards_aprendizados(erros)
 
     universo, canonico = coletar_universo()
     notas = sorted(VAULT.rglob("*.md")) if VAULT.exists() else []
@@ -718,6 +944,7 @@ def rodar_check() -> int:
     tags: set[str] = set()
     links_por_nota: dict[str, list[str]] = {}
     entradas: dict[str, set[str]] = {}
+    ids_notas: dict[str, str] = {}
 
     for nota in notas:
         nota_rel = rel(nota)
@@ -739,6 +966,14 @@ def rodar_check() -> int:
             ):
                 if chave in fm and not str(fm.get(chave) or "").strip():
                     erros.append(f"Frontmatter '{chave}' vazio em {nota_rel}")
+            nota_id = str(fm.get("id") or "").strip()
+            if nota_id:
+                if nota_id in ids_notas:
+                    erros.append(
+                        f"id duplicado '{nota_id}' em {nota_rel} e {ids_notas[nota_id]}"
+                    )
+                else:
+                    ids_notas[nota_id] = nota_rel
             nota_tags = fm.get("tags") or []
             if isinstance(nota_tags, str):
                 nota_tags = [nota_tags]
@@ -776,8 +1011,51 @@ def rodar_check() -> int:
     for orfa in orfas:
         erros.append(f"Nota orfa (sem links de entrada): {orfa}")
 
+    # Cards ERR/WIN precisam estar linkados pelo indice vivo.
+    if INDICE_APRENDIZADOS.exists():
+        alvos_indice: set[str] = set()
+        for bruto in LINK_RE.findall(ler_texto(INDICE_APRENDIZADOS)):
+            for alvo in resolver_alvo(bruto, rel(INDICE_APRENDIZADOS), universo):
+                alvos_indice.add(alvo)
+        for card in cards:
+            if card["rel"] not in alvos_indice:
+                erros.append(f"Card nao linkado pelo indice: {card['rel']}")
+    else:
+        erros.append(f"Indice de aprendizados ausente: {rel(INDICE_APRENDIZADOS)}")
+
+    # ADRs com numeracao sequencial e sem duplicatas (ADR-001..ADR-0NN).
+    adrs = sorted(n for n in notas if n.name.startswith("ADR-"))
+    numeros_adr: list[int] = []
+    for arq_adr in adrs:
+        casou_adr = re.match(r"^ADR-(\d{3}) - .+\.md$", arq_adr.name)
+        if not casou_adr:
+            erros.append(f"ADR fora do padrao ADR-XXX - Nome.md: {rel(arq_adr)}")
+        else:
+            numeros_adr.append(int(casou_adr.group(1)))
+    if sorted(numeros_adr) != list(range(1, len(adrs) + 1)):
+        erros.append(f"ADRs fora de sequencia/unicidade: {sorted(numeros_adr)}")
+
+    # Canvas obrigatorios (inclui Linha do Tempo e Licoes).
+    for nome_canvas in CANVAS_OBRIGATORIOS:
+        if not (VAULT / "99_Canvas" / nome_canvas).exists():
+            erros.append(f"Canvas obrigatorio ausente: 99_Canvas/{nome_canvas}")
+
+    # --licoes e --resumo-agente precisam caber nos limites de tokens.
+    for dominio in DOMINIOS_LICOES:
+        tokens = estimar_tokens(_texto_licoes(dominio))
+        if tokens >= LIMITE_TOKENS_LICOES:
+            erros.append(
+                f"--licoes {dominio}: ~{tokens} tokens (limite < {LIMITE_TOKENS_LICOES})"
+            )
+    tokens_resumo = estimar_tokens(RESUMO_AGENTE.strip())
+    if tokens_resumo >= LIMITE_TOKENS_RESUMO:
+        erros.append(
+            f"--resumo-agente: ~{tokens_resumo} tokens (limite < {LIMITE_TOKENS_RESUMO})"
+        )
+
     templates = [n for n in notas if n.parent.name == "90_Templates"]
-    adrs = [n for n in notas if n.name.startswith("ADR-")]
+    errs_total = sum(1 for c in cards if c["tipo"] == "ERR")
+    wins_total = sum(1 for c in cards if c["tipo"] == "WIN")
     if erros:
         print("VAULT_ERRO")
         for erro in erros:
@@ -786,7 +1064,7 @@ def rodar_check() -> int:
     print(
         f"VAULT_OK notas={len(notas)} links={total_links} tags={len(tags)} "
         f"canvas={len(canvas)} templates={len(templates)} adrs={len(adrs)} "
-        f"orfas={len(orfas)} json=OK sincronizado=OK"
+        f"err={errs_total} win={wins_total} orfas={len(orfas)} json=OK sincronizado=OK"
     )
     return 0
 
@@ -809,9 +1087,31 @@ def main() -> int:
     parser.add_argument(
         "--resumo-agente",
         action="store_true",
-        help="Mapa de rotas sob demanda (<600 tokens).",
+        help="Mapa de rotas sob demanda (<650 tokens).",
+    )
+    parser.add_argument(
+        "--licoes",
+        metavar="DOMINIO",
+        default=None,
+        help=(
+            "Imprime Regras Preventivas (ERR) + Padroes de Acerto (WIN) do dominio "
+            f"({', '.join(DOMINIOS_LICOES)}) ou all-resumo (<450 tokens/dominio)."
+        ),
     )
     args = parser.parse_args()
+    if args.licoes is not None:
+        valor = args.licoes.strip()
+        if valor == "all-resumo":
+            print(_texto_licoes_resumo())
+            return 0
+        if valor not in DOMINIOS_LICOES:
+            print(
+                f"Dominio invalido: {valor}. Use: {', '.join(DOMINIOS_LICOES)} ou all-resumo",
+                file=sys.stderr,
+            )
+            return 2
+        print(_texto_licoes(valor))
+        return 0
     if args.resumo_agente:
         print(RESUMO_AGENTE.strip())
         return 0

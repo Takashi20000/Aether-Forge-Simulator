@@ -4,7 +4,8 @@ Antes de **qualquer** ação neste repositório, leia `AGENTS.md` e `PROJECT_STA
 
 ## Contexto sob demanda (nunca leia a vault inteira)
 
-- Comece por `python tools/atualizar_vault.py --resumo-agente` (< 600 tokens) ou pelo Context Router em `docs/vault/00_Home/001 - Context Router (Guia para Agentes).md`; abra só 1–2 notas roteadas e confirme os números nos arquivos de `src/`.
+- Comece por `python tools/atualizar_vault.py --resumo-agente` (< 650 tokens) ou pelo Context Router em `docs/vault/00_Home/001 - Context Router (Guia para Agentes).md`; abra só 1–2 notas roteadas e confirme os números nos arquivos de `src/`.
+- **Antes de iniciar qualquer tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>`** para revisar erros e acertos históricos daquele domínio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes, moderacao`; `all-resumo` para visão geral; < 450 tokens/domínio).
 - Depois de editar notas em `docs/vault/`, rode `python tools/atualizar_vault.py` e `python tools/atualizar_vault.py --check` (ou `python tools/validar_vault.py`, que delega).
 - Referência externa **LihFolk Vault V2** (CC BY 4.0): clone fora do repo em `C:\Projetos\_referencias\lihfolk-v2-vault`; no Claude Code o plugin oficial `lihfolk@lihfolk` v2.5.0 está no escopo de usuário (28 skills; ~1.311 tokens/sessão always-on; skills ~880–6.100 tokens quando invocadas). Para OpenCode, use a ponte externa `C:\Projetos\_referencias\lihfolk-v2-vault\AGENTS.md` + `_tools/vault.py` sob demanda (busca de referência ~575 tokens), sem copiar notas para `docs/vault/`.
 - **Blender Skills** (MIT, v1.3.0, 95 skills): clone em `C:\Projetos\_referencias\blender-skills`; 15 core em `.opencode/skills/` (ignorado) e expostas ao Claude via junction `.claude/skills` (ignorada). Créditos e lista: `docs/tooling/blender-skills-core.md`.
