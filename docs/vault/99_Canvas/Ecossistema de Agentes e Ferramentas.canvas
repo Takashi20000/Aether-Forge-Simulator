@@ -1,0 +1,254 @@
+{
+  "nodes": [
+    {
+      "id": "home",
+      "type": "file",
+      "file": "docs/vault/00_Home/000 - Home Aether Forge.md",
+      "x": -600,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "router",
+      "type": "file",
+      "file": "docs/vault/00_Home/001 - Context Router (Guia para Agentes).md",
+      "x": -160,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "adr004",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-004 - Contexto Sob Demanda (Vault + Kits Isolados).md",
+      "x": -160,
+      "y": 260,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "adr005",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-005 - Uso Controlado de Skills Externas.md",
+      "x": -160,
+      "y": 480,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "adr006",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08).md",
+      "x": -160,
+      "y": 700,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "blender",
+      "type": "file",
+      "file": "docs/vault/40_Arte_3D_e_Audio/Pipeline Blender e Skills.md",
+      "x": 340,
+      "y": -160,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "sfxmint",
+      "type": "file",
+      "file": "docs/vault/40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto.md",
+      "x": 340,
+      "y": 100,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "figma",
+      "type": "file",
+      "file": "docs/vault/30_UI_e_UX/Pipeline Figma para Luau.md",
+      "x": 340,
+      "y": 360,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "lihfolk",
+      "type": "file",
+      "file": "docs/vault/80_Biblioteca_Externa/Indice LihFolk Vault V2 (59 Secoes).md",
+      "x": 340,
+      "y": 560,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "blender_skills",
+      "type": "file",
+      "file": "docs/vault/80_Biblioteca_Externa/Indice Blender Skills (Core + Catalogo).md",
+      "x": 340,
+      "y": -380,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "qa",
+      "type": "file",
+      "file": "docs/vault/60_QA_e_Auditorias/Checklist Pre-Publish e Smoke Test.md",
+      "x": 860,
+      "y": 220,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "st_mcp",
+      "type": "text",
+      "text": "OpenCode CLI 2.62.7: figma connected, blender connected, sfxmint connected.\nClaude Code: figma Needs authentication (OAuth /mcp).",
+      "x": 860,
+      "y": -140,
+      "width": 400,
+      "height": 180,
+      "color": "3"
+    },
+    {
+      "id": "st_task",
+      "type": "text",
+      "text": "Task Scheduler: AetherForge-SFXMint-Daily\nDiaria 21:05 (-03:00) -StartWhenAvailable\nAuto-remove em 15/15; log local; nunca commita.",
+      "x": 860,
+      "y": 520,
+      "width": 400,
+      "height": 180,
+      "color": "2"
+    },
+    {
+      "id": "st_skills",
+      "type": "text",
+      "text": "Core 15 skills MIT em .opencode/skills (ignorado)\n+ junction .claude/skills; LihFolk plugin v2.5.0 no Claude\n(~1.311 tok/sessao); busca externa ~575 tok; resumo-agente <600 tok.",
+      "x": 860,
+      "y": -400,
+      "width": 420,
+      "height": 180,
+      "color": "4"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "fromNode": "home",
+      "fromSide": "right",
+      "toNode": "router",
+      "toSide": "left"
+    },
+    {
+      "id": "e2",
+      "fromNode": "router",
+      "fromSide": "right",
+      "toNode": "adr004",
+      "toSide": "left"
+    },
+    {
+      "id": "e3",
+      "fromNode": "router",
+      "fromSide": "right",
+      "toNode": "adr005",
+      "toSide": "left"
+    },
+    {
+      "id": "e4",
+      "fromNode": "router",
+      "fromSide": "right",
+      "toNode": "adr006",
+      "toSide": "left"
+    },
+    {
+      "id": "e5",
+      "fromNode": "router",
+      "fromSide": "right",
+      "toNode": "blender",
+      "toSide": "left"
+    },
+    {
+      "id": "e6",
+      "fromNode": "router",
+      "fromSide": "right",
+      "toNode": "sfxmint",
+      "toSide": "left"
+    },
+    {
+      "id": "e7",
+      "fromNode": "router",
+      "fromSide": "right",
+      "toNode": "figma",
+      "toSide": "left"
+    },
+    {
+      "id": "e8",
+      "fromNode": "blender",
+      "fromSide": "right",
+      "toNode": "blender_skills",
+      "toSide": "left"
+    },
+    {
+      "id": "e9",
+      "fromNode": "adr005",
+      "fromSide": "right",
+      "toNode": "lihfolk",
+      "toSide": "left"
+    },
+    {
+      "id": "e10",
+      "fromNode": "adr005",
+      "fromSide": "right",
+      "toNode": "blender_skills",
+      "toSide": "left"
+    },
+    {
+      "id": "e11",
+      "fromNode": "sfxmint",
+      "fromSide": "right",
+      "toNode": "qa",
+      "toSide": "left"
+    },
+    {
+      "id": "e12",
+      "fromNode": "figma",
+      "fromSide": "right",
+      "toNode": "qa",
+      "toSide": "left"
+    },
+    {
+      "id": "e13",
+      "fromNode": "sfxmint",
+      "fromSide": "right",
+      "toNode": "st_task",
+      "toSide": "left"
+    },
+    {
+      "id": "e14",
+      "fromNode": "figma",
+      "fromSide": "right",
+      "toNode": "st_mcp",
+      "toSide": "left"
+    },
+    {
+      "id": "e15",
+      "fromNode": "blender",
+      "fromSide": "right",
+      "toNode": "st_mcp",
+      "toSide": "left"
+    },
+    {
+      "id": "e16",
+      "fromNode": "lihfolk",
+      "fromSide": "right",
+      "toNode": "st_skills",
+      "toSide": "left"
+    },
+    {
+      "id": "e17",
+      "fromNode": "adr006",
+      "fromSide": "right",
+      "toNode": "sfxmint",
+      "toSide": "left"
+    }
+  ]
+}

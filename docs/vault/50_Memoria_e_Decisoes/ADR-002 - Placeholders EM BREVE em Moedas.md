@@ -1,0 +1,31 @@
+---
+id: adr-002-placeholders-moedas
+tipo: adr
+dominio: monetizacao
+status: aceito
+versao_ref: v263
+atualizado_em: 2026-12-22
+arquivos_fonte: [src/client/Hud.luau, src/shared/MonetizationConfig.luau, docs/qa/2026-12-21-lote-4-admin-polimento-final.md]
+tags: [decisao, sistema]
+---
+
+# ADR-002 - Placeholders EM BREVE em Moedas
+
+- **Status:** Aceito (residual assumido no Lote 4 / v263)
+- **Contexto:** a aba `Loja > Moedas` nao possui Developer Products reais no Creator Dashboard; inventar IDs ou simular compra com Robux quebraria a confiabilidade da loja.
+
+## Decisao
+
+- Manter os cards de pacotes de moedas como placeholders visuais **`EM BREVE`** (referencia: 1k R$25, 5k R$99, 25k R$399, 150k R$1999, 1M R$9999, 5M R$39999), sem botao de compra funcional e sem `ProdutoId` ficticio.
+- Nao implementar `ProcessReceipt`/Developer Products ate que os produtos existam de verdade no dashboard.
+- Pelo mesmo motivo, os pacotes em Robux da Roleta permanecem com `ProdutoId = 0` e o servidor **recusa** o modo Robux ([[Roleta da Sorte]]).
+
+## Consequencias
+
+- A auditoria HUD mantem **1 residual** (17/18 altos fechados): `Loja > Moedas` aguardando Developer Products reais ([[Status Auditoria HUD (8 Criticos e 18 Altos)]]).
+- Para fechar no futuro: criar produtos no dashboard, configurar IDs reais, implementar `ProcessReceipt` idempotente, testar compras em Studio (API Services) e so publicar com aprovacao.
+- Nunca inventar `rbxassetid://`/IDs de produto nem preencher icones de loja sem asset real.
+
+## Fontes
+
+- `src/client/Hud.luau`, `src/shared/MonetizationConfig.luau`, `docs/qa/2026-12-21-lote-4-admin-polimento-final.md`, [[Loja e Monetizacao]].

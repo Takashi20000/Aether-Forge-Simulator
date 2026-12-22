@@ -1,7 +1,12 @@
 ---
-tags:
-  - aether-forge
-  - arquitetura
+id: arquitetura-e-sistemas
+tipo: mapa
+dominio: arquitetura
+status: ativo
+versao_ref: v263
+atualizado_em: 2026-12-22
+arquivos_fonte: [src/server/GameServer.luau, src/client/UiTheme.luau, src/shared/GameConfig.luau]
+tags: [aether-forge, arquitetura, sistema]
 ---
 
 # 01 - Arquitetura e Sistemas

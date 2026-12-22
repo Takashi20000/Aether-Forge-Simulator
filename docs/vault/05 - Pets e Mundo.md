@@ -1,9 +1,12 @@
 ---
-tags:
-  - aether-forge
-  - pets
-  - mundo
-  - eventos
+id: pets-e-mundo
+tipo: referencia
+dominio: gameplay
+status: ativo
+versao_ref: v263
+atualizado_em: 2026-12-22
+arquivos_fonte: [src/shared/GameConfig.luau, src/shared/Economy.luau, src/shared/world/Blueprint.luau]
+tags: [aether-forge, pets, mundo, eventos, sistema]
 ---
 
 # 05 - Pets e Mundo

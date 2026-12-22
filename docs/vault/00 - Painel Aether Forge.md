@@ -1,7 +1,12 @@
 ---
-tags:
-  - aether-forge
-  - indice
+id: painel-aether-forge
+tipo: painel
+dominio: home
+status: ativo
+versao_ref: v263
+atualizado_em: 2026-12-22
+arquivos_fonte: [PROJECT_STATE.md, DEVLOG.md, docs/vault/00_Home/000 - Home Aether Forge.md]
+tags: [aether-forge, home, indice]
 ---
 
 # 00 - Painel Aether Forge

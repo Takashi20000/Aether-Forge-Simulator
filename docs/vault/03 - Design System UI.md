@@ -1,8 +1,12 @@
 ---
-tags:
-  - aether-forge
-  - ui
-  - design-system
+id: design-system-ui
+tipo: referencia
+dominio: ui
+status: ativo
+versao_ref: v263
+atualizado_em: 2026-12-22
+arquivos_fonte: [src/client/UiTheme.luau, src/client/UiIcons.luau, src/shared/config/IconsConfig.luau, src/client/Hud.luau]
+tags: [aether-forge, ui, design-system]
 ---
 
 # 03 - Design System UI

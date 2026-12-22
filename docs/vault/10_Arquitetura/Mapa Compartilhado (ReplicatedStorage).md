@@ -1,0 +1,54 @@
+---
+id: mapa-compartilhado
+tipo: mapa
+dominio: arquitetura
+status: ativo
+versao_ref: v263
+atualizado_em: 2026-12-22
+arquivos_fonte: [src/shared/GameConfig.luau, src/shared/Economy.luau, src/shared/MonetizationConfig.luau, src/shared/ModelFactory.luau, src/shared/world/Blueprint.luau]
+tags: [arquitetura, sistema]
+---
+
+# Mapa Compartilhado (ReplicatedStorage)
+
+Modulos puros usados por servidor e cliente. Ficam em `ReplicatedStorage.Shared` via Rojo. Numeros de balanceamento vivem aqui — nunca duplicar valores nas notas.
+
+## Inventario automatico
+
+<!-- AUTO:START -->
+Modulos em `src/shared` (16 arquivos Luau):
+
+| Arquivo | Linhas | Bytes |
+|---|---:|---:|
+| `src/shared/config/AdminConfig.luau` | 180 | 5081 |
+| `src/shared/config/BoostConfig.luau` | 35 | 1261 |
+| `src/shared/config/DiarioConfig.luau` | 110 | 2348 |
+| `src/shared/config/IconsConfig.luau` | 101 | 4359 |
+| `src/shared/config/PlayerStats.luau` | 31 | 1178 |
+| `src/shared/config/QuestConfig.luau` | 182 | 4382 |
+| `src/shared/config/RoletaConfig.luau` | 123 | 2341 |
+| `src/shared/Economy.luau` | 316 | 10622 |
+| `src/shared/GameConfig.luau` | 344 | 10782 |
+| `src/shared/math/BigNum.luau` | 78 | 2550 |
+| `src/shared/ModelFactory.luau` | 3900 | 128279 |
+| `src/shared/MonetizationConfig.luau` | 114 | 2486 |
+| `src/shared/types/PlayerStats.luau` | 3 | 148 |
+| `src/shared/world/Assets3D.luau` | 100 | 2987 |
+| `src/shared/world/Blueprint.luau` | 661 | 21728 |
+| `src/shared/world/WorldRefs.luau` | 42 | 1238 |
+| **Total** | **6320** | **201770** |
+<!-- AUTO:END -->
+
+## Responsabilidades
+
+- **Configs:** `GameConfig.luau` (zonas, cristais, extratores, ovos/pets, upgrades, rebirth, VIP, runas, Meteoro, Eter, missoes, presentes, codigos), `MonetizationConfig.luau` (11 Game Passes + `Stack`), `config/AdminConfig.luau`, `BoostConfig.luau`, `DiarioConfig.luau`, `QuestConfig.luau`, `RoletaConfig.luau`, `PlayerStats.luau`, `IconsConfig.luau` (gerado, 72 chaves).
+- **`Economy.luau`:** funcoes puras de XP, multiplicadores de pets/rebirth, roleta de pets, custos, requisitos/recompensas de Rebirth, HP/fragmentos de cristais, gate de tier.
+- **`math/BigNum.luau`:** abreviacao de numeros grandes (mesma familia de `UiTheme.numero`).
+- **Mundo/3D:** `ModelFactory.luau` (props procedurais/fallback), `world/Blueprint.luau` (layout, estacoes, jazidas, validacao), `world/Assets3D.luau`, `world/WorldRefs.luau`.
+- **Tipos:** `types/PlayerStats.luau`.
+
+## Referencias
+
+- ARQUITETURA: [[MOC - Arquitetura]] · [[Mapa Servidor (ServerScriptService)]] · [[Mapa Cliente (StarterPlayerScripts)]]
+- Economia e sistemas: [[MOC - Sistemas de Gameplay]]
+- Nota legada: [[docs/vault/01 - Arquitetura e Sistemas|01 - Arquitetura e Sistemas]]

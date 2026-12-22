@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -157,6 +158,27 @@ SELECAO: dict[str, str] = {
     "sell_coins": "office-cash-register-13",
     "potion_use": "magic-sparkle-21",
 }
+
+# Politica permanente de audio (ADR-006): sem sons irritantes/repetitivos.
+AUDIO_POLICY: dict[str, Any] = {
+    "no_annoying_sounds": True,
+    "randomize_pitch_categories": ["hit", "footstep", "pickup"],
+    "pitch_range": [0.92, 1.08],
+}
+PITCH_RANGE: list[float] = [0.92, 1.08]
+# Eventos que randomizam PlaybackSpeed entre 0.92 e 1.08 (hit/pickup; futuros footstep/pickup).
+PITCH_EVENTOS: set[str] = {"mine_hit", "sell_coins"}
+RESET_SFXMINT = "00:00 UTC / 21:00 BRT"
+
+
+def sanitizar_texto(valor: Any) -> str:
+    """Remove URLs assinadas /pay/... e tokens antes de imprimir logs."""
+    texto = valor if isinstance(valor, str) else json.dumps(valor, ensure_ascii=False)
+    texto = re.sub(
+        r"https?://[^\s\"'<>]*/pay/[^\s\"'<>]*", "[link-pagamento-omitido]", texto
+    )
+    texto = re.sub(r"(?i)bearer\s+[A-Za-z0-9._\-]+", "Bearer [omitido]", texto)
+    return texto
 
 
 def obter_chave() -> str | None:
@@ -486,11 +508,12 @@ def carregar_manifesto() -> dict[str, Any]:
     return {"sons": []}
 
 
-def salvar_manifesto(dados: dict[str, Any]) -> None:
+def salvar_manifesto(dados: dict[str, Any], *, quiet: bool = False) -> None:
     PASTA_SFX.mkdir(parents=True, exist_ok=True)
     texto = json.dumps(dados, ensure_ascii=False, indent=2) + "\n"
     MANIFESTO.write_text(texto, encoding="utf-8", newline="\n")
-    print(f"Manifesto gravado: {MANIFESTO} ({len(dados.get('sons', []))} sons)")
+    if not quiet:
+        print(f"Manifesto gravado: {MANIFESTO} ({len(dados.get('sons', []))} sons)")
 
 
 def normalizar_duracao_ms(valor: Any) -> int | None:
@@ -553,7 +576,8 @@ def montar_manifesto(
             "evento": evento,
             "query": ev["query"],
             "arquivo_local": str(arquivo_local.relative_to(RAIZ)).replace("\\", "/"),
-            "arquivo_baixado": arquivo_local.exists(),
+            "arquivo_baixado": arquivo_local.exists()
+            and arquivo_local.stat().st_size > 0,
             "formato": formato_som,
             "nome": escolhido.get("nome"),
             "slug": slug,
@@ -578,6 +602,8 @@ def montar_manifesto(
             "volume_sugerido": ev["volume"],
             "roblox_asset_id": "",
         }
+        if evento in PITCH_EVENTOS:
+            entrada["pitch_range"] = list(PITCH_RANGE)
         sons.append(entrada)
     return {
         "gerado_em": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -588,6 +614,7 @@ def montar_manifesto(
         "chave_api_configurada": bool(chave_sfx),
         "downloads_concluidos": all(s["arquivo_baixado"] for s in sons) and bool(sons),
         "licenca": "CC0 1.0",
+        "audio_policy": dict(AUDIO_POLICY),
         "notas": [
             "Busca/MCP funcionam sem chave; downloads exigem chave gratuita em https://sfxmint.com/dashboard/keys.",
             "Defina SFXMINT_API_KEY como variavel de ambiente do usuario e rode: python tools/sfxmint_fetch.py --baixar",
@@ -686,8 +713,61 @@ def url_download(slug: str, formato: str) -> str:
     return f"{SFXMINT_API}/dl/{urllib.parse.quote(slug)}.{formato}"
 
 
-def cmd_baixar(formato: str, forcar: bool) -> int:
-    chave = obter_chave()
+def status_local() -> dict[str, Any]:
+    """Conta sons prontos (arquivo local com tamanho > 0) sem acessar a rede."""
+    manifesto = carregar_manifesto()
+    sons = manifesto.get("sons") or []
+    prontos: list[str] = []
+    faltando: list[str] = []
+    for som in sons:
+        rel = str(som.get("arquivo_local") or "")
+        destino = RAIZ / rel if rel else None
+        ok = bool(
+            destino
+            and destino.exists()
+            and destino.is_file()
+            and destino.stat().st_size > 0
+        )
+        (prontos if ok else faltando).append(str(som.get("evento") or "?"))
+    return {
+        "total": len(sons),
+        "prontos": prontos,
+        "faltando": faltando,
+        "qtd_prontos": len(prontos),
+        "qtd_faltando": len(faltando),
+    }
+
+
+def formatar_status(status: dict[str, Any], *, quiet: bool) -> str:
+    resumo = (
+        f"SFXMint: {status['qtd_prontos']}/{status['total']} prontos | "
+        f"faltam {status['qtd_faltando']}/{status['total']} | reset {RESET_SFXMINT}"
+    )
+    if quiet:
+        return resumo
+    linhas = [resumo]
+    if status["prontos"]:
+        linhas.append("  prontos: " + ", ".join(status["prontos"]))
+    if status["faltando"]:
+        linhas.append("  faltando: " + ", ".join(status["faltando"]))
+    return "\n".join(linhas)
+
+
+def cmd_status(quiet: bool = False) -> int:
+    status = status_local()
+    if quiet:
+        print(formatar_status(status, quiet=True))
+    else:
+        print(formatar_status(status, quiet=False))
+        print(json.dumps(status, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_baixar(formato: str, forcar: bool, quiet: bool = False) -> int:
+    def log(msg: str) -> None:
+        if not quiet:
+            print(msg)
+
     manifesto = carregar_manifesto()
     if not manifesto.get("sons"):
         print(
@@ -695,6 +775,14 @@ def cmd_baixar(formato: str, forcar: bool) -> int:
             file=sys.stderr,
         )
         return 2
+    # Idempotencia: se tudo ja existe com bytes > 0, nao gasta cota nem rede.
+    status_inicial = status_local()
+    if status_inicial["qtd_faltando"] == 0 and not forcar:
+        manifesto["audio_policy"] = dict(AUDIO_POLICY)
+        manifesto["downloads_concluidos"] = True
+        print(formatar_status(status_inicial, quiet=True))
+        return 0
+    chave = obter_chave()
     if not chave:
         print(
             "SFXMINT_API_KEY ausente. Crie sua chave gratuita em https://sfxmint.com/dashboard/keys e rode:\n"
@@ -708,12 +796,12 @@ def cmd_baixar(formato: str, forcar: bool) -> int:
         "Accept": "audio/*, application/json",
     }
     baixados = 0
+    limite_atingido = False
     for som in manifesto["sons"]:
         slug = som.get("slug")
         if not slug:
-            print(f"  {som.get('evento')}: sem slug; pulando")
+            log(f"  {som.get('evento')}: sem slug; pulando")
             continue
-        destino = RAIZ / som["arquivo_local"]
         disponiveis = som.get("formatos_disponiveis") or []
         formato_som = som.get("formato") or "mp3"
         if formato != "auto":
@@ -722,22 +810,26 @@ def cmd_baixar(formato: str, forcar: bool) -> int:
             alternativo = next(
                 (f for f in ("ogg", "mp3", "wav") if f in disponiveis), disponiveis[0]
             )
-            print(
+            log(
                 f"  {som.get('evento')}: formato {formato_som} indisponivel (tem {disponiveis}); usando {alternativo}"
             )
             formato_som = alternativo
         destino = PASTA_SFX / f"{som['evento']}.{formato_som}"
-        if destino.exists() and not forcar:
+        # Pula somente arquivo real (tamanho > 0); preserva ui_click/ui_toggle/ui_notify.
+        if destino.exists() and destino.stat().st_size > 0 and not forcar:
             som["arquivo_local"] = str(destino.relative_to(RAIZ)).replace("\\", "/")
             som["arquivo_baixado"] = True
             som["formato"] = formato_som
-            print(f"  {som['evento']}: ja existe ({destino.name})")
+            som["bytes"] = destino.stat().st_size
+            if som["evento"] in PITCH_EVENTOS:
+                som["pitch_range"] = list(PITCH_RANGE)
+            log(f"  {som['evento']}: ja existe ({destino.name}, {som['bytes']} bytes)")
             continue
         url = url_download(slug, formato_som)
         try:
             status, headers, corpo = abertura_para(url, headers=cabecalhos, timeout=60)
         except Exception as erro:
-            print(f"  {som['evento']}: erro de rede: {erro}")
+            log(f"  {som['evento']}: erro de rede: {sanitizar_texto(str(erro))}")
             continue
         tipo = next((v for k, v in headers.items() if k.lower() == "content-type"), "")
         if status == 200 and ("json" not in tipo.lower()) and len(corpo) > 200:
@@ -748,27 +840,46 @@ def cmd_baixar(formato: str, forcar: bool) -> int:
             som["formato"] = formato_som
             som["bytes"] = len(corpo)
             baixados += 1
-            print(f"  {som['evento']}: OK {len(corpo)} bytes -> {destino.name}")
+            log(f"  {som['evento']}: OK {len(corpo)} bytes -> {destino.name}")
         else:
             try:
                 detalhe = decodificar_json(corpo)
             except Exception:
                 detalhe = corpo.decode("utf-8", "replace")[:400]
-            print(
-                f"  {som['evento']}: HTTP {status} {tipo} {json.dumps(detalhe, ensure_ascii=False)[:500] if isinstance(detalhe, dict) else detalhe}"
+            detalhe_limpo = (
+                sanitizar_texto(detalhe)
+                if isinstance(detalhe, dict)
+                else sanitizar_texto(str(detalhe))[:500]
             )
+            log(f"  {som['evento']}: HTTP {status} {tipo} {detalhe_limpo[:500]}")
             if status == 429:
-                # Limite diario do SFXMint: nao repetir de outro endereco; mostrar instrucao ao usuario.
-                print(
-                    "  Limite do SFXMint atingido. Siga a mensagem/connect_url retornada para conectar a conta ou aguarde o proximo dia."
+                # Limite diario: nao insistir; encerrar o loop imediatamente.
+                limite_atingido = True
+                log(
+                    "  Limite diario do SFXMint (HTTP 429): interrompendo; aguarde o reset "
+                    f"{RESET_SFXMINT}."
                 )
-    manifesto["downloads_concluidos"] = all(
-        bool(s.get("arquivo_baixado")) for s in manifesto["sons"]
+                break
+    manifesto["audio_policy"] = dict(AUDIO_POLICY)
+    for som in manifesto["sons"]:
+        if som.get("evento") in PITCH_EVENTOS:
+            som["pitch_range"] = list(PITCH_RANGE)
+    status_final = status_local()
+    manifesto["downloads_concluidos"] = status_final["qtd_faltando"] == 0 and bool(
+        status_final["total"]
     )
     manifesto["chave_api_configurada"] = True
     manifesto["gerado_em"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    salvar_manifesto(manifesto)
-    print(f"Downloads concluidos nesta execucao: {baixados}")
+    salvar_manifesto(manifesto, quiet=quiet)
+    resumo = (
+        f"SFXMint: {baixados} baixado(s) nesta execucao | "
+        f"{status_final['qtd_prontos']}/{status_final['total']} prontos | "
+        f"faltam {status_final['qtd_faltando']}/{status_final['total']} | "
+        f"reset {RESET_SFXMINT}"
+    )
+    if limite_atingido:
+        resumo += " | limite diario HTTP 429"
+    print(resumo)
     return 0
 
 
@@ -841,6 +952,16 @@ def main() -> int:
         action="store_true",
         help="Mostra se a chave existe e o que ja foi baixado.",
     )
+    parser.add_argument(
+        "--status",
+        action="store_true",
+        help="Mostra X/15 prontos e faltando sem acessar a rede.",
+    )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Saida de uma linha (para automacao/log).",
+    )
     args = parser.parse_args()
     try:
         if args.testar_mcp:
@@ -852,7 +973,9 @@ def main() -> int:
         if args.buscar:
             return cmd_buscar(args.buscar, args.limite)
         if args.baixar:
-            return cmd_baixar(args.formato, args.forcar)
+            return cmd_baixar(args.formato, args.forcar, quiet=args.quiet)
+        if args.status:
+            return cmd_status(quiet=args.quiet)
         if args.estado:
             return cmd_estado()
         parser.print_help()

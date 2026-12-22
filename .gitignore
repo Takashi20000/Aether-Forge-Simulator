@@ -118,17 +118,48 @@ assets/rigged_fbx/
 assets/archive_test/
 
 # ===== Obsidian (cofre do projeto) =====
-# Config util (app.json/appearance.json) fica versionada; estado local nao.
+# Config util (app.json/appearance.json/graph.json) e snippets ficam versionados;
+# workspace, cache, plugins locais e estado pessoal nao entram no Git.
 .obsidian/*
 !.obsidian/app.json
 !.obsidian/appearance.json
+!.obsidian/graph.json
+!.obsidian/snippets/
+!.obsidian/snippets/*.css
+!.obsidian/snippets/ATTRIBUTION.md
+.obsidian/workspace*.json
+.obsidian/cache/
+.obsidian/plugins/
+.obsidian/community-plugins.json
+.obsidian/core-plugins.json
+assets/obsidian/
 
 # ===== Pipeline Blender (artefatos pesados gerados) =====
 assets/blender_src/*
 !assets/blender_src/README.md
 
-# ===== SFXMint (audios baixados ficam locais; manifesto fica versionado) =====
+# ===== Blender Skills (core de terceiros, MIT, espelhado em _referencias) =====
+.opencode/skills/blender-director/
+.opencode/skills/lowpoly-style/
+.opencode/skills/stylized-style/
+.opencode/skills/prop-artist/
+.opencode/skills/character-artist/
+.opencode/skills/creature-artist/
+.opencode/skills/materials/
+.opencode/skills/uv-workflow/
+.opencode/skills/rigging/
+.opencode/skills/animation/
+.opencode/skills/lighting/
+.opencode/skills/asset-optimization/
+.opencode/skills/qa-review/
+.opencode/skills/export-pipeline/
+.opencode/skills/lookdev/
+.claude/skills/
+
+# ===== SFXMint (audios baixados e logs ficam locais; manifesto fica versionado) =====
 assets/sfx/*.mp3
 assets/sfx/*.ogg
 assets/sfx/*.wav
 assets/sfx/*.flac
+assets/sfx/*.log
+assets/sfx/*.tmp

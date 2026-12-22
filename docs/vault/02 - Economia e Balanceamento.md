@@ -1,8 +1,12 @@
 ---
-tags:
-  - aether-forge
-  - economia
-  - balanceamento
+id: economia-e-balanceamento
+tipo: referencia
+dominio: economia
+status: ativo
+versao_ref: v263
+atualizado_em: 2026-12-22
+arquivos_fonte: [src/shared/GameConfig.luau, src/shared/Economy.luau, src/shared/MonetizationConfig.luau]
+tags: [aether-forge, economia, balanceamento, sistema]
 ---
 
 # 02 - Economia e Balanceamento

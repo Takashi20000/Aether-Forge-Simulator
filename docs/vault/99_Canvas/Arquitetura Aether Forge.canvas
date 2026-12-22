@@ -1,0 +1,175 @@
+{
+  "nodes": [
+    {
+      "id": "home",
+      "type": "file",
+      "file": "docs/vault/00_Home/000 - Home Aether Forge.md",
+      "x": -520,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "st_v263",
+      "type": "text",
+      "text": "# v263 publicada (3cce5c0)\nSem publish nesta rodada de tooling/vault.\nRegra: cliente so envia intencao; servidor valida.",
+      "x": -1040,
+      "y": 40,
+      "width": 400,
+      "height": 200,
+      "color": "5"
+    },
+    {
+      "id": "moc_arq",
+      "type": "file",
+      "file": "docs/vault/10_Arquitetura/MOC - Arquitetura.md",
+      "x": 0,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "servidor",
+      "type": "file",
+      "file": "docs/vault/10_Arquitetura/Mapa Servidor (ServerScriptService).md",
+      "x": 500,
+      "y": -160,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "cliente",
+      "type": "file",
+      "file": "docs/vault/10_Arquitetura/Mapa Cliente (StarterPlayerScripts).md",
+      "x": 500,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "shared",
+      "type": "file",
+      "file": "docs/vault/10_Arquitetura/Mapa Compartilhado (ReplicatedStorage).md",
+      "x": 500,
+      "y": 240,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "remotes",
+      "type": "file",
+      "file": "docs/vault/10_Arquitetura/Contratos de Rede (Remotes).md",
+      "x": 980,
+      "y": -160,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "datastore",
+      "type": "file",
+      "file": "docs/vault/10_Arquitetura/DataStore e Persistencia.md",
+      "x": 980,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "seguranca",
+      "type": "file",
+      "file": "docs/vault/10_Arquitetura/Seguranca e Anti-Exploit.md",
+      "x": 980,
+      "y": 240,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "st_remotes",
+      "type": "text",
+      "text": "Remotes: AetherEvent, AetherNotify, AetherFx,\nMonetizationEvent, MonetizationCmd, AetherTeste (Studio).\nEterStatus = Folder com atributos.",
+      "x": 1460,
+      "y": -160,
+      "width": 360,
+      "height": 180,
+      "color": "4"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "fromNode": "home",
+      "fromSide": "right",
+      "toNode": "moc_arq",
+      "toSide": "left"
+    },
+    {
+      "id": "e2",
+      "fromNode": "moc_arq",
+      "fromSide": "right",
+      "toNode": "servidor",
+      "toSide": "left"
+    },
+    {
+      "id": "e3",
+      "fromNode": "moc_arq",
+      "fromSide": "right",
+      "toNode": "cliente",
+      "toSide": "left"
+    },
+    {
+      "id": "e4",
+      "fromNode": "moc_arq",
+      "fromSide": "right",
+      "toNode": "shared",
+      "toSide": "left"
+    },
+    {
+      "id": "e5",
+      "fromNode": "servidor",
+      "fromSide": "right",
+      "toNode": "remotes",
+      "toSide": "left"
+    },
+    {
+      "id": "e6",
+      "fromNode": "servidor",
+      "fromSide": "right",
+      "toNode": "datastore",
+      "toSide": "left"
+    },
+    {
+      "id": "e7",
+      "fromNode": "servidor",
+      "fromSide": "right",
+      "toNode": "seguranca",
+      "toSide": "left"
+    },
+    {
+      "id": "e8",
+      "fromNode": "cliente",
+      "fromSide": "right",
+      "toNode": "remotes",
+      "toSide": "left"
+    },
+    {
+      "id": "e9",
+      "fromNode": "shared",
+      "fromSide": "right",
+      "toNode": "datastore",
+      "toSide": "left"
+    },
+    {
+      "id": "e10",
+      "fromNode": "remotes",
+      "fromSide": "right",
+      "toNode": "st_remotes",
+      "toSide": "left"
+    },
+    {
+      "id": "e11",
+      "fromNode": "st_v263",
+      "fromSide": "right",
+      "toNode": "home",
+      "toSide": "left"
+    }
+  ]
+}

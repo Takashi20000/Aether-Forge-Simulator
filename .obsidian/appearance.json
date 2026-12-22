@@ -1,5 +1,21 @@
 {
   "theme": "obsidian",
   "accentColor": "#64e1ff",
-  "baseFontSize": 16
+  "baseFontSize": 16,
+  "enabledCssSnippets": [
+    "celestial-base",
+    "celestial-fx",
+    "celestial-lite",
+    "celestial-v2-banners",
+    "celestial-v2-chrome",
+    "celestial-v2-hud",
+    "celestial-v2-notes",
+    "celestial-v2",
+    "graph-cosmic",
+    "lihfolk-home",
+    "vault-folder-colors",
+    "vault-polish",
+    "zz-aether-forge-palette"
+  ],
+  "showRibbon": true
 }

@@ -1,10 +1,10 @@
 {
-  "gerado_em": "2026-12-22T19:41:51Z",
+  "gerado_em": "2026-12-22T20:21:32Z",
   "fonte": "SFXMint",
   "site": "https://sfxmint.com",
   "mcp": "https://sfxmint.com/mcp",
   "api_docs": "https://sfxmint.com/api/docs",
-  "chave_api_configurada": false,
+  "chave_api_configurada": true,
   "downloads_concluidos": false,
   "licenca": "CC0 1.0",
   "notas": [
@@ -18,7 +18,7 @@
       "evento": "ui_click",
       "query": "ui button click tap",
       "arquivo_local": "assets/sfx/ui_click.ogg",
-      "arquivo_baixado": false,
+      "arquivo_baixado": true,
       "formato": "ogg",
       "nome": "Subtle User Interface Click 57",
       "slug": "ui-click-57",
@@ -41,13 +41,14 @@
         "ogg"
       ],
       "volume_sugerido": 0.45,
-      "roblox_asset_id": ""
+      "roblox_asset_id": "",
+      "bytes": 29032
     },
     {
       "evento": "ui_toggle",
       "query": "ui toggle switch flip",
       "arquivo_local": "assets/sfx/ui_toggle.ogg",
-      "arquivo_baixado": false,
+      "arquivo_baixado": true,
       "formato": "ogg",
       "nome": "Clicky Toggle Switch Flip 09",
       "slug": "ui-toggle-09",
@@ -70,13 +71,14 @@
         "ogg"
       ],
       "volume_sugerido": 0.5,
-      "roblox_asset_id": ""
+      "roblox_asset_id": "",
+      "bytes": 16009
     },
     {
       "evento": "ui_notify",
       "query": "notification chime alert ui",
       "arquivo_local": "assets/sfx/ui_notify.ogg",
-      "arquivo_baixado": false,
+      "arquivo_baixado": true,
       "formato": "ogg",
       "nome": "Short Futuristic UI Button Chime 01",
       "slug": "futuristic-ui-button-chime-01",
@@ -99,7 +101,8 @@
         "ogg"
       ],
       "volume_sugerido": 0.5,
-      "roblox_asset_id": ""
+      "roblox_asset_id": "",
+      "bytes": 34453
     },
     {
       "evento": "ui_success",
@@ -213,7 +216,11 @@
         "mp3"
       ],
       "volume_sugerido": 0.55,
-      "roblox_asset_id": ""
+      "roblox_asset_id": "",
+      "pitch_range": [
+        0.92,
+        1.08
+      ]
     },
     {
       "evento": "egg_shake",
@@ -411,7 +418,11 @@
         "ogg"
       ],
       "volume_sugerido": 0.5,
-      "roblox_asset_id": ""
+      "roblox_asset_id": "",
+      "pitch_range": [
+        0.92,
+        1.08
+      ]
     },
     {
       "evento": "potion_use",
@@ -441,5 +452,17 @@
       "volume_sugerido": 0.5,
       "roblox_asset_id": ""
     }
-  ]
+  ],
+  "audio_policy": {
+    "no_annoying_sounds": true,
+    "randomize_pitch_categories": [
+      "hit",
+      "footstep",
+      "pickup"
+    ],
+    "pitch_range": [
+      0.92,
+      1.08
+    ]
+  }
 }

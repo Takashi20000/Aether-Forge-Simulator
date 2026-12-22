@@ -1,0 +1,263 @@
+{
+  "nodes": [
+    {
+      "id": "home",
+      "type": "file",
+      "file": "docs/vault/00_Home/000 - Home Aether Forge.md",
+      "x": -620,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "mineracao",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Mineracao e Extratores.md",
+      "x": -160,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "mochila",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Mochila e Venda (Forja).md",
+      "x": 300,
+      "y": 40,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "ovos",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Ovos e Probabilidades.md",
+      "x": 760,
+      "y": -160,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "pets",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Pets e Raridades.md",
+      "x": 1220,
+      "y": -160,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "fusao",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Fusao de Pets.md",
+      "x": 1680,
+      "y": -160,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "diario",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Diario e Colecao.md",
+      "x": 760,
+      "y": 120,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "rebirth",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Rebirth.md",
+      "x": 760,
+      "y": 320,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "roleta",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Roleta da Sorte.md",
+      "x": 1220,
+      "y": 120,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "pocoes",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Pocoes e Buffs.md",
+      "x": 1220,
+      "y": 320,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "runas",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Runas.md",
+      "x": 1220,
+      "y": 520,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "eventos",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Santuario de Eter e Meteoro.md",
+      "x": 300,
+      "y": 320,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "loja",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Loja e Monetizacao.md",
+      "x": 1680,
+      "y": 120,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "adm",
+      "type": "file",
+      "file": "docs/vault/20_Sistemas/Painel ADM.md",
+      "x": 1680,
+      "y": 320,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "adr006",
+      "type": "file",
+      "file": "docs/vault/50_Memoria_e_Decisoes/ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08).md",
+      "x": -160,
+      "y": 340,
+      "width": 400,
+      "height": 300
+    },
+    {
+      "id": "st_loop",
+      "type": "text",
+      "text": "Loop: minerar -> mochila -> vender -> upgrades/ovos -> pets -> fusao -> rebirth -> zonas -> eventos/roleta.\nResidual: Loja > Moedas EM BREVE (sem Developer Products).",
+      "x": 300,
+      "y": -180,
+      "width": 420,
+      "height": 180,
+      "color": "6"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "fromNode": "home",
+      "fromSide": "right",
+      "toNode": "mineracao",
+      "toSide": "left"
+    },
+    {
+      "id": "e2",
+      "fromNode": "mineracao",
+      "fromSide": "right",
+      "toNode": "mochila",
+      "toSide": "left"
+    },
+    {
+      "id": "e3",
+      "fromNode": "mochila",
+      "fromSide": "right",
+      "toNode": "ovos",
+      "toSide": "left"
+    },
+    {
+      "id": "e4",
+      "fromNode": "ovos",
+      "fromSide": "right",
+      "toNode": "pets",
+      "toSide": "left"
+    },
+    {
+      "id": "e5",
+      "fromNode": "pets",
+      "fromSide": "right",
+      "toNode": "fusao",
+      "toSide": "left"
+    },
+    {
+      "id": "e6",
+      "fromNode": "ovos",
+      "fromSide": "right",
+      "toNode": "diario",
+      "toSide": "left"
+    },
+    {
+      "id": "e7",
+      "fromNode": "mochila",
+      "fromSide": "right",
+      "toNode": "rebirth",
+      "toSide": "left"
+    },
+    {
+      "id": "e8",
+      "fromNode": "pets",
+      "fromSide": "right",
+      "toNode": "roleta",
+      "toSide": "left"
+    },
+    {
+      "id": "e9",
+      "fromNode": "pocoes",
+      "fromSide": "left",
+      "toNode": "runas",
+      "toSide": "right"
+    },
+    {
+      "id": "e10",
+      "fromNode": "rebirth",
+      "fromSide": "right",
+      "toNode": "eventos",
+      "toSide": "left"
+    },
+    {
+      "id": "e11",
+      "fromNode": "roleta",
+      "fromSide": "right",
+      "toNode": "loja",
+      "toSide": "left"
+    },
+    {
+      "id": "e12",
+      "fromNode": "loja",
+      "fromSide": "right",
+      "toNode": "adm",
+      "toSide": "left"
+    },
+    {
+      "id": "e13",
+      "fromNode": "mineracao",
+      "fromSide": "right",
+      "toNode": "adr006",
+      "toSide": "left"
+    },
+    {
+      "id": "e14",
+      "fromNode": "fusao",
+      "fromSide": "right",
+      "toNode": "loja",
+      "toSide": "left"
+    },
+    {
+      "id": "e15",
+      "fromNode": "eventos",
+      "fromSide": "right",
+      "toNode": "pocoes",
+      "toSide": "left"
+    },
+    {
+      "id": "e16",
+      "fromNode": "st_loop",
+      "fromSide": "right",
+      "toNode": "ovos",
+      "toSide": "left"
+    }
+  ]
+}

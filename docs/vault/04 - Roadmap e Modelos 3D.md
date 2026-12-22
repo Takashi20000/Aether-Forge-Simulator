@@ -1,8 +1,12 @@
 ---
-tags:
-  - aether-forge
-  - roadmap
-  - 3d
+id: roadmap-e-modelos-3d
+tipo: roadmap
+dominio: roadmap
+status: ativo
+versao_ref: v263
+atualizado_em: 2026-12-22
+arquivos_fonte: [PROJECT_STATE.md, docs/ROADMAP.md, docs/tooling/pipeline-blender.md]
+tags: [aether-forge, roadmap, arte3d]
 ---
 
 # 04 - Roadmap e Modelos 3D

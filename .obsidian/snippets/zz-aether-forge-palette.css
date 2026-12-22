@@ -1,0 +1,48 @@
+/* Aether Forge - camada de paleta sobre os snippets Celestial do LihFolk Vault V2.
+   Fonte adaptada: https://github.com/lihfolk-cy/v2-vault (LihFolk Vault V2, CC BY 4.0
+   https://creativecommons.org/licenses/by/4.0/). Os 12 arquivos celestial-*.css,
+   graph-cosmic.css, lihfolk-home.css, vault-folder-colors.css, vault-polish.css
+   permanecem sem edicao; esta camada apenas harmoniza a paleta e as pastas do projeto. */
+
+body.theme-dark {
+  --cv-bg0: #070b16;
+  --cv-bg1: #0b1222;
+  --cv-bg2: #111a30;
+  --cv-line: #1e2b47;
+  --cv-violet: #9b7bff;
+  --accent-h: 193;
+  --accent-s: 100%;
+  --accent-l: 70%;
+  --color-accent: #64e1ff;
+  --color-accent-1: #9b7bff;
+  --color-accent-2: #ffcd5a;
+  --interactive-accent: #36b7e6;
+  --interactive-accent-hover: #64e1ff;
+  --text-normal: #e6eefc;
+  --text-muted: #a9b8d6;
+  --v2-violet: 155, 123, 255;
+  --v2-cyan: 100, 225, 255;
+  --v2-pink: 110, 230, 150;
+  --v2-gold: 255, 205, 90;
+  --lf-glow-violet: 155, 123, 255;
+  --lf-glow-cyan: 100, 225, 255;
+  --lf-glow-pink: 110, 230, 150;
+}
+
+/* Cores das pastas da vault Aether Forge (mesmos eixos do graph.json). */
+.nav-folder-title[data-path="00_Home"] { --vf-accent: #64e1ff; }
+.nav-folder-title[data-path="10_Arquitetura"] { --vf-accent: #5b9dff; }
+.nav-folder-title[data-path="20_Sistemas"] { --vf-accent: #6ee696; }
+.nav-folder-title[data-path="30_UI_e_UX"] { --vf-accent: #f472d0; }
+.nav-folder-title[data-path="40_Arte_3D_e_Audio"] { --vf-accent: #ffb347; }
+.nav-folder-title[data-path="50_Memoria_e_Decisoes"] { --vf-accent: #ffcd5a; }
+.nav-folder-title[data-path="60_QA_e_Auditorias"] { --vf-accent: #7dd3fc; }
+.nav-folder-title[data-path="70_Roadmap_e_Producao"] { --vf-accent: #a3e635; }
+.nav-folder-title[data-path="80_Biblioteca_Externa"] { --vf-accent: #94a3b8; }
+.nav-folder-title[data-path="90_Templates"] { --vf-accent: #e2e8f0; }
+.nav-folder-title[data-path="99_Canvas"] { --vf-accent: #c084fc; }
+
+/* Cartoes e destaques da Home Aether Forge. */
+body.theme-dark .aether-dashboard .callout[data-callout="aether-status"] { --callout-color: 100, 225, 255; --callout-icon: lucide-sparkles; }
+body.theme-dark .aether-dashboard .callout[data-callout="aether-rule"] { --callout-color: 255, 205, 90; --callout-icon: lucide-shield-alert; }
+body.theme-dark .aether-dashboard .callout[data-callout="aether-route"] { --callout-color: 155, 123, 255; --callout-icon: lucide-compass; }

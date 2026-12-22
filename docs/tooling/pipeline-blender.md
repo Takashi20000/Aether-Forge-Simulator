@@ -1,6 +1,6 @@
 # Pipeline Blender → Roblox (Aether Forge)
 
-Status desta rodada: **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, protocolo 23) conectados de verdade**. Nenhum `rbxassetid://` foi inventado, nenhum arquivo em `src/` foi alterado e a versao publicada **v263** segue intacta.
+Status desta rodada: **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, protocolo 23) conectados de verdade**, com **15 skills core Blender (MIT)** instaladas localmente de forma controlada (ver secao 1.1 e `docs/tooling/blender-skills-core.md`). Nenhum `rbxassetid://` foi inventado, nenhum arquivo em `src/` foi alterado e a versao publicada **v263** segue intacta.
 
 ## 1. O que foi validado
 
@@ -12,6 +12,14 @@ Status desta rodada: **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, proto
   - `get_scene_info` → cena com Camera/Light/Cube.
   - `execute_blender_code` → criou o objeto `AetherMCP_Teste` (cubo 0.25 em `Z=0.125`, propriedade `origem="OpenCode MCP smoke test"`) e a cena passou a listar 4 objetos.
 - Render de teste inspecionado visualmente em `debug_screenshots/tooling/blender_test_render.png` (1280×720, Cycles CPU 40 samples): minicristal ciano/roxo com base octogonal e aro dourado a esquerda; minerador blocky com picareta erguida a direita.
+
+### 1.1 Skills core Blender (MIT, uso controlado)
+
+- Origem externa: `arjun988/blender-skills` (`https://github.com/arjun988/blender-skills`, licença **MIT**, `v1.3.0` com 95 skills, commit `7b6c2b12b00c9774d4e504f785db32ce9761f250`). Clone fora do repo em `C:\Projetos\_referencias\blender-skills`; **nenhum arquivo de terceiros entra no Git**.
+- **15 skills core** copiadas para `.opencode/skills/<nome>/` (local do kit Roblox; ignorado pelo `.gitignore`) e expostas ao Claude Code pela junction `.claude/skills` -> `.opencode/skills` (também ignorada):
+  `blender-director`, `lowpoly-style`, `stylized-style`, `prop-artist`, `character-artist`, `creature-artist`, `materials`, `uv-workflow`, `rigging`, `animation`, `lighting`, `asset-optimization`, `qa-review`, `export-pipeline`, `lookdev`.
+- Carregue **apenas** a skill relevante para a tarefa (ex.: `rigging` + `animation` para o mineiro; `materials` + `lookdev` para o cristal de Éter). Não carregar o catálogo inteiro; regras em ADR-005 (`docs/vault/50_Memoria_e_Decisoes/ADR-005 - Uso Controlado de Skills Externas.md`).
+- Tabela completa, aviso de licença MIT e como atualizar: `docs/tooling/blender-skills-core.md`.
 
 ## 2. Configuracao do MCP
 
@@ -88,6 +96,15 @@ O script usa apenas `bpy`/`mathutils` (sem dependencia externa), cria materiais 
 - **Eixos:** no Blender use **Z para cima** e frente do personagem em **-Y**. O export FBX converte para `Y Up` / `-Z Forward`; o GLB ja sai em `+Y Up` (padrao glTF).
 - **Escala no importador do Studio:** o importador do Roblox pode converter GLB e FBX em fatores diferentes do esperado (relatos comuns: GLB chegando em 1 m = 1 stud e FBX em 1 cm = 1 stud). **Nao confie na escala visual:** importe, meca `model:GetBoundingBox()` no Studio e aplique o fator de correcao antes de usar. O teste de importacao em sandbox no Studio nao foi executado nesta rodada para nao mexer no Play/`build.rbxlx` existente; o checklist esta na secao 7.
 - **Materiais:** nomes `Aether_*` em Principled BSDF. No Studio, o importador FBX/GLB converte para `SurfaceAppearance`/cores aproximadas; revise brilho/metalico e mantenha budgets de triangulos baixos (alvo: centenas de tris para props, milhares para personagens).
+
+### 4.1 Melhorias alvo do render de teste (usando as skills core)
+
+O render atual mostra o minicristal ciano/roxo com base octogonal e aro dourado e o minerador blocky com a picareta erguida. Antes de qualquer importação no jogo, aplicar o bloco de melhorias guiado pelas skills core:
+
+- **Encaixe da ferramenta na mão (`rigging` + `prop-artist`):** prender o cabo da picareta/ferramenta de forma limpa ao osso da mão (`Hand_R`/`Arm_R`) do `MineradorRig`, sem flutuar nem atravessar o braço; usar parent/constraint ao osso correto e testar as poses `idle` e `minerar` (takes de 30 frames a 30 fps).
+- **Proporções (`character-artist` + `lowpoly-style`):** definir R6 ou R15 real e ajustar proporções de torso/braços/pernas; adicionar **chanfros leves (bevel)** nas silhuetas principais para melhorar a leitura de luz mantendo o budget baixo (~204 tris na malha atual).
+- **Cristal de Éter (`materials` + `lookdev`):** aumentar contraste e brilho com `Emission` controlada no material `Aether_CristalEter` e realce no aro dourado, evitando aparência pálida/plana no pedestal; comparar no Cycles (antes/depois) e revisar no Studio.
+- **Fluxo de validação:** render 1280×720 → ler imagem → corrigir → exportar (`qa-review`/`asset-optimization`/`export-pipeline`) → importar só em sandbox no Studio, conferir `GetBoundingBox()` (cristal ~8,9 studs; mineiro ~4,6 × 3,9 × 6,1 studs) e nunca salvar sobre `build.rbxlx`. Sem `rbxassetid://` fictício e sem tocar em `ClientAnimationController.client.luau` sem animações reais aprovadas.
 
 ## 5. Rig e animacao para Roblox
 
