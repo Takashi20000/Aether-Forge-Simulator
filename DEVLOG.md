@@ -1512,3 +1512,10 @@ Publish         manual confirmado pelo operador (MCP não expõe tool)
 - **Sistêmico:** `AlertPopup` 14 px com quebra em 2 linhas; piso de 12 px em prompts/emblema/XP/status; scrollbars temáticas; legados ocultos; `BarraTopo` com 18 px de folga da PlayerList em 667×375 e `BtAdmin` 58×22 (18 UI a menos no `Lateral`).
 - **Validação:** verify 5/5, HANDOFF OK, Play final `MessageError=0` (só DataStore); 11 prints em `debug_screenshots/lote04/`; 8/8 críticos e 17/18 altos fechados (Loja Moedas residual assumido).
 - **Publicação:** não executada.
+
+## 2026-12-21 - Publicação pós-auditoria UI (Lotes 0-4)
+- **Versão publicada:** **263** (HTTP 200) — universe `10780483876`, place `109182943303424`, `https://www.roblox.com/games/109182943303424`.
+- **Comando:** `python tools/publicar_roblox.py` (Open Cloud Place Management, `versionType=Published`); `build.rbxl` 1035,5 KB; sem erro de publish.
+- **Base:** commit `31a1b7b` aprovado na revisão visual final; `git status` limpo antes do publish (apenas `assets/refs-ui/` untracked) e `src/client/ClientAnimationController.client.luau` intocado.
+- **Pendência mantida:** **Loja > Moedas** sem Developer Products reais, com placeholders `EM BREVE`.
+- **Smoke test ao vivo:** HUD, Poções (`USAR` verde), Diário (Coleção/marcos), Gear (`MELHORIAS`/`ouro`), Códigos, Roleta, Rebirth, Santuário e Painel ADM.

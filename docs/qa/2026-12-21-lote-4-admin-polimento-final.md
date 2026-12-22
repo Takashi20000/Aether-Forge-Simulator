@@ -4,7 +4,7 @@
 - **Base:** `c0f4ade` (Lote 3)
 - **Escopo:** `src/client/Hud.luau`, `src/client/gameplay/AdminPanel.luau`, `src/client/gameplay/RoletaController.luau`, `src/client/ui/AlertPopupController.luau`, `src/client/ui/CustomPromptController.luau`, `src/client/ui/DiarioPanel.luau`, `src/shared/GameConfig.luau`, `src/shared/config/AdminConfig.luau`, `src/shared/config/RoletaConfig.luau`.
 - **Restrições respeitadas:** `src/client/ClientAnimationController.client.luau` intocado; `tools/publicar_roblox.py` **não executado**; aprovados dos Lotes 0–3 preservados; `--!strict` em todos os `.luau`; `luau-lsp 0/0`; `debug_screenshots/`, `assets/refs-ui/` e `.opencode/` fora do commit.
-- **Status da Sessão:** `AUDITADO_E_PUSHED`
+- **Status da Sessão:** `PUBLICADO_V263`
 
 ## 1. Parte A — complemento visual do Lote 3
 
@@ -136,4 +136,4 @@ Prints widescreen 16:9 (1687×949) em `debug_screenshots/lote04/` (fora do commi
 - `tools/verificar_handoff.ps1`: `HANDOFF OK`.
 - **Mobile:** validação matemática das fórmulas reais; sem emulador touch físico nesta rodada.
 - **Gemini:** a conta continua em **HTTP 403 PERMISSION_DENIED** (billing/verificação); nenhuma análise de visão automática foi usada. A auditoria foi manual nos PNGs + medições de runtime.
-- **Publicação:** não executada, conforme instrução explícita. `build.rbxlx` é o artefato local de validação.
+- **Publicação:** **versão 263** publicada via `python tools/publicar_roblox.py` (Open Cloud, `HTTP 200`, sem erro de publish) no universe `10780483876` / place `109182943303424`. `build.rbxlx` permanece como artefato local de validação.
