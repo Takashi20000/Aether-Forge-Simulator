@@ -12,7 +12,9 @@ Fluxo real (quando aprovado):
      POST https://apis.roblox.com/assets/v1/assets (multipart: request + fileContent);
   3. consulta GET https://apis.roblox.com/assets/v1/operations/{operationId}
      ate concluir e grava o assetId em assets/sfx/manifesto_sfx.json;
-  4. imprime os IDs para depois montar rbxassetid://<id> em Sons.luau.
+  4. imprime os IDs e o destino exato (src/shared/config/SfxConfig.luau) para
+     preencher Id = "rbxassetid://<id_real>" nos 15 eventos; Sons.luau segue
+     como fallback local e SfxPlayer.luau aplica pitch/cooldown/vozes (ADR-006).
 
 A chave nunca e impressa. A API de Audio aceita mp3/ogg/wav/flac ate 7 min;
 o limite mensal e 100 uploads (conta verificada por ID) ou 10 (sem verificacao).
@@ -254,6 +256,17 @@ def enviar_um(
     return resultado["assetId"] if resultado else None
 
 
+def mostrar_destino_sfx_config(sons: list[dict[str, Any]]) -> None:
+    """Lembra onde os IDs reais entram no jogo depois do upload (nunca inventar IDs)."""
+    prontos = [s for s in sons if str(s.get("roblox_asset_id") or "").strip()]
+    log(
+        "Depois do upload real, copie os IDs para src/shared/config/SfxConfig.luau "
+        "(campo Id de cada evento; Id vazio = no-op seguro)."
+    )
+    for som in prontos:
+        log(f'  {som.get("evento")}: Id = "rbxassetid://{som["roblox_asset_id"]}"')
+
+
 def main(argv: list[str] | None = None) -> int:
     preparar_console()
     parser = argparse.ArgumentParser(
@@ -330,6 +343,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     if not plano:
         log("Nada a enviar.")
+        mostrar_destino_sfx_config(sons)
         return 0
     if not chave:
         log(
@@ -340,6 +354,7 @@ def main(argv: list[str] | None = None) -> int:
         log(
             "DRY-RUN: nenhum asset foi criado. Rode com --confirmar somente apos aprovar os sons e conferir o limite mensal."
         )
+        mostrar_destino_sfx_config(sons)
         return 0
 
     # Confirmacao explicita: uploads no Roblox sao permanentes.
@@ -367,6 +382,7 @@ def main(argv: list[str] | None = None) -> int:
     log(
         f"Resumo: {enviados} enviado(s), {falhas} falha(s). Manifesto atualizado em {MANIFESTO}"
     )
+    mostrar_destino_sfx_config(sons)
     return 0 if falhas == 0 else 1
 
 

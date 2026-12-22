@@ -10,7 +10,12 @@ Saidas (nao versionadas, ver .gitignore):
     assets/blender_src/minicristal_eter.fbx
     assets/blender_src/minerador_teste.fbx
     assets/blender_src/aether_forge_blender_teste.blend
-    debug_screenshots/tooling/blender_test_render.png
+    debug_screenshots/tooling/blender_test_render_v2.png
+    debug_screenshots/tooling/blender_closeup_mao_v2.png
+
+v2 (22/12/2026): aplica as 15 skills core Blender (MIT) com foco em encaixe da
+ferramenta no osso Hand_R, chanfros leves, cristal com nucleo emissivo e
+contraste metalico no aro dourado. Ver docs/tooling/blender-skills-core.md.
 
 Convencoes:
     - 1 unidade Blender = 1 metro real; o Roblox Studio costuma converter
@@ -89,6 +94,24 @@ def aplicar_transformacoes(obj: bpy.types.Object, local: bool = True) -> None:
     bpy.ops.object.transform_apply(location=local, rotation=True, scale=True)
 
 
+def aplicar_bevel(
+    obj: bpy.types.Object,
+    largura: float,
+    segmentos: int = 1,
+    angulo_graus: float = 30.0,
+) -> None:
+    """Chanfro leve para leitura de luz (low-poly, sem inflar triangulos)."""
+    mod = obj.modifiers.new(name="Bevel", type="BEVEL")
+    mod.width = largura
+    mod.segments = segmentos
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(angulo_graus)
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
 def adicionar_mesh(
     nome: str,
     primitiva: str,
@@ -97,6 +120,8 @@ def adicionar_mesh(
     localizacao: tuple[float, float, float] = (0.0, 0.0, 0.0),
     rotacao: tuple[float, float, float] = (0.0, 0.0, 0.0),
     escala: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    bevel: float = 0.0,
+    bevel_segmentos: int = 1,
     **kwargs,
 ) -> bpy.types.Object:
     if primitiva == "cubo":
@@ -147,6 +172,8 @@ def adicionar_mesh(
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.shade_flat()
     aplicar_transformacoes(obj)
+    if bevel > 0.0:
+        aplicar_bevel(obj, bevel, bevel_segmentos)
     return obj
 
 
@@ -195,22 +222,40 @@ def construir_minicristal() -> tuple[bpy.types.Object, dict]:
     colecao = bpy.data.collections.new("Aether_MinicristalEter")
     bpy.context.scene.collection.children.link(colecao)
 
-    pedra = criar_material("Aether_PedraEscura", (44, 52, 72), rugosidade=0.82)
-    pedra_clara = criar_material("Aether_PedraClara", (74, 86, 114), rugosidade=0.7)
-    ouro = criar_material("Aether_Ouro", (255, 196, 64), metalico=0.85, rugosidade=0.28)
+    pedra = criar_material(
+        "Aether_PedraEscura", (30, 38, 58), metalico=0.12, rugosidade=0.78
+    )
+    pedra_clara = criar_material(
+        "Aether_PedraClara", (58, 74, 104), metalico=0.18, rugosidade=0.6
+    )
+    ouro = criar_material("Aether_Ouro", (255, 190, 56), metalico=0.95, rugosidade=0.22)
     ciano = criar_material(
         "Aether_CristalEter",
-        (70, 220, 255),
-        rugosidade=0.18,
-        emissao=(50, 205, 255),
-        forca_emissao=0.65,
+        (34, 186, 232),
+        rugosidade=0.14,
+        emissao=(20, 140, 210),
+        forca_emissao=0.35,
+    )
+    ciano_escuro = criar_material(
+        "Aether_CristalEterEscuro",
+        (18, 104, 158),
+        rugosidade=0.2,
+        emissao=(10, 80, 140),
+        forca_emissao=0.2,
     )
     roxo = criar_material(
         "Aether_CristalRoxo",
-        (168, 110, 255),
-        rugosidade=0.2,
-        emissao=(160, 85, 255),
-        forca_emissao=0.7,
+        (120, 74, 220),
+        rugosidade=0.16,
+        emissao=(110, 60, 230),
+        forca_emissao=0.45,
+    )
+    nucleo = criar_material(
+        "Aether_CristalNucleo",
+        (190, 250, 255),
+        rugosidade=0.1,
+        emissao=(90, 235, 255),
+        forca_emissao=2.0,
     )
 
     partes: list[bpy.types.Object] = []
@@ -224,8 +269,9 @@ def construir_minicristal() -> tuple[bpy.types.Object, dict]:
             colecao,
             localizacao=(0.0, 0.0, 0.16),
             vertices=8,
-            raio=1.25,
+            raio=1.28,
             profundidade=0.32,
+            bevel=0.035,
         )
     )
     partes.append(
@@ -234,50 +280,121 @@ def construir_minicristal() -> tuple[bpy.types.Object, dict]:
             "cilindro",
             pedra_clara,
             colecao,
-            localizacao=(0.0, 0.0, 0.42),
+            localizacao=(0.0, 0.0, 0.43),
             rotacao=(0.0, 0.0, math.radians(22.5)),
             vertices=8,
-            raio=0.92,
-            profundidade=0.20,
+            raio=0.94,
+            profundidade=0.22,
+            bevel=0.03,
         )
     )
 
-    # Aro dourado que coroa a base.
+    # Aro dourado que coroa a base + aro fino na base inferior (contraste metalico).
     partes.append(
         adicionar_mesh(
             "AroDourado",
             "torus",
             ouro,
             colecao,
-            localizacao=(0.0, 0.0, 0.54),
-            raio_maior=0.82,
-            raio_menor=0.055,
-            segmentos_maiores=12,
+            localizacao=(0.0, 0.0, 0.56),
+            raio_maior=0.84,
+            raio_menor=0.06,
+            segmentos_maiores=16,
             segmentos_menores=6,
         )
     )
+    partes.append(
+        adicionar_mesh(
+            "AroDouradoBase",
+            "torus",
+            ouro,
+            colecao,
+            localizacao=(0.0, 0.0, 0.30),
+            raio_maior=1.22,
+            raio_menor=0.035,
+            segmentos_maiores=16,
+            segmentos_menores=5,
+        )
+    )
 
-    # Cristal central e fragmentos satelites inclinados para fora.
+    # Cristal central em bipiramide hexagonal + duas laterais e nucleo emissivo.
+    partes.append(
+        adicionar_mesh(
+            "CristalCentralInferior",
+            "cone",
+            ciano_escuro,
+            colecao,
+            localizacao=(0.0, 0.0, 1.0),
+            rotacao=(math.radians(180), 0.0, math.radians(15)),
+            vertices=6,
+            raio1=0.34,
+            raio2=0.05,
+            profundidade=0.56,
+        )
+    )
     partes.append(
         adicionar_mesh(
             "CristalCentral",
             "cone",
             ciano,
             colecao,
-            localizacao=(0.0, 0.0, 1.32),
+            localizacao=(0.0, 0.0, 1.76),
             rotacao=(math.radians(4), math.radians(-3), math.radians(15)),
             vertices=6,
-            raio1=0.42,
-            raio2=0.035,
-            profundidade=1.55,
+            raio1=0.4,
+            raio2=0.02,
+            profundidade=1.56,
+        )
+    )
+    partes.append(
+        adicionar_mesh(
+            "CristalLateralEsq",
+            "cone",
+            ciano,
+            colecao,
+            localizacao=(-0.34, 0.06, 1.32),
+            rotacao=(0.0, math.radians(-18), 0.0),
+            vertices=5,
+            raio1=0.24,
+            raio2=0.02,
+            profundidade=1.05,
+        )
+    )
+    partes.append(
+        adicionar_mesh(
+            "CristalLateralDir",
+            "cone",
+            roxo,
+            colecao,
+            localizacao=(0.32, -0.08, 1.22),
+            rotacao=(math.radians(8), math.radians(20), 0.0),
+            vertices=5,
+            raio1=0.22,
+            raio2=0.02,
+            profundidade=0.95,
+        )
+    )
+    # Nucleo a frente (lado -Y da camera): leitura clara de emissao no cristal.
+    partes.append(
+        adicionar_mesh(
+            "NucleoEter",
+            "cone",
+            nucleo,
+            colecao,
+            localizacao=(0.0, -0.27, 1.34),
+            rotacao=(math.radians(2), math.radians(-4), 0.0),
+            vertices=6,
+            raio1=0.14,
+            raio2=0.015,
+            profundidade=0.78,
         )
     )
     satelites = [
-        ("CristalSat1", 0.52, 0.05, 0.92, 0.22, 0.78, 18, -28, 0, ciano),
-        ("CristalSat2", -0.48, 0.10, 0.88, 0.20, 0.70, -20, 26, 0, roxo),
-        ("CristalSat3", 0.08, -0.52, 0.84, 0.18, 0.64, 24, 0, 14, ciano),
-        ("CristalSat4", -0.08, 0.52, 0.80, 0.17, 0.58, -26, 0, -10, roxo),
-        ("CristalSat5", 0.34, 0.36, 0.76, 0.14, 0.48, -16, -18, 0, ciano),
+        ("CristalSat1", 0.56, 0.05, 0.92, 0.22, 0.78, 18, -28, 0, ciano),
+        ("CristalSat2", -0.52, 0.10, 0.88, 0.20, 0.70, -20, 26, 0, roxo),
+        ("CristalSat3", 0.08, -0.58, 0.84, 0.18, 0.64, 24, 0, 14, ciano_escuro),
+        ("CristalSat4", -0.08, 0.56, 0.80, 0.17, 0.58, -26, 0, -10, roxo),
+        ("CristalSat5", 0.36, 0.38, 0.76, 0.14, 0.48, -16, -18, 0, ciano),
     ]
     for nome, x, y, z, raio, prof, rx, ry, rz, mat in satelites:
         partes.append(
@@ -297,13 +414,13 @@ def construir_minicristal() -> tuple[bpy.types.Object, dict]:
 
     # Pequenas lascas de luz ao redor do cristal.
     for indice, (x, y, z) in enumerate(
-        ((0.66, -0.38, 1.18), (-0.62, -0.34, 1.06), (0.0, 0.64, 1.22))
+        ((0.68, -0.4, 1.18), (-0.64, -0.36, 1.06), (0.0, 0.66, 1.22))
     ):
         partes.append(
             adicionar_mesh(
                 f"Lasca{indice + 1}",
                 "cone",
-                ouro if indice == 1 else ciano,
+                nucleo if indice == 0 else (ouro if indice == 1 else ciano),
                 colecao,
                 localizacao=(x, y, z),
                 rotacao=(
@@ -411,6 +528,8 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         "Head": ((0.0, 0.0, 1.25), (0.0, 0.0, 1.70), "Torso"),
         "Arm_L": ((0.39, 0.0, 1.20), (0.39, 0.0, 0.58), "Torso"),
         "Arm_R": ((-0.39, 0.0, 1.20), (-0.39, 0.0, 0.58), "Torso"),
+        "Hand_L": ((0.39, 0.0, 0.58), (0.39, 0.0, 0.46), "Arm_L"),
+        "Hand_R": ((-0.39, 0.0, 0.58), (-0.39, 0.0, 0.46), "Arm_R"),
         "Leg_L": ((0.16, 0.0, 0.55), (0.16, 0.0, 0.0), "Root"),
         "Leg_R": ((-0.16, 0.0, 0.55), (-0.16, 0.0, 0.0), "Root"),
     }
@@ -491,34 +610,52 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         ),
         (
             "BracoEsq",
-            (0.22, 0.26, 0.62),
-            (0.39, 0.0, 0.89),
+            (0.22, 0.26, 0.54),
+            (0.39, 0.0, 0.93),
             metal,
             "Arm_L",
             (0.0, 0.0, 0.0),
         ),
         (
             "BracoDir",
-            (0.22, 0.26, 0.62),
-            (-0.39, 0.0, 0.89),
+            (0.22, 0.26, 0.54),
+            (-0.39, 0.0, 0.93),
             metal,
             "Arm_R",
             (0.0, 0.0, 0.0),
         ),
+        # Bracelete dourado no punho (osso do braco), acima da mao.
         (
             "LuvaEsq",
-            (0.24, 0.28, 0.14),
-            (0.39, 0.0, 0.65),
+            (0.26, 0.26, 0.10),
+            (0.39, 0.0, 0.69),
             ouro,
             "Arm_L",
             (0.0, 0.0, 0.0),
         ),
         (
             "LuvaDir",
-            (0.24, 0.28, 0.14),
-            (-0.39, 0.0, 0.65),
+            (0.26, 0.26, 0.10),
+            (-0.39, 0.0, 0.69),
             ouro,
             "Arm_R",
+            (0.0, 0.0, 0.0),
+        ),
+        # Maos (ossos Hand_L/Hand_R): a direita segura o cabo da picareta.
+        (
+            "MaoEsq",
+            (0.24, 0.28, 0.16),
+            (0.39, -0.04, 0.56),
+            escuro,
+            "Hand_L",
+            (0.0, 0.0, 0.0),
+        ),
+        (
+            "MaoDir",
+            (0.24, 0.28, 0.16),
+            (-0.39, -0.04, 0.56),
+            escuro,
+            "Hand_R",
             (0.0, 0.0, 0.0),
         ),
         (
@@ -553,45 +690,54 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
             "Leg_R",
             (0.0, 0.0, 0.0),
         ),
-        # Picareta estilizada presa a mao direita (osso Arm_R).
+        # Picareta presa a mao direita (osso Hand_R), a frente do bracelete dourado.
         (
             "CaboPicareta",
-            (0.055, 0.055, 0.95),
-            (-0.39, -0.02, 0.42),
+            (0.055, 0.055, 0.86),
+            (-0.39, -0.175, 0.40),
             madeira,
-            "Arm_R",
+            "Hand_R",
             (0.0, 0.0, 0.0),
         ),
         (
             "CabecaPicareta",
             (0.62, 0.09, 0.12),
-            (-0.39, -0.02, 0.90),
+            (-0.39, -0.175, 0.80),
             ouro,
-            "Arm_R",
+            "Hand_R",
             (0.0, 0.0, 0.0),
         ),
         (
             "PontaPicaretaEsq",
             (0.12, 0.085, 0.16),
-            (-0.68, -0.02, 0.86),
+            (-0.68, -0.175, 0.77),
             metal_claro,
-            "Arm_R",
+            "Hand_R",
             (0.0, math.radians(-28), 0.0),
         ),
         (
             "PontaPicaretaDir",
             (0.12, 0.085, 0.16),
-            (-0.10, -0.02, 0.86),
+            (-0.10, -0.175, 0.77),
             metal_claro,
-            "Arm_R",
+            "Hand_R",
             (0.0, math.radians(28), 0.0),
         ),
     ]
 
     partes: list[bpy.types.Object] = []
     for nome, dims, centro, mat, osso, rot in pecas:
+        # Chanfro proporcional ao tamanho da peca (leitura de luz sem perder low-poly).
+        bevel = max(0.006, min(0.018, min(dims) * 0.16))
         obj = adicionar_mesh(
-            nome, "cubo", mat, colecao, localizacao=centro, rotacao=rot, escala=dims
+            nome,
+            "cubo",
+            mat,
+            colecao,
+            localizacao=centro,
+            rotacao=rot,
+            escala=dims,
+            bevel=bevel,
         )
         grupo = obj.vertex_groups.new(name=osso)
         grupo.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
@@ -621,7 +767,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
             arm_obj.animation_data.action_slot = slot
         return acao
 
-    # idle: 30 frames em loop, respiracao suave e balanco minimo dos bracos.
+    # idle: 30 frames em loop, respiracao suave, bracos e punho com balanco minimo.
     idle = nova_acao("idle")
     chaves_idle = [
         (
@@ -631,17 +777,19 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
                 "Torso": {"eixo": "Z", "angulo": math.radians(0)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(4)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(-4)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(0)},
                 "Head": {"eixo": "Z", "angulo": math.radians(0)},
             },
         ),
         (
             15,
             {
-                "Root": {"local": (0.0, 0.022, 0.0)},
+                "Root": {"local": (0.0, 0.018, 0.0)},
                 "Torso": {"eixo": "Z", "angulo": math.radians(2)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(-3)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(6)},
-                "Head": {"eixo": "Z", "angulo": math.radians(-3)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(-3)},
+                "Head": {"eixo": "Z", "angulo": math.radians(-2)},
             },
         ),
         (
@@ -651,6 +799,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
                 "Torso": {"eixo": "Z", "angulo": math.radians(0)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(4)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(-4)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(0)},
                 "Head": {"eixo": "Z", "angulo": math.radians(0)},
             },
         ),
@@ -658,16 +807,17 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
     for frame, poses in chaves_idle:
         criar_chave_pose(arm_obj, frame, poses)
 
-    # minerar: 30 frames em loop; levanta a picareta e golpeia para frente/baixo.
+    # minerar: 30 frames em loop; prepara, ergue a picareta (f8), golpeia (f12) e recupera.
     minerar = nova_acao("minerar")
     chaves_minerar = [
         (
             1,
             {
                 "Root": {"local": (0.0, -0.015, 0.0)},
-                "Torso": {"eixo": "X", "angulo": math.radians(4)},
-                "Arm_L": {"eixo": "X", "angulo": math.radians(-22)},
-                "Arm_R": {"eixo": "X", "angulo": math.radians(-28)},
+                "Torso": {"eixo": "X", "angulo": math.radians(6)},
+                "Arm_L": {"eixo": "X", "angulo": math.radians(-20)},
+                "Arm_R": {"eixo": "X", "angulo": math.radians(-32)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(-8)},
                 "Leg_L": {"eixo": "X", "angulo": math.radians(-6)},
                 "Leg_R": {"eixo": "X", "angulo": math.radians(5)},
             },
@@ -676,42 +826,58 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
             8,
             {
                 "Root": {"local": (0.0, 0.03, 0.0)},
-                "Torso": {"eixo": "X", "angulo": math.radians(-6)},
-                "Arm_L": {"eixo": "X", "angulo": math.radians(-115)},
-                "Arm_R": {"eixo": "X", "angulo": math.radians(-148)},
+                "Torso": {"eixo": "X", "angulo": math.radians(-8)},
+                "Arm_L": {"eixo": "X", "angulo": math.radians(-95)},
+                "Arm_R": {"eixo": "X", "angulo": math.radians(-142)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(-18)},
                 "Leg_L": {"eixo": "X", "angulo": math.radians(-4)},
                 "Leg_R": {"eixo": "X", "angulo": math.radians(4)},
             },
         ),
         (
-            14,
+            12,
             {
-                "Root": {"local": (0.0, -0.035, 0.0)},
-                "Torso": {"eixo": "X", "angulo": math.radians(20)},
-                "Arm_L": {"eixo": "X", "angulo": math.radians(-58)},
-                "Arm_R": {"eixo": "X", "angulo": math.radians(-24)},
+                "Root": {"local": (0.0, -0.04, 0.0)},
+                "Torso": {"eixo": "X", "angulo": math.radians(22)},
+                "Arm_L": {"eixo": "X", "angulo": math.radians(-45)},
+                "Arm_R": {"eixo": "X", "angulo": math.radians(-26)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(14)},
                 "Leg_L": {"eixo": "X", "angulo": math.radians(-12)},
                 "Leg_R": {"eixo": "X", "angulo": math.radians(10)},
             },
         ),
         (
-            20,
+            18,
             {
                 "Root": {"local": (0.0, -0.02, 0.0)},
                 "Torso": {"eixo": "X", "angulo": math.radians(12)},
-                "Arm_L": {"eixo": "X", "angulo": math.radians(-40)},
-                "Arm_R": {"eixo": "X", "angulo": math.radians(-46)},
+                "Arm_L": {"eixo": "X", "angulo": math.radians(-38)},
+                "Arm_R": {"eixo": "X", "angulo": math.radians(-48)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(4)},
                 "Leg_L": {"eixo": "X", "angulo": math.radians(-8)},
                 "Leg_R": {"eixo": "X", "angulo": math.radians(7)},
+            },
+        ),
+        (
+            24,
+            {
+                "Root": {"local": (0.0, -0.012, 0.0)},
+                "Torso": {"eixo": "X", "angulo": math.radians(8)},
+                "Arm_L": {"eixo": "X", "angulo": math.radians(-26)},
+                "Arm_R": {"eixo": "X", "angulo": math.radians(-38)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(-4)},
+                "Leg_L": {"eixo": "X", "angulo": math.radians(-7)},
+                "Leg_R": {"eixo": "X", "angulo": math.radians(6)},
             },
         ),
         (
             30,
             {
                 "Root": {"local": (0.0, -0.015, 0.0)},
-                "Torso": {"eixo": "X", "angulo": math.radians(4)},
-                "Arm_L": {"eixo": "X", "angulo": math.radians(-22)},
-                "Arm_R": {"eixo": "X", "angulo": math.radians(-28)},
+                "Torso": {"eixo": "X", "angulo": math.radians(6)},
+                "Arm_L": {"eixo": "X", "angulo": math.radians(-20)},
+                "Arm_R": {"eixo": "X", "angulo": math.radians(-32)},
+                "Hand_R": {"eixo": "X", "angulo": math.radians(-8)},
                 "Leg_L": {"eixo": "X", "angulo": math.radians(-6)},
                 "Leg_R": {"eixo": "X", "angulo": math.radians(5)},
             },
@@ -738,6 +904,10 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         "ossos": [b.name for b in arm_data.bones],
         "acoes": {"idle": [1, 30], "minerar": [1, 30]},
         "fps": 30,
+        "ferramenta": {
+            "osso": "Hand_R",
+            "observacao": "cabo a frente do bracelete dourado (LuvaDir), sem atravessar o punho",
+        },
         "triangulos_corpo": contar_triangulos(corpo),
         "dimensoes_m": [round(v, 3) for v in dimensoes_mundiais(corpo)],
         "dimensoes_studs_esperadas": [
@@ -822,7 +992,7 @@ def preparar_cena_render(
         arm_obj.animation_data.action_slot = acao_minerar.slots[0]
     cena.frame_set(10)
 
-    chao_mat = criar_material("Preview_Chao", (16, 22, 34), rugosidade=0.82)
+    chao_mat = criar_material("Preview_Chao", (11, 16, 28), rugosidade=0.78)
     chao = adicionar_mesh(
         "Preview_Chao",
         "cubo",
@@ -833,20 +1003,20 @@ def preparar_cena_render(
     )
     chao.name = "Preview_Chao"
 
-    # Mundo escuro com leve tom azulado.
+    # Mundo escuro com atmosfera azul-noite do Aether Forge.
     mundo = bpy.data.worlds.new("Preview_Mundo")
     mundo.use_nodes = True
     fundo = mundo.node_tree.nodes.get("Background")
-    fundo.inputs["Color"].default_value = (0.022, 0.032, 0.065, 1.0)
-    fundo.inputs["Strength"].default_value = 0.55
+    fundo.inputs["Color"].default_value = (0.012, 0.018, 0.045, 1.0)
+    fundo.inputs["Strength"].default_value = 0.4
     cena.world = mundo
 
     # Camera em tres-quartos enquadrando asset + minerador.
     cam_data = bpy.data.cameras.new("Preview_Camera")
     cam_obj = bpy.data.objects.new("Preview_Camera", cam_data)
     cena.collection.objects.link(cam_obj)
-    cam_obj.location = (4.4, -8.9, 4.15)
-    alvo = Vector((0.45, 0.0, 1.02))
+    cam_obj.location = (4.6, -9.2, 4.25)
+    alvo = Vector((0.45, 0.0, 1.05))
     olhar = alvo - cam_obj.location
     cam_obj.rotation_euler = olhar.to_track_quat("-Z", "Y").to_euler()
     cam_data.lens = 48.0
@@ -875,7 +1045,7 @@ def preparar_cena_render(
         "Key_Quente",
         (2.5, -4.5, 6.0),
         Vector((0.4, 0.0, 1.0)),
-        850.0,
+        950.0,
         (1.0, 0.88, 0.72),
         5.0,
     )
@@ -883,33 +1053,71 @@ def preparar_cena_render(
         "Fill_Ciano",
         (-5.0, -3.0, 3.8),
         Vector((-0.8, 0.0, 0.8)),
-        520.0,
+        560.0,
         (0.42, 0.82, 1.0),
         4.5,
     )
     criar_area(
         "Rim_Roxo",
-        (1.0, 4.5, 4.2),
-        Vector((0.7, 0.0, 1.3)),
-        900.0,
+        (-2.8, 4.5, 4.2),
+        Vector((-1.75, 0.0, 1.3)),
+        1050.0,
         (0.62, 0.42, 1.0),
-        3.5,
+        3.2,
     )
+    criar_area(
+        "Rim_Ciano",
+        (4.8, 4.8, 4.6),
+        Vector((2.45, 0.0, 1.2)),
+        1150.0,
+        (0.3, 0.86, 1.0),
+        3.2,
+    )
+
+    # Luz pontual no nucleo do cristal para reforcar a emissao no pedestal.
+    luz_nucleo = bpy.data.lights.new("Luz_NucleoEter", type="POINT")
+    luz_nucleo.energy = 70.0
+    luz_nucleo.color = (0.35, 0.9, 1.0)
+    luz_nucleo.shadow_soft_size = 0.25
+    obj_luz = bpy.data.objects.new("Luz_NucleoEter", luz_nucleo)
+    cena.collection.objects.link(obj_luz)
+    obj_luz.location = (-1.75, -0.45, 1.35)
 
     cena.render.engine = "CYCLES"
     cena.cycles.device = "CPU"
-    cena.cycles.samples = 40
+    cena.cycles.samples = 48
     cena.cycles.use_denoising = True
     cena.render.resolution_x = 1280
     cena.render.resolution_y = 720
     cena.render.resolution_percentage = 100
     cena.render.image_settings.file_format = "PNG"
-    cena.render.filepath = str(PASTA_RENDER / "blender_test_render.png")
+    cena.render.filepath = str(PASTA_RENDER / "blender_test_render_v2.png")
     cena.render.film_transparent = False
     try:
         cena.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         pass
+
+
+def renderizar_closeup_mao(arm_obj: bpy.types.Object, caminho: Path) -> None:
+    """Close-up da mao direita + cabo da picareta para provar o encaixe no Hand_R."""
+    cena = bpy.context.scene
+    cena.frame_set(10)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    arm_eval = arm_obj.evaluated_get(dg)
+    mao = arm_eval.pose.bones["Hand_R"]
+    alvo = arm_eval.matrix_world @ mao.head
+    ponto = alvo + Vector((0.0, -0.16, 0.16))
+    cam_obj = cena.camera
+    if cam_obj is None:
+        return
+    cam_obj.location = ponto + Vector((-1.0, -1.55, 0.42))
+    olhar = ponto - cam_obj.location
+    cam_obj.rotation_euler = olhar.to_track_quat("-Z", "Y").to_euler()
+    cam_obj.data.lens = 58.0
+    cena.render.filepath = str(caminho)
+    bpy.ops.render.render(write_still=True)
 
 
 def main() -> None:
@@ -938,6 +1146,8 @@ def main() -> None:
     caminho_blend = PASTA_ASSETS / "aether_forge_blender_teste.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(caminho_blend))
     bpy.ops.render.render(write_still=True)
+    caminho_closeup = PASTA_RENDER / "blender_closeup_mao_v2.png"
+    renderizar_closeup_mao(arm_obj, caminho_closeup)
 
     # Evidencias de conteudo dos arquivos exportados.
     import struct
@@ -952,9 +1162,31 @@ def main() -> None:
     tem_idle = b"idle" in texto_fbx_rig
     tem_minerar = b"minerar" in texto_fbx_rig
 
+    caminho_render_v2 = PASTA_RENDER / "blender_test_render_v2.png"
     saida = {
         "asset": resumo_asset,
         "rig": resumo_rig,
+        "melhorias_v2": {
+            "minerador": "ossos Hand_L/Hand_R; picareta presa ao Hand_R a frente do bracelete dourado; chanfros leves; poses idle/minerar revisadas",
+            "cristal": "facetas ciano/roxo mais profundas, nucleo emissivo, aro dourado metalico duplo e rim lights ciano/roxo",
+        },
+        "skills_core": [
+            "blender-director",
+            "lowpoly-style",
+            "stylized-style",
+            "prop-artist",
+            "character-artist",
+            "creature-artist",
+            "materials",
+            "uv-workflow",
+            "rigging",
+            "animation",
+            "lighting",
+            "asset-optimization",
+            "qa-review",
+            "export-pipeline",
+            "lookdev",
+        ],
         "arquivos": {
             "glb_asset": {
                 "caminho": str(caminho_glb),
@@ -975,8 +1207,12 @@ def main() -> None:
                 "bytes": caminho_blend.stat().st_size,
             },
             "render": {
-                "caminho": str(PASTA_RENDER / "blender_test_render.png"),
-                "bytes": (PASTA_RENDER / "blender_test_render.png").stat().st_size,
+                "caminho": str(caminho_render_v2),
+                "bytes": caminho_render_v2.stat().st_size,
+            },
+            "render_closeup": {
+                "caminho": str(caminho_closeup),
+                "bytes": caminho_closeup.stat().st_size,
             },
         },
         "convencao": {

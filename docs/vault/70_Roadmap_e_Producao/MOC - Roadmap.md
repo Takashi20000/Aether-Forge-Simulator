@@ -11,20 +11,20 @@ tags: [roadmap, indice]
 
 # MOC - Roadmap
 
-Visao de proximos ciclos pos-v263 e backlog de ideias. O documento base de intencao e `docs/ROADMAP.md`; o estado real fica em `PROJECT_STATE.md` e o historico em `DEVLOG.md`.
+Visão de próximos ciclos pos-v263 e backlog de ideias. O documento base de intenção e `docs/ROADMAP.md`; o estado real fica em `PROJECT_STATE.md` e o histórico em `DEVLOG.md`.
 
 - Voltar: [[000 - Home Aether Forge]] · [[001 - Context Router (Guia para Agentes)]]
 
 ## Filhos
 
-- [[Proximos Ciclos Pos-v263]] — prioridades ordenadas com pendencias manuais e criterios de pronto.
-- [[Backlog de Ideias]] — ideias fora do escopo comprometido; nao prometer sem aprovacao.
+- [[Proximos Ciclos Pos-v263]] — prioridades ordenadas com pendências manuais e critérios de pronto.
+- [[Backlog de Ideias]] — ideias fora do escopo comprometido; não prometer sem aprovação.
 
 ## Roadmap de releases
 
 - [[Historico de Releases (v260-v263)]] — v260 (20/12), v263 (21/12); sem registros de v261/v262.
-- Regra: publicacao e ato separado com aprovacao; tooling nunca publica junto ([[Checklist Pre-Publish e Smoke Test]]).
+- Regra: publicação e ato separado com aprovação; tooling nunca pública junto ([[Checklist Pre-Publish e Smoke Test]]).
 
-## Ligacoes
+## Ligações
 
 - [[MOC - QA e Auditorias]] · [[MOC - Memoria e ADRs]] · [[docs/ROADMAP|docs/ROADMAP.md]]

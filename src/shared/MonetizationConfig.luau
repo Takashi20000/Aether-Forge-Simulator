@@ -86,6 +86,76 @@ Config.GamePasses = {
 	},
 }
 
+-- Pacotes da Loja > Moedas centralizados. developerProductId=0/ativo=false mantém "EM BREVE" (ADR-002).
+Config.PacotesMoeda = {
+	{
+		Chave = "Ouro_1k",
+		Nome = "1.000 Ouro",
+		Quantidade = 1000,
+		PrecoRobux = 25,
+		PrecoReferencia = "R$ 25",
+		Cor = Color3.fromRGB(150, 190, 225),
+		ChaveIcone = "Ouro",
+		developerProductId = 0,
+		ativo = false,
+	},
+	{
+		Chave = "Ouro_5k",
+		Nome = "5.000 Ouro",
+		Quantidade = 5000,
+		PrecoRobux = 99,
+		PrecoReferencia = "R$ 99",
+		Cor = Color3.fromRGB(110, 220, 150),
+		ChaveIcone = "Ouro",
+		developerProductId = 0,
+		ativo = false,
+	},
+	{
+		Chave = "Ouro_25k",
+		Nome = "25.000 Ouro",
+		Quantidade = 25000,
+		PrecoRobux = 399,
+		PrecoReferencia = "R$ 399",
+		Cor = Color3.fromRGB(100, 190, 255),
+		ChaveIcone = "Ouro",
+		developerProductId = 0,
+		ativo = false,
+	},
+	{
+		Chave = "Ouro_150k",
+		Nome = "150.000 Ouro",
+		Quantidade = 150000,
+		PrecoRobux = 1999,
+		PrecoReferencia = "R$ 1.999",
+		Cor = Color3.fromRGB(190, 130, 255),
+		ChaveIcone = "Ouro",
+		developerProductId = 0,
+		ativo = false,
+	},
+	{
+		Chave = "Ouro_1m",
+		Nome = "1M Ouro",
+		Quantidade = 1000000,
+		PrecoRobux = 9999,
+		PrecoReferencia = "R$ 9.999",
+		Cor = Color3.fromRGB(255, 190, 80),
+		ChaveIcone = "Ouro",
+		developerProductId = 0,
+		ativo = false,
+	},
+	{
+		Chave = "Ouro_5m",
+		Nome = "5M Ouro",
+		Quantidade = 5000000,
+		PrecoRobux = 39999,
+		PrecoReferencia = "R$ 39.999",
+		Cor = Color3.fromRGB(255, 140, 90),
+		ChaveIcone = "CoroaVIP",
+		developerProductId = 0,
+		ativo = false,
+	},
+}
+
 -- Mapa por chave para consulta rápida no servidor e na interface.
 Config.PorChave = {}
 for _, pass in ipairs(Config.GamePasses) do

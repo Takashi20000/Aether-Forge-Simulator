@@ -11,7 +11,7 @@ tags: [ui, qa]
 
 # Safe Zones Mobile e Desktop
 
-Fonte: `aplicarLayoutResponsivo()` em `src/client/Hud.luau` (por volta de `:2198-2300`), auditoria matematica em `tools/qa/auditar_hud.luau`, medicoes do Lote 4 em `docs/qa/2026-12-21-lote-4-admin-polimento-final.md:68-72`.
+Fonte: `aplicarLayoutResponsivo()` em `src/client/Hud.luau` (por volta de `:2198-2300`), auditoria matemática em `tools/qa/auditar_hud.luau`, medições do Lote 4 em `docs/qa/2026-12-21-lote-4-admin-polimento-final.md:68-72`.
 
 ## 1. Escala global
 
@@ -25,14 +25,14 @@ touch: EscalaGlobal limitada a 0.9
 
 ## 2. Reservas e medidas
 
-- **PlayerList nativa:** faixa `X > ViewportSize.X - 220` e `Y < 160` e proibida para a HUD. `BarraTopo` e deslocada com folga extra de 18 px em `vp.X <= 700` (senao 8 px).
-- **BarraTopo:** largura desejada 620 (normal) / 540 (pequeno) / 420 (muito pequeno) / 400 se `vp.X <= 700`; clamp em `min(700, vp.X - 24)` e minimo 300; altura 112 (104 em muito pequeno); `UIScale` 1 / 0,9 / 0,82.
-- **Botoes de acao (base 354x176):** margem direita `12 / escalaGui` (touch) ou `16 / escalaGui` (desktop); margem inferior **`162 / escalaGui` no touch** (zona de pulo nativa 150 + 12 de respiro) e **10 px no desktop**.
-- **`BtAdmin`:** 58x22 em `<=700x400`, senao 72x28.
+- **PlayerList nativa:** faixa `X > ViewportSize.X - 220` e `Y < 160` e proibida para a HUD. `BarraTopo` e deslocada com folga extra de 18 px em `vp.X <= 700` (senão 8 px).
+- **BarraTopo:** largura desejada 620 (normal) / 540 (pequeno) / 420 (muito pequeno) / 400 se `vp.X <= 700`; clamp em `min(700, vp.X - 24)` e mínimo 300; altura 112 (104 em muito pequeno); `UIScale` 1 / 0,9 / 0,82.
+- **Botões de ação (base 354x176):** margem direita `12 / escalaGui` (touch) ou `16 / escalaGui` (desktop); margem inferior **`162 / escalaGui` no touch** (zona de pulo nativa 150 + 12 de respiro) e **10 px no desktop**.
+- **`BtAdmin`:** 58x22 em `<=700x400`, senão 72x28.
 - **BarraMochilaHUD:** acima da hotbar nativa, centralizada; Y `-104` (touch) / `-92` (desktop); largura 240/300.
-- **Faixa da hotbar (auditoria):** proibido invadir `|centroX - vp.X/2| < 340` e `Y + altura > vp.Y - 90` (paineis no canto inferior direito nao contam).
+- **Faixa da hotbar (auditoria):** proibido invadir `|centroX - vp.X/2| < 340` e `Y + altura > vp.Y - 90` (painéis no canto inferior direito não contam).
 
-## 3. Medicoes reais (Lote 4)
+## 3. Medições reais (Lote 4)
 
 | Viewport | Folga da PlayerList |
 |---|---:|
@@ -40,9 +40,9 @@ touch: EscalaGlobal limitada a 0.9
 | 844x390 (mobile paisagem) | 84,9 px |
 | 1280x720 (desktop) | 152,8 px |
 
-- **Regra de evidencia:** prints sempre em **16:9** (sem F11), com HUD auditada; capturas com docks espremendo a viewport nao valem. Ver [[Checklist Pre-Publish e Smoke Test]] e `docs/tooling/guia-obsidian.md`.
-- Posicao de HUD em 667x375/844x390/1280x720 deve continuar sem sobreposicao apos qualquer mudanca (regate: `tools/qa/auditar_hud.luau`).
+- **Regra de evidência:** prints sempre em **16:9** (sem F11), com HUD auditada; capturas com docks espremendo a viewport não valem. Ver [[Checklist Pre-Publish e Smoke Test]] e `docs/tooling/guia-obsidian.md`.
+- Posição de HUD em 667x375/844x390/1280x720 deve continuar sem sobreposição após qualquer mudança (regate: `tools/qa/auditar_hud.luau`).
 
-## Ligacoes
+## Ligações
 
 - [[MOC - UI e UX]] · [[Mapa de Telas e Modais]] · [[Status Auditoria HUD (8 Criticos e 18 Altos)]]

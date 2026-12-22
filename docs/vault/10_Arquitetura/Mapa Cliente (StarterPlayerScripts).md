@@ -13,10 +13,10 @@ tags: [arquitetura, ui]
 
 Entrypoint `src/client/init.client.luau`: escuta `AetherNotify`/`AetherFx`/`MonetizationEvent`, inicializa HUD/controllers e renderiza o estado replicado. O cliente **nunca** decide recompensa.
 
-## Inventario automatico
+## Inventário automático
 
-<!-- AUTO:START -->
-Modulos em `src/client` (22 arquivos Luau):
+%% AUTO:START %%
+Módulos em `src/client` (23 arquivos Luau):
 
 | Arquivo | Linhas | Bytes |
 |---|---:|---:|
@@ -24,39 +24,40 @@ Modulos em `src/client` (22 arquivos Luau):
 | `src/client/Effects.luau` | 223 | 7832 |
 | `src/client/gameplay/AdminBootstrap.client.luau` | 7 | 281 |
 | `src/client/gameplay/AdminController.luau` | 252 | 6573 |
-| `src/client/gameplay/AdminPanel.luau` | 878 | 28534 |
+| `src/client/gameplay/AdminPanel.luau` | 889 | 28993 |
 | `src/client/gameplay/AutoHatchController.luau` | 125 | 3330 |
 | `src/client/gameplay/EggHatchBootstrap.client.luau` | 11 | 537 |
 | `src/client/gameplay/EggHatchController.luau` | 1116 | 32072 |
 | `src/client/gameplay/EterController.luau` | 165 | 4652 |
 | `src/client/gameplay/PortalController.luau` | 149 | 4947 |
 | `src/client/gameplay/RoletaController.luau` | 911 | 29878 |
-| `src/client/Hud.luau` | 7320 | 266072 |
+| `src/client/Hud.luau` | 7315 | 265727 |
 | `src/client/init.client.luau` | 117 | 4026 |
 | `src/client/Preferencias.luau` | 54 | 1486 |
+| `src/client/SfxPlayer.luau` | 111 | 3025 |
 | `src/client/Sons.luau` | 77 | 2342 |
 | `src/client/ui/AlertPopupController.luau` | 264 | 8340 |
 | `src/client/ui/CustomPromptController.luau` | 221 | 7799 |
-| `src/client/ui/DiarioPanel.luau` | 1184 | 39776 |
+| `src/client/ui/DiarioPanel.luau` | 1184 | 39954 |
 | `src/client/ui/IconeTexto.luau` | 148 | 4321 |
 | `src/client/ui/SantuarioEterPanel.luau` | 429 | 10894 |
 | `src/client/UiIcons.luau` | 123 | 4324 |
 | `src/client/UiTheme.luau` | 305 | 10063 |
-| **Total** | **14269** | **484348** |
-<!-- AUTO:END -->
+| **Total** | **14386** | **487665** |
+%% AUTO:END %%
 
 ## Responsabilidades
 
-- **`init.client.luau`:** handlers de notificacoes (`Estado`, `Aviso`, `Anuncio`, `Nivel`, `Abrir*`, `Missoes`, `CodigoOk/Erro`, `RoletaResultado/Erro`, `Combo`, `AdminEstado/Resultado`, `Sucesso`) e de FX/ textos flutuantes; tambem toca sons locais em eventos.
-- **`Hud.luau` (~7.3 mil linhas):** HUD completa, `aplicarLayoutResponsivo()` (safe zones PC/console/mobile), fabrica de paineis/botoes, pilha de topo (`BarraTopo` -> `Anuncio` -> `Guia` -> `Chips` -> `Alerta`), menus (Ovos, Roleta, Pets/Fusao, Loja, Diario, Codigos, Runas, Gear, Presentes, Rebirth, Santuario, Config, ADM). Exporta `criar`, `atualizar`, `alternar`, `mostrarAbaMissoes`, `mostrarAbaAdmin`, `aviso`, `anunciar`, etc.
-- **Tema/icones:** `UiTheme.luau` (paleta, botoes, `numero`, `nomePet`), `UiIcons.luau` (28 px via `IconsConfig` com fallback desenhado). Ver [[Design System (UiTheme e Icones)]].
-- **Apresentacao local:** `Effects.luau` (VFX, camera), `Preferencias.luau` (Som/Popups/Guia), `Sons.luau` (9 sons `rbxasset://` em 2 canais; politica em [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]]).
+- **`init.client.luau`:** handlers de notificações (`Estado`, `Aviso`, `Anuncio`, `Nivel`, `Abrir*`, `Missoes`, `CodigoOk/Erro`, `RoletaResultado/Erro`, `Combo`, `AdminEstado/Resultado`, `Sucesso`) e de FX/ textos flutuantes; também toca sons locais em eventos.
+- **`Hud.luau` (~7.3 mil linhas):** HUD completa, `aplicarLayoutResponsivo()` (safe zones PC/console/mobile), fabrica de paineis/botoes, pilha de topo (`BarraTopo` -> `Anuncio` -> `Guia` -> `Chips` -> `Alerta`), menus (Ovos, Roleta, Pets/Fusao, Loja, Diário, Códigos, Runas, Gear, Presentes, Rebirth, Santuário, Config, ADM). Exporta `criar`, `atualizar`, `alternar`, `mostrarAbaMissoes`, `mostrarAbaAdmin`, `aviso`, `anunciar`, etc.
+- **Tema/icones:** `UiTheme.luau` (paleta, botões, `numero`, `nomePet`), `UiIcons.luau` (28 px via `IconsConfig` com fallback desenhado). Ver [[Design System (UiTheme e Icones)]].
+- **Apresentação local:** `Effects.luau` (VFX, câmera), `Preferencias.luau` (Som/Popups/Guia), `Sons.luau` (9 sons `rbxasset://` em 2 canais; política em [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]]).
 - **`ui/`:** `DiarioPanel.luau`, `SantuarioEterPanel.luau`, `AlertPopupController.luau`, `CustomPromptController.luau`, `IconeTexto.luau`.
 - **`gameplay/`:** `EggHatchController.luau`, `EggHatchBootstrap.client.luau`, `AutoHatchController.luau`, `RoletaController.luau`, `EterController.luau`, `PortalController.luau`, `AdminBootstrap.client.luau`, `AdminController.luau`, `AdminPanel.luau`.
-- **`ClientAnimationController.client.luau` (190 L, CONGELADO):** animacoes procedurais por `CollectionService`; ver [[Animacoes e Trava ClientAnimationController]].
+- **`ClientAnimationController.client.luau` (190 L, CONGELADO):** animações procedurais por `CollectionService`; ver [[Animacoes e Trava ClientAnimationController]].
 
 ## Regras
 
-- Telas aprovadas na v263 nao devem ser refeitas sem pedido explicito ([[Status Auditoria HUD (8 Criticos e 18 Altos)]]).
+- Telas aprovadas na v263 não devem ser refeitas sem pedido explícito ([[Status Auditoria HUD (8 Criticos e 18 Altos)]]).
 - Safe zones medidas: [[Safe Zones Mobile e Desktop]]. Telas: [[Mapa de Telas e Modais]].
-- `UiIcons`/`IconsConfig` sao alimentados pelo pipeline de icones (ver [[Pipeline Figma para Luau]]).
+- `UiIcons`/`IconsConfig` são alimentados pelo pipeline de ícones (ver [[Pipeline Figma para Luau]]).

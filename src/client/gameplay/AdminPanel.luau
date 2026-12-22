@@ -67,9 +67,10 @@ local ROTULO_INTERRUPTOR: { [string]: string } = {
 	Noclip = "Atravessar paredes",
 }
 
-local COR_LINHA = Color3.fromRGB(34, 40, 56)
+local COR_LINHA = Color3.fromRGB(38, 46, 64)
 local COR_LINHA_ATIVA = Color3.fromRGB(28, 78, 112)
 local COR_BORDA = Color3.fromRGB(18, 22, 32)
+local COR_BORDA_LINHA = Color3.fromRGB(64, 80, 110)
 local COR_TEXTO = Color3.fromRGB(226, 234, 246)
 local COR_SCROLL = Color3.fromRGB(86, 100, 128)
 
@@ -136,6 +137,16 @@ local function criarLinha(pagina: ScrollingFrame, texto: string, ordem: number):
 	pad.PaddingTop = UDim.new(0, 4)
 	pad.PaddingBottom = UDim.new(0, 4)
 	pad.Parent = linha
+	-- Borda discreta ja na criacao: linhas nao selecionadas ficam legiveis.
+	local fundoLinha = linha:FindFirstChild("Fundo")
+	if fundoLinha and fundoLinha:IsA("GuiObject") then
+		local bordaLinha = fundoLinha:FindFirstChild("Borda")
+		if bordaLinha and bordaLinha:IsA("UIStroke") then
+			bordaLinha.Color = COR_BORDA_LINHA
+			bordaLinha.Thickness = 1.1
+			bordaLinha.Transparency = 0.25
+		end
+	end
 	return linha
 end
 
@@ -149,9 +160,9 @@ local function estilizarLinha(linha: TextButton, selecionada: boolean)
 	if fundo and fundo:IsA("GuiObject") then
 		local borda = fundo:FindFirstChild("Borda")
 		if borda and borda:IsA("UIStroke") then
-			borda.Color = if selecionada then Color3.fromRGB(120, 190, 255) else COR_BORDA
+			borda.Color = if selecionada then Color3.fromRGB(120, 190, 255) else COR_BORDA_LINHA
 			borda.Thickness = if selecionada then 1.5 else 1.1
-			borda.Transparency = if selecionada then 0.12 else 0.45
+			borda.Transparency = if selecionada then 0.12 else 0.25
 		end
 	end
 end
@@ -305,7 +316,7 @@ refletirEscolha = function()
 		local st = AdminController.estado()
 		local ligado = if atual.Chave == "Voo" then st.Fly else st.Noclip
 		local detalhe = if atual.Detalhe and atual.Detalhe ~= "" then " · " .. atual.Detalhe else ""
-		dica.Text = (if ligado then "Estado atual: LIGADO" else "Estado atual: DESLIGADO") .. detalhe
+		dica.Text = (if ligado then "Estado atual: Ativado" else "Estado atual: Desativado") .. detalhe
 		botao.Text = if ligado then "Desligar" else "Ligar"
 		aplicarCorBotao(botao, if ligado then UiTheme.perigo else UiTheme.sucesso)
 		definirChips({}, "")
@@ -744,7 +755,7 @@ function AdminPanel.atualizar()
 	for id, linha in pairs(linhasToggle) do
 		local ligado = if id == "Voo" then st.Fly else st.Noclip
 		local nome = ROTULO_INTERRUPTOR[id] or id
-		linha.Text = nome .. " · " .. (if ligado then "LIGADO" else "DESLIGADO")
+		linha.Text = nome .. " · " .. (if ligado then "Ativado" else "Desativado")
 		linha.TextColor3 = if ligado then UiTheme.Verde else COR_TEXTO
 		linha.TextStrokeTransparency = 0.85
 	end

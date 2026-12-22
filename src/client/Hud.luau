@@ -3954,16 +3954,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	padMoedas.PaddingRight = UDim.new(0, 8)
 	padMoedas.Parent = gradeMoedas
 
-	-- Pacotes de moedas apenas visuais: nenhum Developer Product é acionado.
-	local pacotesMoeda = {
-		{ Nome = "1.000 Ouro", Preco = "R$ 25", Cor = Color3.fromRGB(150, 190, 225), ChaveIcone = "Ouro" },
-		{ Nome = "5.000 Ouro", Preco = "R$ 99", Cor = Color3.fromRGB(110, 220, 150), ChaveIcone = "Ouro" },
-		{ Nome = "25.000 Ouro", Preco = "R$ 399", Cor = Color3.fromRGB(100, 190, 255), ChaveIcone = "Ouro" },
-		{ Nome = "150.000 Ouro", Preco = "R$ 1.999", Cor = Color3.fromRGB(190, 130, 255), ChaveIcone = "Ouro" },
-		{ Nome = "1M Ouro", Preco = "R$ 9.999", Cor = Color3.fromRGB(255, 190, 80), ChaveIcone = "Ouro" },
-		{ Nome = "5M Ouro", Preco = "R$ 39.999", Cor = Color3.fromRGB(255, 140, 90), ChaveIcone = "CoroaVIP" },
-	}
+	-- Pacotes de moedas centralizados em MonetizationConfig; sem ID real permanece "EM BREVE".
+	local pacotesMoeda = MonetizationConfig.PacotesMoeda
 	for i, pacote in ipairs(pacotesMoeda) do
+		local podeComprar = pacote.ativo == true and (tonumber(pacote.developerProductId) or 0) > 0
 		local corPacote = pacote.Cor :: Color3
 		local cartao = Instance.new("Frame")
 		cartao.Name = "Pacote_" .. i
@@ -4049,18 +4043,19 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		descMoeda.TextWrapped = true
 		descMoeda.TextYAlignment = Enum.TextYAlignment.Top
 		descMoeda.ZIndex = 4
-		local precoMoeda = rotulo(cartao, "Preco", pacote.Preco, UDim2.fromOffset(12, 126), UiTheme.Dourado, 15)
+		local precoMoeda =
+			rotulo(cartao, "Preco", pacote.PrecoReferencia, UDim2.fromOffset(12, 126), UiTheme.Dourado, 15)
 		precoMoeda.Size = UDim2.new(0, 120, 0, 22)
 		precoMoeda.Font = Enum.Font.GothamBold
 		precoMoeda.ZIndex = 4
 		local btMoeda = UiTheme.botao({
 			pai = cartao,
-			nome = "EmBreve",
-			texto = "EM BREVE",
+			nome = if podeComprar then "Comprar" else "EmBreve",
+			texto = if podeComprar then "Comprar" else "EM BREVE",
 			posicao = UDim2.new(1, -10, 0, 146),
 			tamanho = UDim2.fromOffset(122, 32),
-			cor = Color3.fromRGB(92, 86, 140),
-			desabilitado = true,
+			cor = if podeComprar then UiTheme.Verde else Color3.fromRGB(92, 86, 140),
+			desabilitado = not podeComprar,
 			raio = 9,
 			fonte = Enum.Font.GothamBold,
 			tamanhoTexto = 13,
@@ -4068,7 +4063,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		})
 		btMoeda.AnchorPoint = Vector2.new(1, 0)
 		btMoeda.Position = UDim2.new(1, -10, 0, 146)
-		btMoeda.Interactable = false
+		btMoeda.Interactable = podeComprar
 		btMoeda.ZIndex = 5
 	end
 

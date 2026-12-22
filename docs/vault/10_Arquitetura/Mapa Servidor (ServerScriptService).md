@@ -13,10 +13,10 @@ tags: [arquitetura, sistema]
 
 Entrypoint `src/server/init.server.luau` faz `require(script.GameServer)`. O servidor e a autoridade total sobre economia, pets, mundos, eventos e administracao.
 
-## Inventario automatico
+## Inventário automático
 
-<!-- AUTO:START -->
-Modulos em `src/server` (10 arquivos Luau):
+%% AUTO:START %%
+Módulos em `src/server` (10 arquivos Luau):
 
 | Arquivo | Linhas | Bytes |
 |---|---:|---:|
@@ -31,18 +31,18 @@ Modulos em `src/server` (10 arquivos Luau):
 | `src/server/MonetizationServer.luau` | 168 | 5667 |
 | `src/server/WorldBuilder.luau` | 3039 | 106904 |
 | **Total** | **8860** | **298755** |
-<!-- AUTO:END -->
+%% AUTO:END %%
 
 ## Responsabilidades
 
-- **`GameServer.luau` (~3.8 mil linhas):** composition root autoritativo. Cria remotes e `EterStatus`; mantem `dadosJogador`, cooldowns, corpos de pets, combos, sessao e contribuidores; implementa extracao (`extrair`), venda, upgrades, ovos/pets/fusao, rebirth, runas, codigos, presentes, missoes, diario, roleta, Eter, Meteoro, Frenesi, handlers de `AetherEvent`/`MonetizationCmd`/`AetherTeste`, join/save e loop de auto-save (60 s).
+- **`GameServer.luau` (~3.8 mil linhas):** composition root autoritativo. Cria remotes e `EterStatus`; mantém `dadosJogador`, cooldowns, corpos de pets, combos, sessão e contribuidores; implementa extração (`extrair`), venda, upgrades, ovos/pets/fusao, rebirth, runas, códigos, presentes, missões, diário, roleta, Éter, Meteoro, Frenesi, handlers de `AetherEvent`/`MonetizationCmd`/`AetherTeste`, join/save e loop de auto-save (60 s).
 - **`DataManager.luau`:** carrega/salva/normaliza dados (`AetherForge_v2`, schema `v2_S1`), fallback `modoMemoria`. Ver [[DataStore e Persistencia]].
-- **`MonetizationServer.luau`:** posse/cache de Game Passes, multiplicadores (`MonetizationConfig`), `PromptGamePassPurchase`, `MonetizationEvent`/`MonetizationCmd`, simulacao apenas em Studio. Sem `ProcessReceipt`.
-- **`WorldBuilder.luau`:** construcao/fallback do mapa, estacoes, jazidas, portais, Santuario de Eter, discos de meteoro e validacao geometrica (`src/shared/world/Blueprint.luau`).
-- **`core/AdminService.luau`:** valida e executa comandos do Painel ADM, whitelist `AdminWhitelist_v1` e limites. **`core/BoostService.luau`:** compra/ativacao de pocoes. **`core/QuestService.luau`:** missoes lineares e diarias. **`core/RebirthService.luau`:** requisitos e reset. **`core/RoletaService.luau`:** sorteio e precos da roleta.
+- **`MonetizationServer.luau`:** posse/cache de Game Passes, multiplicadores (`MonetizationConfig`), `PromptGamePassPurchase`, `MonetizationEvent`/`MonetizationCmd`, simulação apenas em Studio. Sem `ProcessReceipt`.
+- **`WorldBuilder.luau`:** construcao/fallback do mapa, estações, jazidas, portais, Santuário de Éter, discos de meteoro e validação geométrica (`src/shared/world/Blueprint.luau`).
+- **`core/AdminService.luau`:** valida e executa comandos do Painel ADM, whitelist `AdminWhitelist_v1` e limites. **`core/BoostService.luau`:** compra/ativacao de poções. **`core/QuestService.luau`:** missões lineares e diárias. **`core/RebirthService.luau`:** requisitos e reset. **`core/RoletaService.luau`:** sorteio e preços da roleta.
 
-## Pontos de atencao
+## Pontos de atenção
 
-- `GameServer.luau` concentra dominios demais; alvo e extrair modulos de gameplay (ver [[MOC - Roadmap]]).
-- `AetherTeste` so existe em Studio, mas nao exige admin (ver [[Seguranca e Anti-Exploit]]).
+- `GameServer.luau` concentra domínios demais; alvo e extrair módulos de gameplay (ver [[MOC - Roadmap]]).
+- `AetherTeste` só existe em Studio, mas não exige admin (ver [[Seguranca e Anti-Exploit]]).
 - Contratos detalhados: [[Contratos de Rede (Remotes)]], `docs/contracts/RemoteEvents.md`, `docs/contracts/GameLoop.md`, `docs/contracts/Admin.md`.

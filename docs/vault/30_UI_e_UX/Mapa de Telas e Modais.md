@@ -16,19 +16,19 @@ Fontes: `src/client/Hud.luau` (~7.320 L), `src/client/ui/*`, `src/client/gamepla
 ## 1. HUD e janelas do `Hud.luau`
 
 - **`AetherHud`:** `IgnoreGuiInset=false`, `ScreenInsets=CoreUISafeInsets`, `EscalaGlobal` (UIScale) com formula de [[Safe Zones Mobile e Desktop]].
-- **Pilha de topo:** `BarraTopo` -> `Anuncio` (2639) -> `Guia` -> `ChipsBuffs` (5714) -> `Alerta`. Paineis: `Botoes` (2692), `BarraMochilaHUD` (5742), `Escurecimento` (2406).
+- **Pilha de topo:** `BarraTopo` -> `Anuncio` (2639) -> `Guia` -> `ChipsBuffs` (5714) -> `Alerta`. Painéis: `Botoes` (2692), `BarraMochilaHUD` (5742), `Escurecimento` (2406).
 - **Janelas:** `JanelaCodigosHub` (5027), `DiarioPanel`, `Loja` (abas Ovos/Pocoes/Poderes?), `Roleta`, `SantuarioEterPanel`, `Admin` (somente se `AdminController.estado().Admin`), `Config`, `Gear`, `Runas`, `Presentes`, `Rebirth`, `Missoes`.
-- **Exportacoes:** `criar`, `alternar`, `atualizar`, `mostrarAbaMissoes`, `mostrarAbaAdmin`, `aviso`, `anunciar`, `codigoOk`, `codigoErro`, `atualizarMissoes`.
-- **Nota:** existem janelas legadas ocultas/inalcancaveis (`JanelaMissoes`, `JanelaPocoes`, `JanelaCodigosLegacy`) mantidas por compatibilidade; nao recriar.
+- **Exportações:** `criar`, `alternar`, `atualizar`, `mostrarAbaMissoes`, `mostrarAbaAdmin`, `aviso`, `anunciar`, `codigoOk`, `codigoErro`, `atualizarMissoes`.
+- **Nota:** existem janelas legadas ocultas/inalcancaveis (`JanelaMissoes`, `JanelaPocoes`, `JanelaCodigosLegacy`) mantidas por compatibilidade; não recriar.
 
-## 2. Paineis e modais dedicados
+## 2. Painéis e modais dedicados
 
-| Tela | Arquivo | Dimensoes / detalhes |
+| Tela | Arquivo | Dimensões / detalhes |
 |---|---|---|
-| Diario e Colecao | `src/client/ui/DiarioPanel.luau` (~1.128 L) | abas `AbaColecao` (grade 4x3 de 12 cards de 104 px) e `AbaMissoes` |
-| Santuario de Eter | `src/client/ui/SantuarioEterPanel.luau` (405 L) | janela `0.62 x 0.52` (min 340x400, max 640x440), atualiza a cada 0,25 s lendo `EterStatus` |
-| Roleta da Sorte | `src/client/gameplay/RoletaController.luau` (856 L) | modal 260x240 ate 800x700, `UIScale` com reserva inferior 56, roda 400x400, 8 fatias |
-| Ovos (chocar) | `src/client/gameplay/EggHatchController.luau` (~1.025 L) | modal 620x340, chips de raridade, botoes `UiTheme.botao`, envia `ComprarOvo` |
+| Diário e Coleção | `src/client/ui/DiarioPanel.luau` (~1.128 L) | abas `AbaColecao` (grade 4x3 de 12 cards de 104 px) e `AbaMissoes` |
+| Santuário de Éter | `src/client/ui/SantuarioEterPanel.luau` (405 L) | janela `0.62 x 0.52` (min 340x400, max 640x440), atualiza a cada 0,25 s lendo `EterStatus` |
+| Roleta da Sorte | `src/client/gameplay/RoletaController.luau` (856 L) | modal 260x240 até 800x700, `UIScale` com reserva inferior 56, roda 400x400, 8 fatias |
+| Ovos (chocar) | `src/client/gameplay/EggHatchController.luau` (~1.025 L) | modal 620x340, chips de raridade, botões `UiTheme.botao`, envia `ComprarOvo` |
 | Painel ADM | `src/client/gameplay/AdminPanel.luau` (833 L) | shell `PAINEL ADM`, 4 abas (Economia, Pets/Ovos, Eventos, Teleporte), chips 66x28, linhas 48 px |
 | Alerta flutuante | `src/client/ui/AlertPopupController.luau` (245 L) | 360x42, `UISizeConstraint` 220x38–420x60, Y alvo 180, min 120 |
 | Prompt de balao | `src/client/ui/CustomPromptController.luau` (194 L) | `AlwaysOnTop`, `MaxDistance=40` (30 touch/36 desktop?), largura clamp 84–250, `GetTextSize` |
@@ -36,6 +36,6 @@ Fontes: `src/client/Hud.luau` (~7.320 L), `src/client/ui/*`, `src/client/gamepla
 - **Auto hatch / boosters:** `AutoHatchController.luau`, `EterController.luau`, `PortalController.luau` (envia `VIPComprado`), `Effects.luau` (FloatText, Popup3D, shake, swing).
 - **Mapa e modo de teste:** [[Safe Zones Mobile e Desktop]] · [[Design System (UiTheme e Icones)]].
 
-## Ligacoes
+## Ligações
 
 - [[MOC - UI e UX]] · [[Pipeline Figma para Luau]] · [[docs/qa/2026-12-20-auditoria-completa-hud|Auditoria completa da HUD]]

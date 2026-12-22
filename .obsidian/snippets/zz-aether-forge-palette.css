@@ -46,3 +46,68 @@ body.theme-dark {
 body.theme-dark .aether-dashboard .callout[data-callout="aether-status"] { --callout-color: 100, 225, 255; --callout-icon: lucide-sparkles; }
 body.theme-dark .aether-dashboard .callout[data-callout="aether-rule"] { --callout-color: 255, 205, 90; --callout-icon: lucide-shield-alert; }
 body.theme-dark .aether-dashboard .callout[data-callout="aether-route"] { --callout-color: 155, 123, 255; --callout-icon: lucide-compass; }
+
+/* ================================================================ v2.1 (Aether Forge)
+   Camada local sobre os snippets Celestial (originais permanecem intactos). */
+
+/* 1) Rotulo da status bar: troca "LIHFOLK • VAULT V2" por "AETHER FORGE • v263". */
+body.theme-dark .status-bar::after {
+  content: "AETHER FORGE  \2022  v263" !important;
+  letter-spacing: .18em;
+  background: linear-gradient(90deg, #e8f8ff, #64e1ff 55%, #ffcd5a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 2) Links internos (wikilinks) em ciano legivel com hover luminoso. */
+body.theme-dark .markdown-rendered a.internal-link,
+body.theme-dark .cm-s-obsidian .cm-hmd-internal-link .cm-underline,
+body.theme-dark .cm-s-obsidian .cm-hmd-internal-link {
+  color: #64e1ff !important;
+  text-decoration-color: rgba(100, 225, 255, .45) !important;
+  text-shadow: 0 0 8px rgba(100, 225, 255, .28);
+  transition: color .16s ease, text-shadow .16s ease;
+}
+body.theme-dark .markdown-rendered a.internal-link:hover,
+body.theme-dark .cm-s-obsidian .cm-hmd-internal-link:hover .cm-underline,
+body.theme-dark .cm-s-obsidian .cm-hmd-internal-link:hover {
+  color: #d6f8ff !important;
+  text-shadow: 0 0 12px rgba(100, 225, 255, .85), 0 0 24px rgba(100, 225, 255, .35) !important;
+}
+body.theme-dark .markdown-rendered a.internal-link.is-unresolved { color: #8077a3 !important; text-shadow: none !important; opacity: .85; }
+
+/* 3) Graph View: escurece lua/nebulosa/estrelas para rotulos brancos legiveis. */
+body.theme-dark .workspace-leaf-content[data-type="graph"] {
+  box-shadow: inset 0 0 0 300vmax rgba(5, 8, 18, .74) !important;
+}
+body.theme-dark .workspace-leaf-content[data-type="graph"] .view-content::before { opacity: .28 !important; }
+body.theme-dark .workspace-leaf-content[data-type="graph"] .view-content::after { opacity: .2 !important; }
+body.theme-dark .workspace-leaf-content[data-type="graph"]::before { opacity: .26 !important; }
+body.theme-dark .workspace-leaf-content[data-type="graph"]::after { opacity: .32 !important; filter: brightness(.78); }
+body.theme-dark .workspace-leaf-content[data-type="graph"] canvas {
+  filter: saturate(1.12) brightness(1.02) !important;
+}
+body.theme-dark .graph-view.color-text,
+body.theme-dark .graph-view.color-fill-focused { color: #ffffff !important; }
+body.theme-dark { --graph-text: #ffffff; --graph-line: rgba(150, 200, 255, .18); }
+
+/* 4) Pastas de ruido ocultas apenas na sidebar (nada e apagado do disco). */
+.nav-folder:has(> .nav-folder-title[data-path="tools/__pycache__"]),
+.nav-folder:has(> .nav-folder-title[data-path="tools/_vendor"]),
+.nav-folder:has(> .nav-folder-title[data-path="debug_screenshots"]),
+.nav-folder:has(> .nav-folder-title[data-path="Packages"]),
+.nav-folder:has(> .nav-folder-title[data-path="assets/refs-ui"]),
+.nav-folder-title[data-path="tools/__pycache__"],
+.nav-folder-title[data-path="tools/_vendor"],
+.nav-folder-title[data-path="debug_screenshots"],
+.nav-folder-title[data-path="Packages"],
+.nav-folder-title[data-path="assets/refs-ui"] {
+  display: none !important;
+}
+
+/* 5) Notas legadas 00-05 (status: historico) discretas tambem no explorador. */
+.nav-file-title[data-path^="docs/vault/0"][data-path*=" - "] {
+  color: #7d879c !important;
+  font-style: italic;
+}

@@ -11,7 +11,7 @@ tags: [sistema, indice]
 
 # MOC - Sistemas de Gameplay
 
-Mapa dos sistemas da **v263**. Numeros vivem em `src/shared/GameConfig.luau`, `Economy.luau`, `MonetizationConfig.luau` e `src/shared/config/*.luau`; servidor autoritativo em `src/server/GameServer.luau` + `core/*`.
+Mapa dos sistemas da **v263**. Números vivem em `src/shared/GameConfig.luau`, `Economy.luau`, `MonetizationConfig.luau` e `src/shared/config/*.luau`; servidor autoritativo em `src/server/GameServer.luau` + `core/*`.
 
 - Voltar: [[000 - Home Aether Forge]] · [[001 - Context Router (Guia para Agentes)]]
 - Notas legadas: [[docs/vault/02 - Economia e Balanceamento|02 - Economia e Balanceamento]] · [[docs/vault/05 - Pets e Mundo|05 - Pets e Mundo]]
@@ -34,5 +34,5 @@ Minerar cristais -> Mochila (fragmentos) -> Vender na Forja (ouro)
 ```
 
 - Teto global anti-inf/NaN: `LimiteGlobal = 1.000.000` (`Economy.SanitizeNumber`).
-- XP para subir de nivel: `floor(100 * nivel^1.5)`; patentes: 1 Aprendiz, 3 Minerador, 6 Forjador, 10 Mestre Etereo.
-- Cliente so envia intencoes via `AetherEvent`/`MonetizationCmd` (ver [[Contratos de Rede (Remotes)]]).
+- XP para subir de nível: `floor(100 * nivel^1.5)`; patentes: 1 Aprendiz, 3 Minerador, 6 Forjador, 10 Mestre Etéreo.
+- Cliente só envia intenções via `AetherEvent`/`MonetizationCmd` (ver [[Contratos de Rede (Remotes)]]).

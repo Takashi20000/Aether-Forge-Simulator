@@ -3,7 +3,7 @@
 - `manifesto_sfx.json` (versionado): catálogo curado dos 15 eventos de UI e gameplay com slug real, origem SFXMint, URL, duração, volume sugerido, `arquivo_local`, `arquivo_baixado`, `roblox_asset_id: ""` e política de áudio ADR-006 (`audio_policy` + `pitch_range: [0.92, 1.08]` em `mine_hit` e `sell_coins`).
 - **Estado atual (22/12/2026): 3/15 baixados** (`ui_click.ogg` 29.032 B, `ui_toggle.ogg` 16.009 B, `ui_notify.ogg` 34.453 B); **faltam 12/15**. Reset: **00:00 UTC / 21:00 BRT** (3 downloads/dia).
 - **Áudios baixados** (`*.mp3`, `*.ogg`, `*.wav`, `*.flac`), logs (`*.log`) e temporários são **locais e ignorados pelo Git** (ver `.gitignore`). Nunca commitar áudio, log ou URL `/pay/...`.
-- **Política permanente (ADR-006):** zero sons irritantes; ao integrar, randomizar `PlaybackSpeed` em **0.92–1.08** em todo `hit`/`footstep`/`pickup`, com cooldown por evento e limite de 1–2 vozes. Volumes 0,40–0,65 são teto inicial (ouvir antes de aprovar).
+- **Política permanente (ADR-006):** zero sons irritantes; o módulo central `src/shared/config/SfxConfig.luau` + `src/client/SfxPlayer.luau` já aplica `PlaybackSpeed` aleatório em **0.92–1.08** para `hit`/`footstep`/`pickup`, cooldown por evento e teto de 2 vozes. Todos os 15 eventos estão com `Id = ""` (no-op seguro) até upload real; volumes 0,40–0,65 são teto inicial (ouvir antes de aprovar).
 
 ## Comandos
 
@@ -28,6 +28,7 @@ python tools/subir_sfx_roblox.py
 - **Automação primária:** Windows Task Scheduler `AetherForge-SFXMint-Daily` roda `tools/sfxmint_daily.ps1` diariamente às **21:05** (-03:00, `-StartWhenAvailable`), após o reset; grava em `assets/sfx/sfxmint_daily.log` e se desregistra ao completar 15/15. Log: `assets/sfx/sfxmint_daily.log` (ignorado).
 - **Não duplicar** em OpenCode Automations: já existe a automação de gates (`verify.ps1`, 09:00 `America/Sao_Paulo`).
 - O `SFXMINT_API_KEY` é lido do ambiente do usuário e nunca é impresso; em HTTP 429 o script para imediatamente e sanitiza URLs `/pay/...`.
-- Depois de baixar 15/15: ouvir, subir com `python tools/subir_sfx_roblox.py --confirmar` (somente com aprovação) e só então planejar a integração em `src/client/Sons.luau` com IDs reais.
+- Depois de baixar 15/15: ouvir, subir com `python tools/subir_sfx_roblox.py --confirmar` (somente com aprovação), preencher `Id = "rbxassetid://<id_real>"` em `src/shared/config/SfxConfig.luau` e chamar `SfxPlayer.tocar("<evento>")` na UI/gameplay; `src/client/Sons.luau` continua como fallback local e chave liga/desliga. Guia curto também em `docs/vault/50_Memoria_e_Decisoes/ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08).md` e em `docs/tooling/pipeline-sfxmint.md`.
+- **Pré-flight 21:05 (22/12/2026):** `tools/sfxmint_daily.ps1` resolve `python.exe` por caminho absoluto/fallback, lê `SFXMINT_API_KEY` do escopo User (presente; valor nunca impresso), tarefa `AetherForge-SFXMint-Daily` com ação `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ...`, `NextRunTime=22/12/2026 21:05:00`; teste `Start-Process -UseNewEnvironment -DryRun` exit 0 gravando `3/15 prontos` no log, sem gastar cota.
 
 Guia completo, tabela de sons e fluxo de upload: `docs/tooling/pipeline-sfxmint.md`.

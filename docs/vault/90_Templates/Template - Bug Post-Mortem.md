@@ -11,28 +11,28 @@ tags: [template, bug]
 
 # Template - Bug Post-Mortem
 
-> Registrar em [[Licoes Aprendidas e Bugs Resolvidos]] quando o bug for relevante para sessoes futuras.
+> Registrar em [[Licoes Aprendidas e Bugs Resolvidos]] quando o bug for relevante para sessões futuras.
 
 ## Sintoma
 
-- O que o jogador/operador viu; versao, dispositivo e viewport (ex.: 667x375, 16:9).
-- Evidencia: print em `debug_screenshots/...` (ignorado), log ou mensagem do Output.
+- O que o jogador/operador viu; versão, dispositivo e viewport (ex.: 667x375, 16:9).
+- Evidência: print em `debug_screenshots/...` (ignorado), log ou mensagem do Output.
 
 ## Causa raiz
 
 - Arquivo/linha e por que aconteceu.
-- Por que os testes/gates anteriores nao pegaram.
+- Por que os testes/gates anteriores não pegaram.
 
-## Correcao
+## Correção
 
 - O que mudou (commit) e por que e seguro.
 - Teste executado (Play `MessageError = 0`, `verify.ps1`, print 16:9).
 
-## Prevencao
+## Prevenção
 
 - Novo gate/checklist/nota para evitar recorrencia.
-- Atualizar [[Checklist Pre-Publish e Smoke Test]] se aplicavel.
+- Atualizar [[Checklist Pre-Publish e Smoke Test]] se aplicável.
 
-## Ligacoes
+## Ligações
 
 - [[MOC - QA e Auditorias]] · [[MOC - Memoria e ADRs]] · [[000 - Home Aether Forge]]

@@ -21,7 +21,6 @@ Set-Location $Raiz
 
 $Log = Join-Path $Raiz "assets\sfx\sfxmint_daily.log"
 $TaskName = "AetherForge-SFXMint-Daily"
-$Python = "python"
 
 function Write-Log {
     param([string]$Texto)
@@ -32,6 +31,30 @@ function Write-Log {
     }
     Add-Content -Path $Log -Value $linha -Encoding UTF8
     Write-Output $linha
+}
+
+# Task Scheduler pode rodar com PATH reduzido: resolve o python.exe absoluto primeiro.
+$Python = $null
+$CandidatosPython = @(
+    "C:\Users\w\AppData\Local\Programs\Python\Python312\python.exe",
+    (Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"),
+    (Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe")
+)
+foreach ($candidato in $CandidatosPython) {
+    if ($candidato -and (Test-Path -LiteralPath $candidato)) {
+        $Python = $candidato
+        break
+    }
+}
+if (-not $Python) {
+    $cmd = Get-Command python.exe -ErrorAction SilentlyContinue
+    if ($cmd) {
+        $Python = $cmd.Source
+    }
+}
+if (-not $Python) {
+    Write-Log "ERRO: python.exe nao encontrado (PATH reduzido do Task Scheduler)."
+    exit 2
 }
 
 # Le a chave do escopo User se o processo (Task Scheduler) nao a tiver.

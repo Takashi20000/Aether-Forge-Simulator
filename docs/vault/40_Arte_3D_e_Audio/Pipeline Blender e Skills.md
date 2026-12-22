@@ -5,7 +5,7 @@ dominio: arte3d
 status: ativo
 versao_ref: v263
 atualizado_em: 2026-12-22
-arquivos_fonte: [docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py, debug_screenshots/tooling/blender_test_render.png, debug_screenshots/tooling/blender_resumo.json]
+arquivos_fonte: [docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py, tools/blender_pipeline/gerar_cristal_eter_instavel.py, debug_screenshots/tooling/blender_test_render_v2.png, debug_screenshots/tooling/blender_closeup_mao_v2.png, debug_screenshots/tooling/blender_cristal_instavel_v1.png, debug_screenshots/tooling/blender_resumo.json]
 tags: [arte3d, referencia]
 ---
 
@@ -15,12 +15,12 @@ Guia completo: `docs/tooling/pipeline-blender.md`. Status (22/12/2026): **Blende
 
 ## 1. Core de skills Blender (MIT)
 
-Origem externa: `C:\Projetos\_referencias\blender-skills` (repositorio `arjun988/blender-skills`, licenca MIT, v1.3.0, 95 skills). O repositorio **nao e commitado**; 15 skills core foram espelhadas localmente para o kit Roblox em `.opencode/skills/` (ignorado pelo `.gitignore`) e ficam acessiveis ao Claude via junction `.claude/skills/` (tambem ignorada). Ver [[ADR-005 - Uso Controlado de Skills Externas]] e [[Indice Blender Skills (Core + Catalogo)]].
+Origem externa: `C:\Projetos\_referencias\blender-skills` (repositório `arjun988/blender-skills`, licença MIT, v1.3.0, 95 skills). O repositório **não é commitado**; 15 skills core foram espelhadas localmente para o kit Roblox em `.opencode/skills/` (ignorado pelo `.gitignore`) e ficam acessíveis ao Claude via junction `.claude/skills/` (também ignorada). Ver [[ADR-005 - Uso Controlado de Skills Externas]] e [[Indice Blender Skills (Core + Catalogo)]].
 
-<!-- AUTO:START -->
-Core de 15 skills Blender (MIT, repositorio externo `arjun988/blender-skills`, fora do Git):
+%% AUTO:START %%
+Core de 15 skills Blender (MIT, repositório externo `arjun988/blender-skills`, fora do Git):
 
-| Skill | Arquivos locais | Disponivel |
+| Skill | Arquivos locais | Disponível |
 |---|---:|---|
 | `blender-director` | 2 | sim |
 | `lowpoly-style` | 2 | sim |
@@ -39,44 +39,47 @@ Core de 15 skills Blender (MIT, repositorio externo `arjun988/blender-skills`, f
 | `lookdev` | 3 | sim |
 
 **Core local:** 15/15 skills em `.opencode/skills/` (ignorado) + junction `.claude/skills/`.
-<!-- AUTO:END -->
+%% AUTO:END %%
 
 - **Skills core:** `blender-director`, `lowpoly-style`, `stylized-style`, `prop-artist`, `character-artist`, `creature-artist`, `materials`, `uv-workflow`, `rigging`, `animation`, `lighting`, `asset-optimization`, `qa-review`, `export-pipeline`, `lookdev`.
-- Uso sob demanda: carregue no maximo a skill relevante para a tarefa (ex.: `rigging` + `animation` para o mineiro; `materials` + `lookdev` para o cristal); nao carregar o kit inteiro.
+- Uso sob demanda: carregue no máximo a skill relevante para a tarefa (ex.: `rigging` + `animation` para o mineiro; `materials` + `lookdev` para o cristal); não carregar o kit inteiro.
 
 ## 2. Pipeline headless
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python tools/blender_pipeline/gerar_artefatos.py
+& 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python tools/blender_pipeline/gerar_cristal_eter_instavel.py
 ```
 
-- Saidas em `assets/blender_src/` (ignoradas): `minicristal_eter.glb`, `minicristal_eter.fbx`, `minerador_teste.fbx`, `aether_forge_blender_teste.blend`.
-- Resumo tecnico em `debug_screenshots/tooling/blender_resumo.json`; render de preview em `debug_screenshots/tooling/blender_test_render.png` (1280x720, Cycles CPU 40 samples).
-- Detalhes de cada artefato: [[Catalogo de Assets 3D]].
+- Saídas em `assets/blender_src/` (ignoradas): `minicristal_eter.glb`, `minicristal_eter.fbx`, `minerador_teste.fbx`, `aether_forge_blender_teste.blend`, `cristal_eter_instavel.glb`, `cristal_eter_instavel.fbx`, `cristal_eter_instavel.blend`.
+- Resumos técnicos em `debug_screenshots/tooling/blender_resumo.json` (v2) e `blender_cristal_instavel_resumo.json`; renders em `debug_screenshots/tooling/blender_test_render_v2.png` (1280×720, Cycles 48 samples), `blender_closeup_mao_v2.png` (close-up mão/picareta) e `blender_cristal_instavel_v1.png`.
+- Detalhes de cada artefato e checklist QA: [[Catalogo de Assets 3D]].
 
-## 3. Convencoes Blender -> Roblox
+## 3. Convenções Blender -> Roblox
 
 - **Unidades:** 1 unidade Blender = 1 metro; Roblox ~3,57 studs por metro (`studs ≈ metros / 0,28`).
 - **Origem:** sempre no centro da base (`min Z = 0`), escala/rotacao aplicadas.
 - **Eixos:** Blender Z para cima e frente em -Y; FBX exporta `Y Up`/`-Z Forward`; GLB sai `+Y Up`.
-- **Escala na importacao:** conferir `model:GetBoundingBox()` no Studio; GLB costuma chegar ~3,57x menor (1 m = 1 stud) e FBX ~28x maior (1 cm = 1 stud) — corrigir o fator antes de usar.
-- **Materiais:** `Aether_*` em Principled BSDF; baixos budgets de triangulos (props: centenas; personagens: milhares).
+- **Escala na importação:** conferir `model:GetBoundingBox()` no Studio; GLB costuma chegar ~3,57x menor (1 m = 1 stud) e FBX ~28x maior (1 cm = 1 stud) — corrigir o fator antes de usar.
+- **Materiais:** `Aether_*` em Principled BSDF; baixos budgets de triângulos (props: centenas; personagens: milhares).
 
-## 4. Melhorias alvo do render de teste
+## 4. Melhorias aplicadas na v2 (22/12/2026)
 
-O render `debug_screenshots/tooling/blender_test_render.png` mostra o minicristal ciano/roxo com base octogonal e aro dourado a esquerda e o minerador blocky a direita. Aplicar o core de skills para evoluir o modelo antes de qualquer importacao no jogo:
+O render v1 (`blender_test_render.png`) mostrava o minicristal ciano/roxo e o minerador blocky. Na v2, o core de 15 skills foi aplicado em `tools/blender_pipeline/` (Blender 5.3.0) e validado em render Cycles:
 
-- **Encaixe de ferramenta (`rigging` + `prop-artist`):** prender o cabo da picareta/ferramenta de forma limpa ao osso da mao do minerador (`Arm_R`/`Hand_R`), sem flutuar nem atravessar o braco; usar constraint/parent no osso correto e testar nas poses `idle` e `minerar`.
-- **Proporcoes (`character-artist` + `lowpoly-style`):** decidir R6 ou R15 real e ajustar proporcoes do torso/bracos/pernas; adicionar **chanfros leves** (bevel) nas silhuetas principais para leitura melhor sem estourar o budget de triangulos.
-- **Cristal de Eter (`materials` + `lookdev`):** aumentar contraste e brilho com `Emission` controlada no material `Aether_CristalEter` (e realce no aro dourado), evitando aspecto palido/plano no pedestal; revisar no Cycles e depois no Studio.
-- **Checklist antes de exportar:** [[Checklist Pre-Publish e Smoke Test]], `verify.ps1`, importacao em sandbox (nunca salvar sobre `build.rbxlx`) e nenhum ID ficticio.
+- **Encaixe de ferramenta (`rigging` + `prop-artist`):** picareta presa ao osso `Hand_R` (ossos `Hand_L`/`Hand_R` adicionados), cabo à frente do bracelete dourado, sem atravessar o punho; conferido em `blender_closeup_mao_v2.png` e nas poses `idle`/`minerar` (frames 1–30 @ 30 fps).
+- **Proporções e silhueta (`character-artist` + `lowpoly-style` + `creature-artist`):** chanfros leves (bevel) em peças R6/R15-style; malha do mineiro com 836 triângulos e 9 ossos.
+- **Cristal e pedestal (`materials` + `lookdev` + `stylized-style`):** facetas ciano/éter e violeta mais profundas, `Emission` controlada no núcleo, aro dourado metálico duplo, rim lights ciano/roxo e atmosfera escura; 744 triângulos e 7 materiais.
+- **Novo asset do evento (`prop-artist` + `uv-workflow` + `asset-optimization` + `qa-review` + `export-pipeline` + `lighting` + `animation` + `blender-director`):** `CristalEterInstavel` (1.520 triângulos, 6 materiais, 11 × 11 × 7,95 studs, base Z=0, pivô central, UV `UVMap`) exportado em GLB/FBX/blend e documentado em [[Catalogo de Assets 3D]].
+- **Checklist antes de importar:** [[Checklist Pre-Publish e Smoke Test]], `tools/ci/verify.ps1`, importação em sandbox (nunca salvar sobre `build.rbxlx`) e nenhum ID fictício.
 
-## 5. Riscos e pendencias
+## 5. Riscos e pendências
 
-- Importacao/animacoes no Studio ainda **nao executadas** (checklist na secao 7 do guia).
+- Importação no Studio e animações ainda **não executadas** em sandbox; o `CristalEterInstavel` é candidato (`candidato_pronto_para_sandbox`) e não está plugado no evento.
 - `src/client/ClientAnimationController.client.luau` permanece **intocado** ([[ADR-003 - Trava em ClientAnimationController]]).
-- Um cliente MCP por vez falando com o Blender; pare a sessao antes de abrir outra.
+- Um cliente MCP por vez falando com o Blender; pare a sessão antes de abrir outra.
+- Renders e binários são locais (ignorados no Git); nenhum publish foi feito nesta rodada (v263 permanece publicada).
 
-## Ligacoes
+## Ligações
 
 - [[MOC - Arte 3D e Audio]] · [[Catalogo de Assets 3D]] · [[Animacoes e Trava ClientAnimationController]] · [[docs/tooling/pipeline-blender|docs/tooling/pipeline-blender.md]]

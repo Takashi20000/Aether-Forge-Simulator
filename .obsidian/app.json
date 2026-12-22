@@ -38,5 +38,6 @@
   "readableLineLength": false,
   "showUnsupportedFiles": false,
   "showInlineTitle": false,
-  "propertiesInDocument": "visible"
+  "propertiesInDocument": "visible",
+  "spellcheck": false
 }

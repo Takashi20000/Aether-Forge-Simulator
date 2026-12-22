@@ -11,14 +11,14 @@ tags: [template, qa]
 
 # Template - Lote QA
 
-> Modelo dos relatorios de lote em `docs/qa/` (ex.: `2026-12-21-lote-4-admin-polimento-final.md`).
+> Modelo dos relatórios de lote em `docs/qa/` (ex.: `2026-12-21-lote-4-admin-polimento-final.md`).
 
 ## Cabecalho
 
-- **Data:** | **Lote:** | **Base (commit):** | **Versao alvo:** v263
+- **Data:** | **Lote:** | **Base (commit):** | **Versão alvo:** v263
 - **Escopo:** telas/sistemas tocados.
 
-## Evidencias
+## Evidências
 
 - Prints 16:9 em `debug_screenshots/...` (caminhos e nomes).
 - Play via MCP: `MessageError = 0` (avisos esperados anotados).
@@ -32,15 +32,15 @@ tags: [template, qa]
 
 ## Achados
 
-- Criticos fechados: X/Y
+- Críticos fechados: X/Y
 - Altos fechados: X/Y
 - Residuais assumidos (com link para ADR/nota)
 
 ## Veredito
 
-- [ ] Aprovado para publicar (somente com aprovacao explicita)
+- [ ] Aprovado para publicar (somente com aprovação explícita)
 - [ ] Precisa de nova rodada
 
-## Ligacoes
+## Ligações
 
 - [[MOC - QA e Auditorias]] · [[Status Auditoria HUD (8 Criticos e 18 Altos)]] · [[Checklist Pre-Publish e Smoke Test]]

@@ -11,7 +11,7 @@ tags: [template, sistema]
 
 # Template - Sistema
 
-> Copie este arquivo para a pasta de dominio, renomeie e preencha com fatos do codigo. Nunca duplique valores: aponte o arquivo/linha.
+> Copie este arquivo para a pasta de domínio, renomeie e preencha com fatos do código. Nunca duplique valores: aponte o arquivo/linha.
 
 ## Frontmatter sugerido
 
@@ -35,19 +35,19 @@ tags: [sistema]
 - Config/dados: `src/shared/...` (linhas)
 - Servidor: `src/server/...` (funcao/linha)
 - Cliente/UI: `src/client/...`
-- Remotes: acao em [[Contratos de Rede (Remotes)]]
+- Remotes: ação em [[Contratos de Rede (Remotes)]]
 
-## Regras e numeros reais
+## Regras e números reais
 
-| Parametro | Valor | Fonte |
+| Parâmetro | Valor | Fonte |
 |---|---:|---|
 | | | |
 
-## Riscos e validacoes
+## Riscos e validações
 
 - O que o servidor revalida ([[Seguranca e Anti-Exploit]]).
 - Casos de borda, limites e textos de UI.
 
-## Ligacoes
+## Ligações
 
 - [[000 - Home Aether Forge]] · [[001 - Context Router (Guia para Agentes)]] · [[MOC - Sistemas de Gameplay]]

@@ -1,6 +1,6 @@
 {
-  "collapse-filter": false,
-  "search": "",
+  "collapse-filter": true,
+  "search": "path:docs/vault/",
   "showTags": false,
   "showAttachments": false,
   "hideUnresolved": true,
@@ -90,18 +90,25 @@
         "a": 1,
         "rgb": 14870768
       }
+    },
+    {
+      "query": "tag:#historico",
+      "color": {
+        "a": 1,
+        "rgb": 8020372
+      }
     }
   ],
   "collapse-display": true,
   "showArrow": true,
-  "textFadeMultiplier": 0,
-  "nodeSizeMultiplier": 1,
-  "lineSizeMultiplier": 1,
+  "textFadeMultiplier": -0.6,
+  "nodeSizeMultiplier": 1.1,
+  "lineSizeMultiplier": 0.8,
   "collapse-forces": true,
-  "centerStrength": 0.45,
-  "repelStrength": 10,
-  "linkStrength": 0.8,
-  "linkDistance": 220,
-  "scale": 0.5706203700979531,
-  "close": false
+  "centerStrength": 0.42,
+  "repelStrength": 12,
+  "linkStrength": 0.75,
+  "linkDistance": 160,
+  "scale": 0.42,
+  "close": true
 }

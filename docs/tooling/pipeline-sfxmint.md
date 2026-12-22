@@ -59,16 +59,17 @@ Preferência permanente do usuário: **zero sons irritantes/repetitivos/estriden
 
 - `audio_policy` no manifesto: `no_annoying_sounds: true`, `randomize_pitch_categories: ["hit", "footstep", "pickup"]`, `pitch_range: [0.92, 1.08]`.
 - `pitch_range: [0.92, 1.08]` nos eventos aplicáveis: hoje **`mine_hit`** (hit) e **`sell_coins`** (pickup); futuros `footstep`/`pickup` seguem a mesma regra.
-- Na integração (futura, fora desta rodada): randomizar `PlaybackSpeed` entre **0.92 e 1.08** em todo `hit`/`footstep`/`pickup` (nunca pitch fixo 1.0 em repetição), respeitar **cooldown por evento** e limite de **1–2 vozes simultâneas**; volumes 0,40–0,65 do manifesto são teto inicial e devem ser ouvidos/ajustados.
-- Detalhes e snippet Luau de referência: `docs/vault/50_Memoria_e_Decisoes/ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08).md` e `AGENTS.md` §8. A memória do projeto (`memory-graph`) guarda a entidade `Politica de Audio (ADR-006)`.
+- Implementação local (22/12/2026, sem publish): `src/shared/config/SfxConfig.luau` (`--!strict`) centraliza os 15 eventos com `Id = ""` (vazio = no-op), `Categoria`, `Volume`, `Cooldown`, `CategoriasPitch = {"hit", "footstep", "pickup"}`, `PitchMin = 0.92`, `PitchMax = 1.08`, `MaxVozes = 2`; `src/client/SfxPlayer.luau` (`--!strict`) aplica pitch aleatório em `hit`/`footstep`/`pickup`, cooldown por evento, 2 canais reutilizáveis, teto de 2 vozes e respeita `Sons.estaLigado()`; `Id` vazio retorna `false` sem erro.
+- Detalhes e guia curto de fiação: `docs/vault/50_Memoria_e_Decisoes/ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08).md` e `AGENTS.md` §8. A memória do projeto (`memory-graph`) guarda a entidade `Politica de Audio (ADR-006)`.
 
 ## 4. Automação diária (Task Scheduler + OpenCode Automations)
 
 - **Windows Task Scheduler (primário):** tarefa **`AetherForge-SFXMint-Daily`**, diária às **21:05** no fuso local (`-03:00`, `E. South America Standard Time`; 5 min após o reset 21:00 BRT), com `-StartWhenAvailable` e `ExecutionTimeLimit=PT15M`.
-  - Ação: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Projetos\NOME-DO-JOGO\tools\sfxmint_daily.ps1"`.
-  - O script lê `SFXMINT_API_KEY` do ambiente (User) sem imprimir, roda `--status --quiet`; se 15/15, grava `COMPLETO (15/15)` em `assets/sfx/sfxmint_daily.log` e **desregistra a própria tarefa**; senão executa `--baixar --quiet`, grava data/hora + saída no log (ignorado pelo Git) e roda `python tools/atualizar_vault.py` se baixou arquivo novo. **Nunca commita.**
+  - Ação (atualizada 22/12/2026): `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Projetos\NOME-DO-JOGO\tools\sfxmint_daily.ps1"`.
+  - O script resolve `python.exe` por caminho absoluto/fallback (não depende do `PATH` do Task Scheduler), lê `SFXMINT_API_KEY` do escopo User (fallback para o processo) sem imprimir, roda `--status --quiet`; se 15/15, grava `COMPLETO (15/15)` em `assets/sfx/sfxmint_daily.log` e **desregistra a própria tarefa**; senão executa `--baixar --quiet`, grava data/hora + saída no log (ignorado pelo Git) e roda `python tools/atualizar_vault.py` se baixou arquivo novo. **Nunca commita.**
   - Teste seguro sem consumir cota: `powershell -ExecutionPolicy Bypass -File tools/sfxmint_daily.ps1 -DryRun` (imprime `DRYRUN - sem download | SFXMint: X/15 prontos | faltam Y/15 | reset ...`).
-  - Conferir sem rodar: `Get-ScheduledTask -TaskName AetherForge-SFXMint-Daily | Format-List State,NextRunTime,TaskName`.
+  - **Pré-flight 22/12/2026:** `SFXMINT_API_KEY` presente no escopo User (`True`), ausente no processo (`False`); `Start-Process -UseNewEnvironment -DryRun` exit 0 e log `[2026-12-22 18:08:49] DRYRUN - sem download | SFXMint: 3/15 prontos | faltam 12/15 | reset 00:00 UTC / 21:00 BRT`; tarefa `Ready`, `NextRunTime=22/12/2026 21:05:00`, `LastTaskResult=267011`, `NumberOfMissedRuns=0`, `StartWhenAvailable=True`. Nenhuma cota gasta no teste.
+  - Conferir sem rodar: `Get-ScheduledTask -TaskName AetherForge-SFXMint-Daily | Format-List State,NextRunTime,TaskName` e `Get-ScheduledTaskInfo -TaskName AetherForge-SFXMint-Daily`.
 - **OpenCode Automations:** já existe a automação ativa **`Verificação diária de gates (verify.ps1)`** às 09:00 (`America/Sao_Paulo`, cron `0 9 * * *`). **Não duplicar** a coleta SFXMint no Automation: a tarefa do Windows roda sem tokens e com o app fechado.
 - **Estado atual:** 3/15 prontos; faltam 12; a próxima execução ocorrerá após o reset (00:00 UTC = 21:00 BRT), às 21:05 BRT. **Não rodar `--baixar` manualmente hoje** (a cota de 3/dia já foi gasta).
 
@@ -121,11 +122,19 @@ Regras e limites:
 
 1. Creator Dashboard → `Development Items` / `Assets` → `Audio` → Upload (ou Studio → Asset Manager → Bulk Import).
 2. Envie os arquivos baixados de `assets/sfx/`; aguarde moderação.
-3. Copie cada ID real e preencha `roblox_asset_id` (e `roblox_content_id`) no `manifesto_sfx.json` ou diretamente na fiação futura.
+3. Copie cada ID real e preencha `roblox_asset_id` (e `roblox_content_id`) no `manifesto_sfx.json`; depois copie `rbxassetid://<id_real>` para o evento correspondente em `src/shared/config/SfxConfig.luau`.
 
-## 7. Fiação futura no jogo (fora desta entrega)
+## 7. Fiação no jogo (módulo central pronto; IDs reais pendentes)
 
-- Hoje `src/client/Sons.luau` usa apenas `rbxasset://sounds/...` locais, com volumes/velocidades próprios (`Clique`, `Abrir`, `Fechar`, `Impacto`, `Quebra`, `Venda`, `Premio`, `Rebirth`, `Erro`) em 2 canais alternados; 9 eventos do manifesto ainda não estão ligados. Alguns `tocar("...")` usam chaves inexistentes (no-op silencioso) e o pitch dinâmico de combo em `GameServer.luau:586` não tem `SoundId`.
-- Só depois de baixar os 12 restantes, ouvir, subir e ter IDs reais: adicionar novos sons/IDs em `Sons.luau` (ex.: `rbxassetid://<id_real>`) mantendo os fallbacks atuais, aplicar a política ADR-006 (pitch 0.92–1.08 em hit/footstep/pickup, cooldown e limite de vozes), rodar `tools/ci/verify.ps1`, Play MCP com `MessageError = 0` e auditar em desktop/mobile.
-- Eventos-alvo: UI (`ui_click`, `ui_toggle`, `ui_notify`, `ui_success`, `ui_error`, `ui_select`) e gameplay (`mine_hit`, `egg_shake`, `egg_hatch`, `roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`).
+- **Criado nesta rodada (sem publish):** `src/shared/config/SfxConfig.luau` (`--!strict`, 15 eventos do manifesto, todos com `Id = ""`; categorias, volumes, cooldowns; `CategoriasPitch`, `PitchMin/PitchMax`, `MaxVozes`) e `src/client/SfxPlayer.luau` (`--!strict`, `tocar(evento)`, `pararTudo()`, no-op silencioso sem `Id`, cooldown por evento, 2 canais por evento, teto de 2 vozes, pitch aleatório em `hit`/`footstep`/`pickup`, respeita `Sons.estaLigado()`).
+- **Hoje:** `src/client/Sons.luau` segue com os 9 sons locais `rbxasset://sounds/...` em 2 canais alternados (`Clique`, `Abrir`, `Fechar`, `Impacto`, `Quebra`, `Venda`, `Premio`, `Rebirth`, `Erro`); nenhum dos 15 eventos SFXMint está ligado e `SfxPlayer` não é chamado por nenhuma tela ainda (custo zero, zero erro de Output). `src/client/ClientAnimationController.client.luau` permanece intocado.
+- **Guia curto de fiação (quando houver IDs reais):** após ouvir/aprovar e subir os 15 sons, preencher `Id = "rbxassetid://<id_real>"` em `SfxConfig.luau` e, no cliente (UI/gameplay), chamar:
+  ```luau
+  local SfxPlayer = require(script.Parent.SfxPlayer)
+  SfxPlayer.tocar("ui_click")   -- true só com Id real, cooldown ok e som ligado
+  SfxPlayer.tocar("mine_hit")   -- hit: PlaybackSpeed aleatório 0.92–1.08
+  SfxPlayer.tocar("sell_coins") -- pickup: PlaybackSpeed aleatório 0.92–1.08
+  ```
+- **Eventos-alvo:** UI (`ui_click`, `ui_toggle`, `ui_notify`, `ui_success`, `ui_error`, `ui_select`) e gameplay (`mine_hit`, `egg_shake`, `egg_hatch`, `roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`).
+- **Antes do publish:** `tools/ci/verify.ps1`, Play MCP com `MessageError = 0` e auditoria de áudio em desktop/mobile. `tools/subir_sfx_roblox.py` imprime o destino `src/shared/config/SfxConfig.luau` no dry-run e após upload.
 - Nunca commitar IDs fictícios, áudios ou logs nem trocar sons aprovados sem teste auditivo.

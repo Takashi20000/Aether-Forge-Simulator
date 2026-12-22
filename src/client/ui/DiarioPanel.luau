@@ -102,14 +102,14 @@ local function nomePocao(chave: string): string
 	if type(item) ~= "table" then
 		return "Poção"
 	end
+	-- Padroniza o tipo com inicial maiuscula (ex.: "sorte" -> "Sorte").
+	local tipo = tostring(item.Tipo or "")
+	if tipo ~= "" then
+		tipo = string.upper(string.sub(tipo, 1, 1)) .. string.sub(tipo, 2)
+	end
 	local idx = string.find(chave, "_", 1, true)
 	local minutos = tonumber(string.sub(chave, (idx or 0) + 1)) or 0
-	return string.format(
-		"Poção %s +%d%% (%dmin)",
-		tostring(item.Tipo),
-		math.floor((tonumber(item.Bonus) or 0) * 100),
-		minutos
-	)
+	return string.format("Poção %s +%d%% (%dmin)", tipo, math.floor((tonumber(item.Bonus) or 0) * 100), minutos)
 end
 
 -- Texto de recompensa objetivo e curto para missões e diárias.

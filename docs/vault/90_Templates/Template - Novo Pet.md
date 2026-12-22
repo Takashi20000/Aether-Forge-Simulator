@@ -13,11 +13,11 @@ tags: [template, sistema]
 
 > Use ao planejar pet novo. Fontes: `GameConfig.Ovos`, `Economy.MultiplicadorPet`, `DiarioConfig`, `IconsConfig`. Depois de implementar, atualize [[Pets e Raridades]] e [[Ovos e Probabilidades]].
 
-## Identificacao
+## Identificação
 
 - **Nome ASCII (chave):** | **Nome exibido (`UiTheme.nomePet`):**
-- **Ovo:** Pedra / Cristalino / Cosmico
-- **Raridade:** Comum / Incomum / Raro / Epico / Lendario / Mitico
+- **Ovo:** Pedra / Cristalino / Cósmico
+- **Raridade:** Comum / Incomum / Raro / Épico / Lendário / Mítico
 - **Chance no ovo:** (soma das chances do ovo = 1,00)
 
 ## Economia
@@ -27,16 +27,16 @@ tags: [template, sistema]
 | Multiplicador de ouro | |
 | Multiplicador de XP | |
 | Faixa permitida da raridade (Economy) | |
-| Multiplicadores de estagio | x1,0 / x1,65 / x2,5 |
+| Multiplicadores de estágio | x1,0 / x1,65 / x2,5 |
 
-## Integracao
+## Integração
 
 - [ ] Entrada em `GameConfig.Ovos` (e `Pets` se exclusivo)
-- [ ] `DiarioConfig`/colecao (12 atuais) atualizado se entrar no catalogo
-- [ ] Icone real em `IconsConfig` (sem ID ficticio)
-- [ ] Validação de inventario/slots e fusao (`Nome|Estagio`)
+- [ ] `DiarioConfig`/coleção (12 atuais) atualizado se entrar no catálogo
+- [ ] Ícone real em `IconsConfig` (sem ID fictício)
+- [ ] Validação de inventario/slots e fusão (`Nome|Estagio`)
 - [ ] Teste em Studio + `verify.ps1` + prints 16:9
 
-## Ligacoes
+## Ligações
 
 - [[Pets e Raridades]] · [[Ovos e Probabilidades]] · [[Fusao de Pets]] · [[MOC - Sistemas de Gameplay]]

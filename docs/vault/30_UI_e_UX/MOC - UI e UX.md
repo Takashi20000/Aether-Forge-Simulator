@@ -11,20 +11,20 @@ tags: [ui, indice]
 
 # MOC - UI e UX
 
-Interface "glossy RPG" escura consolidada nos Lotes 0–4 e publicada na **v263**. Nao refazer telas aprovadas sem pedido explicito. Fontes: `UiTheme.luau`, `UiIcons.luau`, `IconsConfig.luau`, `Hud.luau` e controllers em `src/client/ui` e `src/client/gameplay`.
+Interface "glossy RPG" escura consolidada nos Lotes 0–4 e publicada na **v263**. Não refazer telas aprovadas sem pedido explícito. Fontes: `UiTheme.luau`, `UiIcons.luau`, `IconsConfig.luau`, `Hud.luau` e controllers em `src/client/ui` e `src/client/gameplay`.
 
 - Voltar: [[000 - Home Aether Forge]] · [[001 - Context Router (Guia para Agentes)]]
 - Nota legada: [[docs/vault/03 - Design System UI|03 - Design System UI]]
 
 ## Filhos
 
-- [[Design System (UiTheme e Icones)]] — paleta, escalas, fontes, botao gloss, numero, nomePet e icones 28 px.
-- [[Mapa de Telas e Modais]] — HUD, paineis, modais e dimensoes reais.
-- [[Safe Zones Mobile e Desktop]] — formulas, breakpoints e medicoes (667x375, 844x390, 1280x720).
-- [[Pipeline Figma para Luau]] — status real do MCP, tokens e PNGs de icones.
+- [[Design System (UiTheme e Icones)]] — paleta, escalas, fontes, botão gloss, número, nomePet e ícones 28 px.
+- [[Mapa de Telas e Modais]] — HUD, painéis, modais e dimensões reais.
+- [[Safe Zones Mobile e Desktop]] — fórmulas, breakpoints e medições (667x375, 844x390, 1280x720).
+- [[Pipeline Figma para Luau]] — status real do MCP, tokens e PNGs de ícones.
 
 ## Contexto de QA
 
 - [[Status Auditoria HUD (8 Criticos e 18 Altos)]] e [[MOC - QA e Auditorias]].
-- Relatorio base: `docs/qa/2026-12-20-auditoria-completa-hud.md` (8 criticos, 18 altos, 14 padroes sistemicos).
+- Relatório base: `docs/qa/2026-12-20-auditoria-completa-hud.md` (8 críticos, 18 altos, 14 padrões sistêmicos).
 - Regra visual: capturas em **16:9** (sem F11); HUD auditada matematicamente com `tools/qa/auditar_hud.luau`.

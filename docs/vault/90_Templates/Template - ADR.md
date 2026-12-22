@@ -11,19 +11,19 @@ tags: [template, decisao]
 
 # Template - ADR
 
-> Use para decisoes duradouras. Proximo numero em [[MOC - Memoria e ADRs]]. Exemplo real: [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]].
+> Use para decisões duradouras. Próximo número em [[MOC - Memoria e ADRs]]. Exemplo real: [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]].
 
-## Titulo
+## Título
 
 - **Status:** Proposto / Aceito / Substituido (data)
-- **Contexto:** qual problema/risco motivou a decisao.
+- **Contexto:** qual problema/risco motivou a decisão.
 
-## Decisao
+## Decisão
 
 - O que fica decidido, em regras verificaveis.
-- Se houver preferencia permanente do usuario, registrar a frase/link.
+- Se houver preferência permanente do usuário, registrar a frase/link.
 
-## Consequencias
+## Consequências
 
 - Impacto positivo, custos, o que passa a ser proibido.
 - Como verificar (arquivo, checklist ou gate).
@@ -32,6 +32,6 @@ tags: [template, decisao]
 
 - Arquivos/linhas, notas relacionadas e links.
 
-## Ligacoes
+## Ligações
 
 - [[000 - Home Aether Forge]] · [[MOC - Memoria e ADRs]] · [[Checklist Pre-Publish e Smoke Test]]

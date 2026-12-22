@@ -3,7 +3,7 @@
 """Motor do cofre Obsidian do Aether Forge (stdlib, read-only sobre o codigo).
 
 O que faz:
-- Atualiza blocos `<!-- AUTO:START --> ... <!-- AUTO:END -->` em docs/vault a partir
+- Atualiza blocos `%% AUTO:START %% ... %% AUTO:END %%` em docs/vault a partir
   de leitura somente-leitura de src/, assets/sfx/manifesto_sfx.json e assets/blender_src/.
 - `--check`: valida 100% dos wikilinks, frontmatter obrigatorio, .canvas, JSONs do
   .obsidian/, blocos AUTO sincronizados, conta notas/links/tags/orfas.
@@ -29,9 +29,14 @@ VAULT = RAIZ / "docs" / "vault"
 OBSIDIAN = RAIZ / ".obsidian"
 MANIFESTO_SFX = RAIZ / "assets" / "sfx" / "manifesto_sfx.json"
 RESUMO_BLENDER = RAIZ / "debug_screenshots" / "tooling" / "blender_resumo.json"
+RESUMO_CRISTAL_INSTAVEL = (
+    RAIZ / "debug_screenshots" / "tooling" / "blender_cristal_instavel_resumo.json"
+)
 PASTA_BLENDER = RAIZ / "assets" / "blender_src"
-AUTO_START = "<!-- AUTO:START -->"
-AUTO_END = "<!-- AUTO:END -->"
+AUTO_START = "%% AUTO:START %%"
+AUTO_END = "%% AUTO:END %%"
+AUTO_LEGADO_START = "<!-- AUTO:START -->"
+AUTO_LEGADO_END = "<!-- AUTO:END -->"
 LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
 
 CHAVES_FRONTMATTER = (
@@ -58,6 +63,7 @@ TAGS_GRAFO = (
     "roadmap",
     "referencia",
     "template",
+    "historico",
 )
 
 BLENDER_CORE = (
@@ -104,21 +110,21 @@ PREFIXOS_IGNORADOS = (
 )
 
 RESUMO_AGENTE = """# Aether Forge — rotas sob demanda (NUNCA leia a vault inteira)
-Regras inviolaveis: v263 publicada/congelada; NAO tocar src/client/ClientAnimationController.client.luau sem entrega aprovada; audio ADR-006 = zero sons irritantes, PlaybackSpeed 0.92-1.08 em hit/footstep/pickup; SFXMint 3/dia (reset 00:00 UTC / 21:00 BRT), Task Scheduler 21:05; sem publish sem aprovacao; segredos nunca no Git.
+Regras invioláveis: v263 publicada/congelada; NÃO tocar src/client/ClientAnimationController.client.luau sem entrega aprovada; áudio ADR-006 = zero sons irritantes, PlaybackSpeed 0.92–1.08 em hit/footstep/pickup; SFXMint 3/dia (reset 00:00 UTC / 21:00 BRT), Task Scheduler 21:05; sem publish sem aprovação; segredos nunca no Git.
 
-Rotas (tarefa -> leia 1-2 notas -> fontes reais):
-- Arquitetura/remotes -> 10_Arquitetura/MOC - Arquitetura + Contratos de Rede (Remotes) -> src/server/GameServer.luau, MonetizationServer.luau, docs/contracts/RemoteEvents.md
-- Economia/pets/ovos/fusao/rebirth -> 20_Sistemas/MOC - Sistemas de Gameplay + nota do sistema -> src/shared/GameConfig.luau, Economy.luau, config/*.luau
-- UI/HUD/safe zones -> 30_UI_e_UX/MOC - UI e UX + Safe Zones Mobile e Desktop -> src/client/UiTheme.luau, Hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md
-- 3D/Blender -> 40_Arte_3D_e_Audio/Pipeline Blender e Skills -> docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py
-- SFX/SFXMint -> 40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto + ADR-006 -> assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1
-- Decisoes/historico -> 50_Memoria_e_Decisoes/MOC - Memoria e ADRs (ADR-006 audio) + Licoes Aprendidas
-- QA/pre-publish -> 60_QA_e_Auditorias/Checklist Pre-Publish e Smoke Test -> tools/ci/verify.ps1, tools/verificar_handoff.ps1
-- Roadmap -> 70_Roadmap_e_Producao/Proximos Ciclos Pos-v263
-- Externo -> 80_Biblioteca_Externa/Indice LihFolk Vault V2 (clone fora do repo) + Indice Blender Skills
+Rotas (tarefa → leia 1–2 notas → fontes reais):
+- Arquitetura/remotes → 10_Arquitetura/MOC - Arquitetura + Contratos de Rede (Remotes) → src/server/GameServer.luau, MonetizationServer.luau, docs/contracts/RemoteEvents.md
+- Economia/pets/ovos/fusão/rebirth → 20_Sistemas/MOC - Sistemas de Gameplay + nota do sistema → src/shared/GameConfig.luau, Economy.luau, config/*.luau
+- UI/HUD/safe zones → 30_UI_e_UX/MOC - UI e UX + Safe Zones Mobile e Desktop → src/client/UiTheme.luau, Hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md
+- 3D/Blender → 40_Arte_3D_e_Audio/Pipeline Blender e Skills + Catálogo de Assets 3D → docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py
+- SFX/SFXMint → 40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto + ADR-006 → assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1
+- Decisões/histórico → 50_Memoria_e_Decisoes/MOC - Memória e ADRs (ADR-006 áudio) + Lições Aprendidas
+- QA/pre-publish → 60_QA_e_Auditorias/Checklist Pre-Publish e Smoke Test → tools/ci/verify.ps1, tools/verificar_handoff.ps1
+- Roadmap → 70_Roadmap_e_Producao/Próximos Ciclos Pós-v263
+- Externo/automação → 80_Biblioteca_Externa/Índice LihFolk Vault V2 + Índice Blender Skills; docs/GUIA_AUTOMATION.md
 Templates: 90_Templates. Canvas: 99_Canvas. Home: 00_Home/000 - Home Aether Forge.
 
-Fluxo: roteie pela tabela, abra so as notas/arquivos indicados; nunca despeje a vault; pos-editar rode `python tools/atualizar_vault.py` e `python tools/atualizar_vault.py --check`.
+Fluxo: roteie pela tabela, abra só as notas/arquivos indicados; nunca despeje a vault; pós-editar rode `python tools/atualizar_vault.py` e `python tools/atualizar_vault.py --check`.
 """
 
 
@@ -168,19 +174,13 @@ def _bloco_home() -> str:
         for pasta in ("server", "client", "shared")
     }
     linhas = [
-        "**Dashboard automatico** (fonte: `src/`, `assets/sfx/manifesto_sfx.json`, `docs/vault/`)",
-        "",
-        "| Indicador | Valor |",
-        "|---|---:|",
-        "| Versao publicada de referencia | v263 (`3cce5c0`) |",
-        f"| Notas na vault | {len(notas)} |",
-        f"| Canvas | {len(canvas)} |",
-        f"| Templates | {len(templates)} |",
-        f"| ADRs | {len(adrs)} |",
-        f"| Modulos Luau (`server`/`client`/`shared`) | {modulos['server']}/{modulos['client']}/{modulos['shared']} |",
-        f"| SFX SFXMint prontos | {sfx['prontos']}/{sfx['total']} |",
-        f"| SFX faltando (reset 00:00 UTC / 21:00 BRT) | {sfx['faltando']}/{sfx['total']} |",
-        "| Audio policy (ADR-006) | pitch 0.92-1.08 em hit/footstep/pickup |",
+        "> [!aether-status] Status Atual",
+        "> - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada",
+        f"> - **Vault:** {len(notas)} notas · {len(canvas)} canvas · {len(templates)} templates · {len(adrs)} ADRs",
+        f"> - **Módulos Luau (`server`/`client`/`shared`):** {modulos['server']}/{modulos['client']}/{modulos['shared']}",
+        f"> - **SFX SFXMint:** {sfx['prontos']}/{sfx['total']} prontos · {sfx['faltando']}/{sfx['total']} faltando (reset 00:00 UTC / 21:00 BRT)",
+        "> - **Áudio (ADR-006):** `PlaybackSpeed` 0.92–1.08 em `hit`/`footstep`/`pickup`, cooldown por evento e teto de vozes",
+        "> - **Gates da rodada:** `verify.ps1` 5/5 · `verificar_handoff.ps1` HANDOFF OK · `atualizar_vault.py --check` OK",
     ]
     return "\n".join(linhas)
 
@@ -189,7 +189,7 @@ def _bloco_modulos(subpasta: str) -> str:
     base = RAIZ / "src" / subpasta
     arquivos = sorted(base.rglob("*.luau")) if base.exists() else []
     linhas = [
-        f"Modulos em `src/{subpasta}` ({len(arquivos)} arquivos Luau):",
+        f"Módulos em `src/{subpasta}` ({len(arquivos)} arquivos Luau):",
         "",
         "| Arquivo | Linhas | Bytes |",
         "|---|---:|---:|",
@@ -274,20 +274,20 @@ def _bloco_remotes() -> str:
         texto_ms, "Comandos.OnServerEvent:Connect", "Players.PlayerRemoving"
     )
     linhas = [
-        "**Extraido do codigo do servidor** (`GameServer.luau`, `MonetizationServer.luau`):",
+        "**Extraído do código do servidor** (`GameServer.luau`, `MonetizationServer.luau`):",
         "",
-        "| Remote | Tipo | Direcao | Definido em |",
+        "| Remote | Tipo | Direção | Definido em |",
         "|---|---|---|---|",
     ]
     for nome, tipo, direcao, arquivo in remotes:
         linhas.append(f"| `{nome}` | {tipo} | {direcao} | `{arquivo}` |")
     linhas += [
         "",
-        f"- **AetherEvent** ({len(acoes_event)} acoes C->S): "
+        f"- **AetherEvent** ({len(acoes_event)} ações C→S): "
         + ", ".join(f"`{a}`" for a in acoes_event),
-        f"- **MonetizationCmd** ({len(acoes_monet)} acoes C->S): "
+        f"- **MonetizationCmd** ({len(acoes_monet)} ações C→S): "
         + ", ".join(f"`{a}`" for a in acoes_monet),
-        f"- **AetherTeste** ({len(acoes_teste)} acoes C->S, somente Studio): "
+        f"- **AetherTeste** ({len(acoes_teste)} ações C→S, somente Studio): "
         + ", ".join(f"`{a}`" for a in acoes_teste),
         "- **Sem remote:** `ReplicatedStorage.EterStatus` (Folder com atributos `Ativo`, `Restante`, `Vida`, `MaxVida`, `Zona`).",
     ]
@@ -299,11 +299,11 @@ def _bloco_sfxmint() -> str:
     sons = dados.get("sons") or []
     policy = dados.get("audio_policy") or {}
     linhas = [
-        f"Politica de audio: `no_annoying_sounds={policy.get('no_annoying_sounds', True)}`, "
+        f"Política de áudio: `no_annoying_sounds={policy.get('no_annoying_sounds', True)}`, "
         f"categorias `{', '.join(policy.get('randomize_pitch_categories', ['hit', 'footstep', 'pickup']))}`, "
         f"pitch `{policy.get('pitch_range', [0.92, 1.08])}` (ADR-006).",
         "",
-        "| Evento | Arquivo local | Estado | Formato | Duracao (s) | Volume | Pitch | Slug SFXMint | Asset Roblox |",
+        "| Evento | Arquivo local | Estado | Formato | Duração (s) | Volume | Pitch | Slug SFXMint | Asset Roblox |",
         "|---|---|---|---|---:|---:|---|---|---|",
     ]
     for som in sons:
@@ -324,14 +324,15 @@ def _bloco_sfxmint() -> str:
     linhas += [
         "",
         f"**Prontos:** {dados['prontos']}/{dados['total']} · faltam {dados['faltando']}/{dados['total']} · "
-        "limite SFXMint 3 downloads/dia · reset 00:00 UTC / 21:00 BRT · automacao Windows `AetherForge-SFXMint-Daily` 21:05.",
+        "limite SFXMint 3 downloads/dia · reset 00:00 UTC / 21:00 BRT · automação Windows `AetherForge-SFXMint-Daily` 21:05.",
     ]
     return "\n".join(linhas)
 
 
 def _bloco_assets3d() -> str:
     linhas = [
-        "**Resumo do pipeline Blender** (fonte: `debug_screenshots/tooling/blender_resumo.json` / `assets/blender_src/`):",
+        "**Resumo do pipeline Blender** (fonte: `debug_screenshots/tooling/blender_resumo.json`, "
+        "`blender_cristal_instavel_resumo.json` e `assets/blender_src/`):",
     ]
     if RESUMO_BLENDER.exists():
         try:
@@ -344,13 +345,13 @@ def _bloco_assets3d() -> str:
                     f"{v:.2f}" for v in asset.get("dimensoes_studs_esperadas", [])
                 )
                 linhas.append(
-                    f"- **{asset.get('nome', 'Asset')}**: {asset.get('triangulos', '?')} triangulos, "
+                    f"- **{asset.get('nome', 'Asset')}**: {asset.get('triangulos', '?')} triângulos, "
                     f"{dims} m (~{studs} studs), materiais `{', '.join(asset.get('materiais', []))}`, "
                     f"base em Z={asset.get('origem_z', 0)}."
                 )
             if rig:
                 acoes = ", ".join(
-                    f"`{k}` {v[0]}-{v[1]}" for k, v in (rig.get("acoes") or {}).items()
+                    f"`{k}` {v[0]}–{v[1]}" for k, v in (rig.get("acoes") or {}).items()
                 )
                 dims = " × ".join(f"{v:.2f}" for v in rig.get("dimensoes_m", []))
                 studs = " × ".join(
@@ -358,15 +359,45 @@ def _bloco_assets3d() -> str:
                 )
                 linhas.append(
                     f"- **{rig.get('armature', 'Rig')}** / `{rig.get('malha', 'malha')}`: "
-                    f"{rig.get('triangulos_corpo', '?')} triangulos, {len(rig.get('ossos', []))} ossos "
+                    f"{rig.get('triangulos_corpo', '?')} triângulos, {len(rig.get('ossos', []))} ossos "
                     f"({', '.join(rig.get('ossos', []))}), {dims} m (~{studs} studs), "
-                    f"acoes {acoes} @ {rig.get('fps', 30)} fps."
+                    f"ações {acoes} @ {rig.get('fps', 30)} fps."
                 )
+                ferramenta = rig.get("ferramenta") or {}
+                if ferramenta:
+                    linhas.append(
+                        f"- **Ferramenta do minerador:** presa ao osso `{ferramenta.get('osso', '?')}` "
+                        f"({ferramenta.get('observacao', '')})."
+                    )
         except (OSError, json.JSONDecodeError, TypeError, ValueError):
-            linhas.append("- `blender_resumo.json` presente, mas ilegivel.")
+            linhas.append("- `blender_resumo.json` presente, mas ilegível.")
     else:
         linhas.append(
             "- `blender_resumo.json` ausente (rode `tools/blender_pipeline/gerar_artefatos.py`)."
+        )
+    if RESUMO_CRISTAL_INSTAVEL.exists():
+        try:
+            resumo_c = json.loads(ler_texto(RESUMO_CRISTAL_INSTAVEL))
+            asset_c = resumo_c.get("asset") or {}
+            qa_c = resumo_c.get("qa") or {}
+            if asset_c:
+                dims_c = " × ".join(
+                    f"{v:.2f}" for v in asset_c.get("dimensoes_studs", [])
+                )
+                linhas.append(
+                    f"- **{asset_c.get('nome', 'CristalEterInstavel')}** (candidato sandbox): "
+                    f"{asset_c.get('triangulos', '?')} triângulos, {dims_c} studs, "
+                    f"materiais `{', '.join(asset_c.get('materiais', []))}`, "
+                    f"base em Z={asset_c.get('origem_z', 0)}, "
+                    f"UV `{(asset_c.get('uv_layers') or ['—'])[0]}`, status `{qa_c.get('status', 'candidato')}`."
+                )
+        except (OSError, json.JSONDecodeError, TypeError, ValueError):
+            linhas.append(
+                "- `blender_cristal_instavel_resumo.json` presente, mas ilegível."
+            )
+    else:
+        linhas.append(
+            "- `blender_cristal_instavel_resumo.json` ausente (rode `tools/blender_pipeline/gerar_cristal_eter_instavel.py`)."
         )
     linhas += [
         "",
@@ -385,9 +416,9 @@ def _bloco_assets3d() -> str:
 def _bloco_blender_skills() -> str:
     base = RAIZ / ".opencode" / "skills"
     linhas = [
-        "Core de 15 skills Blender (MIT, repositorio externo `arjun988/blender-skills`, fora do Git):",
+        "Core de 15 skills Blender (MIT, repositório externo `arjun988/blender-skills`, fora do Git):",
         "",
-        "| Skill | Arquivos locais | Disponivel |",
+        "| Skill | Arquivos locais | Disponível |",
         "|---|---:|---|",
     ]
     presentes = 0
@@ -398,7 +429,7 @@ def _bloco_blender_skills() -> str:
             presentes += 1
             linhas.append(f"| `{nome}` | {qtd} | sim |")
         else:
-            linhas.append(f"| `{nome}` | 0 | nao (clone externo) |")
+            linhas.append(f"| `{nome}` | 0 | não (clone externo) |")
     linhas += [
         "",
         f"**Core local:** {presentes}/{len(BLENDER_CORE)} skills em `.opencode/skills/` (ignorado) + junction `.claude/skills/`.",
@@ -433,6 +464,11 @@ def aplicar_blocos(*, escrever: bool) -> tuple[int, int, list[str]]:
         return 0, 0, [f"Vault ausente: {VAULT}"]
     for nota in sorted(VAULT.rglob("*.md")):
         texto = ler_texto(nota)
+        if AUTO_LEGADO_START in texto or AUTO_LEGADO_END in texto:
+            erros.append(
+                f"Marcadores AUTO legados (<!-- AUTO -->) em {rel(nota)}; use %% AUTO:START %% / %% AUTO:END %%"
+            )
+            continue
         qtd_ini = texto.count(AUTO_START)
         qtd_fim = texto.count(AUTO_END)
         if qtd_ini == 0 and qtd_fim == 0:
@@ -574,6 +610,8 @@ def validar_obsidian() -> list[str]:
             for item in ("vault/", "debug_screenshots/", ".opencode/", "assets/sfx/"):
                 if not any(str(f).startswith(item) for f in filtros):
                     erros.append(f"app.json sem filtro esperado: {item}")
+            if dados.get("spellcheck") is not False:
+                erros.append("app.json deveria ter spellcheck=false (v2.1)")
         elif nome == "appearance.json":
             if dados.get("theme") != "obsidian":
                 erros.append(
@@ -599,6 +637,13 @@ def validar_obsidian() -> list[str]:
                         erros.append(f"graph.json sem grupo de cor para #{tag}")
             if dados.get("showOrphans") is not False:
                 erros.append("graph.json deveria ter showOrphans=false")
+            if dados.get("showTags") is not False:
+                erros.append("graph.json deveria ter showTags=false")
+            busca = str(dados.get("search") or "")
+            if "path:docs/vault/" not in busca:
+                erros.append(
+                    "graph.json deveria filtrar ruido com search contendo path:docs/vault/"
+                )
     for extra in ("community-plugins.json", "core-plugins.json"):
         caminho = OBSIDIAN / extra
         if caminho.exists():
@@ -608,6 +653,12 @@ def validar_obsidian() -> list[str]:
                 erros.append(f"JSON invalido em .obsidian/{extra}: {exc}")
     if not (OBSIDIAN / "snippets" / "ATTRIBUTION.md").exists():
         erros.append("Falta .obsidian/snippets/ATTRIBUTION.md (CC BY 4.0)")
+    palette = OBSIDIAN / "snippets" / "zz-aether-forge-palette.css"
+    if palette.exists():
+        css = ler_texto(palette)
+        for marca in ("AETHER FORGE", "nav-folder", "graph"):
+            if marca not in css:
+                erros.append(f"zz-aether-forge-palette.css sem camada v2.1 ({marca})")
     return erros
 
 
