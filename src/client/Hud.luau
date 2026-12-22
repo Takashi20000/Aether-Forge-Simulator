@@ -14,6 +14,7 @@ local IconeTexto = require(script.Parent.ui.IconeTexto)
 local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local BigNum = require(ReplicatedStorage.Shared.math.BigNum)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
 local IconsConfig = require(ReplicatedStorage.Shared.config.IconsConfig)
 local _RoletaConfig = require(ReplicatedStorage.Shared.config.RoletaConfig)
@@ -3956,6 +3957,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Pacotes de moedas centralizados em MonetizationConfig; sem ID real permanece "EM BREVE".
 	local pacotesMoeda = MonetizationConfig.PacotesMoeda
+	local rebirthsIniciais = tonumber(estadoAtual.Rebirths) or 0
 	for i, pacote in ipairs(pacotesMoeda) do
 		local podeComprar = pacote.ativo == true and (tonumber(pacote.developerProductId) or 0) > 0
 		local corPacote = pacote.Cor :: Color3
@@ -4023,46 +4025,113 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			limMoeda.Parent = letraMoeda
 		end
 
-		local nomeMoeda = rotulo(cartao, "Nome", pacote.Nome, UDim2.fromOffset(72, 12), Color3.new(1, 1, 1), 17)
+		-- Nome e tipo no topo; fonte adapta ao nome longo sem cair abaixo de 12 px.
+		local nomeMoeda = rotulo(cartao, "Nome", pacote.nome, UDim2.fromOffset(72, 10), Color3.new(1, 1, 1), 16)
 		nomeMoeda.Size = UDim2.new(1, -82, 0, 22)
 		nomeMoeda.Font = Enum.Font.GothamBold
 		nomeMoeda.ZIndex = 4
+		ajustarTexto(nomeMoeda, 12, 16)
 		local tipoMoeda =
 			rotulo(cartao, "Tipo", "Pacote de moedas", UDim2.fromOffset(72, 34), Color3.fromRGB(190, 200, 215), 12)
 		tipoMoeda.Size = UDim2.new(1, -82, 0, 16)
 		tipoMoeda.ZIndex = 4
+
+		-- Selo de destaque (POPULAR / MELHOR VALOR) divide a linha do ouro com contraste alto.
+		local larguraDestaque = 0
+		if type(pacote.destaque) == "string" and pacote.destaque ~= "" then
+			larguraDestaque = if pacote.destaque == "MELHOR VALOR" then 106 else 78
+			local selo = Instance.new("TextLabel")
+			selo.Name = "Destaque"
+			selo.AnchorPoint = Vector2.new(1, 0)
+			selo.Position = UDim2.new(1, -10, 0, 68)
+			selo.Size = UDim2.fromOffset(larguraDestaque, 20)
+			selo.BackgroundColor3 = if pacote.destaque == "MELHOR VALOR" then UiTheme.Dourado else corPacote
+			selo.BorderSizePixel = 0
+			selo.Text = pacote.destaque
+			selo.TextColor3 = UiTheme.TextoEscuro
+			selo.Font = Enum.Font.GothamBold
+			selo.TextSize = 12
+			selo.TextScaled = true
+			selo.ZIndex = 5
+			selo.Parent = cartao
+			local cantoSelo = Instance.new("UICorner")
+			cantoSelo.CornerRadius = UDim.new(0, 6)
+			cantoSelo.Parent = selo
+			local limiteSelo = Instance.new("UITextSizeConstraint")
+			limiteSelo.MinTextSize = 12
+			limiteSelo.MaxTextSize = 12
+			limiteSelo.Parent = selo
+		end
+
+		-- Ouro efetivo com o multiplicador real de Rebirth do jogador (sem Game Passes/poções).
+		local ouroMoeda = rotulo(
+			cartao,
+			"Ouro",
+			Economy.Formatar(MonetizationConfig.calcularOuroPacote(pacote, rebirthsIniciais)) .. " Ouro",
+			UDim2.fromOffset(12, 66),
+			UiTheme.Dourado,
+			17
+		)
+		ouroMoeda.Size = UDim2.new(1, -(24 + (if larguraDestaque > 0 then larguraDestaque + 6 else 0)), 0, 24)
+		ouroMoeda.Font = Enum.Font.GothamBold
+		ouroMoeda.ZIndex = 4
+		ajustarTexto(ouroMoeda, 12, 17)
+
 		local descMoeda = rotulo(
 			cartao,
 			"Desc",
 			"Ouro na hora para upgrades, extração e rebirth.",
-			UDim2.fromOffset(12, 76),
+			UDim2.fromOffset(12, 94),
 			Color3.fromRGB(205, 214, 228),
 			12
 		)
-		descMoeda.Size = UDim2.new(1, -24, 0, 38)
+		descMoeda.Size = UDim2.new(1, -24, 0, 34)
 		descMoeda.TextWrapped = true
 		descMoeda.TextYAlignment = Enum.TextYAlignment.Top
 		descMoeda.ZIndex = 4
-		local precoMoeda =
-			rotulo(cartao, "Preco", pacote.PrecoReferencia, UDim2.fromOffset(12, 126), UiTheme.Dourado, 15)
-		precoMoeda.Size = UDim2.new(0, 120, 0, 22)
+
+		-- Inativo mostra a referência em Robux; ativo consulta o preço oficial (Managed/Regional Pricing).
+		local precoMoeda = rotulo(cartao, "Preco", "", UDim2.fromOffset(12, 130), UiTheme.Dourado, 12)
+		precoMoeda.Size = UDim2.new(1, -24, 0, 18)
 		precoMoeda.Font = Enum.Font.GothamBold
 		precoMoeda.ZIndex = 4
+		if podeComprar then
+			precoMoeda.Text = "Consultando preço..."
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfoAsync(pacote.developerProductId, Enum.InfoType.Product)
+				end)
+				if not precoMoeda.Parent then
+					return
+				end
+				local precoAtual: number? = nil
+				if ok and type(info) == "table" then
+					local valor = tonumber((info :: any).PriceInRobux)
+					if valor and valor > 0 then
+						precoAtual = valor
+					end
+				end
+				precoMoeda.Text = if precoAtual
+					then BigNum.FormatarInteiro(precoAtual) .. " Robux"
+					else "Preço no Roblox"
+			end)
+		else
+			precoMoeda.Text = "Ref. " .. BigNum.FormatarInteiro(pacote.robuxRef) .. " Robux"
+		end
+
 		local btMoeda = UiTheme.botao({
 			pai = cartao,
 			nome = if podeComprar then "Comprar" else "EmBreve",
 			texto = if podeComprar then "Comprar" else "EM BREVE",
-			posicao = UDim2.new(1, -10, 0, 146),
-			tamanho = UDim2.fromOffset(122, 32),
+			posicao = UDim2.new(0, 10, 0, 150),
+			tamanho = UDim2.new(1, -20, 0, 30),
 			cor = if podeComprar then UiTheme.Verde else Color3.fromRGB(92, 86, 140),
 			desabilitado = not podeComprar,
 			raio = 9,
 			fonte = Enum.Font.GothamBold,
 			tamanhoTexto = 13,
-			minTexto = 9,
+			minTexto = 12,
 		})
-		btMoeda.AnchorPoint = Vector2.new(1, 0)
-		btMoeda.Position = UDim2.new(1, -10, 0, 146)
 		btMoeda.Interactable = podeComprar
 		btMoeda.ZIndex = 5
 	end
@@ -7176,6 +7245,24 @@ function Hud.atualizar(d: { [string]: any })
 			local aviso = paginaMoedas:FindFirstChild("Aviso")
 			if aviso and aviso:IsA("TextLabel") then
 				aviso.Text = "Pacotes de moedas com Robux chegam em breve — compras ainda indisponíveis."
+			end
+			local gradeMoedas = paginaMoedas:FindFirstChild("Grade")
+			local rebirthsAtuais = tonumber(d.Rebirths) or 0
+			if gradeMoedas and gradeMoedas:IsA("ScrollingFrame") then
+				for i, pacote in ipairs(MonetizationConfig.PacotesMoeda) do
+					local cartao = gradeMoedas:FindFirstChild("Pacote_" .. i)
+					if cartao then
+						local ouroLabel = cartao:FindFirstChild("Ouro")
+						if ouroLabel and ouroLabel:IsA("TextLabel") then
+							local textoOuro = Economy.Formatar(
+								MonetizationConfig.calcularOuroPacote(pacote, rebirthsAtuais)
+							) .. " Ouro"
+							if ouroLabel.Text ~= textoOuro then
+								ouroLabel.Text = textoOuro
+							end
+						end
+					end
+				end
 			end
 		end
 	end

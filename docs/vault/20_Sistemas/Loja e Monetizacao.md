@@ -12,7 +12,7 @@ aliases: ["Loja e Monetização"]
 
 # Loja e Monetização
 
-Fontes: `src/shared/MonetizationConfig.luau:6-175`, `src/server/MonetizationServer.luau`, `src/client/Hud.luau`. Não existe `ProcessReceipt`/Developer Products reais (ver [[ADR-002 - Placeholders EM BREVE em Moedas]]).
+Fontes: `src/shared/MonetizationConfig.luau`, `src/server/MonetizationServer.luau`, `src/client/Hud.luau`, `src/shared/GameConfig.luau`, `src/shared/Economy.luau`. Não existe `ProcessReceipt`/Developer Products reais (ver [[ADR-002 - Placeholders EM BREVE em Moedas]]).
 
 ## 1. Game Passes (11 reais)
 
@@ -38,25 +38,26 @@ Fontes: `src/shared/MonetizationConfig.luau:6-175`, `src/server/MonetizationServ
 
 Os 6 pacotes ficam centralizados em `src/shared/MonetizationConfig.luau` (`Config.PacotesMoeda`) e a aba `Loja > Moedas` do `src/client/Hud.luau` lê essa tabela. Enquanto `developerProductId == 0` ou `ativo == false`, o cartão mostra **EM BREVE** e o botão não dispara compra ([[ADR-002 - Placeholders EM BREVE em Moedas]]).
 
-| Chave | Nome | Ouro | Preço referência (R$) | Produto no Creator Hub | `developerProductId` | `ativo` |
-|---|---|---:|---:|---|---:|---|
-| `Ouro_1k` | 1.000 Ouro | 1.000 | R$ 25 | Ouro 1K — 25 Robux | 0 | false |
-| `Ouro_5k` | 5.000 Ouro | 5.000 | R$ 99 | Ouro 5K — 99 Robux | 0 | false |
-| `Ouro_25k` | 25.000 Ouro | 25.000 | R$ 399 | Ouro 25K — 399 Robux | 0 | false |
-| `Ouro_150k` | 150.000 Ouro | 150.000 | R$ 1.999 | Ouro 150K — 1.999 Robux | 0 | false |
-| `Ouro_1m` | 1M Ouro | 1.000.000 | R$ 9.999 | Ouro 1M — 9.999 Robux | 0 | false |
-| `Ouro_5m` | 5M Ouro | 5.000.000 | R$ 39.999 | Ouro 5M — 39.999 Robux | 0 | false |
+- **Fórmula real de Rebirth:** `multiplicador = 1 + Rebirths × 0,50` (`GameConfig.Rebirth.BonusPorRebirth = 0.50`, mesma conta de `Economy.Multiplicadores`: `reb = 1 + rb * Config.Rebirth.BonusPorRebirth`). O helper `Config.calcularOuroPacote(pacote, rebirths)` sanitiza `rebirths` (`math.max(0, math.floor(rebirths))`), multiplica **apenas** `pacote.baseOuro` por esse fator e retorna `math.floor(...)`, sem empilhar Game Passes (`DobroOuro`/`ImperadorVIP`/`Mestre da Forja`) nem poções.
+- **`robuxRef` é preço base em Robux (não BRL/reais)** para cadastro no Creator Hub. Em compras ativas, o preço exibido deve vir de `MarketplaceService:GetProductInfoAsync`/`GetDeveloperProductsAsync` (compatível com Managed Pricing / Regional Pricing), nunca fixo de `robuxRef`.
+- A UI dos cards usa `Config.calcularOuroPacote(pacote, rebirthsAtuais)` (atualizado em `Hud.atualizar`), exibe nome, selo de destaque (`POPULAR`/`MELHOR VALOR`), ouro abreviado (`750K` / `1,5M`) e `EM BREVE`; `robuxRef` só aparece como referência enquanto inativo.
 
-### Lista exata para criar no Creator Hub (quando aprovado)
+| `id` | Nome | `baseOuro` (Rebirth 0) | Ouro em Rebirth 0 / 2 / 5 | `robuxRef` (Robux) | Ouro/Robux (R0) | `destaque` | `developerProductId` | `ativo` |
+|---|---|---:|---|---:|---:|---|---:|---|
+| `moedas_1` | Punhado de Ouro | 5.000 | 5.000 / 10.000 / 17.500 | 29 | 172,4 | `nil` | 0 | false |
+| `moedas_2` | Bolsa de Ouro | 15.000 | 15.000 / 30.000 / 52.500 | 79 | 189,9 | `nil` | 0 | false |
+| `moedas_3` | Baú de Ouro | 45.000 | 45.000 / 90.000 / 157.500 | 199 | 226,1 | `POPULAR` | 0 | false |
+| `moedas_4` | Cofre da Forja | 120.000 | 120.000 / 240.000 / 420.000 | 449 | 267,3 | `nil` | 0 | false |
+| `moedas_5` | Tesouro de Éter | 280.000 | 280.000 / 560.000 / 980.000 | 899 | 311,5 | `nil` | 0 | false |
+| `moedas_6` | Fortuna Celestial | 750.000 | 750.000 / 1.500.000 / 2.625.000 | 1.999 | 375,2 | `MELHOR VALOR` | 0 | false |
 
-Criar em `Creator Dashboard > Monetization > Developer Products` um produto por linha (nome e preço em Robux conforme a tabela), copiar o ID real de cada um e preencher `developerProductId` + `ativo = true` em `MonetizationConfig.PacotesMoeda`:
+### Checklist do Creator Hub (quando aprovado)
 
-1. `Ouro_1k` — **1.000 Ouro** — 25 Robux — `developerProductId = 0` (a preencher)
-2. `Ouro_5k` — **5.000 Ouro** — 99 Robux — `developerProductId = 0` (a preencher)
-3. `Ouro_25k` — **25.000 Ouro** — 399 Robux — `developerProductId = 0` (a preencher)
-4. `Ouro_150k` — **150.000 Ouro** — 1.999 Robux — `developerProductId = 0` (a preencher)
-5. `Ouro_1m` — **1M Ouro** — 9.999 Robux — `developerProductId = 0` (a preencher)
-6. `Ouro_5m` — **5M Ouro** — 39.999 Robux — `developerProductId = 0` (a preencher)
+1. Abrir `Creator Dashboard > Monetization > Developer Products` e criar os 6 Developer Products com os nomes e preços base em Robux da tabela (29, 79, 199, 449, 899 e 1.999 Robux).
+2. Subir um ícone por produto com até `512×512 px`.
+3. Manter o **Managed Pricing** ativo (o preço real por jogador vem do MarketplaceService; não fixar `robuxRef` em compras ativas).
+4. Copiar os IDs reais para `Config.PacotesMoeda` (`developerProductId`) e manter `ativo = false` até o publish aprovado; só então marcar `ativo = true` no publish aprovado.
+5. Implementar `ProcessReceipt` idempotente no servidor concedendo `Config.calcularOuroPacote(pacote, data.Rebirths)` e registrando o `PurchaseId` na mesma operação; validar com `tools/ci/verify.ps1` e publish controlado.
 
 - **Regras:** não há IDs de Developer Product reais, nem `ProcessReceipt`; nada de compra simulada em produção. A entrega idempotente só entra junto com os IDs reais e aprovação explícita, seguida de `tools/ci/verify.ps1` e publish controlado.
 - Roleta em Robux também tem `ProdutoId = 0` e o servidor recusa o modo ([[Roleta da Sorte]]).

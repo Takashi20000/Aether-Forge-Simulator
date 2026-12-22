@@ -2,6 +2,15 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## 2026-12-22 - Recalibração de Config.PacotesMoeda com escala por Rebirth
+
+- **Base `7297ab8`; sem publicar** (`tools/publicar_roblox.py` não executado); v263 (`3cce5c0`) intacta; `src/client/ClientAnimationController.client.luau` intocado; SFXMint sem consumo; nenhum Developer Product ID inventado.
+- **`src/shared/MonetizationConfig.luau`:** 6 pacotes aprovados em `Config.PacotesMoeda` (`moedas_1` Punhado de Ouro 5.000/29; `moedas_2` Bolsa de Ouro 15.000/79; `moedas_3` Baú de Ouro 45.000/199 `POPULAR`; `moedas_4` Cofre da Forja 120.000/449; `moedas_5` Tesouro de Éter 280.000/899; `moedas_6` Fortuna Celestial 750.000/1.999 `MELHOR VALOR`), todos `developerProductId = 0` e `ativo = false`; tipo `PacoteMoeda`; comentário de que `robuxRef` é preço base em Robux (não BRL) e que compras ativas usam `MarketplaceService:GetProductInfoAsync`/`GetDeveloperProductsAsync` (Managed/Regional Pricing).
+- **Helper `Config.calcularOuroPacote(pacote, rebirths)`:** `math.max(0, math.floor(rebirths))` + `1 + rebirths * GameConfig.Rebirth.BonusPorRebirth` (0,50; mesma fórmula de `Economy.Multiplicadores`, sem Game Passes/poções) + `math.floor`; R0/R2/R5: `moedas_1` 5.000/10.000/17.500; `moedas_2` 15.000/30.000/52.500; `moedas_3` 45.000/90.000/157.500; `moedas_4` 120.000/240.000/420.000; `moedas_5` 280.000/560.000/980.000; `moedas_6` 750.000/1.500.000/2.625.000.
+- **`src/client/Hud.luau`:** cards de `Loja > Moedas` com nome adaptativo (16→12 px), selo `POPULAR`/`MELHOR VALOR` (12 px), ouro via `Config.calcularOuroPacote` atualizado em `Hud.atualizar` (17→12 px), descrição 12 px, `Ref. N Robux` via `BigNum.FormatarInteiro` (12 px) e botão `EM BREVE` full-width 30 px (13 px, mínimo 12 px, não interativo); branch ativo busca `PriceInRobux` via `GetProductInfoAsync`. Sem `ProcessReceipt` no projeto; compra segue desabilitada.
+- **Vault:** `Loja e Monetizacao.md` com tabela R0/R2/R5 + `robuxRef` + Ouro/Robux + destaque + IDs/ativo, fórmula real e checklist do Creator Hub (6 produtos, ícone ≤ 512×512, Managed Pricing, IDs reais e `ativo = true` só no publish aprovado); `ADR-002` aponta para a tabela nova; `atualizar_vault.py` sincronizou AUTO de Mapa Cliente/Compartilhado e Catálogo 3D.
+- **Validação:** `tools/ci/verify.ps1` **5/5** (`rojo sourcemap OK`, `selene 0/0`, `stylua OK`, `luau-lsp 0/0`, `rojo build OK`); `atualizar_vault.py --check` `VAULT_OK notas=65 links=446 tags=24 canvas=3 templates=6 adrs=6 orfas=0 json=OK sincronizado=OK`; `verificar_handoff.ps1` `HANDOFF OK`. Fora do commit: `assets/refs-ui/` e alterações concorrentes de outra sessão (`tools/blender_pipeline/gerar_cristal_eter_instavel.py`, `.obsidian/graph.json`).
+
 ## 2026-12-22 - Polimento pós-v263: Vault v2.1, Blender v2, Cristal de Éter Instável, áudio ADR-006 e micro-ajustes
 
 - **Base `c68cc48`; sem publicar** (`tools/publicar_roblox.py` não executado); v263 (`3cce5c0`) intacta; `src/client/ClientAnimationController.client.luau` intocado; nenhum ID de áudio ou Developer Product inventado.

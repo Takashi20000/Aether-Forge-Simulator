@@ -1,5 +1,20 @@
 --!strict
 -- Catálogo dos 11 Game Passes do Aether Forge, em ordem crescente de preço.
+local GameConfig = require(script.Parent.GameConfig)
+
+-- Tipo público de um pacote de moedas da Loja > Moedas.
+export type PacoteMoeda = {
+	id: string,
+	nome: string,
+	baseOuro: number,
+	robuxRef: number,
+	destaque: string?,
+	Cor: Color3,
+	ChaveIcone: string,
+	developerProductId: number,
+	ativo: boolean,
+}
+
 local Config = {}
 
 -- IDs reais do Creator Dashboard vinculados.
@@ -87,74 +102,91 @@ Config.GamePasses = {
 }
 
 -- Pacotes da Loja > Moedas centralizados. developerProductId=0/ativo=false mantém "EM BREVE" (ADR-002).
-Config.PacotesMoeda = {
+-- `robuxRef` é preço base em Robux (NÃO BRL/reais) para cadastro no Creator Hub.
+-- Em compras ativas, nunca renderizar `robuxRef` como preço fixo: consultar
+-- MarketplaceService:GetProductInfoAsync/GetDeveloperProductsAsync (Managed Pricing / Regional Pricing).
+local PacotesMoeda: { PacoteMoeda } = {
 	{
-		Chave = "Ouro_1k",
-		Nome = "1.000 Ouro",
-		Quantidade = 1000,
-		PrecoRobux = 25,
-		PrecoReferencia = "R$ 25",
+		id = "moedas_1",
+		nome = "Punhado de Ouro",
+		baseOuro = 5000,
+		robuxRef = 29,
+		destaque = nil,
 		Cor = Color3.fromRGB(150, 190, 225),
 		ChaveIcone = "Ouro",
 		developerProductId = 0,
 		ativo = false,
 	},
 	{
-		Chave = "Ouro_5k",
-		Nome = "5.000 Ouro",
-		Quantidade = 5000,
-		PrecoRobux = 99,
-		PrecoReferencia = "R$ 99",
+		id = "moedas_2",
+		nome = "Bolsa de Ouro",
+		baseOuro = 15000,
+		robuxRef = 79,
+		destaque = nil,
 		Cor = Color3.fromRGB(110, 220, 150),
 		ChaveIcone = "Ouro",
 		developerProductId = 0,
 		ativo = false,
 	},
 	{
-		Chave = "Ouro_25k",
-		Nome = "25.000 Ouro",
-		Quantidade = 25000,
-		PrecoRobux = 399,
-		PrecoReferencia = "R$ 399",
+		id = "moedas_3",
+		nome = "Baú de Ouro",
+		baseOuro = 45000,
+		robuxRef = 199,
+		destaque = "POPULAR",
 		Cor = Color3.fromRGB(100, 190, 255),
 		ChaveIcone = "Ouro",
 		developerProductId = 0,
 		ativo = false,
 	},
 	{
-		Chave = "Ouro_150k",
-		Nome = "150.000 Ouro",
-		Quantidade = 150000,
-		PrecoRobux = 1999,
-		PrecoReferencia = "R$ 1.999",
+		id = "moedas_4",
+		nome = "Cofre da Forja",
+		baseOuro = 120000,
+		robuxRef = 449,
+		destaque = nil,
 		Cor = Color3.fromRGB(190, 130, 255),
 		ChaveIcone = "Ouro",
 		developerProductId = 0,
 		ativo = false,
 	},
 	{
-		Chave = "Ouro_1m",
-		Nome = "1M Ouro",
-		Quantidade = 1000000,
-		PrecoRobux = 9999,
-		PrecoReferencia = "R$ 9.999",
+		id = "moedas_5",
+		nome = "Tesouro de Éter",
+		baseOuro = 280000,
+		robuxRef = 899,
+		destaque = nil,
 		Cor = Color3.fromRGB(255, 190, 80),
 		ChaveIcone = "Ouro",
 		developerProductId = 0,
 		ativo = false,
 	},
 	{
-		Chave = "Ouro_5m",
-		Nome = "5M Ouro",
-		Quantidade = 5000000,
-		PrecoRobux = 39999,
-		PrecoReferencia = "R$ 39.999",
+		id = "moedas_6",
+		nome = "Fortuna Celestial",
+		baseOuro = 750000,
+		robuxRef = 1999,
+		destaque = "MELHOR VALOR",
 		Cor = Color3.fromRGB(255, 140, 90),
 		ChaveIcone = "CoroaVIP",
 		developerProductId = 0,
 		ativo = false,
 	},
 }
+Config.PacotesMoeda = PacotesMoeda
+
+-- Ouro efetivo do pacote: baseOuro x multiplicador real de Rebirth (1 + rebirths * BonusPorRebirth).
+-- Mesma fórmula de Economy.Multiplicadores (reb = 1 + rb * Config.Rebirth.BonusPorRebirth),
+-- sem empilhar Game Passes (DobroOuro/VIP/Mestre da Forja) nem poções.
+function Config.calcularOuroPacote(pacote: PacoteMoeda, rebirths: number): number
+	local bruto = rebirths
+	if bruto ~= bruto or bruto == math.huge or bruto == -math.huge then
+		bruto = 0
+	end
+	local n = math.max(0, math.floor(bruto))
+	local multiplicador = 1 + n * GameConfig.Rebirth.BonusPorRebirth
+	return math.floor(pacote.baseOuro * multiplicador)
+end
 
 -- Mapa por chave para consulta rápida no servidor e na interface.
 Config.PorChave = {}

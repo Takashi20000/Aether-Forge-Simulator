@@ -16,7 +16,7 @@ tags: [decisao, sistema]
 
 ## Decisão
 
-- Manter os cards de pacotes de moedas como placeholders visuais **`EM BREVE`** (referência: 1k R$25, 5k R$99, 25k R$399, 150k R$1999, 1M R$9999, 5M R$39999), sem botão de compra funcional e sem `ProdutoId` fictício.
+- Manter os cards de pacotes de moedas como placeholders visuais **`EM BREVE`** (tabela recalibrada em [[Loja e Monetizacao]]: 6 pacotes com preço base em Robux e escala por Rebirth), sem botão de compra funcional e sem `ProdutoId` fictício.
 - Não implementar `ProcessReceipt`/Developer Products até que os produtos existam de verdade no dashboard.
 - Pelo mesmo motivo, os pacotes em Robux da Roleta permanecem com `ProdutoId = 0` e o servidor **recusa** o modo Robux ([[Roleta da Sorte]]).
 

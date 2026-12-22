@@ -21,14 +21,14 @@ Inventário real dos modelos gerados/em uso. Binários em `assets/blender_src/` 
 - **MinicristalEter**: 744 triângulos, 2.53 × 2.53 × 2.54 m (~9.05 × 9.05 × 9.07 studs), materiais `Aether_PedraEscura, Aether_PedraClara, Aether_Ouro, Aether_CristalEterEscuro, Aether_CristalEter, Aether_CristalRoxo, Aether_CristalNucleo`, base em Z=0.0.
 - **MineradorRig** / `MineradorCorpo`: 836 triângulos, 9 ossos (Root, Torso, Head, Arm_L, Hand_L, Arm_R, Hand_R, Leg_L, Leg_R), 1.28 × 1.10 × 1.70 m (~4.59 × 3.93 × 6.08 studs), ações `idle` 1–30, `minerar` 1–30 @ 30 fps.
 - **Ferramenta do minerador:** presa ao osso `Hand_R` (cabo a frente do bracelete dourado (LuvaDir), sem atravessar o punho).
-- **CristalEterInstavel** (candidato sandbox): 1520 triângulos, 11.00 × 11.00 × 7.95 studs, materiais `Aether_PedraEscura, Aether_PedraClara, Aether_RunaVioleta, Aether_CristalEterInstavel, Aether_CristalEterInstavelEscuro, Aether_CristalNucleo`, base em Z=0.0, UV `UVMap`, status `candidato_pronto_para_sandbox`.
+- **CristalEterInstavel** (candidato sandbox): 1170 triângulos, 11.15 × 12.76 × 11.53 studs, materiais `Aether_PedraEscura, Aether_Ouro, Aether_RunaVioleta, Aether_CristalNucleo, Aether_CristalEterInstavel, Aether_CristalEterInstavelEscuro`, base em Z=0.0, UV `UVMap`, status `candidato_pronto_para_sandbox`.
 
 | Artefato local (ignorado no Git) | Bytes |
 |---|---:|
 | `assets/blender_src/aether_forge_blender_teste.blend` | 138399 |
-| `assets/blender_src/cristal_eter_instavel.blend` | 130156 |
-| `assets/blender_src/cristal_eter_instavel.fbx` | 56812 |
-| `assets/blender_src/cristal_eter_instavel.glb` | 119744 |
+| `assets/blender_src/cristal_eter_instavel.blend` | 127539 |
+| `assets/blender_src/cristal_eter_instavel.fbx` | 59116 |
+| `assets/blender_src/cristal_eter_instavel.glb` | 95440 |
 | `assets/blender_src/minerador_teste.fbx` | 206796 |
 | `assets/blender_src/minicristal_eter.fbx` | 37228 |
 | `assets/blender_src/minicristal_eter.glb` | 57188 |
