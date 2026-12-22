@@ -195,10 +195,10 @@ local function montarMarco(bt: TextButton, alvo: string, progresso: string, rec:
 	end
 	local titulo = bt:FindFirstChild("Titulo")
 	if not (titulo and titulo:IsA("TextLabel")) then
-		titulo = linha("Titulo", 5, 18, 14, UiTheme.Texto)
-		linha("Progresso", 24, 15, 12, Color3.fromRGB(200, 212, 230))
-		linha("Recompensa", 40, 15, 12, Color3.fromRGB(255, 220, 130))
-		local status = linha("Status", 57, 20, 12, UiTheme.Texto)
+		titulo = linha("Titulo", 3, 18, 15, Color3.new(1, 1, 1))
+		linha("Progresso", 21, 15, 13, Color3.fromRGB(214, 224, 240))
+		linha("Recompensa", 37, 15, 13, Color3.fromRGB(255, 224, 140))
+		local status = linha("Status", 54, 23, 12, Color3.new(1, 1, 1))
 		status.BackgroundTransparency = 0
 		local canto = Instance.new("UICorner")
 		canto.CornerRadius = UDim.new(0, 6)
@@ -620,7 +620,7 @@ local function garantirJanela(): Frame?
 	-- 4 colunas x 3 linhas: os 12 cards cabem inteiros, com cards mais largos.
 	local grade = Instance.new("UIGridLayout")
 	grade.CellPadding = UDim2.new(0, 8, 0, 8)
-	grade.CellSize = UDim2.new(0.25, -12, 0, 96)
+	grade.CellSize = UDim2.new(0.25, -12, 0, 104)
 	grade.SortOrder = Enum.SortOrder.LayoutOrder
 	grade.Parent = lista
 	local pad = Instance.new("UIPadding")
@@ -654,8 +654,8 @@ local function garantirJanela(): Frame?
 		local preview = Instance.new("Frame")
 		preview.Name = "Preview"
 		preview.AnchorPoint = Vector2.new(0.5, 0)
-		preview.Position = UDim2.new(0.5, 0, 0, 4)
-		preview.Size = UDim2.fromOffset(42, 42)
+		preview.Position = UDim2.new(0.5, 0, 0, 3)
+		preview.Size = UDim2.fromOffset(44, 44)
 		preview.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
 		preview.BorderSizePixel = 0
 		preview.ZIndex = 3
@@ -777,7 +777,7 @@ local function garantirJanela(): Frame?
 				UDim2.fromScale(0, 0),
 				UDim2.fromScale(1, 1),
 				Color3.fromRGB(190, 198, 214),
-				10
+				12
 			)
 			cadLetra.Font = Enum.Font.GothamBold
 			cadLetra.TextXAlignment = Enum.TextXAlignment.Center
@@ -787,7 +787,7 @@ local function garantirJanela(): Frame?
 		end
 
 		local nomeLbl =
-			mkLabel(card, "Nome", "???", UDim2.fromOffset(8, 47), UDim2.new(1, -16, 0, 15), UiTheme.Texto, 13)
+			mkLabel(card, "Nome", "???", UDim2.fromOffset(8, 48), UDim2.new(1, -16, 0, 16), UiTheme.Texto, 14)
 		nomeLbl.Font = Enum.Font.GothamBold
 		nomeLbl.TextXAlignment = Enum.TextXAlignment.Center
 		nomeLbl.TextWrapped = false
@@ -797,11 +797,12 @@ local function garantirJanela(): Frame?
 			card,
 			"Raridade",
 			"??? Bloqueado",
-			UDim2.fromOffset(8, 61),
-			UDim2.new(1, -16, 0, 14),
-			Color3.fromRGB(205, 214, 230),
+			UDim2.fromOffset(6, 65),
+			UDim2.new(1, -12, 0, 15),
+			Color3.fromRGB(220, 228, 242),
 			12
 		)
+		rarLbl.Font = Enum.Font.GothamBold
 		rarLbl.TextXAlignment = Enum.TextXAlignment.Center
 		rarLbl.TextWrapped = false
 		rarLbl.TextTruncate = Enum.TextTruncate.AtEnd
@@ -810,13 +811,14 @@ local function garantirJanela(): Frame?
 			card,
 			"Status",
 			"Abra ovos para revelar",
-			UDim2.fromOffset(6, 76),
-			UDim2.new(1, -12, 0, 17),
-			Color3.fromRGB(178, 190, 210),
-			11
+			UDim2.fromOffset(6, 81),
+			UDim2.new(1, -12, 0, 18),
+			Color3.fromRGB(200, 210, 226),
+			12
 		)
 		statusLbl.TextXAlignment = Enum.TextXAlignment.Center
-		statusLbl.TextWrapped = true
+		statusLbl.TextWrapped = false
+		statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		statusLbl.TextYAlignment = Enum.TextYAlignment.Top
 	end
 
@@ -982,29 +984,56 @@ function DiarioPanel.atualizar(estado: Estado)
 					local textoStatus: string
 					local corStatusText: Color3
 					local corStatusBg: Color3
+					local corBorda: Color3
+					local espessuraBorda: number
+					local corTitulo: Color3
+					local corProgresso: Color3
+					local corRecompensa: Color3
 					if ja then
-						corFundo = Color3.fromRGB(56, 64, 78)
+						-- Marco já resgatado: esmeralda escuro discreto, sem competir com o resgatável.
+						corFundo = Color3.fromRGB(24, 52, 44)
 						textoStatus = "RESGATADO"
-						corStatusText = Color3.fromRGB(206, 214, 228)
-						corStatusBg = Color3.fromRGB(40, 46, 58)
+						corStatusText = Color3.fromRGB(204, 230, 214)
+						corStatusBg = Color3.fromRGB(16, 38, 32)
+						corBorda = Color3.fromRGB(46, 132, 92)
+						espessuraBorda = 1.4
+						corTitulo = Color3.fromRGB(226, 244, 232)
+						corProgresso = Color3.fromRGB(190, 214, 200)
+						corRecompensa = Color3.fromRGB(232, 216, 164)
 						bt.Active = false
 						bt.AutoButtonColor = false
 					elseif pronto then
-						corFundo = UiTheme.Verde
+						-- Marco liberado: esmeralda escuro + borda vibrante e texto branco limpo.
+						corFundo = Color3.fromRGB(16, 78, 52)
 						textoStatus = "RESGATAR"
-						corStatusText = Color3.fromRGB(12, 34, 18)
-						corStatusBg = Color3.fromRGB(230, 255, 235)
+						corStatusText = Color3.new(1, 1, 1)
+						corStatusBg = Color3.fromRGB(8, 52, 34)
+						corBorda = Color3.fromRGB(64, 224, 130)
+						espessuraBorda = 2
+						corTitulo = Color3.new(1, 1, 1)
+						corProgresso = Color3.new(1, 1, 1)
+						corRecompensa = Color3.fromRGB(255, 232, 150)
 						bt.Active = true
-						bt.AutoButtonColor = true
+						bt.AutoButtonColor = false
 					else
-						corFundo = Color3.fromRGB(70, 78, 92)
+						corFundo = Color3.fromRGB(44, 52, 68)
 						textoStatus = "BLOQUEADO"
-						corStatusText = Color3.fromRGB(196, 204, 218)
-						corStatusBg = Color3.fromRGB(44, 50, 64)
+						corStatusText = Color3.fromRGB(204, 212, 226)
+						corStatusBg = Color3.fromRGB(30, 36, 50)
+						corBorda = Color3.fromRGB(26, 32, 46)
+						espessuraBorda = 1.5
+						corTitulo = Color3.fromRGB(232, 238, 248)
+						corProgresso = Color3.fromRGB(196, 208, 226)
+						corRecompensa = Color3.fromRGB(238, 214, 150)
 						bt.Active = false
 						bt.AutoButtonColor = false
 					end
 					bt.BackgroundColor3 = corFundo
+					local bordaMarco = bt:FindFirstChildOfClass("UIStroke")
+					if bordaMarco then
+						bordaMarco.Color = corBorda
+						bordaMarco.Thickness = espessuraBorda
+					end
 					if status and status:IsA("TextLabel") then
 						status.Text = textoStatus
 						status.TextColor3 = corStatusText
@@ -1012,7 +1041,15 @@ function DiarioPanel.atualizar(estado: Estado)
 					end
 					local tituloLbl = bt:FindFirstChild("Titulo")
 					if tituloLbl and tituloLbl:IsA("TextLabel") then
-						tituloLbl.TextColor3 = Color3.new(1, 1, 1)
+						tituloLbl.TextColor3 = corTitulo
+					end
+					local progLbl = bt:FindFirstChild("Progresso")
+					if progLbl and progLbl:IsA("TextLabel") then
+						progLbl.TextColor3 = corProgresso
+					end
+					local recLbl = bt:FindFirstChild("Recompensa")
+					if recLbl and recLbl:IsA("TextLabel") then
+						recLbl.TextColor3 = corRecompensa
 					end
 				end
 			end
@@ -1039,14 +1076,14 @@ function DiarioPanel.atualizar(estado: Estado)
 						-- Descoberto mostra raridade; bloqueado fica em silhueta.
 						rarLbl.Text = if descoberto then textoEstrelas(raridade) .. " " .. raridade else "??? Bloqueado"
 						rarLbl.TextColor3 = if descoberto
-							then cor:Lerp(Color3.new(1, 1, 1), 0.28)
-							else Color3.fromRGB(214, 222, 238)
+							then cor:Lerp(Color3.new(1, 1, 1), 0.45)
+							else Color3.fromRGB(220, 228, 242)
 					end
 					if statusLbl and statusLbl:IsA("TextLabel") then
 						statusLbl.Text = if descoberto then "Descoberto" else "Abra ovos para revelar"
 						statusLbl.TextColor3 = if descoberto
 							then Color3.fromRGB(130, 245, 170)
-							else Color3.fromRGB(174, 186, 208)
+							else Color3.fromRGB(200, 210, 226)
 					end
 					if preview and preview:IsA("Frame") then
 						preview.BackgroundColor3 = if descoberto

@@ -56,8 +56,8 @@ local Abas: { Aba } = {
 
 -- Interruptores ON/OFF: substituem os campos de "1" e "0".
 local Interruptores: { Interruptor } = {
-	{ Id = "Voo", Nome = "Voo admin", Descricao = "WASD para voar, Espaco sobe e Ctrl desce" },
-	{ Id = "Noclip", Nome = "Noclip", Descricao = "Atravessa paredes sem colisao" },
+	{ Id = "Voo", Nome = "Voo admin", Descricao = "WASD para voar, Espaço sobe e Ctrl desce" },
+	{ Id = "Noclip", Nome = "Atravessar paredes", Descricao = "Atravessa paredes sem colisão" },
 }
 
 local Presets: { Preset } = {
@@ -75,8 +75,8 @@ local Presets: { Preset } = {
 	},
 	{
 		Id = "ResetarCooldowns",
-		Nome = "Resetar cooldowns",
-		Descricao = "Meteoro, frenesi, bau VIP e giro da roleta",
+		Nome = "Recarregar eventos",
+		Descricao = "Meteoro, frenesi, baú VIP e giro da roleta",
 		Grupo = "eventos",
 	},
 	{ Id = "Curar", Nome = "Curar", Descricao = "Vida cheia no personagem do executor", Grupo = "economia" },
@@ -86,7 +86,7 @@ local Presets: { Preset } = {
 		Descricao = "Abre as Zonas 2 e 3 para o executor",
 		Grupo = "teleporte",
 	},
-	{ Id = "Inspecionar", Nome = "Inspecionar", Descricao = "Relatorio do jogador selecionado", Grupo = "teleporte" },
+	{ Id = "Inspecionar", Nome = "Inspecionar", Descricao = "Relatório do jogador selecionado", Grupo = "teleporte" },
 }
 
 -- Catalogo de recursos: a lista da UI nasce daqui, sem nome digitado.
@@ -95,9 +95,9 @@ local Recursos: { Recurso } = {
 	{ Chave = "Gemas", Nome = "Gemas", Modo = "Somar" },
 	{ Chave = "Fragmentos", Nome = "Fragmentos", Modo = "Somar" },
 	{ Chave = "XP", Nome = "XP", Modo = "Somar" },
-	{ Chave = "Nivel", Nome = "Nivel", Modo = "Definir" },
+	{ Chave = "Nivel", Nome = "Nível", Modo = "Definir" },
 	{ Chave = "Rebirths", Nome = "Rebirths", Modo = "Definir" },
-	{ Chave = "GearTier", Nome = "Tier do Gear", Modo = "Definir" },
+	{ Chave = "GearTier", Nome = "Nível do Gear", Modo = "Definir" },
 }
 
 -- Quantidades rapidas: o admin nunca digita numero.
@@ -142,23 +142,23 @@ local Pontos = {
 local NomesPontos: { [string]: string } = {
 	["Clareira Inicial"] = "Zona 1 - Clareira Inicial",
 	["Vale Esmeralda"] = "Zona 2 - Vale Esmeralda",
-	["Nucleo Abissal"] = "Zona 3 - Nucleo Abissal",
-	PracaCentral = "Praca Central",
+	["Nucleo Abissal"] = "Zona 3 - Núcleo Abissal",
+	PracaCentral = "Praça Central",
 	Forja = "Forja - Zona 1",
 	Bancada = "Bancada de Gear - Zona 1",
-	Fusao = "Maquina de Fusao - Zona 1",
+	Fusao = "Máquina de Fusão - Zona 1",
 	AltarRebirth = "Altar de Rebirth - Zona 1",
 	OvoPedra = "Ovos de Pedra - Zona 1",
 	ForjaZ2 = "Forja - Zona 2",
 	BancadaZ2 = "Bancada de Gear - Zona 2",
-	FusaoZ2 = "Maquina de Fusao - Zona 2",
+	FusaoZ2 = "Máquina de Fusão - Zona 2",
 	AltarZ2 = "Altar de Rebirth - Zona 2",
 	OvoCristalino = "Ovos Cristalinos - Zona 2",
 	ForjaZ3 = "Forja - Zona 3",
 	BancadaZ3 = "Bancada de Gear - Zona 3",
-	FusaoZ3 = "Maquina de Fusao - Zona 3",
+	FusaoZ3 = "Máquina de Fusão - Zona 3",
 	AltarZ3 = "Altar de Rebirth - Zona 3",
-	OvoCosmico = "Ovos Cosmicos - Zona 3",
+	OvoCosmico = "Ovos Cósmicos - Zona 3",
 	SalaVIP = "Sala VIP",
 }
 

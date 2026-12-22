@@ -47,7 +47,7 @@ local function texto(pai: Instance, nome: string, cor: Color3, fonte: Enum.Font)
 	label.TextWrapped = false
 	-- Piso mais alto: a ação e a tecla mantêm o mesmo tamanho legível.
 	local limite = Instance.new("UITextSizeConstraint")
-	limite.MinTextSize = 11
+	limite.MinTextSize = 12
 	limite.MaxTextSize = 20
 	limite.Parent = label
 	label.Parent = pai
@@ -169,7 +169,7 @@ local function construir(prompt: ProximityPrompt)
 	acao.Size = UDim2.new(1, -(padEsq + teclaW + gapTecla + 12), 1, 0)
 	local limiteAcao = acao:FindFirstChildOfClass("UITextSizeConstraint")
 	if limiteAcao then
-		limiteAcao.MinTextSize = 10
+		limiteAcao.MinTextSize = 12
 		limiteAcao.MaxTextSize = fonteAcao
 	end
 

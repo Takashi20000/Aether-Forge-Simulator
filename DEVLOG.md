@@ -1505,3 +1505,10 @@ Publish         manual confirmado pelo operador (MCP não expõe tool)
 
 - `tools/auto_loop.py`: `detectar_limite`, `calcular_espera_limite`, `esperar_com_stop` e `rodar_opencode_com_retry` repetem a mesma rodada apos `exit_code != 0` com padrao de limite (`FreeUsageLimitError`, HTTP/status 429, rate limit, quota exceeded, too many requests, retryAfterMs), dormindo em fatias de 2s com checagem de `STOP_LOOP`.
 - Flags novas: `--retry-limite 2`, `--espera-limite 180`, `--max-espera-limite 600`. `status.json` mostra `aguardando_limite` com `tentativa_limite`, `espera_segundos`, `proxima_tentativa_em`, `retry_after_ms_detectado`. Esgotou -> `parar_humano` (exit 4) sem chamar supervisor. Testes mockados OK; `src/` intocado; `publicar_roblox.py` nao executado.
+
+## 2026-12-21 - Lote 4: Admin, complemento Lote 3, i18n e polimento final
+- **Admin:** `PAINEL ADM` 24 px, abas em lista horizontal com ativa azul, `AdminPanel` reescrito em linhas 48 px/14 px, chips 12 px, barra de ação 112 px, scrollbar escura, seções e acentos completos; chaves internas ASCII preservadas (`Etereo`, `Nucleo Abissal`, `PracaCentral`).
+- **Lote 3 complementar:** Poções com `COMPRAR` 128×30 nítido (13 px fixo) e `USAR` verde, `Ativo` separado; Diário com marcos esmeralda/borda verde e cards 104 px; Gear com ciano escuro, `ouro`, `Inventário` e `Lança de Plasma`; Códigos/Runas com textos claros sem stroke.
+- **Sistêmico:** `AlertPopup` 14 px com quebra em 2 linhas; piso de 12 px em prompts/emblema/XP/status; scrollbars temáticas; legados ocultos; `BarraTopo` com 18 px de folga da PlayerList em 667×375 e `BtAdmin` 58×22 (18 UI a menos no `Lateral`).
+- **Validação:** verify 5/5, HANDOFF OK, Play final `MessageError=0` (só DataStore); 11 prints em `debug_screenshots/lote04/`; 8/8 críticos e 17/18 altos fechados (Loja Moedas residual assumido).
+- **Publicação:** não executada.

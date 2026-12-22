@@ -13,8 +13,8 @@ local NOME = "AlertaPopup"
 -- o Hud reposiciona este alvo com AlertPopupController.definirY quando muda.
 local Y_ALVO = 180
 local Y_FORA = -60
--- Largura elástica: 480 px a menos que a tela, mas presa pelo UISizeConstraint.
-local LARGURA = UDim2.new(0, 340, 0, 36)
+-- Largura elástica: 360 px a menos que a tela, mas presa pelo UISizeConstraint.
+local LARGURA = UDim2.new(0, 360, 0, 42)
 -- Alvo dinâmico: a última linha da pilha de topo define onde o alerta para.
 local yAlvo = Y_ALVO
 
@@ -84,10 +84,10 @@ function AlertPopupController.criar(parent: Instance): ()
 	frame.ZIndex = 11
 	frame.Visible = false
 	frame.Parent = parent
-	-- Piso e teto de largura: nunca vaza em telas estreitas nem se estica demais.
+	-- Piso e teto de largura/altura: nunca vaza em telas estreitas nem se estica demais.
 	local limite = Instance.new("UISizeConstraint")
-	limite.MinSize = Vector2.new(220, 34)
-	limite.MaxSize = Vector2.new(420, 40)
+	limite.MinSize = Vector2.new(220, 38)
+	limite.MaxSize = Vector2.new(420, 60)
 	limite.Parent = frame
 	local canto = Instance.new("UICorner")
 	canto.CornerRadius = UDim.new(0, 10)
@@ -102,35 +102,32 @@ function AlertPopupController.criar(parent: Instance): ()
 	-- Ícone à esquerda: muda junto com o tipo da mensagem.
 	local icone = Instance.new("ImageLabel")
 	icone.Name = "Icone"
-	icone.Size = UDim2.new(0, 26, 0, 26)
-	icone.Position = UDim2.new(0, 10, 0.5, -13)
+	icone.Size = UDim2.new(0, 24, 0, 24)
+	icone.Position = UDim2.new(0, 12, 0.5, -12)
 	icone.BackgroundTransparency = 1
 	icone.Image = IconsConfig.url(ICONES.aviso)
 	icone.ZIndex = 12
 	icone.Parent = frame
 
-	-- Texto: GothamBold com contorno, uma linha e reticências no fim.
+	-- Texto: GothamBold em até duas linhas, sem reticências e com respiro do ícone.
 	local textoLabel = Instance.new("TextLabel")
 	textoLabel.Name = "Texto"
-	textoLabel.Size = UDim2.new(1, -58, 1, 0)
-	textoLabel.Position = UDim2.new(0, 46, 0, 0)
+	textoLabel.Size = UDim2.new(1, -56, 1, -8)
+	textoLabel.Position = UDim2.new(0, 44, 0, 4)
 	textoLabel.BackgroundTransparency = 1
 	textoLabel.Text = ""
 	textoLabel.TextColor3 = UiTheme.Texto
-	textoLabel.TextScaled = true
-	textoLabel.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
-	textoLabel.TextStrokeTransparency = 0.25
+	textoLabel.TextScaled = false
+	textoLabel.TextSize = 14
+	textoLabel.TextStrokeTransparency = 1
 	textoLabel:SetAttribute("SemContorno", true)
 	textoLabel.Font = Enum.Font.GothamBold
 	textoLabel.TextXAlignment = Enum.TextXAlignment.Left
-	textoLabel.TextWrapped = false
-	textoLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	textoLabel.TextYAlignment = Enum.TextYAlignment.Center
+	textoLabel.TextWrapped = true
+	textoLabel.TextTruncate = Enum.TextTruncate.None
 	textoLabel.ZIndex = 12
 	textoLabel.Parent = frame
-	local limiteTexto = Instance.new("UITextSizeConstraint")
-	limiteTexto.MinTextSize = 12
-	limiteTexto.MaxTextSize = 18
-	limiteTexto.Parent = textoLabel
 
 	atual = frame
 end

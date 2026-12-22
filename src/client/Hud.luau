@@ -943,7 +943,7 @@ local function criarCartaoPet(pai: Instance, chave: string): Frame
 	inicial.ZIndex = 4
 	inicial.Parent = icone
 	local limInicial = Instance.new("UITextSizeConstraint")
-	limInicial.MinTextSize = 10
+	limInicial.MinTextSize = 12
 	limInicial.MaxTextSize = 22
 	limInicial.Parent = inicial
 
@@ -1853,11 +1853,25 @@ function Hud.mostrarAbaAdmin(id: string)
 	if not (janelaAdmin and janelaAdmin:IsA("Frame")) then
 		return
 	end
+	local abasAdmin = janelaAdmin:FindFirstChild("AbasAdmin") or janelaAdmin
 	for _, aba in ipairs(AdminConfig.Abas) do
-		local bt = janelaAdmin:FindFirstChild("Aba_" .. aba.Id)
+		local bt = abasAdmin:FindFirstChild("Aba_" .. aba.Id) or janelaAdmin:FindFirstChild("Aba_" .. aba.Id, true)
 		if bt and bt:IsA("TextButton") then
-			pintarAba(bt, aba.Id == id, UiTheme.Verde)
-			bt.TextColor3 = Color3.new(1, 1, 1)
+			local ativo = aba.Id == id
+			UiTheme.estadoBotao(bt, "normal", if ativo then UiTheme.acao else Color3.fromRGB(38, 45, 62))
+			bt.TextColor3 = if ativo then Color3.new(1, 1, 1) else Color3.fromRGB(215, 224, 240)
+			bt.Font = if ativo then UiTheme.CorpoBold else UiTheme.Corpo
+			bt.TextStrokeTransparency = if ativo then 0.78 else 0.9
+			bt:SetAttribute("SemContorno", true)
+			local fundo = bt:FindFirstChild("Fundo")
+			if fundo and fundo:IsA("GuiObject") then
+				local borda = fundo:FindFirstChild("Borda")
+				if borda and borda:IsA("UIStroke") then
+					borda.Color = if ativo then Color3.fromRGB(150, 210, 255) else Color3.fromRGB(18, 22, 32)
+					borda.Thickness = if ativo then 1.4 else 1.0
+					borda.Transparency = if ativo then 0.15 else 0.5
+				end
+			end
 		end
 	end
 	AdminPanel.mostrarAba(id)
@@ -2076,17 +2090,17 @@ local function atualizarPocoesLoja(estado: { [string]: any })
 				end
 				local qtdLbl = filho:FindFirstChild("Qtd")
 				if qtdLbl and qtdLbl:IsA("TextLabel") then
+					qtdLbl.Text = "No inventário: " .. tostring(qtd)
+					qtdLbl.TextColor3 = Color3.fromRGB(214, 224, 240)
+					qtdLbl.TextSize = 13
+				end
+				local ativoLbl = filho:FindFirstChild("Ativo")
+				if ativoLbl and ativoLbl:IsA("TextLabel") then
 					if resta > 0 then
-						qtdLbl.Text = string.format(
-							"No inventário: %d · Ativo: %dm %02ds",
-							qtd,
-							math.floor(resta / 60),
-							resta % 60
-						)
-						qtdLbl.TextColor3 = UiTheme.Verde
+						ativoLbl.Text = string.format("Ativo: %dm %02ds", math.floor(resta / 60), resta % 60)
+						ativoLbl.TextColor3 = UiTheme.Verde
 					else
-						qtdLbl.Text = "No inventário: " .. tostring(qtd)
-						qtdLbl.TextColor3 = Color3.fromRGB(190, 200, 215)
+						ativoLbl.Text = ""
 					end
 				end
 				local badge = filho:FindFirstChild("BadgeQtd")
@@ -2107,6 +2121,11 @@ local function atualizarPocoesLoja(estado: { [string]: any })
 						btAtivar.Interactable, btAtivar.Active, btAtivar.Selectable = false, false, false
 						btAtivar.AutoButtonColor = false
 					end
+					btAtivar.TextScaled = false
+					btAtivar.TextSize = 13
+					btAtivar.TextWrapped = false
+					btAtivar.TextTruncate = Enum.TextTruncate.AtEnd
+					btAtivar.TextStrokeTransparency = 0.85
 				end
 				local btComprar = filho:FindFirstChild("Comprar")
 				if btComprar and btComprar:IsA("TextButton") then
@@ -2114,6 +2133,11 @@ local function atualizarPocoesLoja(estado: { [string]: any })
 					btComprar.Text = "COMPRAR " .. tostring(preco) .. "G"
 					UiTheme.estadoBotao(btComprar, "normal", UiTheme.Roxo)
 					btComprar.Interactable = true
+					btComprar.TextScaled = false
+					btComprar.TextSize = 13
+					btComprar.TextWrapped = false
+					btComprar.TextTruncate = Enum.TextTruncate.AtEnd
+					btComprar.TextStrokeTransparency = 0.85
 				end
 			end
 		end
@@ -2202,7 +2226,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		local topo = gui:FindFirstChild("BarraTopo")
 		local topoBottom = 104
 		if topo and topo:IsA("Frame") then
-			local larguraDesejada = if muitoPequeno then 420 else (if pequeno then 540 else 620)
+			local estreito = vp.X <= 700
+			local larguraDesejada = if estreito then 400 elseif muitoPequeno then 420 else (if pequeno then 540 else 620)
 			local larguraMax = vp.X - 24
 			local larguraTopo = math.clamp(larguraDesejada, 300, math.min(700, larguraMax))
 			local escalaTopoObj = topo:FindFirstChildOfClass("UIScale")
@@ -2222,8 +2247,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local rightSafe = vp.X - 8
 			-- PlayerList nativa ocupa ~220 px a direita; so desloca se houver colisao real.
 			local zonaPlayerListX = vp.X - 220
-			if vp.X / 2 + meiaFisica > zonaPlayerListX then
-				rightSafe = zonaPlayerListX - 8
+			-- Em telas estreitas (667x375) a folga extra evita encostar na PlayerList nativa.
+			local folgaPlayerList = if estreito then 18 else 8
+			if vp.X / 2 + meiaFisica > zonaPlayerListX - folgaPlayerList then
+				rightSafe = zonaPlayerListX - folgaPlayerList
 			end
 			local centroFisico =
 				math.clamp(vp.X / 2, leftSafe + meiaFisica, math.max(leftSafe + meiaFisica, rightSafe - meiaFisica))
@@ -2299,11 +2326,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 		local btAdm = gui:FindFirstChild("BtAdmin")
 		local adminVisivel = btAdm ~= nil and btAdm:IsA("GuiObject") and btAdm.Visible
-		local yAdmin = topoBottom + (if muitoPequeno then 6 else 8)
-		if btAdm and btAdm:IsA("GuiObject") then
+		local compactoAdmin = vp.X <= 700 and vp.Y <= 400
+		local yAdmin = topoBottom + (if compactoAdmin then 4 elseif muitoPequeno then 6 else 8)
+		if btAdm and btAdm:IsA("TextButton") then
 			-- Canto superior esquerdo seguro, abaixo da BarraTopo. Oculto por padrão (sem ocupar espaço).
 			btAdm.AnchorPoint = Vector2.new(0, 0)
 			btAdm.Position = UDim2.new(0, 12, 0, yAdmin)
+			-- Em 667x375 o selo encolhe para liberar o thumbstick esquerdo.
+			btAdm.Size = if compactoAdmin then UDim2.fromOffset(58, 22) else UDim2.fromOffset(72, 28)
 		end
 
 		local lateral = gui:FindFirstChild("Lateral")
@@ -2323,15 +2353,16 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			-- Quando admin visível, desloca Lateral para baixo do BtAdmin (evita colisão ADM x Lateral).
 			local yLateral = topoBottom + 10
 			if adminVisivel then
-				local hAdmin = 34
+				local hAdmin = if compactoAdmin then 22 else 28
 				if btAdm and btAdm:IsA("GuiObject") then
 					local absH = btAdm.AbsoluteSize.Y
 					if absH > 0 then
 						-- AbsoluteSize vem em pixels fisicos; converte para unidades da GUI.
-						hAdmin = math.max(28, math.floor(absH / escalaGui))
+						hAdmin = math.max(20, math.floor(absH / escalaGui + 0.5))
 					end
 				end
-				yLateral = yAdmin + hAdmin + 24
+				-- Compacto: menos respiro abaixo do ADM para ganhar folga do thumbstick.
+				yLateral = yAdmin + hAdmin + (if compactoAdmin then 14 else 24)
 			end
 			if touch and not adminVisivel then
 				yLateral = math.max(yLateral, topoBottom + 8)
@@ -2488,7 +2519,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			lbl.TextScaled = false
 			local limiteMult = lbl:FindFirstChildOfClass("UITextSizeConstraint")
 			if limiteMult then
-				limiteMult.MinTextSize = 11
+				limiteMult.MinTextSize = 12
 				limiteMult.MaxTextSize = 13
 			end
 			lbl.TextWrapped = multDuasLinhas
@@ -2547,7 +2578,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	tituloRet.Text = "PRÓXIMO REBIRTH"
 	tituloRet.TextColor3 = Color3.fromRGB(205, 170, 255)
 	tituloRet.Font = Enum.Font.GothamBold
-	tituloRet.TextSize = 11
+	tituloRet.TextSize = 12
 	tituloRet.TextXAlignment = Enum.TextXAlignment.Left
 	tituloRet.Parent = retencao
 	local textoRet = Instance.new("TextLabel")
@@ -2712,7 +2743,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		tx.Text = texto
 		tx.TextScaled = true
 		local limiteTx = Instance.new("UITextSizeConstraint")
-		limiteTx.MinTextSize = 11
+		limiteTx.MinTextSize = 12
 		limiteTx.MaxTextSize = 17
 		limiteTx.Parent = tx
 		tx.Font = Enum.Font.GothamBlack
@@ -2882,7 +2913,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		b.Font = Enum.Font.GothamBold
 		b.TextColor3 = Color3.new(1, 1, 1)
 		b.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
-		b.TextStrokeTransparency = 0.25
+		b.TextStrokeTransparency = 0.45
 		b.AutoButtonColor = true
 		b.TextScaled = false
 		b.TextTruncate = Enum.TextTruncate.AtEnd
@@ -2893,7 +2924,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		c.Parent = b
 		local st = Instance.new("UIStroke")
 		st.Color = Color3.fromRGB(14, 18, 26)
-		st.Thickness = 1.2
+		st.Thickness = 1.0
+		st.Transparency = 0.1
 		st.Parent = b
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft = UDim.new(0, 4)
@@ -2957,6 +2989,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	btAdmin.Position = UDim2.new(0, 12, 0, 118)
 	btAdmin.Size = UDim2.new(0, 72, 0, 28)
 	btAdmin.ZIndex = 4
+	local limiteAdminBtn = btAdmin:FindFirstChildOfClass("UITextSizeConstraint")
+	if limiteAdminBtn then
+		limiteAdminBtn.MinTextSize = 12
+		limiteAdminBtn.MaxTextSize = 22
+	end
 
 	-- Pets: grade de cards com retrato, raridade e multiplicador.
 	local pets = janela("JanelaPets", UDim2.fromScale(0.76, 0.80))
@@ -3591,14 +3628,20 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	pilhaUps.Padding = UDim.new(0, 6)
 	pilhaUps.SortOrder = Enum.SortOrder.LayoutOrder
 	pilhaUps.Parent = listaUps
+	local ROTULO_UPGRADE: { [string]: string } = {
+		Mochila = "Mochila",
+		Inventario = "Inventário",
+		Velocidade = "Velocidade",
+		SlotPet = "Slot Pet",
+	}
 	for i, chave in ipairs({ "Mochila", "Inventario", "Velocidade", "SlotPet" }) do
 		local b = UiTheme.botao({
 			pai = listaUps,
 			nome = "Up_" .. chave,
-			texto = "Upgrade " .. chave,
+			texto = "Upgrade " .. (ROTULO_UPGRADE[chave] or chave),
 			posicao = UDim2.new(0, 0, 0, 0),
 			tamanho = UDim2.new(1, 0, 0, 38),
-			cor = UiTheme.Ciano,
+			cor = Color3.fromRGB(24, 128, 198),
 			raio = 9,
 			fonte = UiTheme.CorpoBold,
 			tamanhoTexto = 13,
@@ -3609,9 +3652,16 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		})
 		b.LayoutOrder = i
 		b.ZIndex = 4
+		b.TextStrokeTransparency = 0.86
+		b:SetAttribute("SemContorno", true)
 		local fundoUp = b:FindFirstChild("Fundo")
 		if fundoUp and fundoUp:IsA("GuiObject") then
 			fundoUp.ZIndex = 3
+			local bordaUp = fundoUp:FindFirstChild("Borda")
+			if bordaUp and bordaUp:IsA("UIStroke") then
+				bordaUp.Thickness = 1
+				bordaUp.Transparency = 0.55
+			end
 		end
 	end
 
@@ -3630,6 +3680,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		13
 	)
 	subtituloRunas.Size = UDim2.new(1, -36, 0, 18)
+	subtituloRunas.TextColor3 = Color3.fromRGB(200, 212, 230)
+	subtituloRunas.TextStrokeTransparency = 1
+	subtituloRunas:SetAttribute("SemContorno", true)
 	local listaRunas = Instance.new("ScrollingFrame")
 	listaRunas.Name = "Lista"
 	listaRunas.Position = UDim2.new(0, 14, 0, 70)
@@ -3719,6 +3772,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			desc.Size = UDim2.new(1, -100, 0, 36)
 			desc.TextWrapped = true
 			desc.TextYAlignment = Enum.TextYAlignment.Top
+			desc.TextColor3 = Color3.fromRGB(200, 212, 230)
+			desc.TextStrokeTransparency = 1
+			desc:SetAttribute("SemContorno", true)
 			desc.ZIndex = 4
 
 			local bt = UiTheme.botao({
@@ -3763,6 +3819,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		12
 	)
 	dicaRunas.Size = UDim2.new(1, -36, 0, 18)
+	dicaRunas.TextColor3 = Color3.fromRGB(200, 212, 230)
+	dicaRunas.TextStrokeTransparency = 1
+	dicaRunas:SetAttribute("SemContorno", true)
 
 	-- Loja: runas e Game Passes. Ovos e Rebirth vivem nas estações do mapa.
 	-- B3: Loja com abas Gamepasses / Pocoes / Moedas (sem refs antigas quebradas).
@@ -4018,6 +4077,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	gradePasses.BackgroundTransparency = 1
 	gradePasses.BorderSizePixel = 0
 	gradePasses.ScrollBarThickness = 6
+	gradePasses.ScrollBarImageColor3 = UiTheme.Dourado
 	gradePasses.Position = UDim2.new(0, 0, 0, 0)
 	-- Reserva a faixa do botao "Ver todos" abaixo das 2 linhas de cards.
 	gradePasses.Size = UDim2.new(1, 0, 1, -60)
@@ -4362,7 +4422,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			UiTheme.Texto,
 			14
 		)
-		nome.Size = UDim2.new(1, -200, 0, 20)
+		nome.Size = UDim2.new(1, -208, 0, 20)
 		nome.Font = Enum.Font.GothamBold
 		nome.TextTruncate = Enum.TextTruncate.AtEnd
 		nome.ZIndex = 4
@@ -4371,17 +4431,21 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			"Duracao",
 			string.format("Duração: %d min", math.floor((tonumber(item.Duracao) or 0) / 60)),
 			UDim2.fromOffset(72, 26),
-			Color3.fromRGB(190, 200, 215),
-			12
+			Color3.fromRGB(214, 224, 240),
+			13
 		)
-		duracao.Size = UDim2.new(1, -200, 0, 16)
+		duracao.Size = UDim2.new(1, -208, 0, 15)
 		duracao.TextTruncate = Enum.TextTruncate.AtEnd
 		duracao.ZIndex = 4
 		local qtd =
-			rotulo(cartao, "Qtd", "No inventário: 0", UDim2.fromOffset(72, 43), Color3.fromRGB(190, 200, 215), 11)
-		qtd.Size = UDim2.new(1, -200, 0, 16)
+			rotulo(cartao, "Qtd", "No inventário: 0", UDim2.fromOffset(72, 43), Color3.fromRGB(214, 224, 240), 13)
+		qtd.Size = UDim2.new(1, -208, 0, 14)
 		qtd.TextTruncate = Enum.TextTruncate.AtEnd
 		qtd.ZIndex = 4
+		local ativoLbl = rotulo(cartao, "Ativo", "", UDim2.fromOffset(72, 58), UiTheme.Verde, 12)
+		ativoLbl.Size = UDim2.new(1, -208, 0, 14)
+		ativoLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		ativoLbl.ZIndex = 4
 
 		local precoGemas = tonumber(item.PrecoGemas or item.Preco or item.Gemas) or 0
 		-- Botões empilhados à direita: COMPRAR e USAR ficam largos e legíveis.
@@ -4389,27 +4453,32 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			pai = cartao,
 			nome = "Comprar",
 			texto = "COMPRAR " .. tostring(precoGemas) .. "G",
-			posicao = UDim2.new(1, -8, 0, 10),
-			tamanho = UDim2.fromOffset(108, 28),
+			posicao = UDim2.new(1, -10, 0, 8),
+			tamanho = UDim2.fromOffset(128, 30),
 			cor = UiTheme.Roxo,
 			clique = function()
 				evento:FireServer("BuyBoostPotion", chave)
 			end,
 			raio = 8,
 			fonte = Enum.Font.GothamBold,
-			tamanhoTexto = 11,
-			minTexto = 9,
+			tamanhoTexto = 13,
+			minTexto = 13,
 		})
 		btComprar.AnchorPoint = Vector2.new(1, 0)
-		btComprar.Position = UDim2.new(1, -8, 0, 10)
+		btComprar.Position = UDim2.new(1, -10, 0, 8)
+		btComprar.TextScaled = false
+		btComprar.TextSize = 13
+		btComprar.TextWrapped = false
+		btComprar.TextTruncate = Enum.TextTruncate.AtEnd
+		btComprar.TextStrokeTransparency = 0.8
 		btComprar.ZIndex = 5
 
 		local btAtivar = UiTheme.botao({
 			pai = cartao,
 			nome = "Ativar",
 			texto = "ESGOTADO",
-			posicao = UDim2.new(1, -8, 0, 48),
-			tamanho = UDim2.fromOffset(108, 28),
+			posicao = UDim2.new(1, -10, 0, 46),
+			tamanho = UDim2.fromOffset(128, 30),
 			cor = UiTheme.sucesso,
 			desabilitado = true,
 			clique = function()
@@ -4417,11 +4486,16 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			end,
 			raio = 8,
 			fonte = Enum.Font.GothamBold,
-			tamanhoTexto = 11,
-			minTexto = 9,
+			tamanhoTexto = 13,
+			minTexto = 13,
 		})
 		btAtivar.AnchorPoint = Vector2.new(1, 0)
-		btAtivar.Position = UDim2.new(1, -8, 0, 48)
+		btAtivar.Position = UDim2.new(1, -10, 0, 46)
+		btAtivar.TextScaled = false
+		btAtivar.TextSize = 13
+		btAtivar.TextWrapped = false
+		btAtivar.TextTruncate = Enum.TextTruncate.AtEnd
+		btAtivar.TextStrokeTransparency = 0.8
 		btAtivar.Interactable = false
 		btAtivar.ZIndex = 5
 	end
@@ -4749,6 +4823,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	listaPrincipais.BackgroundTransparency = 1
 	listaPrincipais.BorderSizePixel = 0
 	listaPrincipais.ScrollBarThickness = 6
+	listaPrincipais.ScrollBarImageColor3 = UiTheme.Dourado
 	listaPrincipais.CanvasSize = UDim2.new(0, 0, 0, 0)
 	listaPrincipais.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	listaPrincipais.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -4775,6 +4850,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	listaDiarias.BackgroundTransparency = 1
 	listaDiarias.BorderSizePixel = 0
 	listaDiarias.ScrollBarThickness = 6
+	listaDiarias.ScrollBarImageColor3 = UiTheme.Dourado
 	listaDiarias.CanvasSize = UDim2.new(0, 0, 0, 0)
 	listaDiarias.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	listaDiarias.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -4801,30 +4877,63 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	limiteAdmin.MaxSize = Vector2.new(900, 560)
 	limiteAdmin.MinSize = Vector2.new(420, 300)
 	limiteAdmin.Parent = admin
-	local tituloAdmin = rotulo(admin, "TituloAdmin", "PAINEL DE ADMIN", UDim2.new(0, 14, 0, 8), UiTheme.Dourado, 16)
-	tituloAdmin.Size = UDim2.new(1, -64, 0, 24)
-	local conteudoAdmin = Instance.new("Frame")
-	conteudoAdmin.Name = "Conteudo"
-	conteudoAdmin.Size = UDim2.new(1, -24, 1, -112)
-	conteudoAdmin.Position = UDim2.new(0, 12, 0, 78)
-	conteudoAdmin.BackgroundTransparency = 1
-	conteudoAdmin.Parent = admin
+	local tituloAdmin = rotulo(admin, "TituloAdmin", "PAINEL ADM", UDim2.new(0, 18, 0, 8), UiTheme.Dourado, 24)
+	tituloAdmin.Size = UDim2.new(1, -72, 0, 30)
+	tituloAdmin.Font = UiTheme.Titulo
+	tituloAdmin.TextXAlignment = Enum.TextXAlignment.Left
+	tituloAdmin.TextStrokeTransparency = 1
+	tituloAdmin:SetAttribute("SemContorno", true)
+	local abasAdmin = Instance.new("Frame")
+	abasAdmin.Name = "AbasAdmin"
+	abasAdmin.Position = UDim2.new(0, 14, 0, 42)
+	abasAdmin.Size = UDim2.new(1, -28, 0, 36)
+	abasAdmin.BackgroundTransparency = 1
+	abasAdmin.Parent = admin
+	local filaAbas = Instance.new("UIListLayout")
+	filaAbas.FillDirection = Enum.FillDirection.Horizontal
+	filaAbas.Padding = UDim.new(0, 8)
+	filaAbas.SortOrder = Enum.SortOrder.LayoutOrder
+	filaAbas.Parent = abasAdmin
 	for i, aba in ipairs(AdminConfig.Abas) do
-		local btAba = botao(admin, "Aba_" .. aba.Id, aba.Titulo, UDim2.new(0.25 * (i - 1), 14, 0, 38), function()
-			Hud.mostrarAbaAdmin(aba.Id)
-		end, UDim2.new(0.25, -18, 0, 30), Color3.fromRGB(70, 78, 92))
-		btAba.TextScaled = true
-		btAba.TextWrapped = false
-		local limiteAba = btAba:FindFirstChildOfClass("UITextSizeConstraint")
-		if limiteAba then
-			limiteAba.MinTextSize = 10
-			limiteAba.MaxTextSize = 16
+		local btAba = UiTheme.botao({
+			pai = abasAdmin,
+			nome = "Aba_" .. aba.Id,
+			texto = aba.Titulo,
+			tamanho = UDim2.new(0.25, -6, 1, 0),
+			cor = Color3.fromRGB(38, 45, 62),
+			fonte = UiTheme.CorpoBold,
+			tamanhoTexto = 14,
+			minTexto = 12,
+			raio = 9,
+			clique = function()
+				Hud.mostrarAbaAdmin(aba.Id)
+			end,
+		})
+		btAba.LayoutOrder = i
+		btAba.TextColor3 = Color3.fromRGB(215, 224, 240)
+		btAba.TextStrokeTransparency = 0.9
+		btAba:SetAttribute("SemContorno", true)
+		local fundoAba = btAba:FindFirstChild("Fundo")
+		if fundoAba and fundoAba:IsA("GuiObject") then
+			local bordaAba = fundoAba:FindFirstChild("Borda")
+			if bordaAba and bordaAba:IsA("UIStroke") then
+				bordaAba.Thickness = 1
+				bordaAba.Transparency = 0.5
+			end
 		end
 	end
+	local conteudoAdmin = Instance.new("Frame")
+	conteudoAdmin.Name = "Conteudo"
+	conteudoAdmin.Size = UDim2.new(1, -28, 1, -222)
+	conteudoAdmin.Position = UDim2.new(0, 14, 0, 86)
+	conteudoAdmin.BackgroundTransparency = 1
+	conteudoAdmin.Parent = admin
 	AdminPanel.montar(admin, evento, Hud.aviso)
 	Hud.mostrarAbaAdmin(AdminConfig.Abas[1].Id)
-	local resultadoAdmin = rotulo(admin, "Resultado", "", UDim2.new(0, 14, 1, -38), UiTheme.Verde, 12)
-	resultadoAdmin.Size = UDim2.new(1, -28, 0, 20)
+	local resultadoAdmin = rotulo(admin, "Resultado", "", UDim2.new(0, 18, 1, -22), UiTheme.Verde, 12)
+	resultadoAdmin.Size = UDim2.new(1, -36, 0, 18)
+	resultadoAdmin.TextXAlignment = Enum.TextXAlignment.Left
+	resultadoAdmin.TextStrokeTransparency = 1
 
 	-- Presentes por tempo online: cards com recompensa exata e cronômetro vivo.
 	-- PRESENTES de Sessão: cards com barra de tempo e estados claros.
@@ -4841,6 +4950,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	listaPresentes.BackgroundTransparency = 1
 	listaPresentes.BorderSizePixel = 0
 	listaPresentes.ScrollBarThickness = 4
+	listaPresentes.ScrollBarImageColor3 = UiTheme.Dourado
 	-- Canvas automático: a grade 2×3 cresce sozinha.
 	listaPresentes.CanvasSize = UDim2.new(0, 0, 0, 0)
 	listaPresentes.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -4904,10 +5014,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		"RodapeCodigos",
 		"Cada código vale uma vez por conta.",
 		UDim2.new(0, 14, 0, 156),
-		Color3.fromRGB(150, 158, 172),
-		11
+		Color3.fromRGB(200, 212, 230),
+		12
 	)
 	rodapeCodigos.Size = UDim2.new(1, -28, 0, 16)
+	rodapeCodigos.TextStrokeTransparency = 1
+	rodapeCodigos:SetAttribute("SemContorno", true)
 
 	-- ===== Hub de Códigos (tema escuro do Design System) =====
 	-- Painel compacto: campo, CTA, faixa fixa de feedback e progresso.
@@ -4968,10 +5080,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	subtituloHub.Size = UDim2.new(1, -44, 0, 18)
 	subtituloHub.BackgroundTransparency = 1
 	subtituloHub.Text = "Prêmios de lançamento e bônus da comunidade"
-	subtituloHub.TextColor3 = UiTheme.TextoSuave
+	subtituloHub.TextColor3 = Color3.fromRGB(200, 212, 230)
 	subtituloHub.Font = UiTheme.Corpo
 	subtituloHub.TextSize = 13
+	subtituloHub.TextStrokeTransparency = 1
 	subtituloHub.TextXAlignment = Enum.TextXAlignment.Left
+	subtituloHub:SetAttribute("SemContorno", true)
 	subtituloHub.ZIndex = 12
 	subtituloHub.Parent = hub
 
@@ -5067,9 +5181,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	statusHub.Position = UDim2.new(0, 8, 0, 0)
 	statusHub.BackgroundTransparency = 1
 	statusHub.Text = "Cada código vale uma vez por conta."
-	statusHub.TextColor3 = UiTheme.TextoSuave
+	statusHub.TextColor3 = Color3.fromRGB(200, 212, 230)
 	statusHub.Font = UiTheme.CorpoBold
 	statusHub.TextSize = 13
+	statusHub.TextStrokeTransparency = 1
+	statusHub:SetAttribute("SemContorno", true)
 	statusHub.TextWrapped = true
 	statusHub.ZIndex = 13
 	statusHub.Parent = statusFundo
@@ -5097,10 +5213,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	rotuloProg.Position = UDim2.new(0, 14, 0, 12)
 	rotuloProg.BackgroundTransparency = 1
 	rotuloProg.Text = "CÓDIGOS RESGATADOS"
-	rotuloProg.TextColor3 = UiTheme.TextoSuave
+	rotuloProg.TextColor3 = Color3.fromRGB(200, 212, 230)
 	rotuloProg.Font = UiTheme.CorpoBold
 	rotuloProg.TextSize = 13
+	rotuloProg.TextStrokeTransparency = 1
 	rotuloProg.TextXAlignment = Enum.TextXAlignment.Left
+	rotuloProg:SetAttribute("SemContorno", true)
 	rotuloProg.ZIndex = 13
 	rotuloProg.Parent = painelProgresso
 	local contagemProg = Instance.new("TextLabel")
@@ -5144,9 +5262,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	dicaHub.Size = UDim2.new(1, -44, 0, 20)
 	dicaHub.BackgroundTransparency = 1
 	dicaHub.Text = "Siga @AetherForge nas redes para novos códigos"
-	dicaHub.TextColor3 = UiTheme.TextoSuave
+	dicaHub.TextColor3 = Color3.fromRGB(200, 212, 230)
 	dicaHub.Font = UiTheme.Corpo
 	dicaHub.TextSize = 12
+	dicaHub.TextStrokeTransparency = 1
+	dicaHub:SetAttribute("SemContorno", true)
 	dicaHub.ZIndex = 12
 	dicaHub.Parent = hub
 
@@ -5275,6 +5395,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	frascos.BackgroundTransparency = 1
 	frascos.BorderSizePixel = 0
 	frascos.ScrollBarThickness = 4
+	frascos.ScrollBarImageColor3 = UiTheme.Dourado
 	frascos.CanvasSize = UDim2.new(0, 0, 0, 0)
 	frascos.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	frascos.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -6493,7 +6614,7 @@ function Hud.atualizar(d: { [string]: any })
 		end
 		local xpTxt = topoFrame and topoFrame:FindFirstChild("XpTexto")
 		if xpTxt and xpTxt:IsA("TextLabel") then
-			xpTxt.TextSize = if compacto then 11 else 14
+			xpTxt.TextSize = if compacto then 12 else 14
 		end
 		posicionarPilhaTopo()
 	end
@@ -6662,10 +6783,11 @@ function Hud.atualizar(d: { [string]: any })
 				b.Active, b.Interactable = false, false
 			else
 				local preco = Economy.CustoUpgrade(chave, nivel)
-				b.Text = string.format("%s · %d/%d · %s g", curto, nivel, info.MaxLevel, UiTheme.numero(preco))
-				UiTheme.estadoBotao(b, "normal", UiTheme.Ciano)
+				b.Text = string.format("%s · %d/%d · %s ouro", curto, nivel, info.MaxLevel, UiTheme.numero(preco))
+				UiTheme.estadoBotao(b, "normal", Color3.fromRGB(24, 128, 198))
 				b.Active, b.Interactable = true, true
 			end
+			b.TextStrokeTransparency = if nivel >= info.MaxLevel then 0.7 else 0.86
 		end
 	end
 

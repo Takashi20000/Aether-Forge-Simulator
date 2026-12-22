@@ -38,7 +38,7 @@ local Fatias: { Fatia } = {
 	{
 		Id = "gemas_15",
 		Nome = "+15 Gemas",
-		Detalhe = "Credito imediato",
+		Detalhe = "Crédito imediato",
 		Tipo = "Gemas",
 		Peso = 20,
 		Cor = Color3.fromRGB(96, 226, 255),
@@ -57,7 +57,7 @@ local Fatias: { Fatia } = {
 	},
 	{
 		Id = "pocao_ouro",
-		Nome = "Pocao de Ouro",
+		Nome = "Poção de Ouro",
 		Detalhe = "x1.5 por 15 min",
 		Tipo = "Boost",
 		Peso = 12,
@@ -67,7 +67,7 @@ local Fatias: { Fatia } = {
 	},
 	{
 		Id = "pocao_dano",
-		Nome = "Pocao de Dano",
+		Nome = "Poção de Dano",
 		Detalhe = "x1.5 por 15 min",
 		Tipo = "Boost",
 		Peso = 10,
@@ -77,7 +77,7 @@ local Fatias: { Fatia } = {
 	},
 	{
 		Id = "pocao_xp",
-		Nome = "Pocao de XP",
+		Nome = "Poção de XP",
 		Detalhe = "x1.5 por 15 min",
 		Tipo = "Boost",
 		Peso = 10,
@@ -87,7 +87,7 @@ local Fatias: { Fatia } = {
 	},
 	{
 		Id = "pocao_sorte",
-		Nome = "Pocao de Sorte",
+		Nome = "Poção de Sorte",
 		Detalhe = "x1.5 por 15 min",
 		Tipo = "Boost",
 		Peso = 8,
@@ -97,8 +97,8 @@ local Fatias: { Fatia } = {
 	},
 	{
 		Id = "pet_lendario",
-		Nome = "Dragao Prismatico",
-		Detalhe = "Pet Lendario exclusivo",
+		Nome = "Dragão Prismático",
+		Detalhe = "Pet Lendário exclusivo",
 		Tipo = "Pet",
 		Peso = 4,
 		Cor = Color3.fromRGB(196, 132, 255),

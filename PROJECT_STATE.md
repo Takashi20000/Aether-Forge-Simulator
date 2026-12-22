@@ -1,5 +1,19 @@
 
 
+### 21/12/2026 - Lote 4: Painel Admin, complemento do Lote 3, i18n e polimento final (base `c0f4ade`)
+
+- **Agente:** OpenCode (principal, fechamento autônomo); `src/client/ClientAnimationController.client.luau` intocado. **`tools/publicar_roblox.py` NÃO executado.**
+- **Arquivos:** `src/client/Hud.luau`, `src/client/gameplay/AdminPanel.luau`, `src/client/gameplay/RoletaController.luau`, `src/client/ui/AlertPopupController.luau`, `src/client/ui/CustomPromptController.luau`, `src/client/ui/DiarioPanel.luau`, `src/shared/GameConfig.luau`, `src/shared/config/AdminConfig.luau`, `src/shared/config/RoletaConfig.luau`.
+- **Parte A (complemento Lote 3):** Poções com `COMPRAR`/`USAR` 128×30 e texto fixo 13 px (roxo nítido, verde preservado), `Duração`/`No inventário` 13 px e label `Ativo` separado; Diário Coleção com marcos esmeralda escuro `(16,78,52)`/borda `(64,224,130)`, textos limpos e cards 104 px (nome 14, raridade/status 12); Gear com `MELHORIAS` ciano escuro `(24,128,198)`, borda fina, `ouro` e `Inventário`/`Lança de Plasma` acentuados; Códigos/Runas com rodapé/subtítulo/descrições 12–13 px claros e sem stroke; 5 botões menores com contorno mais fino.
+- **Parte B (Admin):** shell com `PAINEL ADM` 24 px, `AbasAdmin` em lista horizontal, aba ativa azul `(52,152,235)`/inativas `(38,45,62)` texto `(215,224,240)`; `AdminPanel` reescrito com linhas 48 px/14 px, títulos 13 px, chips 12 px, barra de ação 112 px, scrollbar escura 8 px, seções separadas e sem rodapé informal; acentos completos (`Épico`, `Lendário`, `Mítico`, `Cósmico`, `Etéreo`, `Nível`, `Núcleo`, `Praça`, `Máquina de Fusão`), mantendo chaves ASCII no servidor (`Etereo`, `Nucleo Abissal`, `PracaCentral`). `BtAdmin` compacto 58×22 em `<=667×375` e `Lateral` 18 UI mais alto (≈12 px físicos de folga extra).
+- **Parte C (varredura):** i18n visível em `AdminConfig`/`RoletaConfig`/`GameConfig`; piso de 12 px em prompts/emblema/XP/status (restam só 2 badges de 11 px intencionais); scrollbars douradas/ escuras em todas as listas; `AlertPopup` 360×42–420×60 com ícone 24, texto 14 px quebrado em 2 linhas e pilha abaixo da Guia; legados `JanelaMissoes`/`JanelaPocoes`/`JanelaCodigosLegacy` continuam ocultos e inalcançáveis; `BarraTopo` reserva 18 px da PlayerList em 667×375 (18,0 px medidos) sem alterar 844×390 (84,9 px) e 1280×720 (152,8 px).
+- **Validação:** `tools/ci/verify.ps1` 5/5 (`rojo sourcemap OK`, `selene 0/0`, `stylua OK`, `luau-lsp 0/0`, `rojo build OK`); Play MCP no `build.rbxlx` final com **`MessageError = 0`** (só 2 avisos esperados de DataStore); 11 prints widescreen 16:9 em `debug_screenshots/lote04/` (`01_hud_spawn`, `08_loja_pocoes`, `10_diario_colecao`, `15_codigos`, `17_runas`, `18_gear`, `21_admin_economia`, `22_admin_pets_ovos`, `23_admin_eventos`, `24_admin_teleporte`, `34_aviso_popup`).
+- **Auditoria:** 8/8 críticos fechados; 17/18 altos fechados; 1 residual assumido (Loja Moedas sem produto publicado, placeholders `EM BREVE`). Relatório `docs/qa/2026-12-21-lote-4-admin-polimento-final.md`.
+- **Gemini:** HTTP 403 PERMISSION_DENIED (billing/verificação) mantido; auditoria manual dos PNGs + medições de layout.
+- **Documentação:** `docs/qa/2026-12-21-lote-4-admin-polimento-final.md`; `DEVLOG.md` atualizado. `debug_screenshots/`, `assets/refs-ui/` e `.opencode/` fora do commit.
+- **Status da Sessão:** `AUDITADO_E_PUSHED`
+- **Próximos passos:** publicar manualmente (`python tools/publicar_roblox.py`) quando autorizado; validar em aparelho touch físico; reexecutar análise Gemini quando o billing for regularizado.
+
 ### 21/12/2026 - Lote 3: menus secundários, Rebirth/Santuário escuros e safe zones mobile (base `d092da9`)
 
 - **Agente:** OpenCode (principal, fechamento autônomo); `src/client/ClientAnimationController.client.luau` intocado. **`tools/publicar_roblox.py` NÃO executado.**

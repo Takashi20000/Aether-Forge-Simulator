@@ -1,6 +1,6 @@
 --!strict
--- Painel de admin (B7): 4 grupos clicaveis + acao contextual.
--- O cliente so escolhe; todo efeito e validado no servidor.
+-- Painel de admin (B7): 4 grupos clicáveis + ação contextual.
+-- O cliente só escolhe; todo efeito é validado no servidor.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +15,7 @@ type Escolha = {
 	Tipo: string,
 	Chave: string,
 	Rotulo: string,
+	Detalhe: string?,
 	UserId: number?,
 }
 
@@ -29,75 +30,137 @@ local linhasToggle: { [string]: TextButton } = {}
 local botaoPrincipal: TextButton? = nil
 local tituloAcao: TextLabel? = nil
 local dicaAcao: TextLabel? = nil
-local chipsFrame: Frame? = nil
+local chipsFrame: ScrollingFrame? = nil
+local refletirEscolha: () -> () = function() end
 
 local ORDEM_OVOS: { string } = { "Pedra", "Cristalino", "Cosmico" }
-local ORDEM_POCOES: { string } = { "dano_15", "dano_30", "ouro_15", "ouro_30", "vel_15", "vel_30" }
+local ORDEM_POCOES: { string } = {
+	"dano_15",
+	"dano_30",
+	"ouro_15",
+	"ouro_30",
+	"vel_15",
+	"vel_30",
+	"sorte_15",
+	"sorte_30",
+	"xp_15",
+	"xp_30",
+}
+
+-- Rótulos de exibição: as chaves internas continuam em ASCII para o servidor.
+local ROTULO_ESTAGIO: { [string]: string } = {
+	Normal = "Normal",
+	Dourado = "Dourado",
+	Etereo = "Etéreo",
+}
+local ROTULO_RARIDADE: { [string]: string } = {
+	Comum = "Comum",
+	Incomum = "Incomum",
+	Raro = "Raro",
+	Epico = "Épico",
+	Lendario = "Lendário",
+	Mitico = "Mítico",
+	Cosmico = "Cósmico",
+}
+local ROTULO_INTERRUPTOR: { [string]: string } = {
+	Voo = "Voo admin",
+	Noclip = "Atravessar paredes",
+}
+
+local COR_LINHA = Color3.fromRGB(34, 40, 56)
+local COR_LINHA_ATIVA = Color3.fromRGB(28, 78, 112)
+local COR_BORDA = Color3.fromRGB(18, 22, 32)
+local COR_TEXTO = Color3.fromRGB(226, 234, 246)
+local COR_SCROLL = Color3.fromRGB(86, 100, 128)
 
 local VALORES_QTD: { [string]: { Valor: number, Modo: string } } = {}
 for _, q in ipairs(AdminConfig.Quantidades) do
 	VALORES_QTD[q.Rotulo] = { Valor = q.Valor, Modo = q.Modo }
 end
 
+-- Texto dos rótulos: limpo, sem contorno grosso e sem UIStroke.
 local function estilizarTexto(rotulo: TextLabel, tamanho: number)
-	rotulo.TextColor3 = Color3.new(1, 1, 1)
+	rotulo.TextColor3 = COR_TEXTO
 	rotulo.Font = UiTheme.Corpo
 	rotulo.TextSize = tamanho
 	rotulo.BackgroundTransparency = 1
-	local contorno = Instance.new("UIStroke")
-	contorno.Color = Color3.fromRGB(0, 0, 0)
-	contorno.Thickness = 1.5
-	contorno.Parent = rotulo
+	rotulo.TextStrokeTransparency = 1
+	rotulo:SetAttribute("SemContorno", true)
 end
 
-local function criarBotao(pai: Instance, nome: string, texto: string, cor: Color3): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = nome
-	b.Text = texto
-	b.BackgroundColor3 = cor
-	b.BorderSizePixel = 0
-	b.AutoButtonColor = true
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = UiTheme.Corpo
-	b.TextSize = 13
-	b.ZIndex = 4
-	b.Parent = pai
-	local canto = Instance.new("UICorner")
-	canto.CornerRadius = UDim.new(0, 8)
-	canto.Parent = b
-	local contorno = Instance.new("UIStroke")
-	contorno.Color = Color3.fromRGB(0, 0, 0)
-	contorno.Thickness = 1.5
-	contorno.Parent = b
+-- Botão do Design System com ZIndex alto para continuar acima da página
+-- mesmo quando criado depois do passe global de ZIndex.
+local function criarBotao(pai: Instance, nome: string, texto: string, cor: Color3, tamanho: UDim2?): TextButton
+	local b = UiTheme.botao({
+		pai = pai,
+		nome = nome,
+		texto = texto,
+		tamanho = tamanho or UDim2.fromOffset(120, 36),
+		cor = cor,
+		fonte = UiTheme.CorpoBold,
+		tamanhoTexto = 14,
+		minTexto = 12,
+		raio = 9,
+	})
+	b.TextScaled = true
+	b.TextStrokeTransparency = 0.72
+	b:SetAttribute("SemContorno", true)
+	local fundo = b:FindFirstChild("Fundo")
+	if fundo and fundo:IsA("GuiObject") then
+		fundo.ZIndex = 13
+		local borda = fundo:FindFirstChild("Borda")
+		if borda and borda:IsA("UIStroke") then
+			borda.Thickness = 1.2
+			borda.Transparency = 0.35
+		end
+	end
+	b.ZIndex = 14
 	return b
 end
 
 local function criarLinha(pagina: ScrollingFrame, texto: string, ordem: number): TextButton
-	local linha = criarBotao(pagina, "Linha_" .. ordem, texto, Color3.fromRGB(34, 40, 56))
-	linha.Size = UDim2.new(1, -8, 0, 32)
+	local linha = criarBotao(pagina, "Linha_" .. ordem, texto, COR_LINHA, UDim2.new(1, -8, 0, 48))
 	linha.LayoutOrder = ordem
+	linha.TextScaled = false
+	linha.TextSize = 14
+	linha.TextWrapped = true
+	linha.TextTruncate = Enum.TextTruncate.AtEnd
 	linha.TextXAlignment = Enum.TextXAlignment.Left
-	linha.TextSize = 13
+	linha.TextYAlignment = Enum.TextYAlignment.Center
+	linha.TextColor3 = COR_TEXTO
+	linha.Font = UiTheme.Corpo
+	linha.TextStrokeTransparency = 0.86
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingLeft = UDim.new(0, 12)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 4)
 	pad.Parent = linha
 	return linha
+end
+
+local function estilizarLinha(linha: TextButton, selecionada: boolean)
+	local baseAttr = linha:GetAttribute("CorBase")
+	local base: Color3 = if typeof(baseAttr) == "Color3" then baseAttr :: Color3 else COR_LINHA
+	UiTheme.estadoBotao(linha, "normal", if selecionada then COR_LINHA_ATIVA else base)
+	linha.TextColor3 = if selecionada then Color3.new(1, 1, 1) else COR_TEXTO
+	linha.TextStrokeTransparency = if selecionada then 0.78 else 0.88
+	local fundo = linha:FindFirstChild("Fundo")
+	if fundo and fundo:IsA("GuiObject") then
+		local borda = fundo:FindFirstChild("Borda")
+		if borda and borda:IsA("UIStroke") then
+			borda.Color = if selecionada then Color3.fromRGB(120, 190, 255) else COR_BORDA
+			borda.Thickness = if selecionada then 1.5 else 1.1
+			borda.Transparency = if selecionada then 0.12 else 0.45
+		end
+	end
 end
 
 local function marcar(pagina: ScrollingFrame, alvo: TextButton)
 	for _, filho in ipairs(pagina:GetChildren()) do
 		if filho:IsA("TextButton") then
-			filho.BackgroundColor3 = Color3.fromRGB(34, 40, 56)
-			local borda = filho:FindFirstChildOfClass("UIStroke")
-			if borda then
-				borda.Color = Color3.fromRGB(0, 0, 0)
-			end
+			estilizarLinha(filho, filho == alvo)
 		end
-	end
-	alvo.BackgroundColor3 = Color3.fromRGB(30, 92, 120)
-	local borda = alvo:FindFirstChildOfClass("UIStroke")
-	if borda then
-		borda.Color = UiTheme.Ciano
 	end
 end
 
@@ -111,26 +174,47 @@ local function limparChips()
 			filho:Destroy()
 		end
 	end
+	-- Sem opções, a faixa some para não parecer um campo vazio.
+	frame.Visible = false
 end
 
-local function definirChips(rotulos: { string }, padrao: string)
+-- Cria chips com valor interno separado do rótulo exibido (ex.: Etereo -> Etéreo).
+local function definirChips(valores: { string }, padrao: string, rotulos: { [string]: string }?)
 	limparChips()
 	chipAtual = padrao
 	local frame = chipsFrame
 	if not frame then
 		return
 	end
-	for indice, rotulo in ipairs(rotulos) do
-		local chip = criarBotao(frame, "Chip_" .. indice, rotulo, Color3.fromRGB(52, 58, 76))
-		chip.Size = UDim2.new(0, 62, 1, 0)
-		chip.TextSize = 12
+	frame.Visible = #valores > 0
+	for indice, valor in ipairs(valores) do
+		local exibicao = if rotulos and rotulos[valor] then rotulos[valor] else valor
+		local ativo = valor == padrao
+		local cor = if ativo then UiTheme.acao else Color3.fromRGB(52, 60, 80)
+		local chip = criarBotao(frame, "Chip_" .. indice, exibicao, cor, UDim2.fromOffset(66, 28))
 		chip.LayoutOrder = indice
-		if rotulo == padrao then
-			chip.BackgroundColor3 = Color3.fromRGB(30, 92, 120)
+		chip.Size = UDim2.fromOffset(66, 28)
+		chip.TextScaled = false
+		chip.TextSize = 12
+		chip.TextWrapped = false
+		chip.TextTruncate = Enum.TextTruncate.AtEnd
+		chip.TextColor3 = if ativo then Color3.new(1, 1, 1) else Color3.fromRGB(215, 224, 240)
+		chip.Font = if ativo then UiTheme.CorpoBold else UiTheme.Corpo
+		chip.TextStrokeTransparency = 0.82
+		chip.ZIndex = 14
+		local fundo = chip:FindFirstChild("Fundo")
+		if fundo and fundo:IsA("GuiObject") then
+			fundo.ZIndex = 13
+			local borda = fundo:FindFirstChild("Borda")
+			if borda and borda:IsA("UIStroke") then
+				borda.Color = if ativo then Color3.fromRGB(150, 210, 255) else COR_BORDA
+				borda.Thickness = if ativo then 1.4 else 1.0
+				borda.Transparency = if ativo then 0.2 else 0.5
+			end
 		end
-		chip.Activated:Connect(function()
-			definirChips(rotulos, rotulo)
-			AdminPanel.atualizar()
+		chip.MouseButton1Click:Connect(function()
+			chipAtual = valor
+			refletirEscolha()
 		end)
 	end
 end
@@ -147,7 +231,7 @@ local function aplicarEscolha()
 	local atual = escolha
 	if not atual then
 		if avisar then
-			avisar("Escolha um item da lista")
+			avisar("Selecione um item da lista")
 		end
 		return
 	end
@@ -189,7 +273,16 @@ local function aplicarEscolha()
 	end
 end
 
-local function refletirEscolha()
+local function aplicarCorBotao(botao: TextButton, cor: Color3)
+	UiTheme.estadoBotao(botao, "normal", cor)
+	botao.TextColor3 = UiTheme.Texto
+	botao.TextStrokeTransparency = 0.68
+	botao.Interactable = true
+	botao.Active = true
+	botao.Selectable = true
+end
+
+refletirEscolha = function()
 	local atual = escolha
 	local botao = botaoPrincipal
 	local titulo = tituloAcao
@@ -199,10 +292,11 @@ local function refletirEscolha()
 	end
 	if not atual then
 		titulo.Text = "Selecione um item da lista"
-		dica.Text = "Lista montada do jogo: nada de decorar nomes"
+		dica.Text = "Lista montada a partir do jogo, sem nomes fixos."
 		botao.Text = "Aguardando"
-		botao.BackgroundColor3 = Color3.fromRGB(60, 66, 82)
+		aplicarCorBotao(botao, Color3.fromRGB(60, 66, 82))
 		limparChips()
+		chipAtual = ""
 		return
 	end
 	titulo.Text = atual.Rotulo
@@ -210,73 +304,81 @@ local function refletirEscolha()
 	if tipo == "Interruptor" then
 		local st = AdminController.estado()
 		local ligado = if atual.Chave == "Voo" then st.Fly else st.Noclip
-		dica.Text = if ligado then "Estado atual: LIGADO" else "Estado atual: DESLIGADO"
+		local detalhe = if atual.Detalhe and atual.Detalhe ~= "" then " · " .. atual.Detalhe else ""
+		dica.Text = (if ligado then "Estado atual: LIGADO" else "Estado atual: DESLIGADO") .. detalhe
 		botao.Text = if ligado then "Desligar" else "Ligar"
-		botao.BackgroundColor3 = if ligado then UiTheme.Vermelho else UiTheme.Verde
+		aplicarCorBotao(botao, if ligado then UiTheme.perigo else UiTheme.sucesso)
 		definirChips({}, "")
 	elseif tipo == "Preset" then
-		dica.Text = "Acao imediata, auditada no servidor"
+		dica.Text = "Ação imediata, auditada no servidor."
 		botao.Text = "Executar"
-		botao.BackgroundColor3 = UiTheme.Verde
+		aplicarCorBotao(botao, UiTheme.sucesso)
 		definirChips({}, "")
 	elseif tipo == "Recurso" then
 		local rotulos: { string } = {}
 		for _, q in ipairs(AdminConfig.Quantidades) do
 			table.insert(rotulos, q.Rotulo)
 		end
-		dica.Text = "Escolha a quantidade e aplique"
-		botao.Text = "Conceder " .. (if chipAtual ~= "" then chipAtual else "+1K")
-		botao.BackgroundColor3 = UiTheme.Verde
-		definirChips(rotulos, if chipAtual ~= "" then chipAtual else "+1K")
+		local padrao = if chipAtual ~= "" then chipAtual else "+1K"
+		dica.Text = "Escolha a quantidade e aplique."
+		botao.Text = "Conceder " .. padrao
+		aplicarCorBotao(botao, UiTheme.sucesso)
+		definirChips(rotulos, padrao)
 	elseif tipo == "Pet" then
-		dica.Text = "Pet entra no inventario com estagio escolhido"
+		local padrao = if chipAtual ~= "" then chipAtual else "Normal"
+		dica.Text = "O pet entra no inventário com o estágio escolhido."
 		botao.Text = "Conceder pet"
-		botao.BackgroundColor3 = UiTheme.Roxo
-		definirChips(AdminConfig.Estagios, if chipAtual ~= "" then chipAtual else "Normal")
+		aplicarCorBotao(botao, UiTheme.Roxo)
+		definirChips(AdminConfig.Estagios, padrao, ROTULO_ESTAGIO)
 	elseif tipo == "Pocao" then
-		dica.Text = "Frascos vao para o inventario de boosts"
-		botao.Text = "Conceder pocao"
-		botao.BackgroundColor3 = UiTheme.Roxo
-		definirChips({ "1", "5", "10" }, if chipAtual ~= "" then chipAtual else "1")
+		local padrao = if chipAtual ~= "" then chipAtual else "1"
+		dica.Text = "Os frascos vão para o inventário de boosts."
+		botao.Text = "Conceder poção"
+		aplicarCorBotao(botao, UiTheme.Roxo)
+		definirChips({ "1", "5", "10" }, padrao)
 	elseif tipo == "Gear" then
-		dica.Text = "Define o tier do Gear do executor"
-		botao.Text = "Equipar tier"
-		botao.BackgroundColor3 = UiTheme.Dourado
-		definirChips({ "1", "2", "3", "4", "5" }, if chipAtual ~= "" then chipAtual else "1")
+		local padrao = if chipAtual ~= "" then chipAtual else "1"
+		dica.Text = "Define o nível do Gear do executor."
+		botao.Text = "Equipar nível"
+		aplicarCorBotao(botao, UiTheme.Dourado)
+		definirChips({ "1", "2", "3", "4", "5" }, padrao)
 	elseif tipo == "Ponto" then
-		dica.Text = "Teleporte imediato para o ponto escolhido"
+		dica.Text = "Teleporte imediato para o ponto escolhido."
 		botao.Text = "Teleportar"
-		botao.BackgroundColor3 = UiTheme.Ciano
+		aplicarCorBotao(botao, UiTheme.acao)
 		definirChips({}, "")
 	elseif tipo == "Jogador" then
-		dica.Text = "Vai para perto do jogador escolhido"
+		dica.Text = "Vai para perto do jogador escolhido."
 		botao.Text = "Teleportar"
-		botao.BackgroundColor3 = UiTheme.Ciano
+		aplicarCorBotao(botao, UiTheme.acao)
 		definirChips({}, "")
 	elseif tipo == "Meteoro" then
-		dica.Text = "Dispara meteoro na zona escolhida (ou aleatoria)"
+		local padrao = if chipAtual ~= "" then chipAtual else "1"
+		dica.Text = "Dispara um meteoro na zona escolhida (ou aleatória)."
 		botao.Text = "Disparar meteoro"
-		botao.BackgroundColor3 = UiTheme.Dourado
-		definirChips({ "1", "2", "3" }, if chipAtual ~= "" then chipAtual else "1")
+		aplicarCorBotao(botao, UiTheme.aviso)
+		definirChips({ "1", "2", "3" }, padrao)
 	elseif tipo == "Frenesi" then
-		dica.Text = "Ativa frenesi global por 5 min"
+		local padrao = if chipAtual ~= "" then chipAtual else "x2"
+		dica.Text = "Ativa o frenesi global por 5 minutos."
 		botao.Text = "Ativar frenesi"
-		botao.BackgroundColor3 = UiTheme.Dourado
-		definirChips({ "x2", "x5" }, if chipAtual ~= "" then chipAtual else "x2")
+		aplicarCorBotao(botao, UiTheme.aviso)
+		definirChips({ "x2", "x5" }, padrao)
 	elseif tipo == "Cristais" then
-		dica.Text = "Quebra ou respawna cristais da zona"
+		local padrao = if chipAtual ~= "" then chipAtual else "1"
+		dica.Text = "Quebra ou respawna os cristais da zona."
 		botao.Text = "Executar"
-		botao.BackgroundColor3 = UiTheme.Verde
-		definirChips({ "1", "2", "3" }, if chipAtual ~= "" then chipAtual else "1")
+		aplicarCorBotao(botao, UiTheme.sucesso)
+		definirChips({ "1", "2", "3" }, padrao)
 	elseif tipo == "WhitelistAdd" then
-		dica.Text = "Somente o OP pode alterar a whitelist"
+		dica.Text = "Somente o OP pode alterar a whitelist."
 		botao.Text = "Adicionar"
-		botao.BackgroundColor3 = UiTheme.Verde
+		aplicarCorBotao(botao, UiTheme.sucesso)
 		definirChips({}, "")
 	elseif tipo == "WhitelistRemove" then
-		dica.Text = "O OP nunca pode ser removido"
+		dica.Text = "O OP nunca pode ser removido."
 		botao.Text = "Remover"
-		botao.BackgroundColor3 = UiTheme.Vermelho
+		aplicarCorBotao(botao, UiTheme.perigo)
 		definirChips({}, "")
 	end
 end
@@ -307,16 +409,17 @@ local function pagina(id: string): ScrollingFrame?
 	return nil
 end
 
-local function criarTituloSecao(paginaAlvo: ScrollingFrame, texto: string, ordem: number)
+local function criarTituloSecao(paginaAlvo: ScrollingFrame, texto: string, ordem: number, cor: Color3?)
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Secao_" .. ordem
-	lbl.Size = UDim2.new(1, -8, 0, 20)
+	lbl.Size = UDim2.new(1, -8, 0, 22)
 	lbl.BackgroundTransparency = 1
 	lbl.Text = texto
-	lbl.TextColor3 = UiTheme.Dourado
-	lbl.Font = Enum.Font.GothamBold
-	lbl.TextSize = 12
+	lbl.TextColor3 = cor or UiTheme.Dourado
+	lbl.Font = UiTheme.CorpoBold
+	lbl.TextSize = 13
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextStrokeTransparency = 1
 	lbl.LayoutOrder = ordem
 	lbl.Parent = paginaAlvo
 end
@@ -327,38 +430,50 @@ local function montarPetsOvos()
 		return
 	end
 	local ordem = 0
-	criarTituloSecao(alvo, "PETS", ordem)
+	criarTituloSecao(alvo, "PETS", ordem, UiTheme.Roxo)
 	ordem += 1
 	for _, chaveOvo in ipairs(ORDEM_OVOS) do
-		local ovo = Config.Ovos[chaveOvo]
+		local ovo: any = (Config.Ovos :: any)[chaveOvo]
 		if ovo then
-			for _, pet in ipairs(ovo.Pets) do
+			for _, petAny in ipairs(ovo.Pets) do
+				local pet: any = petAny
 				ordem += 1
-				local linha = criarLinha(alvo, pet.Nome .. "  -  " .. ovo.Nome, ordem)
+				local nome = UiTheme.nomePet(tostring(pet.Nome))
+				local raridade = ROTULO_RARIDADE[tostring(pet.Raridade)] or tostring(pet.Raridade)
+				local linha = criarLinha(alvo, nome .. " · " .. tostring(ovo.Nome) .. " · " .. raridade, ordem)
 				linha.Activated:Connect(function()
-					escolher({ Tipo = "Pet", Chave = pet.Nome, Rotulo = pet.Nome }, linha)
+					escolher({ Tipo = "Pet", Chave = tostring(pet.Nome), Rotulo = nome }, linha)
 				end)
 			end
 		end
 	end
-	criarTituloSecao(alvo, "POCOES / GEAR", ordem)
+	criarTituloSecao(alvo, "POÇÕES", ordem, UiTheme.Roxo)
 	ordem += 1
 	for _, chave in ipairs(ORDEM_POCOES) do
-		local item = BoostConfig.Itens[chave]
-		if item then
+		local item: any = (BoostConfig.Itens :: any)[chave]
+		if type(item) == "table" then
 			ordem += 1
-			local linha =
-				criarLinha(alvo, item.Tipo .. " +" .. math.floor(item.Bonus * 100) .. "% (" .. chave .. ")", ordem)
+			local nome = string.format(
+				"Poção de %s +%d%% · %d min",
+				tostring(item.Tipo),
+				math.floor(item.Bonus * 100),
+				math.floor(item.Duracao / 60)
+			)
+			local linha = criarLinha(alvo, nome, ordem)
 			linha.Activated:Connect(function()
-				escolher({ Tipo = "Pocao", Chave = chave, Rotulo = item.Tipo .. " (" .. chave .. ")" }, linha)
+				escolher({ Tipo = "Pocao", Chave = chave, Rotulo = nome }, linha)
 			end)
 		end
 	end
-	for _, gear in ipairs(Config.Gear) do
+	criarTituloSecao(alvo, "GEAR", ordem, UiTheme.Ciano)
+	ordem += 1
+	for _, gearAny in ipairs(Config.Gear) do
+		local gear: any = gearAny
 		ordem += 1
-		local linha = criarLinha(alvo, "Gear " .. gear.Tier .. " - " .. gear.Nome, ordem)
+		local nome = tostring(gear.Nome)
+		local linha = criarLinha(alvo, "Nível " .. tostring(gear.Tier) .. " · " .. nome, ordem)
 		linha.Activated:Connect(function()
-			escolher({ Tipo = "Gear", Chave = tostring(gear.Tier), Rotulo = gear.Nome }, linha)
+			escolher({ Tipo = "Gear", Chave = tostring(gear.Tier), Rotulo = nome }, linha)
 		end)
 	end
 end
@@ -369,13 +484,13 @@ local function montarEventos()
 		return
 	end
 	local ordem = 0
-	criarTituloSecao(alvo, "EVENTOS / METEORO", ordem)
+	criarTituloSecao(alvo, "EVENTOS / METEORO", ordem, UiTheme.Dourado)
 	ordem += 1
-	local linhaMeteoro = criarLinha(alvo, "Disparar meteoro (zona)", ordem + 1)
+	local linhaMeteoro = criarLinha(alvo, "Disparar meteoro (zona)", ordem)
 	linhaMeteoro.Activated:Connect(function()
 		escolher({ Tipo = "Meteoro", Chave = "meteoro", Rotulo = "Meteoro" }, linhaMeteoro)
 	end)
-	ordem += 2
+	ordem += 1
 	local linhaFrenesi = criarLinha(alvo, "Ativar frenesi global (5 min)", ordem)
 	linhaFrenesi.Activated:Connect(function()
 		escolher({ Tipo = "Frenesi", Chave = "frenesi", Rotulo = "Frenesi" }, linhaFrenesi)
@@ -391,12 +506,13 @@ local function montarEventos()
 		escolher({ Tipo = "Cristais", Chave = "Respawnar", Rotulo = "Respawnar cristais" }, linhaRespawn)
 	end)
 	ordem += 1
-	for _, preset in ipairs(AdminConfig.Presets) do
+	for _, presetAny in ipairs(AdminConfig.Presets) do
+		local preset: any = presetAny
 		if preset.Grupo == "eventos" then
 			ordem += 1
-			local linha = criarLinha(alvo, preset.Nome .. " - " .. preset.Descricao, ordem)
+			local linha = criarLinha(alvo, tostring(preset.Nome) .. " · " .. tostring(preset.Descricao), ordem)
 			linha.Activated:Connect(function()
-				escolher({ Tipo = "Preset", Chave = preset.Id, Rotulo = preset.Nome }, linha)
+				escolher({ Tipo = "Preset", Chave = tostring(preset.Id), Rotulo = tostring(preset.Nome) }, linha)
 			end)
 		end
 	end
@@ -408,7 +524,7 @@ local function montarTeleporte()
 		return
 	end
 	local ordem = 0
-	criarTituloSecao(alvo, "PONTOS", ordem)
+	criarTituloSecao(alvo, "PONTOS", ordem, UiTheme.Ciano)
 	ordem += 1
 	for _, chave in ipairs(AdminConfig.Pontos) do
 		ordem += 1
@@ -418,32 +534,33 @@ local function montarTeleporte()
 			escolher({ Tipo = "Ponto", Chave = chave, Rotulo = nome }, linha)
 		end)
 	end
-	criarTituloSecao(alvo, "JOGADORES", ordem)
+	criarTituloSecao(alvo, "JOGADORES", ordem, UiTheme.Ciano)
 	ordem += 1
 	for _, jogador in ipairs(Players:GetPlayers()) do
 		ordem += 1
-		local linha = criarLinha(alvo, "Jogador - " .. jogador.Name, ordem)
+		local linha = criarLinha(alvo, "Jogador · " .. jogador.Name, ordem)
 		linha.Activated:Connect(function()
 			escolher({ Tipo = "Jogador", Chave = jogador.Name, Rotulo = jogador.Name }, linha)
 		end)
 	end
-	criarTituloSecao(alvo, "UTILIDADES", ordem)
+	criarTituloSecao(alvo, "UTILIDADES", ordem, UiTheme.Dourado)
 	ordem += 1
-	for _, preset in ipairs(AdminConfig.Presets) do
+	for _, presetAny in ipairs(AdminConfig.Presets) do
+		local preset: any = presetAny
 		if preset.Grupo == "teleporte" then
 			ordem += 1
-			local linha = criarLinha(alvo, preset.Nome .. " - " .. preset.Descricao, ordem)
+			local linha = criarLinha(alvo, tostring(preset.Nome) .. " · " .. tostring(preset.Descricao), ordem)
 			linha.Activated:Connect(function()
-				escolher({ Tipo = "Preset", Chave = preset.Id, Rotulo = preset.Nome }, linha)
+				escolher({ Tipo = "Preset", Chave = tostring(preset.Id), Rotulo = tostring(preset.Nome) }, linha)
 			end)
 		end
 	end
 	if AdminController.estado().OP then
-		criarTituloSecao(alvo, "WHITELIST (OP)", ordem)
+		criarTituloSecao(alvo, "WHITELIST (OP)", ordem, UiTheme.Roxo)
 		ordem += 1
 		for _, jogador in ipairs(Players:GetPlayers()) do
 			ordem += 1
-			local linha = criarLinha(alvo, "Adicionar - " .. jogador.Name .. " (" .. jogador.UserId .. ")", ordem)
+			local linha = criarLinha(alvo, "Adicionar · " .. jogador.Name .. " (ID " .. jogador.UserId .. ")", ordem)
 			linha.Activated:Connect(function()
 				escolher(
 					{ Tipo = "WhitelistAdd", Chave = jogador.Name, Rotulo = jogador.Name, UserId = jogador.UserId },
@@ -453,12 +570,12 @@ local function montarTeleporte()
 		end
 		for _, userId in ipairs(AdminController.estado().Whitelist) do
 			ordem += 1
-			local linha = criarLinha(alvo, "Remover - UserId " .. userId, ordem)
+			local linha = criarLinha(alvo, "Remover · ID " .. userId, ordem)
 			linha.Activated:Connect(function()
 				escolher({
 					Tipo = "WhitelistRemove",
 					Chave = tostring(userId),
-					Rotulo = "UserId " .. userId,
+					Rotulo = "ID " .. userId,
 					UserId = userId,
 				}, linha)
 			end)
@@ -469,17 +586,21 @@ end
 -- Interruptores ficam no topo da aba Economia.
 local function montarInterruptoresNoTopo(paginaAlvo: ScrollingFrame, ordemInicio: number): number
 	local ordem = ordemInicio
-	criarTituloSecao(paginaAlvo, "INTERRUPTORES", ordem)
+	criarTituloSecao(paginaAlvo, "INTERRUPTORES", ordem, UiTheme.Roxo)
 	ordem += 1
-	for _, item in ipairs(AdminConfig.Interruptores) do
+	for _, itemAny in ipairs(AdminConfig.Interruptores) do
+		local item: any = itemAny
 		ordem += 1
-		local linha = criarLinha(paginaAlvo, item.Nome .. " - ...", ordem)
-		linhasToggle[item.Id] = linha
+		local nome = ROTULO_INTERRUPTOR[tostring(item.Id)] or tostring(item.Nome)
+		local linha = criarLinha(paginaAlvo, nome .. " · ...", ordem)
+		linhasToggle[tostring(item.Id)] = linha
 		linha.Activated:Connect(function()
-			escolher(
-				{ Tipo = "Interruptor", Chave = item.Id, Rotulo = item.Nome .. " (" .. item.Descricao .. ")" },
-				linha
-			)
+			escolher({
+				Tipo = "Interruptor",
+				Chave = tostring(item.Id),
+				Rotulo = nome,
+				Detalhe = tostring(item.Descricao),
+			}, linha)
 		end)
 	end
 	return ordem
@@ -492,23 +613,26 @@ local function montarEconomiaCompleta()
 	end
 	local ordem = 0
 	ordem = montarInterruptoresNoTopo(alvo, ordem)
-	criarTituloSecao(alvo, "RECURSOS", ordem)
+	criarTituloSecao(alvo, "RECURSOS", ordem, UiTheme.Dourado)
 	ordem += 1
-	for _, recurso in ipairs(AdminConfig.Recursos) do
+	for _, recursoAny in ipairs(AdminConfig.Recursos) do
+		local recurso: any = recursoAny
 		ordem += 1
-		local linha = criarLinha(alvo, recurso.Nome, ordem)
+		local nome = tostring(recurso.Nome)
+		local linha = criarLinha(alvo, nome, ordem)
 		linha.Activated:Connect(function()
-			escolher({ Tipo = "Recurso", Chave = recurso.Chave, Rotulo = recurso.Nome }, linha)
+			escolher({ Tipo = "Recurso", Chave = tostring(recurso.Chave), Rotulo = nome }, linha)
 		end)
 	end
-	criarTituloSecao(alvo, "UTILIDADES", ordem)
+	criarTituloSecao(alvo, "UTILIDADES", ordem, UiTheme.Dourado)
 	ordem += 1
-	for _, preset in ipairs(AdminConfig.Presets) do
+	for _, presetAny in ipairs(AdminConfig.Presets) do
+		local preset: any = presetAny
 		if preset.Grupo == "economia" then
 			ordem += 1
-			local linha = criarLinha(alvo, preset.Nome .. " - " .. preset.Descricao, ordem)
+			local linha = criarLinha(alvo, tostring(preset.Nome) .. " · " .. tostring(preset.Descricao), ordem)
 			linha.Activated:Connect(function()
-				escolher({ Tipo = "Preset", Chave = preset.Id, Rotulo = preset.Nome }, linha)
+				escolher({ Tipo = "Preset", Chave = tostring(preset.Id), Rotulo = tostring(preset.Nome) }, linha)
 			end)
 		end
 	end
@@ -544,6 +668,25 @@ local function reconstruir(id: string, forcar: boolean?)
 	construido[id] = true
 end
 
+local function acharAba(frame: Frame, id: string): TextButton?
+	local direto = frame:FindFirstChild("Aba_" .. id)
+	if direto and direto:IsA("TextButton") then
+		return direto
+	end
+	local abas = frame:FindFirstChild("AbasAdmin")
+	if abas then
+		local dentro = abas:FindFirstChild("Aba_" .. id)
+		if dentro and dentro:IsA("TextButton") then
+			return dentro
+		end
+	end
+	local achado = frame:FindFirstChild("Aba_" .. id, true)
+	if achado and achado:IsA("TextButton") then
+		return achado
+	end
+	return nil
+end
+
 function AdminPanel.mostrarAba(id: string)
 	local frame = painel
 	if not frame then
@@ -564,10 +707,23 @@ function AdminPanel.mostrarAba(id: string)
 		id = AdminConfig.Abas[1].Id
 	end
 	for _, aba in ipairs(AdminConfig.Abas) do
-		local bt = frame:FindFirstChild("Aba_" .. aba.Id)
-		if bt and bt:IsA("TextButton") then
-			bt.BackgroundColor3 = if aba.Id == id then UiTheme.Verde else Color3.fromRGB(55, 62, 78)
-			bt.TextColor3 = Color3.new(1, 1, 1)
+		local bt = acharAba(frame, aba.Id)
+		if bt then
+			local ativo = aba.Id == id
+			UiTheme.estadoBotao(bt, "normal", if ativo then UiTheme.acao else Color3.fromRGB(38, 45, 62))
+			bt.TextColor3 = if ativo then Color3.new(1, 1, 1) else Color3.fromRGB(215, 224, 240)
+			bt.Font = if ativo then UiTheme.CorpoBold else UiTheme.Corpo
+			bt.TextStrokeTransparency = if ativo then 0.55 else 0.82
+			bt:SetAttribute("SemContorno", true)
+			local fundo = bt:FindFirstChild("Fundo")
+			if fundo and fundo:IsA("GuiObject") then
+				local borda = fundo:FindFirstChild("Borda")
+				if borda and borda:IsA("UIStroke") then
+					borda.Color = if ativo then Color3.fromRGB(150, 210, 255) else COR_BORDA
+					borda.Thickness = if ativo then 1.5 else 1.0
+					borda.Transparency = if ativo then 0.12 else 0.45
+				end
+			end
 		end
 	end
 	escolha = nil
@@ -587,10 +743,10 @@ function AdminPanel.atualizar()
 	end
 	for id, linha in pairs(linhasToggle) do
 		local ligado = if id == "Voo" then st.Fly else st.Noclip
-		linha.Text = (if id == "Voo" then "Voo admin" else "Noclip")
-			.. " - "
-			.. (if ligado then "LIGADO" else "DESLIGADO")
-		linha.TextColor3 = if ligado then UiTheme.Verde else Color3.fromRGB(200, 205, 215)
+		local nome = ROTULO_INTERRUPTOR[id] or id
+		linha.Text = nome .. " · " .. (if ligado then "LIGADO" else "DESLIGADO")
+		linha.TextColor3 = if ligado then UiTheme.Verde else COR_TEXTO
+		linha.TextStrokeTransparency = 0.85
 	end
 	if escolha and escolha.Tipo == "Interruptor" then
 		refletirEscolha()
@@ -607,7 +763,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	if not (conteudo and conteudo:IsA("Frame")) then
 		return
 	end
-	conteudo.Size = UDim2.new(1, -24, 1, -190)
+	conteudo.Size = UDim2.new(1, -28, 1, -222)
 
 	for _, filho in ipairs(conteudo:GetChildren()) do
 		if filho:IsA("ScrollingFrame") then
@@ -621,7 +777,9 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 		alvo.Size = UDim2.new(1, 0, 1, 0)
 		alvo.BackgroundTransparency = 1
 		alvo.BorderSizePixel = 0
-		alvo.ScrollBarThickness = 10
+		alvo.ScrollBarThickness = 8
+		alvo.ScrollBarImageColor3 = COR_SCROLL
+		alvo.ScrollBarImageTransparency = 0.1
 		alvo.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
 		alvo.ClipsDescendants = true
 		alvo.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -631,56 +789,71 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 		alvo.Parent = conteudo
 		local pad = Instance.new("UIPadding")
 		pad.PaddingTop = UDim.new(0, 4)
-		pad.PaddingBottom = UDim.new(0, 8)
-		pad.PaddingRight = UDim.new(0, 12)
+		pad.PaddingBottom = UDim.new(0, 10)
+		pad.PaddingLeft = UDim.new(0, 2)
+		pad.PaddingRight = UDim.new(0, 20)
 		pad.Parent = alvo
 		local pilha = Instance.new("UIListLayout")
-		pilha.Padding = UDim.new(0, 6)
+		pilha.Padding = UDim.new(0, 8)
 		pilha.SortOrder = Enum.SortOrder.LayoutOrder
 		pilha.Parent = alvo
 	end
 
 	local barra = Instance.new("Frame")
 	barra.Name = "BarraAcao"
-	barra.Position = UDim2.new(0, 12, 1, -108)
-	barra.Size = UDim2.new(1, -24, 0, 64)
+	barra.Position = UDim2.new(0, 14, 1, -136)
+	barra.Size = UDim2.new(1, -28, 0, 112)
 	barra.BackgroundColor3 = Color3.fromRGB(24, 29, 42)
 	barra.BorderSizePixel = 0
 	barra.Parent = janela
 	local cantoBarra = Instance.new("UICorner")
-	cantoBarra.CornerRadius = UDim.new(0, 10)
+	cantoBarra.CornerRadius = UDim.new(0, 12)
 	cantoBarra.Parent = barra
 	local bordaBarra = Instance.new("UIStroke")
-	bordaBarra.Color = Color3.fromRGB(70, 78, 96)
-	bordaBarra.Thickness = 1.5
+	bordaBarra.Color = Color3.fromRGB(70, 88, 120)
+	bordaBarra.Thickness = 1.2
+	bordaBarra.Transparency = 0.25
 	bordaBarra.Parent = barra
 
 	local titulo = Instance.new("TextLabel")
 	titulo.Name = "AcaoTitulo"
-	titulo.Position = UDim2.new(0, 12, 0, 4)
-	titulo.Size = UDim2.new(1, -230, 0, 20)
+	titulo.Position = UDim2.new(0, 14, 0, 8)
+	titulo.Size = UDim2.new(1, -28, 0, 22)
 	titulo.Text = "Selecione um item da lista"
 	titulo.TextXAlignment = Enum.TextXAlignment.Left
+	titulo.TextScaled = true
+	titulo.TextWrapped = false
 	titulo.TextTruncate = Enum.TextTruncate.AtEnd
 	titulo.Parent = barra
-	estilizarTexto(titulo, 14)
+	estilizarTexto(titulo, 15)
+	local limiteTitulo = Instance.new("UITextSizeConstraint")
+	limiteTitulo.MinTextSize = 12
+	limiteTitulo.MaxTextSize = 15
+	limiteTitulo.Parent = titulo
 
 	local dica = Instance.new("TextLabel")
 	dica.Name = "AcaoDica"
-	dica.Position = UDim2.new(0, 12, 0, 44)
-	dica.Size = UDim2.new(1, -230, 0, 16)
-	dica.Text = "Lista vem do proprio jogo"
+	dica.Position = UDim2.new(0, 14, 0, 31)
+	dica.Size = UDim2.new(1, -28, 0, 18)
+	dica.Text = "Lista montada a partir do jogo, sem nomes fixos."
 	dica.TextXAlignment = Enum.TextXAlignment.Left
 	dica.TextTruncate = Enum.TextTruncate.AtEnd
 	dica.Parent = barra
-	estilizarTexto(dica, 11)
-	dica.TextColor3 = Color3.fromRGB(200, 205, 215)
+	estilizarTexto(dica, 13)
+	dica.TextColor3 = Color3.fromRGB(214, 224, 240)
 
-	local chips = Instance.new("Frame")
+	local chips = Instance.new("ScrollingFrame")
 	chips.Name = "Chips"
-	chips.Position = UDim2.new(0, 12, 0, 24)
-	chips.Size = UDim2.new(1, -230, 0, 20)
-	chips.BackgroundTransparency = 1
+	chips.Position = UDim2.new(0, 14, 0, 58)
+	chips.Size = UDim2.new(1, -232, 0, 28)
+	chips.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+	chips.BackgroundTransparency = 0.05
+	chips.BorderSizePixel = 0
+	chips.ScrollBarThickness = 0
+	chips.CanvasSize = UDim2.new(0, 0, 0, 0)
+	chips.AutomaticCanvasSize = Enum.AutomaticSize.X
+	chips.ScrollingDirection = Enum.ScrollingDirection.X
+	chips.ClipsDescendants = true
 	chips.Parent = barra
 	local fila = Instance.new("UIListLayout")
 	fila.FillDirection = Enum.FillDirection.Horizontal
@@ -688,12 +861,13 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	fila.SortOrder = Enum.SortOrder.LayoutOrder
 	fila.Parent = chips
 
-	local principal = criarBotao(barra, "BtPrincipal", "Aguardando", Color3.fromRGB(60, 66, 82))
+	local principal =
+		criarBotao(barra, "BtPrincipal", "Aguardando", Color3.fromRGB(60, 66, 82), UDim2.fromOffset(196, 44))
 	principal.AnchorPoint = Vector2.new(1, 0)
-	principal.Position = UDim2.new(1, -12, 0, 12)
-	principal.Size = UDim2.new(0, 190, 0, 34)
+	principal.Position = UDim2.new(1, -14, 0, 54)
+	principal.Size = UDim2.fromOffset(196, 44)
 	principal.TextSize = 14
-	principal.Activated:Connect(aplicarEscolha)
+	principal.MouseButton1Click:Connect(aplicarEscolha)
 
 	tituloAcao, dicaAcao, chipsFrame, botaoPrincipal = titulo, dica, chips, principal
 	painel = janela

@@ -137,7 +137,7 @@ local Config = {
 		},
 		{
 			Tier = 3,
-			Nome = "Lanca de Plasma",
+			Nome = "Lança de Plasma",
 			Dano = 42,
 			Cooldown = 0.70,
 			Nivel = 5,

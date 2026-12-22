@@ -142,7 +142,7 @@ local function preencherEmblema(caixa: Frame, chave: string, emblema: string, ta
 		lbl.TextScaled = true
 		lbl.TextColor3 = Color3.new(1, 1, 1)
 		local lim = Instance.new("UITextSizeConstraint")
-		lim.MinTextSize = 11
+		lim.MinTextSize = 12
 		lim.MaxTextSize = math.max(12, math.floor(tamanho * 0.42))
 		lim.Parent = lbl
 		lbl.ZIndex = caixa.ZIndex + 1
