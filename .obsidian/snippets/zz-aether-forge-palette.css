@@ -111,3 +111,32 @@ body.theme-dark { --graph-text: #ffffff; --graph-line: rgba(150, 200, 255, .18);
   color: #7d879c !important;
   font-style: italic;
 }
+
+/* ================================================================ v2.2 (Aether Forge)
+   Acabamento da Home: texto de callout sem virar card e rotas em 3 colunas. */
+
+/* 6) Em callouts, paragrafo com <strong> no inicio volta a ser texto corrido. */
+body.theme-dark .aether-dashboard .callout .callout-content p:has(> strong:first-child) {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+body.theme-dark .aether-dashboard .callout .callout-content p:has(> strong:first-child) > strong:first-child {
+  display: inline !important;
+  font-size: inherit !important;
+  letter-spacing: inherit !important;
+  text-transform: none !important;
+  color: inherit !important;
+  margin-bottom: 0 !important;
+}
+
+/* 7) Rotas por tarefa: 3 colunas (os cards respiram; 9 rotas = 3 linhas de 3). */
+body.theme-dark .aether-dashboard .callout[data-callout="aether-route"] ul:has(> li > a.internal-link) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+body.theme-dark .aether-dashboard .callout[data-callout="aether-route"] ul:has(> li > a.internal-link) > li {
+  min-width: 0;
+}

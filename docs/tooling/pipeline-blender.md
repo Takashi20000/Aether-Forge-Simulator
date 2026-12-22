@@ -1,6 +1,6 @@
 # Pipeline Blender → Roblox (Aether Forge)
 
-Status desta rodada: **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, protocolo 23) conectados de verdade**, com **15 skills core Blender (MIT)** instaladas localmente de forma controlada (ver secao 1.1 e `docs/tooling/blender-skills-core.md`). Nenhum `rbxassetid://` foi inventado, nenhum arquivo em `src/` foi alterado e a versao publicada **v263** segue intacta.
+Status desta rodada: **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, protocolo 23) conectados de verdade**, com **15 skills core Blender (MIT)** instaladas localmente de forma controlada (ver secao 1.1 e `docs/tooling/blender-skills-core.md`). Rodada v3 (22/12/2026): picareta/mao `MineradorCorpo` v3 (1.244 tris) e `CristalEterInstavel` v2 (1.170 tris) gerados e inspecionados em render. Nenhum `rbxassetid://` foi inventado, nenhum arquivo em `src/` foi alterado e a versao publicada **v263** segue intacta.
 
 ## 1. O que foi validado
 
@@ -74,20 +74,23 @@ Atualizacoes futuras: `uvx mcp-for-blender update` e reinicie o Blender. Telemet
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python tools/blender_pipeline/gerar_artefatos.py
+& 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python tools/blender_pipeline/gerar_cristal_eter_instavel.py
 ```
 
 Saidas (binarios ignorados pelo Git; `assets/blender_src/README.md` fica versionado):
 
 | Arquivo | Conteudo |
 |---|---|
-| `assets/blender_src/minicristal_eter.glb` | Minicristal de Eter, 336 triangulos, 5 materiais, base em `Z=0`, 2,50 × 2,50 × 2,095 m |
-| `assets/blender_src/minicristal_eter.fbx` | Mesmo asset em FBX 7400 (`-Z Forward`, `Y Up`) |
-| `assets/blender_src/minerador_teste.fbx` | Rig `MineradorRig` + malha `MineradorCorpo` (204 tris), 7 ossos, takes `idle` e `minerar` |
-| `assets/blender_src/aether_forge_blender_teste.blend` | Cena completa com os dois modelos, luzes, camera e chao |
-| `debug_screenshots/tooling/blender_test_render.png` | Render de preview 1280×720 |
-| `debug_screenshots/tooling/blender_resumo.json` | Resumo tecnico lido por maquina |
+| `assets/blender_src/minicristal_eter.glb` / `.fbx` | Minicristal de Eter, 744 triangulos, 7 materiais, base em `Z=0`, ~2,53 × 2,53 × 2,54 m (~9,05 × 9,05 × 9,07 studs) |
+| `assets/blender_src/minerador_teste.fbx` | Rig `MineradorRig` + malha `MineradorCorpo` v3 (1.244 tris), 9 ossos, takes `idle` e `minerar` (1–30 @ 30 fps) |
+| `assets/blender_src/cristal_eter_instavel.glb` / `.fbx` / `.blend` | `CristalEterInstavel` v2, 1.170 tris, 6 materiais, ~3,123 × 3,572 × 3,229 m (~11,15 × 12,76 × 11,53 studs), base `Z=0` |
+| `assets/blender_src/aether_forge_blender_teste.blend` | Cena completa com os modelos, luzes, camera e chao |
+| `debug_screenshots/tooling/blender_test_render_v3.png` | Render de preview 1280×720 |
+| `debug_screenshots/tooling/blender_closeup_mao_v3.png` / `_alt.png` | Close-up da mao/picareta v3 (frente e lado) |
+| `debug_screenshots/tooling/blender_cristal_instavel_v2.png` / `_alt.png` | Render do `CristalEterInstavel` v2 (principal e alternativo) |
+| `debug_screenshots/tooling/blender_resumo.json` / `blender_cristal_instavel_resumo.json` | Resumos tecnicos lidos por maquina |
 
-O script usa apenas `bpy`/`mathutils` (sem dependencia externa), cria materiais Principled BSDF com cores em sRGB convertidas para linear, exporta GLB (`export_yup=True`) e FBX (`axis_forward='-Z'`, `axis_up='Y'`) e renderiza com Cycles CPU.
+Os scripts usam apenas `bpy`/`mathutils`/`bmesh` (sem dependencia externa), criam materiais Principled BSDF com cores em sRGB convertidas para linear, exportam GLB (`export_yup=True`) e FBX (`axis_forward='-Z'`, `axis_up='Y'`) e renderizam com Cycles CPU.
 
 ## 4. Convencoes Blender → Roblox
 
@@ -97,18 +100,15 @@ O script usa apenas `bpy`/`mathutils` (sem dependencia externa), cria materiais 
 - **Escala no importador do Studio:** o importador do Roblox pode converter GLB e FBX em fatores diferentes do esperado (relatos comuns: GLB chegando em 1 m = 1 stud e FBX em 1 cm = 1 stud). **Nao confie na escala visual:** importe, meca `model:GetBoundingBox()` no Studio e aplique o fator de correcao antes de usar. O teste de importacao em sandbox no Studio nao foi executado nesta rodada para nao mexer no Play/`build.rbxlx` existente; o checklist esta na secao 7.
 - **Materiais:** nomes `Aether_*` em Principled BSDF. No Studio, o importador FBX/GLB converte para `SurfaceAppearance`/cores aproximadas; revise brilho/metalico e mantenha budgets de triangulos baixos (alvo: centenas de tris para props, milhares para personagens).
 
-### 4.1 Melhorias alvo do render de teste (usando as skills core)
+### 4.1 Melhorias aplicadas (v3)
 
-O render atual mostra o minicristal ciano/roxo com base octogonal e aro dourado e o minerador blocky com a picareta erguida. Antes de qualquer importação no jogo, aplicar o bloco de melhorias guiado pelas skills core:
-
-- **Encaixe da ferramenta na mão (`rigging` + `prop-artist`):** prender o cabo da picareta/ferramenta de forma limpa ao osso da mão (`Hand_R`/`Arm_R`) do `MineradorRig`, sem flutuar nem atravessar o braço; usar parent/constraint ao osso correto e testar as poses `idle` e `minerar` (takes de 30 frames a 30 fps).
-- **Proporções (`character-artist` + `lowpoly-style`):** definir R6 ou R15 real e ajustar proporções de torso/braços/pernas; adicionar **chanfros leves (bevel)** nas silhuetas principais para melhorar a leitura de luz mantendo o budget baixo (~204 tris na malha atual).
-- **Cristal de Éter (`materials` + `lookdev`):** aumentar contraste e brilho com `Emission` controlada no material `Aether_CristalEter` e realce no aro dourado, evitando aparência pálida/plana no pedestal; comparar no Cycles (antes/depois) e revisar no Studio.
-- **Fluxo de validação:** render 1280×720 → ler imagem → corrigir → exportar (`qa-review`/`asset-optimization`/`export-pipeline`) → importar só em sandbox no Studio, conferir `GetBoundingBox()` (cristal ~8,9 studs; mineiro ~4,6 × 3,9 × 6,1 studs) e nunca salvar sobre `build.rbxlx`. Sem `rbxassetid://` fictício e sem tocar em `ClientAnimationController.client.luau` sem animações reais aprovadas.
+- **Picareta e mao (`rigging` + `prop-artist` + `character-artist`):** picareta presa ao osso `Hand_R` — cabeca arqueada facetada dourada (loft hexagonal) com ponta de aco afiada e ponta de cristal de Eter ciano emissiva, soquete/aro dourado, cabo curto com 2 mm de folga da palma (nao atravessa a mao), pomo dourado e luva em C (2 laterais + 4 dedos); conferido em `blender_closeup_mao_v3.png` e `_alt.png`; `MineradorCorpo` com 1.244 tris, 9 ossos e acoes `idle`/`minerar`.
+- **Cristal de Eter (`materials` + `lookdev`):** `CristalEterInstavel` v2 com 1.170 tris e 6 materiais — cluster assimetrico de facetas pontiagudas (nucleo + 7 espigoes), veios emissivos ciano/violeta, 5 lascas orbitais, anel dourado inclinado/fragmentado com runas e pedestal hexagonal em degraus; renders `blender_cristal_instavel_v2.png` e `_alt.png`.
+- **Fluxo de validacao:** render 1280×720 → ler imagem → corrigir → exportar (`qa-review`/`asset-optimization`/`export-pipeline`) → importar so em sandbox no Studio, conferir `GetBoundingBox()` (cristal ~9,05 studs; mineiro ~4,54 × 3,29 × 6,08 studs; CristalEterInstavel ~11,15 × 12,76 × 11,53 studs) e nunca salvar sobre `build.rbxlx`. Sem `rbxassetid://` ficticio e sem tocar em `ClientAnimationController.client.luau` sem animacoes reais aprovadas.
 
 ## 5. Rig e animacao para Roblox
 
-- O rig de teste tem ossos `Root`, `Torso`, `Head`, `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R` (estrutura inspirada em R6) e malha rigada por vertex groups + modificador Armature.
+- O rig de teste tem ossos `Root`, `Torso`, `Head`, `Arm_L`, `Hand_L`, `Arm_R`, `Hand_R`, `Leg_L`, `Leg_R` (estrutura inspirada em R6) e malha rigada por vertex groups + modificador Armature.
 - Acoes na Dope Sheet/NLA: `idle` (respiracao/balanco suave) e `minerar` (levanta a picareta e golpeia), ambas com **30 frames a 30 fps** em loop (1 s). Cada acao fica em uma trilha NLA e e exportada como take no FBX (`bake_anim_use_nla_strips=True`).
 - Para o Roblox, o caminho seguro e: modelar no Blender → exportar FBX → importar no Studio como rig/`Model` com `Humanoid` → revisar/converter para R15 ou usar a `Animation Editor`/import de animacao → subir a animacao como asset e referenciar por ID real. Mantenha as acoes curtas, em loop e com nomes minusculos e estaveis (`idle`, `minerar`).
 - O export usa `add_leaf_bones=False` e `armature_nodetype="NULL"` para evitar ossos folha extras.
@@ -123,7 +123,7 @@ O render atual mostra o minicristal ciano/roxo com base octogonal e aro dourado 
 
 1. Abra um place vazio/sandbox (nao salve sobre `build.rbxlx`).
 2. Importe `minicristal_eter.fbx` e `minerador_teste.fbx`.
-3. Meca `GetBoundingBox()` dos modelos e compare com ~8,9 studs (cristal) e ~4,6 × 3,9 × 6,1 studs (minerador).
+3. Meca `GetBoundingBox()` dos modelos e compare com ~9,05 studs (cristal), ~4,54 × 3,29 × 6,08 studs (mineiro) e ~11,15 × 12,76 × 11,53 studs (`CristalEterInstavel`).
 4. Confira base no chao (`Y = 0`), frente do personagem e materiais.
 5. Reproduza as animacoes `idle`/`minerar`; remova o sandbox sem publicar.
 

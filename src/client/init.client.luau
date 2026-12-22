@@ -9,6 +9,7 @@ local PromptController = require(script.ui.CustomPromptController)
 local EterController = require(script.gameplay.EterController)
 local RoletaController = require(script.gameplay.RoletaController)
 local Sons = require(script.Sons)
+local SfxPlayer = require(script.SfxPlayer)
 local Preferencias = require(script.Preferencias)
 
 local jogador = Players.LocalPlayer
@@ -36,11 +37,18 @@ AetherNotify.OnClientEvent:Connect(function(acao, carga)
 		Preferencias.aplicar((carga :: any).Preferencias)
 		Hud.atualizar(carga)
 	elseif acao == "Aviso" then
-		Hud.aviso(carga)
 		local texto = string.lower(tostring(carga))
-		if string.find(texto, "vendid", 1, true) then
+		-- Venda usa sell_coins; avisos que já têm evento próprio não tocam ui_notify.
+		local venda = string.find(texto, "vendid", 1, true) ~= nil
+		local eventoProprio = venda
+			or string.find(texto, "fusão", 1, true) ~= nil
+			or string.find(texto, "fusao", 1, true) ~= nil
+			or string.find(texto, "rebirth", 1, true) ~= nil
+			or string.find(texto, "gear agora", 1, true) ~= nil
+		if venda and not SfxPlayer.tocar("sell_coins") then
 			Sons.tocar("Venda")
 		end
+		Hud.aviso(carga, eventoProprio)
 	elseif acao == "Anuncio" then
 		Hud.anunciar(carga)
 	elseif acao == "Nivel" then
@@ -82,22 +90,41 @@ AetherFx.OnClientEvent:Connect(function(acao, carga)
 		end
 		Effects.swing()
 		local texto = tostring(carga)
+		local textoCarga = texto
+		if type(carga) == "table" and type((carga :: any).Texto) == "string" then
+			textoCarga = (carga :: any).Texto
+		end
 		if string.find(texto, "QUEBROU", 1, true) then
 			Sons.tocar("Quebra")
 		elseif string.find(texto, "CRITICO", 1, true) then
 			Sons.tocar("Premio")
-		else
+		elseif string.find(string.lower(textoCarga), "ouro", 1, true) == nil and not SfxPlayer.tocar("mine_hit") then
+			-- Venda já toca sell_coins no Aviso; mineração usa mine_hit (ou Impacto legado).
 			Sons.tocar("Impacto")
 		end
 	elseif acao == "Critico" then
 		Effects.critico(carga)
 		Effects.swing()
+		-- Golpe crítico/quebra também é batida de mineração (sem som legado antes).
+		SfxPlayer.tocar("mine_hit")
 	elseif acao == "Eclosao" then
 		Effects.eclosao(carga)
-		Sons.tocar("Premio")
+		if not SfxPlayer.tocar("egg_hatch") then
+			Sons.tocar("Premio")
+		end
 	elseif acao == "Evolucao" then
 		Effects.evolucao(carga)
-		Sons.tocar("Rebirth")
+		local texto = tostring(carga)
+		local evento = "ui_success"
+		if string.find(texto, "->", 1, true) then
+			evento = "fusion_complete"
+		elseif string.find(string.upper(texto), "REBIRTH", 1, true) then
+			evento = "rebirth_fanfare"
+		end
+		-- Sem Ids reais, mantém o som legado de Rebirth para não mudar a experiência.
+		if not SfxPlayer.tocar(evento) then
+			Sons.tocar("Rebirth")
+		end
 	elseif acao == "Popup3D" then
 		Effects.popup3d(carga)
 	elseif acao == "EterBuff" then

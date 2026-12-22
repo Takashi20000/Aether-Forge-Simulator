@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UiTheme = require(script.Parent.Parent.UiTheme)
+local SfxPlayer = require(script.Parent.Parent.SfxPlayer)
 local _Economy = require(ReplicatedStorage.Shared.Economy)
 local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
@@ -490,6 +491,7 @@ local function garantirJanela(): Frame?
 	estilizarBotao(abaColecao, "Coleção", UiTheme.Dourado)
 	abaColecao.TextColor3 = Color3.fromRGB(24, 20, 8)
 	abaColecao.MouseButton1Click:Connect(function()
+		SfxPlayer.tocar("ui_select")
 		mostrarAba("Colecao")
 	end)
 
@@ -502,6 +504,7 @@ local function garantirJanela(): Frame?
 	abaMissoes.TextColor3 = Color3.fromRGB(215, 224, 240)
 	abaMissoes.TextStrokeTransparency = 1
 	abaMissoes.MouseButton1Click:Connect(function()
+		SfxPlayer.tocar("ui_select")
 		mostrarAba("Missoes")
 	end)
 

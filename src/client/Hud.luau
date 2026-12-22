@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local UiTheme = require(script.Parent.UiTheme)
 local UiIcons = require(script.Parent.UiIcons)
 local Sons = require(script.Parent.Sons)
+local SfxPlayer = require(script.Parent.SfxPlayer)
 local Preferencias = require(script.Parent.Preferencias)
 local AlertPopupController = require(script.Parent.ui.AlertPopupController)
 local IconeTexto = require(script.Parent.ui.IconeTexto)
@@ -490,7 +491,9 @@ local function aplicarContornos(raiz: Instance)
 		if inst:IsA("GuiButton") and inst:GetAttribute("SomClique") ~= true then
 			inst:SetAttribute("SomClique", true)
 			inst.MouseButton1Click:Connect(function()
-				Sons.tocar("Clique")
+				if not SfxPlayer.tocar("ui_click") then
+					Sons.tocar("Clique")
+				end
 			end)
 		end
 	end
@@ -4546,6 +4549,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			cor = UiTheme.sucesso,
 			desabilitado = true,
 			clique = function()
+				SfxPlayer.tocar("potion_use")
 				evento:FireServer("ActivateBoostPotion", chave)
 			end,
 			raio = 8,
@@ -4624,15 +4628,19 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end)
 	-- Troca via botoes atualiza marcadores (fonte unica local).
 	btnAbaPasses.MouseButton1Click:Connect(function()
+		SfxPlayer.tocar("ui_select")
 		marcadorAba.Value = "Gamepasses"
 	end)
 	btnAbaPocoes.MouseButton1Click:Connect(function()
+		SfxPlayer.tocar("ui_select")
 		marcadorAba.Value = "Poções"
 	end)
 	btnAbaMoedas.MouseButton1Click:Connect(function()
+		SfxPlayer.tocar("ui_select")
 		marcadorAba.Value = "Moedas"
 	end)
 	btnVerTodos.MouseButton1Click:Connect(function()
+		SfxPlayer.tocar("ui_toggle")
 		marcadorTodos.Value = not marcadorTodos.Value
 	end)
 
@@ -5492,6 +5500,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			pad.PaddingLeft = UDim.new(0, 10)
 			pad.Parent = usar
 			usar.MouseButton1Click:Connect(function()
+				SfxPlayer.tocar("potion_use")
 				evento:FireServer("ActivateBoostPotion", id)
 			end)
 		end
@@ -5652,6 +5661,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 		b.MouseButton1Click:Connect(function()
 			local ligadoAgora = Preferencias.alternar(chave) == true
+			SfxPlayer.tocar("ui_toggle")
 			b.Text = if ligadoAgora then rotuloLigado else rotuloDesligado
 			UiTheme.estadoBotao(
 				b,
@@ -6407,7 +6417,9 @@ end
 
 -- Sucesso: mola no card, estrelas e prêmio. Chamado pelo evento CodigoOk.
 function Hud.codigoOk(dados: { [string]: any })
-	Sons.tocar("Premio")
+	if not SfxPlayer.tocar("ui_success") then
+		Sons.tocar("Premio")
+	end
 	hubOcupado = false
 	local h = hubCodigos
 	if not (h and h.Parent and h.Visible) then
@@ -6448,7 +6460,9 @@ end
 
 -- Erro: tremida horizontal + flash vermelho no contorno do campo.
 function Hud.codigoErro(motivo: string)
-	Sons.tocar("Erro")
+	if not SfxPlayer.tocar("ui_error") then
+		Sons.tocar("Erro")
+	end
 	hubOcupado = false
 	local h = hubCodigos
 	if not (h and h.Parent) then
@@ -6505,7 +6519,10 @@ local function atualizarProgressoCodigos(d: { [string]: any })
 	hubBarra.Size = UDim2.fromScale(if total > 0 then math.clamp(resgatados / total, 0, 1) else 0, 1)
 end
 
-function Hud.aviso(texto: string)
+function Hud.aviso(texto: string, semSfx: boolean?)
+	if not semSfx then
+		SfxPlayer.tocar("ui_notify")
+	end
 	local g = if gui and gui.Parent then gui else resolverGui()
 	-- Superfície única de aviso: o banner do topo-centro cuida da animação.
 	if g then

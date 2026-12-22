@@ -14,12 +14,12 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 # 000 - Home Aether Forge
 
 > [!aether-route] Painel de comando do Aether Forge Simulator
-> Versão publicada de referência: **v263** (`3cce5c0`), congelada. Esta rodada é local (vault v2.1, Blender v2, áudio ADR-006, micro-ajustes pós-v263) e **não publicou nada**.
+> Versão publicada de referência: **v263** (`3cce5c0`), congelada. Esta rodada é local (vault v2.2, Blender v3, fiação SfxPlayer ADR-006, micro-ajustes pós-v263) e **não publicou nada**.
 
 ## Status Atual
 
 %% AUTO:START %%
-> [!aether-status] Status Atual
+> [!aether-status] Resumo da rodada
 > - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada
 > - **Vault:** 65 notas · 3 canvas · 6 templates · 6 ADRs
 > - **Módulos Luau (`server`/`client`/`shared`):** 10/23/17

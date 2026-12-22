@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.GameConfig)
 local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
 local UiTheme = require(script.Parent.Parent.UiTheme)
+local SfxPlayer = require(script.Parent.Parent.SfxPlayer)
 local AdminController = require(script.Parent.AdminController)
 
 type Escolha = {
@@ -224,6 +225,7 @@ local function definirChips(valores: { string }, padrao: string, rotulos: { [str
 			end
 		end
 		chip.MouseButton1Click:Connect(function()
+			SfxPlayer.tocar("ui_select")
 			chipAtual = valor
 			refletirEscolha()
 		end)
@@ -395,6 +397,7 @@ refletirEscolha = function()
 end
 
 local function escolher(e: Escolha, linha: TextButton)
+	SfxPlayer.tocar("ui_select")
 	local pagina = linha.Parent
 	if pagina and pagina:IsA("ScrollingFrame") then
 		marcar(pagina, linha)

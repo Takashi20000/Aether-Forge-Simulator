@@ -24,26 +24,26 @@ Módulos em `src/client` (23 arquivos Luau):
 | `src/client/Effects.luau` | 223 | 7832 |
 | `src/client/gameplay/AdminBootstrap.client.luau` | 7 | 281 |
 | `src/client/gameplay/AdminController.luau` | 252 | 6573 |
-| `src/client/gameplay/AdminPanel.luau` | 889 | 28993 |
+| `src/client/gameplay/AdminPanel.luau` | 892 | 29113 |
 | `src/client/gameplay/AutoHatchController.luau` | 125 | 3330 |
 | `src/client/gameplay/EggHatchBootstrap.client.luau` | 11 | 537 |
-| `src/client/gameplay/EggHatchController.luau` | 1116 | 32072 |
+| `src/client/gameplay/EggHatchController.luau` | 1119 | 32215 |
 | `src/client/gameplay/EterController.luau` | 165 | 4652 |
 | `src/client/gameplay/PortalController.luau` | 149 | 4947 |
-| `src/client/gameplay/RoletaController.luau` | 911 | 29878 |
-| `src/client/Hud.luau` | 7402 | 268940 |
-| `src/client/init.client.luau` | 117 | 4026 |
+| `src/client/gameplay/RoletaController.luau` | 928 | 30339 |
+| `src/client/Hud.luau` | 7419 | 269438 |
+| `src/client/init.client.luau` | 144 | 5346 |
 | `src/client/Preferencias.luau` | 54 | 1486 |
 | `src/client/SfxPlayer.luau` | 111 | 3025 |
 | `src/client/Sons.luau` | 77 | 2342 |
 | `src/client/ui/AlertPopupController.luau` | 264 | 8340 |
 | `src/client/ui/CustomPromptController.luau` | 221 | 7799 |
-| `src/client/ui/DiarioPanel.luau` | 1184 | 39954 |
+| `src/client/ui/DiarioPanel.luau` | 1187 | 40074 |
 | `src/client/ui/IconeTexto.luau` | 148 | 4321 |
 | `src/client/ui/SantuarioEterPanel.luau` | 429 | 10894 |
 | `src/client/UiIcons.luau` | 123 | 4324 |
 | `src/client/UiTheme.luau` | 305 | 10063 |
-| **Total** | **14473** | **490878** |
+| **Total** | **14543** | **493540** |
 %% AUTO:END %%
 
 ## Responsabilidades

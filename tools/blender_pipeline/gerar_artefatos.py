@@ -10,12 +10,19 @@ Saidas (nao versionadas, ver .gitignore):
     assets/blender_src/minicristal_eter.fbx
     assets/blender_src/minerador_teste.fbx
     assets/blender_src/aether_forge_blender_teste.blend
-    debug_screenshots/tooling/blender_test_render_v2.png
-    debug_screenshots/tooling/blender_closeup_mao_v2.png
+    debug_screenshots/tooling/blender_test_render_v3.png
+    debug_screenshots/tooling/blender_closeup_mao_v3.png
+    debug_screenshots/tooling/blender_closeup_mao_v3_alt.png
+    debug_screenshots/tooling/blender_resumo.json
 
 v2 (22/12/2026): aplica as 15 skills core Blender (MIT) com foco em encaixe da
 ferramenta no osso Hand_R, chanfros leves, cristal com nucleo emissivo e
 contraste metalico no aro dourado. Ver docs/tooling/blender-skills-core.md.
+
+v3 (22/12/2026): corrige o cabo que atravessava a mao solida e a cabeca em T:
+picareta com cabeca arqueada facetada (loft dourado), ponta de aco afiada e
+ponta de cristal de Eter ciano emissiva, luva em C com 4 dedos abracando o cabo
+sem interpenetrar e render/close-up em dois angulos.
 
 Convencoes:
     - 1 unidade Blender = 1 metro real; o Roblox Studio costuma converter
@@ -31,6 +38,7 @@ import json
 import math
 from pathlib import Path
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -175,6 +183,68 @@ def adicionar_mesh(
     if bevel > 0.0:
         aplicar_bevel(obj, bevel, bevel_segmentos)
     return obj
+
+
+def adicionar_malha_custom(
+    nome: str,
+    verts: list[Vector | tuple[float, float, float]],
+    faces: list[tuple[int, ...]],
+    material: bpy.types.Material,
+    colecao: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Cria objeto a partir de vertices/faces, recalcula normais e usa flat shading."""
+    mesh = bpy.data.meshes.new(nome)
+    mesh.from_pydata([tuple(v) for v in verts], [], faces)
+    mesh.validate()
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(nome, mesh)
+    colecao.objects.link(obj)
+    obj.data.materials.append(material)
+    for poly in obj.data.polygons:
+        poly.use_smooth = False
+    selecionar_somente([obj])
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return obj
+
+
+def adicionar_loft(
+    nome: str,
+    material: bpy.types.Material,
+    colecao: bpy.types.Collection,
+    estacoes: list[tuple[float, float, float, float, float]],
+    *,
+    perfil: list[tuple[float, float]] | None = None,
+) -> bpy.types.Object:
+    """Loft ao longo de X: estacoes (x, y, zc, meia_largura_y, meia_altura_z)."""
+    if perfil is None:
+        perfil = [
+            (0.0, 1.0),
+            (-0.85, 0.35),
+            (-0.9, -0.55),
+            (0.0, -1.0),
+            (0.9, -0.55),
+            (0.85, 0.35),
+        ]
+    lados = len(perfil)
+    verts: list[tuple[float, float, float]] = []
+    for x, y, zc, hy, hz in estacoes:
+        for py, pz in perfil:
+            verts.append((x, y + py * hy, zc + pz * hz))
+    faces: list[tuple[int, ...]] = []
+    for s in range(len(estacoes) - 1):
+        a = s * lados
+        b = (s + 1) * lados
+        for k in range(lados):
+            faces.append((a + k, a + (k + 1) % lados, b + (k + 1) % lados, b + k))
+    faces.append(tuple(reversed(range(lados))))
+    ultimo = (len(estacoes) - 1) * lados
+    faces.append(tuple(ultimo + k for k in range(lados)))
+    return adicionar_malha_custom(nome, verts, faces, material, colecao)
 
 
 def juntar_objetos(objetos: list[bpy.types.Object], nome: str) -> bpy.types.Object:
@@ -690,38 +760,88 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
             "Leg_R",
             (0.0, 0.0, 0.0),
         ),
-        # Picareta presa a mao direita (osso Hand_R), a frente do bracelete dourado.
+        # Picareta v3 (Hand_R): cabo curto a frente da palma (folga de 2 mm, sem
+        # atravessar a mao), luva em C com 4 dedos abracando o cabo, pomo e soquete.
         (
             "CaboPicareta",
-            (0.055, 0.055, 0.86),
-            (-0.39, -0.175, 0.40),
+            (0.048, 0.048, 0.53),
+            (-0.39, -0.206, 0.605),
             madeira,
             "Hand_R",
             (0.0, 0.0, 0.0),
         ),
         (
-            "CabecaPicareta",
-            (0.62, 0.09, 0.12),
-            (-0.39, -0.175, 0.80),
+            "PomoPicareta",
+            (0.066, 0.066, 0.042),
+            (-0.39, -0.206, 0.365),
             ouro,
             "Hand_R",
             (0.0, 0.0, 0.0),
         ),
         (
-            "PontaPicaretaEsq",
-            (0.12, 0.085, 0.16),
-            (-0.68, -0.175, 0.77),
-            metal_claro,
+            "SoquetePicareta",
+            (0.085, 0.078, 0.075),
+            (-0.39, -0.206, 0.888),
+            metal,
             "Hand_R",
-            (0.0, math.radians(-28), 0.0),
+            (0.0, 0.0, 0.0),
         ),
         (
-            "PontaPicaretaDir",
-            (0.12, 0.085, 0.16),
-            (-0.10, -0.175, 0.77),
-            metal_claro,
+            "AroPicareta",
+            (0.104, 0.096, 0.028),
+            (-0.39, -0.206, 0.856),
+            ouro,
             "Hand_R",
-            (0.0, math.radians(28), 0.0),
+            (0.0, 0.0, 0.0),
+        ),
+        # Luva em C: duas laterais tocando a palma + 4 dedos na frente do cabo.
+        (
+            "LuvaDedoEsq",
+            (0.028, 0.058, 0.12),
+            (-0.429, -0.203, 0.56),
+            escuro,
+            "Hand_R",
+            (0.0, 0.0, 0.0),
+        ),
+        (
+            "LuvaDedoDir",
+            (0.028, 0.058, 0.12),
+            (-0.351, -0.203, 0.56),
+            escuro,
+            "Hand_R",
+            (0.0, 0.0, 0.0),
+        ),
+        (
+            "LuvaDedo1",
+            (0.106, 0.05, 0.024),
+            (-0.39, -0.257, 0.512),
+            escuro,
+            "Hand_R",
+            (0.0, 0.0, 0.0),
+        ),
+        (
+            "LuvaDedo2",
+            (0.106, 0.05, 0.024),
+            (-0.39, -0.257, 0.544),
+            escuro,
+            "Hand_R",
+            (0.0, 0.0, 0.0),
+        ),
+        (
+            "LuvaDedo3",
+            (0.106, 0.05, 0.024),
+            (-0.39, -0.257, 0.576),
+            escuro,
+            "Hand_R",
+            (0.0, 0.0, 0.0),
+        ),
+        (
+            "LuvaDedo4",
+            (0.106, 0.05, 0.024),
+            (-0.39, -0.257, 0.608),
+            escuro,
+            "Hand_R",
+            (0.0, 0.0, 0.0),
         ),
     ]
 
@@ -740,6 +860,80 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
             bevel=bevel,
         )
         grupo = obj.vertex_groups.new(name=osso)
+        grupo.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+        partes.append(obj)
+
+    # Cabeca arqueada da picareta (loft dourado), ponta de aco e ponta de cristal.
+    perfil_hex = [
+        (0.0, 1.0),
+        (-0.85, 0.35),
+        (-0.9, -0.55),
+        (0.0, -1.0),
+        (0.9, -0.55),
+        (0.85, 0.35),
+    ]
+    perfil_diamante = [(0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 0.0)]
+    y_ferramenta = -0.206
+    ferramentas_custom: list[
+        tuple[
+            str,
+            bpy.types.Material,
+            list[tuple[float, float, float, float, float]],
+            list[tuple[float, float]] | None,
+        ]
+    ] = [
+        # Arco da cabeca: sobe no centro e afina para as duas extremidades.
+        (
+            "CabecaPicaretaArco",
+            ouro,
+            [
+                (-0.585, y_ferramenta, 0.870, 0.030, 0.034),
+                (-0.525, y_ferramenta, 0.905, 0.040, 0.050),
+                (-0.390, y_ferramenta, 0.932, 0.050, 0.062),
+                (-0.285, y_ferramenta, 0.905, 0.040, 0.048),
+                (-0.195, y_ferramenta, 0.875, 0.030, 0.032),
+            ],
+            perfil_hex,
+        ),
+        # Ponta de aco (esquerda): ponta afiada e facetada descendo em curva.
+        (
+            "PontaPicaretaAco",
+            metal_claro,
+            [
+                (-0.585, y_ferramenta, 0.870, 0.030, 0.034),
+                (-0.655, y_ferramenta, 0.850, 0.022, 0.026),
+                (-0.705, y_ferramenta, 0.832, 0.012, 0.014),
+                (-0.750, y_ferramenta, 0.812, 0.002, 0.002),
+            ],
+            perfil_diamante,
+        ),
+        # Soquete dourado da ponta de cristal (direita).
+        (
+            "SoqueteCristal",
+            ouro,
+            [
+                (-0.195, y_ferramenta, 0.875, 0.030, 0.032),
+                (-0.150, y_ferramenta, 0.878, 0.034, 0.038),
+                (-0.112, y_ferramenta, 0.880, 0.024, 0.028),
+            ],
+            perfil_hex,
+        ),
+        # Ponta de cristal de Eter (ciano emissivo) encaixada no soquete.
+        (
+            "PontaCristalEter",
+            visor,
+            [
+                (-0.150, y_ferramenta, 0.878, 0.030, 0.034),
+                (-0.100, y_ferramenta, 0.884, 0.026, 0.030),
+                (-0.055, y_ferramenta, 0.892, 0.016, 0.019),
+                (-0.015, y_ferramenta, 0.900, 0.002, 0.002),
+            ],
+            perfil_diamante,
+        ),
+    ]
+    for nome, mat, estacoes, perfil in ferramentas_custom:
+        obj = adicionar_loft(nome, mat, colecao, estacoes, perfil=perfil)
+        grupo = obj.vertex_groups.new(name="Hand_R")
         grupo.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
         partes.append(obj)
 
@@ -906,7 +1100,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         "fps": 30,
         "ferramenta": {
             "osso": "Hand_R",
-            "observacao": "cabo a frente do bracelete dourado (LuvaDir), sem atravessar o punho",
+            "observacao": "v3: cabo curto com folga de 2 mm da palma (sem atravessar a mao), luva em C com 4 dedos, cabeca arqueada com ponta de aco e ponta de cristal de Eter",
         },
         "triangulos_corpo": contar_triangulos(corpo),
         "dimensoes_m": [round(v, 3) for v in dimensoes_mundiais(corpo)],
@@ -1091,7 +1285,7 @@ def preparar_cena_render(
     cena.render.resolution_y = 720
     cena.render.resolution_percentage = 100
     cena.render.image_settings.file_format = "PNG"
-    cena.render.filepath = str(PASTA_RENDER / "blender_test_render_v2.png")
+    cena.render.filepath = str(PASTA_RENDER / "blender_test_render_v3.png")
     cena.render.film_transparent = False
     try:
         cena.view_settings.look = "AgX - Medium High Contrast"
@@ -1099,8 +1293,10 @@ def preparar_cena_render(
         pass
 
 
-def renderizar_closeup_mao(arm_obj: bpy.types.Object, caminho: Path) -> None:
-    """Close-up da mao direita + cabo da picareta para provar o encaixe no Hand_R."""
+def renderizar_closeup_mao(
+    arm_obj: bpy.types.Object, caminho: Path, variante: str = "frente"
+) -> None:
+    """Close-ups da mao direita + picareta em dois angulos para provar zero clipping."""
     cena = bpy.context.scene
     cena.frame_set(10)
     bpy.context.view_layer.update()
@@ -1108,14 +1304,19 @@ def renderizar_closeup_mao(arm_obj: bpy.types.Object, caminho: Path) -> None:
     arm_eval = arm_obj.evaluated_get(dg)
     mao = arm_eval.pose.bones["Hand_R"]
     alvo = arm_eval.matrix_world @ mao.head
-    ponto = alvo + Vector((0.0, -0.16, 0.16))
+    ponto = alvo + Vector((-0.06, -0.2, 0.15))
     cam_obj = cena.camera
     if cam_obj is None:
         return
-    cam_obj.location = ponto + Vector((-1.0, -1.55, 0.42))
+    if variante == "lado":
+        # Angulo alternativo (outro lado do punho) para conferir a folga mao/cabo.
+        cam_obj.location = ponto + Vector((1.05, -1.45, 0.55))
+        cam_obj.data.lens = 56.0
+    else:
+        cam_obj.location = ponto + Vector((-1.0, -1.55, 0.42))
+        cam_obj.data.lens = 58.0
     olhar = ponto - cam_obj.location
     cam_obj.rotation_euler = olhar.to_track_quat("-Z", "Y").to_euler()
-    cam_obj.data.lens = 58.0
     cena.render.filepath = str(caminho)
     bpy.ops.render.render(write_still=True)
 
@@ -1146,8 +1347,10 @@ def main() -> None:
     caminho_blend = PASTA_ASSETS / "aether_forge_blender_teste.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(caminho_blend))
     bpy.ops.render.render(write_still=True)
-    caminho_closeup = PASTA_RENDER / "blender_closeup_mao_v2.png"
-    renderizar_closeup_mao(arm_obj, caminho_closeup)
+    caminho_closeup = PASTA_RENDER / "blender_closeup_mao_v3.png"
+    renderizar_closeup_mao(arm_obj, caminho_closeup, "frente")
+    caminho_closeup_alt = PASTA_RENDER / "blender_closeup_mao_v3_alt.png"
+    renderizar_closeup_mao(arm_obj, caminho_closeup_alt, "lado")
 
     # Evidencias de conteudo dos arquivos exportados.
     import struct
@@ -1162,13 +1365,18 @@ def main() -> None:
     tem_idle = b"idle" in texto_fbx_rig
     tem_minerar = b"minerar" in texto_fbx_rig
 
-    caminho_render_v2 = PASTA_RENDER / "blender_test_render_v2.png"
+    caminho_render_v3 = PASTA_RENDER / "blender_test_render_v3.png"
     saida = {
         "asset": resumo_asset,
         "rig": resumo_rig,
         "melhorias_v2": {
             "minerador": "ossos Hand_L/Hand_R; picareta presa ao Hand_R a frente do bracelete dourado; chanfros leves; poses idle/minerar revisadas",
             "cristal": "facetas ciano/roxo mais profundas, nucleo emissivo, aro dourado metalico duplo e rim lights ciano/roxo",
+        },
+        "melhorias_v3": {
+            "picareta": "cabeca arqueada facetada (loft dourado) com ponta de aco afiada e ponta de cristal de Eter ciano emissiva; soquete e aro dourado no encontro cabo-cabeca",
+            "encaixe_mao": "cabo curto com folga de 2 mm da palma (nao atravessa a MaoDir), luva em C com duas laterais e 4 dedos na frente do cabo, pomo dourado; zero clipping",
+            "validacao": "render principal v3 + close-up v3 em dois angulos (frente e lado)",
         },
         "skills_core": [
             "blender-director",
@@ -1207,12 +1415,16 @@ def main() -> None:
                 "bytes": caminho_blend.stat().st_size,
             },
             "render": {
-                "caminho": str(caminho_render_v2),
-                "bytes": caminho_render_v2.stat().st_size,
+                "caminho": str(caminho_render_v3),
+                "bytes": caminho_render_v3.stat().st_size,
             },
             "render_closeup": {
                 "caminho": str(caminho_closeup),
                 "bytes": caminho_closeup.stat().st_size,
+            },
+            "render_closeup_alt": {
+                "caminho": str(caminho_closeup_alt),
+                "bytes": caminho_closeup_alt.stat().st_size,
             },
         },
         "convencao": {

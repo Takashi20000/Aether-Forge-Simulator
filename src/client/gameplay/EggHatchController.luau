@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 
 local UiTheme = require(script.Parent.Parent.UiTheme)
+local SfxPlayer = require(script.Parent.Parent.SfxPlayer)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local AutoHatch = require(script.Parent.AutoHatchController)
@@ -631,6 +632,8 @@ end
 -- Salto com amplitude crescente + rachaduras + faíscas no fim.
 local function animarUm(info: ViewportInfo, duracao: number, id: number, cor: Color3)
 	local inicio = os.clock()
+	-- Chacoalhada começa junto com a animação do ovo.
+	SfxPlayer.tocar("egg_shake")
 	local marcos = { 0.4, 0.6, 0.8 }
 	while true do
 		if sessao ~= id or not info.viewport.Parent then

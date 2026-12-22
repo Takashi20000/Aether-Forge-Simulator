@@ -5,7 +5,7 @@ dominio: audio
 status: ativo
 versao_ref: v263
 atualizado_em: 2026-12-22
-arquivos_fonte: [assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1, tools/subir_sfx_roblox.py, src/shared/config/SfxConfig.luau, src/client/SfxPlayer.luau, src/client/Sons.luau, docs/tooling/pipeline-sfxmint.md]
+arquivos_fonte: [assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1, tools/subir_sfx_roblox.py, src/shared/config/SfxConfig.luau, src/client/SfxPlayer.luau, src/client/Sons.luau, src/client/init.client.luau, src/client/Hud.luau, src/client/gameplay/RoletaController.luau, src/client/gameplay/EggHatchController.luau, src/client/gameplay/AdminPanel.luau, src/client/ui/DiarioPanel.luau, docs/tooling/pipeline-sfxmint.md]
 tags: [audio, referencia]
 ---
 
@@ -70,7 +70,29 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 
 - **`src/shared/config/SfxConfig.luau`** (`--!strict`): catálogo dos **15 eventos** do manifesto com `Id = ""` (vazio = no-op seguro), `Categoria`, `Volume`, `Cooldown`; `CategoriasPitch = {"hit", "footstep", "pickup"}`, `PitchMin = 0.92`, `PitchMax = 1.08`, `MaxVozes = 2`.
 - **`src/client/SfxPlayer.luau`** (`--!strict`): `SfxPlayer.tocar(evento)` retorna `false` sem erro quando o `Id` está vazio ou o som está desligado (`Sons.estaLigado()`), respeita cooldown, usa 2 canais reutilizáveis por evento, limita a 2 vozes simultâneas e randomiza `PlaybackSpeed` em `[0.92, 1.08]` para `hit`/`footstep`/`pickup`. `pararTudo()` interrompe os SFX.
-- **Guia de fiação futura:** depois de ouvir/aprovar e subir os 15 sons (`python tools/subir_sfx_roblox.py --confirmar`), preencher cada `Id` em `SfxConfig.luau` com `rbxassetid://<id_real>` e chamar `SfxPlayer.tocar("ui_click")`/`"mine_hit"`/`"sell_coins"` etc. na UI/gameplay (cliente). `Sons.luau` continua com os 9 sons locais `rbxasset://` em 2 canais como fallback e chave liga/desliga; nenhum dos 15 eventos SFXMint está ligado ainda e `src/client/ClientAnimationController.client.luau` permanece intocado.
+- **Fallback e não-sobreposição:** nos pontos que já tinham som local, a chamada é `if not SfxPlayer.tocar("evento") then Sons.tocar("Legado") end`. Com todos os `Id == ""`, `tocar()` devolve `false` sem erro/aviso e o som legado continua igual (nenhum `rbxassetid://` inventado). Quando os IDs reais forem preenchidos, o `SfxPlayer` substitui o legado em vez de somar. Avisos que acompanham um evento próprio (venda, fusão, rebirth, gear) não disparam `ui_notify`; o `FloatText` de venda não dispara `mine_hit`/`Impacto`.
+
+## Fiação dos 15 eventos no cliente
+
+| Evento | Arquivo / ponto de chamada | Fluxo real |
+|---|---|---|
+| `ui_click` | `src/client/Hud.luau` — `aplicarContornos` (hook global de `GuiButton.MouseButton1Click`) | Qualquer botão do HUD/janelas; fallback `Sons.tocar("Clique")` |
+| `ui_toggle` | `src/client/Hud.luau` — `botaoPreferencia` (Config) e `btnVerTodos` (Loja) | Alternar Som/Popups/Guia e Mostrar todos os passes |
+| `ui_notify` | `src/client/Hud.luau` — `Hud.aviso` (quando `semSfx` é falso) | Avisos gerais; venda/fusão/rebirth/gear usam evento próprio |
+| `ui_success` | `src/client/Hud.luau` — `Hud.codigoOk` (fallback `Premio`) e `src/client/init.client.luau` — `Evolucao` sem `->`/`REBIRTH` (upgrade de Gear, Baú VIP; fallback `Rebirth`) | Código resgatado, upgrade de Gear, Baú VIP |
+| `ui_error` | `src/client/Hud.luau` — `Hud.codigoErro` (fallback `Erro`) e `src/client/gameplay/RoletaController.luau` — `RoletaController.erro` (fallback `Erro`) | Código inválido/usado e erro de roleta |
+| `ui_select` | `src/client/Hud.luau` — abas Gamepasses/Poções/Moedas; `src/client/ui/DiarioPanel.luau` — abas Coleção/Missões; `src/client/gameplay/AdminPanel.luau` — `escolher` (linhas) e chips | Troca de aba e seleção de item no Admin |
+| `mine_hit` | `src/client/init.client.luau` — `FloatText` de mineração (fallback `Impacto`) e `Critico` (golpe crítico/quebra) | Batida no extrator/cristal; pitch 0.92–1.08 (hit) |
+| `egg_shake` | `src/client/gameplay/EggHatchController.luau` — início de `animarUm` | Início da chacoalhada do ovo (1x ou 3x) |
+| `egg_hatch` | `src/client/init.client.luau` — `Eclosao` (fallback `Premio`) | Eclosão de ovo |
+| `roulette_tick` | `src/client/gameplay/RoletaController.luau` — `girar` (loop `task.wait` acelerando, sem `RenderStepped`) | Giro da roleta |
+| `roulette_win` | `src/client/gameplay/RoletaController.luau` — `girar` ao fim do tween (fallback `Sons.tocar("OvoLendario")`, no-op legado) | Prêmio da roleta |
+| `fusion_complete` | `src/client/init.client.luau` — `Evolucao` com `"->"` (fallback `Rebirth`) | Fusão de pets concluída |
+| `rebirth_fanfare` | `src/client/init.client.luau` — `Evolucao` com `"REBIRTH"` (fallback `Rebirth`) | Rebirth concluído |
+| `sell_coins` | `src/client/init.client.luau` — `Aviso` com `"vendid"` (fallback `Venda`) | Venda na Forja; pitch 0.92–1.08 (pickup) |
+| `potion_use` | `src/client/Hud.luau` — botão `Ativar` da Loja > Poções e clique no frasco (`Frascos`) | Ativar poção de boost |
+
+- **Guia para ativar os sons:** depois de ouvir/aprovar e subir os 15 sons (`python tools/subir_sfx_roblox.py --confirmar`), preencher cada `Id` em `SfxConfig.luau` com `rbxassetid://<id_real>`. `Sons.luau` continua com os 9 sons locais `rbxasset://` em 2 canais como fallback e chave liga/desliga; `src/client/ClientAnimationController.client.luau` permanece intocado.
 - `tools/subir_sfx_roblox.py` imprime, no dry-run e após upload, o destino exato em `src/shared/config/SfxConfig.luau`; nenhum ID fictício foi criado. A entrega no jogo fica para o próximo publish controlado (v263 segue publicada).
 
 ## Ligações

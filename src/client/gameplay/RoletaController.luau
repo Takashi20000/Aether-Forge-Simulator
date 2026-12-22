@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Sons = require(script.Parent.Parent.Sons)
+local SfxPlayer = require(script.Parent.Parent.SfxPlayer)
 local UiTheme = require(script.Parent.Parent.UiTheme)
 local IconsConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("config"):WaitForChild("IconsConfig"))
 local RoletaConfig =
@@ -347,11 +348,25 @@ local function girar(indice: number, textoPremio: string)
 		Rotation = destino,
 	})
 	tween:Play()
+	-- Ticks leves com task.wait (sem RenderStepped), acelerando até o prêmio.
+	task.spawn(function()
+		local intervalo = 0.16
+		while girando do
+			task.wait(intervalo)
+			if not girando then
+				break
+			end
+			SfxPlayer.tocar("roulette_tick")
+			intervalo = math.max(0.06, intervalo * 0.93)
+		end
+	end)
 	tween.Completed:Wait()
 	girando = false
 	atualizarBotoes()
 	mostrarPremio(indice, textoPremio)
-	Sons.tocar("OvoLendario")
+	if not SfxPlayer.tocar("roulette_win") then
+		Sons.tocar("OvoLendario")
+	end
 	if status then
 		status.Text = "Prêmio recebido!"
 		status.TextColor3 = UiTheme.Verde
@@ -870,7 +885,9 @@ function RoletaController.erro(motivo: any)
 		status.Text = msg
 		status.TextColor3 = UiTheme.Vermelho
 	end
-	Sons.tocar("Erro")
+	if not SfxPlayer.tocar("ui_error") then
+		Sons.tocar("Erro")
+	end
 end
 
 function RoletaController.resultado(carga: any)

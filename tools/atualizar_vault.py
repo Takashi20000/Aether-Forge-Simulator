@@ -174,7 +174,7 @@ def _bloco_home() -> str:
         for pasta in ("server", "client", "shared")
     }
     linhas = [
-        "> [!aether-status] Status Atual",
+        "> [!aether-status] Resumo da rodada",
         "> - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada",
         f"> - **Vault:** {len(notas)} notas · {len(canvas)} canvas · {len(templates)} templates · {len(adrs)} ADRs",
         f"> - **Módulos Luau (`server`/`client`/`shared`):** {modulos['server']}/{modulos['client']}/{modulos['shared']}",
