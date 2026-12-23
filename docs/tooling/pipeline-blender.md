@@ -87,7 +87,7 @@ Saidas (binarios ignorados pelo Git; `assets/blender_src/README.md` fica version
 | `assets/blender_src/minicristal_eter.glb` / `.fbx` | Minicristal de Eter, 744 triangulos, 7 materiais, base em `Z=0`, ~2,53 × 2,53 × 2,54 m (~9,05 × 9,05 × 9,07 studs) |
 | `assets/blender_src/minerador_teste.fbx` | Rig `MineradorRig` + malha `MineradorCorpo` v4 (1.500 tris), 9 ossos, takes `idle` e `minerar` (1–30 @ 30 fps); luva com 4 dedos arredondados (bevel 10 mm, 2 segmentos) e folga minima validada de 2 mm ate o cabo |
 | `assets/blender_src/cristal_eter_instavel.glb` / `.fbx` / `.blend` | `CristalEterInstavel` v3.1, 1.170 tris, 659 vertices, 6 materiais, 4,099 × 4,009 × 3,229 m (14,64 × 14,32 × 11,53 studs), base `Z=0`, pivo `(0,0)`, UV `UVMap` (2.658 loops); GLB 95.440 B / FBX 59.100 B / BLEND 127.909 B |
-| `assets/blender_src/aether_forge_blender_teste.blend` | Cena completa com os modelos, luzes, camera e chao (147.615 B; `minerador_teste.fbx` 218.364 B) |
+| `assets/blender_src/aether_forge_blender_teste.blend` | Cena completa com os modelos, luzes, camera e chao (147.673 B; `minerador_teste.fbx` 218.364 B) |
 | `debug_screenshots/tooling/blender_test_render_v3.png` | Render de preview 1280×720 |
 | `debug_screenshots/tooling/blender_closeup_mao_v4_frente.png` / `_lado.png` / `_traseiro.png` | Close-ups da mao/picareta v4 (frente, lado e tras); os antigos `blender_closeup_mao_v3.png` / `_alt.png` ficam como historico local |
 | `debug_screenshots/tooling/blender_cristal_instavel_v3_1.png` / `_alt.png` / `_lado.png` / `_topo.png` | Renders do `CristalEterInstavel` v3.1 (frente, tras, lado, topo; Cycles 1280×720) |

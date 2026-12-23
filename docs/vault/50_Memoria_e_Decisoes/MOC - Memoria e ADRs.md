@@ -4,7 +4,7 @@ tipo: moc
 dominio: decisoes
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [docs/tooling/guia-obsidian.md, PROJECT_STATE.md, DEVLOG.md, AGENTS.md, docs/vault/50_Memoria_e_Decisoes/]
 tags: [decisao, indice]
 aliases: ["MOC - Memória e ADRs"]
@@ -34,7 +34,7 @@ Decisões arquiteturais, história e aprendizados que valem para qualquer sessã
 
 ## História consolidada
 
-- [[Linha do Tempo Completa do Projeto]] — eras 0–6, commits `82e919d`…`b3cb48a`, decisões, problemas e lacunas; bloco AUTO com os últimos commits (`FRONTEIRA_GITLOG = b3cb48a`).
+- [[Linha do Tempo Completa do Projeto]] — eras 0–6, commits `82e919d`…`395ca28`, decisões, problemas e lacunas; bloco AUTO com os últimos commits (`FRONTEIRA_GITLOG = 395ca28`).
 - [[Historico de Releases (Completo)]] — versões do place (v174, v181, v223, v229, v257, v260, v263), conteúdo v2.2.0–v2.5.5, Etapas A/B e ciclo pós-v263.
 - [[Registro de Diretrizes e Principios]] — diretrizes vigentes x substituídas (gameplay, UI, 3D/áudio, monetização, engenharia, agentes).
 - [[Absorcao do Cofre Legado e Relatorios]] — mapa de absorção dos 16 arquivos de `vault/`, das 6 notas legadas `00`–`05` e dos 48 relatórios + 4 extras de `docs/qa/`.
@@ -42,9 +42,9 @@ Decisões arquiteturais, história e aprendizados que valem para qualquer sessã
 
 ## Aprendizados (índice vivo)
 
-- [[Licoes Aprendidas e Bugs Resolvidos]] — índice por 10 domínios de **21 ERR** (`ERR-001..ERR-021`) e **12 WIN** (`WIN-001..WIN-012`); consulte com `--licoes <dominio>`.
+- [[Licoes Aprendidas e Bugs Resolvidos]] — índice por 10 domínios de **23 ERR** (`ERR-001..ERR-023`) e **16 WIN** (`WIN-001..WIN-016`); consulte com `--licoes <dominio>`.
 - [[Template - Aprendizado (ERR e WIN)]] — estrutura de card de erro/acerto; [[Template - Bug Post-Mortem]] para post-mortem curto.
-- Destaques: moderação [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]; CI [[ERR-002 - Baseline luau-lsp 45 erros e gates falhando]]; Blender [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]; Studio [[ERR-009 - Studio com place em memoria desatualizado frente ao src]]; monetização [[ERR-015 - R$ ambiguo e teto 39.999 descolado do Rebirth]]; HUD [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]]; acertos [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]], [[WIN-003 - Helper puro calcularOuroPacote com escala por Rebirth]], [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]].
+- Destaques: moderação [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]; CI [[ERR-002 - Baseline luau-lsp 45 erros e gates falhando]]; Blender [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]; Studio [[ERR-009 - Studio com place em memoria desatualizado frente ao src]]; monetização [[ERR-015 - R$ ambiguo e teto 39.999 descolado do Rebirth]]; HUD [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]] e [[ERR-022 - Textos longos e contraste baixo truncavam HUD, Diario, Admin e Loja]]; SFX [[ERR-023 - SfxPlayer.tocar retornava false em cooldown e acionava o som legado]]; acertos [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]], [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]], [[WIN-013 - limpar_meshy.py com presets e --preserve-rig validados headless]], [[WIN-015 - Auditoria automatica 8 checks e testes Lune no verify]], [[WIN-016 - Auditoria FFmpeg dos 6 SFX antes do upload Roblox]].
 
 ## Estado atual
 

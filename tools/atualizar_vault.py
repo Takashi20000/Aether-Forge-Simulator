@@ -52,7 +52,7 @@ LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
 
 # Fronteira fixa do log Git no bloco AUTO da Linha do Tempo: bumpar a cada
 # rodada publicada no Git mantem o `--check` verde depois do commit atual.
-FRONTEIRA_GITLOG = "b3cb48a"
+FRONTEIRA_GITLOG = "395ca28"
 PASTA_APRENDIZADOS = VAULT / "50_Memoria_e_Decisoes" / "Aprendizados"
 INDICE_APRENDIZADOS = (
     VAULT / "50_Memoria_e_Decisoes" / "Licoes Aprendidas e Bugs Resolvidos.md"
@@ -163,10 +163,10 @@ Rotas (tarefa → leia 1–2 notas → fontes reais):
 - Arquitetura/remotes → 10_Arquitetura/MOC - Arquitetura + Contratos de Rede (Remotes) → src/server/GameServer.luau, MonetizationServer.luau, docs/contracts/RemoteEvents.md
 - Economia/pets/ovos/fusão/rebirth → 20_Sistemas/MOC - Sistemas de Gameplay + nota do sistema → src/shared/GameConfig.luau, Economy.luau, config/*.luau
 - UI/HUD/safe zones → 30_UI_e_UX/MOC - UI e UX + Safe Zones Mobile e Desktop → src/client/UiTheme.luau, Hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md
-- 3D/Blender → 40_Arte_3D_e_Audio/Pipeline Blender e Skills + Catálogo de Assets 3D → docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py
-- SFX/SFXMint → 40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto + ADR-006 → assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1
+- 3D/Blender → 40_Arte_3D_e_Audio/Pipeline Blender e Skills + Catálogo de Assets 3D + Pipeline Híbrido Meshy e Blender → docs/tooling/pipeline-blender.md, pipeline-hibrido-meshy.md, tools/blender_pipeline/{gerar_artefatos,limpar_meshy}.py
+- SFX/SFXMint → 40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto + ADR-006 → assets/sfx/manifesto_sfx.json, docs/tooling/auditoria_sfx_6_15.md, checklist-upload-sfx.md, tools/sfxmint_fetch.py, src/client/SfxPlayer.luau
 - Decisões/histórico → 50_Memoria_e_Decisoes/MOC - Memória e ADRs (ADR-001..012) + Historia/Linha do Tempo + Lições (ERR/WIN)
-- QA/pre-publish → 60_QA_e_Auditorias/Checklist Pre-Publish e Smoke Test → tools/ci/verify.ps1, tools/verificar_handoff.ps1
+- QA/pre-publish → 60_QA_e_Auditorias/Auditoria Técnica Pós-v263 + Checklist Pre-Publish e Smoke Test → docs/qa/auditoria_tecnica_pos_v263.md, tools/auditar_projeto.py, tests/run.luau, tools/ci/verify.ps1
 - Roadmap → 70_Roadmap_e_Producao/Próximos Ciclos Pós-v263
 - Externo/automação → 80_Biblioteca_Externa/Índice LihFolk Vault V2 + Índice Blender Skills; docs/GUIA_AUTOMATION.md
 Templates: 90_Templates. Canvas: 99_Canvas. Home: 00_Home/000 - Home Aether Forge.
@@ -884,6 +884,25 @@ def validar_obsidian() -> list[str]:
         for marca in ("AETHER FORGE", "nav-folder", "graph"):
             if marca not in css:
                 erros.append(f"zz-aether-forge-palette.css sem camada v2.1 ({marca})")
+        for marca in ('data-callout="aether-trava"', "nth-child(n+4)"):
+            if marca not in css:
+                erros.append(
+                    f"zz-aether-forge-palette.css sem camada v4.2 Trava 3+2 ({marca})"
+                )
+    home = VAULT / "00_Home" / "000 - Home Aether Forge.md"
+    if home.exists():
+        texto_home = ler_texto(home)
+        if "[!aether-trava]" not in texto_home:
+            erros.append("Home sem callout Trava Ativa [!aether-trava]")
+        for marca in (
+            "Trava 1",
+            "Trava 2",
+            "Trava 3",
+            "Regra 1",
+            "Regra 2",
+        ):
+            if marca not in texto_home:
+                erros.append(f"Home Trava Ativa 3+2 sem '{marca}'")
     return erros
 
 

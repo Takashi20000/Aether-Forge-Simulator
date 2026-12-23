@@ -152,6 +152,41 @@ body.theme-dark .aether-dashboard .callout[data-callout="aether-historia"] ul:ha
   min-width: 0;
 }
 
+/* ================================================================ v4.2 (Aether Forge)
+   Home: Trava Ativa 3+2 (3 travas na primeira linha + 2 regras na segunda). */
+body.theme-dark .aether-dashboard .callout[data-callout="aether-trava"] { --callout-color: 255, 205, 90; --callout-icon: lucide-shield-alert; }
+body.theme-dark .aether-dashboard .callout[data-callout="aether-trava"] .callout-content > ul {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  list-style: none !important;
+  margin: .6em 0 0 !important;
+  padding-left: 0 !important;
+}
+body.theme-dark .aether-dashboard .callout[data-callout="aether-trava"] .callout-content > ul > li {
+  grid-column: span 2;
+  min-width: 0;
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 9px 12px 9px 14px;
+  border-radius: 10px;
+  background: rgba(28, 21, 48, .55);
+  border: 1px solid rgba(255, 205, 90, .22);
+  box-shadow: inset 3px 0 0 rgba(255, 205, 90, .55);
+  line-height: 1.35;
+  font-size: .93em;
+}
+body.theme-dark .aether-dashboard .callout[data-callout="aether-trava"] .callout-content > ul > li:nth-child(n+4) {
+  grid-column: span 3;
+}
+body.theme-dark .aether-dashboard .callout[data-callout="aether-trava"] .callout-content > ul > li::before,
+body.theme-dark .aether-dashboard .callout[data-callout="aether-trava"] .callout-content > ul > li::marker {
+  content: none !important;
+}
+body.theme-dark .aether-dashboard .callout[data-callout="aether-trava"] .callout-content > ul > li .list-bullet {
+  display: none;
+}
+
 /* Comentarios %% AUTO %% nunca aparecem no dashboard (Leitura ou Live Preview). */
 body.theme-dark .aether-dashboard .cm-comment {
   display: none !important;

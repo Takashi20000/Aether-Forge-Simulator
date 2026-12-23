@@ -28,16 +28,16 @@ Módulos em `src/shared` (17 arquivos Luau):
 | `src/shared/config/QuestConfig.luau` | 182 | 4382 |
 | `src/shared/config/RoletaConfig.luau` | 123 | 2341 |
 | `src/shared/config/SfxConfig.luau` | 42 | 2089 |
-| `src/shared/Economy.luau` | 316 | 10622 |
+| `src/shared/Economy.luau` | 380 | 12637 |
 | `src/shared/GameConfig.luau` | 344 | 10782 |
 | `src/shared/math/BigNum.luau` | 78 | 2550 |
 | `src/shared/ModelFactory.luau` | 3900 | 128279 |
-| `src/shared/MonetizationConfig.luau` | 216 | 5183 |
+| `src/shared/MonetizationConfig.luau` | 224 | 5529 |
 | `src/shared/types/PlayerStats.luau` | 3 | 148 |
 | `src/shared/world/Assets3D.luau` | 100 | 2987 |
 | `src/shared/world/Blueprint.luau` | 661 | 21728 |
 | `src/shared/world/WorldRefs.luau` | 42 | 1238 |
-| **Total** | **6464** | **206556** |
+| **Total** | **6536** | **208917** |
 %% AUTO:END %%
 
 ## Responsabilidades

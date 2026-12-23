@@ -19,13 +19,13 @@ Inventário real dos modelos gerados/em uso. Binários em `assets/blender_src/` 
 %% AUTO:START %%
 **Resumo do pipeline Blender** (fonte: `debug_screenshots/tooling/blender_resumo.json`, `blender_cristal_instavel_resumo.json` e `assets/blender_src/`):
 - **MinicristalEter**: 744 triângulos, 2.53 × 2.53 × 2.54 m (~9.05 × 9.05 × 9.07 studs), materiais `Aether_PedraEscura, Aether_PedraClara, Aether_Ouro, Aether_CristalEterEscuro, Aether_CristalEter, Aether_CristalRoxo, Aether_CristalNucleo`, base em Z=0.0.
-- **MineradorRig** / `MineradorCorpo`: 1500 triângulos (v4), 9 ossos (Root, Torso, Head, Arm_L, Hand_L, Arm_R, Hand_R, Leg_L, Leg_R), 1.27 × 0.92 × 1.70 m (~4.54 × 3.29 × 6.08 studs), ações `idle` 1–30, `minerar` 1–30 @ 30 fps.
-- **Ferramenta do minerador:** presa ao osso `Hand_R` (v4: cabo curto com folga de 2 mm da palma (sem atravessar a mao), luva em C com 4 dedos arredondados (bevel 10 mm, 2 segmentos; folga validada de 2 mm até o cabo), cabeca arqueada com ponta de aco e ponta de cristal de Eter).
+- **MineradorRig** / `MineradorCorpo`: 1500 triângulos, 9 ossos (Root, Torso, Head, Arm_L, Hand_L, Arm_R, Hand_R, Leg_L, Leg_R), 1.27 × 0.92 × 1.70 m (~4.54 × 3.29 × 6.08 studs), ações `idle` 1–30, `minerar` 1–30 @ 30 fps.
+- **Ferramenta do minerador:** presa ao osso `Hand_R` (v4: cabo curto com folga de 2 mm da palma (sem atravessar a mao), luva em C com 4 dedos arredondados (bevel 10 mm, 2 segmentos), cabeca arqueada com ponta de aco e ponta de cristal de Eter).
 - **CristalEterInstavel** (candidato sandbox): 1170 triângulos, 14.64 × 14.32 × 11.53 studs, materiais `Aether_PedraEscura, Aether_Ouro, Aether_RunaVioleta, Aether_CristalNucleo, Aether_CristalEterInstavel, Aether_CristalEterInstavelEscuro`, base em Z=0.0, UV `UVMap`, status `candidato_pronto_para_sandbox`.
 
 | Artefato local (ignorado no Git) | Bytes |
 |---|---:|
-| `assets/blender_src/aether_forge_blender_teste.blend` | 147615 |
+| `assets/blender_src/aether_forge_blender_teste.blend` | 147673 |
 | `assets/blender_src/cristal_eter_instavel.blend` | 127909 |
 | `assets/blender_src/cristal_eter_instavel.fbx` | 59100 |
 | `assets/blender_src/cristal_eter_instavel.glb` | 95440 |
@@ -45,7 +45,7 @@ Inventário real dos modelos gerados/em uso. Binários em `assets/blender_src/` 
 
 ## Checklist de importação no Studio (3 assets atuais)
 
-> Guia completo: [[docs/tooling/pipeline-blender|Pipeline Blender (seção 7)]] · pipeline híbrido Meshy: [[docs/tooling/pipeline-hibrido-meshy|Pipeline Híbrido Meshy (guia)]]. Nunca salvar sobre `build.rbxlx` nem publicar a partir do sandbox.
+> Guia completo: [[docs/tooling/pipeline-blender|Pipeline Blender (seção 7)]] · pipeline híbrido Meshy: [[Pipeline Hibrido Meshy e Blender]] e [[docs/tooling/pipeline-hibrido-meshy|Pipeline Híbrido Meshy (guia)]]. Nunca salvar sobre `build.rbxlx` nem publicar a partir do sandbox.
 
 | Asset | Malha / ossos / takes | Tamanho alvo (`GetBoundingBox`) | `ScaleUnit` (3D Importer) | `Anchored` / `CollisionFidelity` | Emissivos (`Neon`) | `PivotOffset` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -67,4 +67,4 @@ Inventário real dos modelos gerados/em uso. Binários em `assets/blender_src/` 
 
 ## Ligações
 
-- [[MOC - Arte 3D e Audio]] · [[Pipeline Blender e Skills]] · [[docs/tooling/pipeline-blender|Pipeline Blender (guia)]] · [[docs/tooling/pipeline-hibrido-meshy|Pipeline Híbrido Meshy (guia)]]
+- [[MOC - Arte 3D e Audio]] · [[Pipeline Blender e Skills]] · [[Pipeline Hibrido Meshy e Blender]] · [[docs/tooling/pipeline-blender|Pipeline Blender (guia)]] · [[docs/tooling/pipeline-hibrido-meshy|Pipeline Híbrido Meshy (guia)]]

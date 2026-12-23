@@ -13,14 +13,14 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 
 # 000 - Home Aether Forge
 
-> [!aether-route] Painel de comando · v263 (3cce5c0) publicada e congelada · vault v2.3 / Obsidian v4.1 local (sem publish)
+> [!aether-route] Painel de comando · v263 (3cce5c0) publicada e congelada · vault v4.2 / Obsidian v4.2 local (sem publish)
 
 ## Status Atual
 
 %% AUTO:START %%
 > [!aether-status] Resumo da rodada
 > - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada
-> - **Vault:** 109 notas · 4 canvas · 7 templates · 12 ADRs · 21 ERR · 12 WIN
+> - **Vault:** 117 notas · 4 canvas · 7 templates · 12 ADRs · 23 ERR · 16 WIN
 > - **Módulos Luau (`server`/`client`/`shared`):** 10/23/17
 > - **SFX SFXMint:** 6/15 prontos · 9/15 faltando (reset 00:00 UTC / 21:00 BRT)
 > - **Áudio (ADR-006):** `PlaybackSpeed` 0.92–1.08 em `hit`/`footstep`/`pickup`, cooldown por evento e teto de vozes
@@ -35,16 +35,16 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 > - [[MOC - Arquitetura|MOC — Arquitetura]] — servidor, cliente, shared, remotes, DataStore e segurança.
 > - [[MOC - Sistemas de Gameplay|MOC — Sistemas de Gameplay]] — mineração, mochila, pets, ovos, fusão, diário, roleta, poções, runas, códigos, presentes, rebirth, Éter/Meteoro, loja e ADM.
 > - [[MOC - UI e UX|MOC — UI e UX]] — design system, telas, safe zones e Figma.
-> - [[MOC - Arte 3D e Audio|MOC — Arte 3D & Áudio]] — pipeline Blender + 15 skills core, catálogo 3D, SFXMint e animações.
+> - [[MOC - Arte 3D e Audio|MOC — Arte 3D & Áudio]] — pipeline Blender + híbrido Meshy + 15 skills core, catálogo 3D, SFXMint e animações.
 > - [[MOC - Memoria e ADRs|MOC — Memória e ADRs]] — ADR-001 a ADR-012, história, lições ERR/WIN e templates.
-> - [[MOC - QA e Auditorias|MOC — QA e Auditorias]] — auditoria HUD, checklist pré-publish e smoke test.
+> - [[MOC - QA e Auditorias|MOC — QA e Auditorias]] — auditoria HUD, auditoria técnica pós-v263, checklist pré-publish e smoke test.
 > - [[MOC - Roadmap|MOC — Roadmap]] — próximos ciclos pós-v263 e backlog.
 
 ## História e Aprendizados
 
 > [!aether-historia] Memória histórica, diretrizes e aprendizados (grade 2×2)
 > - [[Linha do Tempo Completa do Projeto|Linha do Tempo Completa]] — eras 0–6, commits `82e919d`…`b3cb48a` e lacunas.
-> - [[Licoes Aprendidas e Bugs Resolvidos|Lições (ERR/WIN)]] — índice por 10 domínios (21 ERR + 12 WIN); consulte com `--licoes <dominio>`.
+> - [[Licoes Aprendidas e Bugs Resolvidos|Lições (ERR/WIN)]] — índice por 10 domínios (23 ERR + 16 WIN); consulte com `--licoes <dominio>`.
 > - [[Registro de Diretrizes e Principios|Registro de Diretrizes]] — o que vale hoje x o que foi substituído.
 > - [[Absorcao do Cofre Legado e Relatorios|Absorção do Cofre Legado]] — mapa de `vault/`, notas legadas e `docs/qa/`.
 
@@ -59,13 +59,12 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 
 ## Trava Ativa
 
-> [!aether-rule] ClientAnimationController congelado (ADR-003)
-> - **Não tocar** em `src/client/ClientAnimationController.client.luau` sem animações reais aprovadas ([[ADR-003 - Trava em ClientAnimationController|ADR-003]]).
-> - **Sem publish** sem aprovação explícita: a v263 (`3cce5c0`) permanece publicada; melhorias de código das rodadas pós-v263 aguardam o próximo publish controlado ([[ADR-011 - Publicacao Manual Controlada|ADR-011]]).
-> - **Áudio (ADR-006):** zero sons irritantes; `PlaybackSpeed` aleatório entre **0.92 e 1.08** em todo `hit`, `footstep` e `pickup`, com cooldown por evento e teto de vozes ([[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)|ADR-006]]).
-> - **SFXMint:** 3 downloads/dia (reset 00:00 UTC / 21:00 BRT); automação Windows `AetherForge-SFXMint-Daily` às 21:05; nunca inventar `rbxassetid://`.
-> - **Contexto sob demanda:** use o [[001 - Context Router (Guia para Agentes)|Context Router]] e `python tools/atualizar_vault.py --resumo-agente` ([[ADR-004 - Contexto Sob Demanda (Vault + Kits Isolados)|ADR-004]]); antes de tarefa em um domínio rode `python tools/atualizar_vault.py --licoes <dominio>`.
-> - **Segredos:** nunca commitar `.env`, chaves, tokens, `.bak`, `workspace*.json`, logs ou binários; commits com stage escopado (sessões concorrentes).
+> [!aether-trava] 3 travas + 2 regras (v263 congelada; sem publish sem aprovação)
+> - **Trava 1 · Controller congelado (ADR-003):** não tocar em `src/client/ClientAnimationController.client.luau` sem animações reais aprovadas — [[ADR-003 - Trava em ClientAnimationController|ADR-003]].
+> - **Trava 2 · Publicação manual (ADR-011):** a v263 (`3cce5c0`) permanece publicada e intocada; nenhum publish sem aprovação explícita — melhorias pós-v263 aguardam o próximo publish controlado — [[ADR-011 - Publicacao Manual Controlada|ADR-011]].
+> - **Trava 3 · Áudio e IDs reais (ADR-006):** zero sons irritantes; `PlaybackSpeed` aleatório entre **0.92 e 1.08** em todo `hit`, `footstep` e `pickup`, cooldown por evento e teto de vozes; SFXMint 3 downloads/dia (reset 00:00 UTC / 21:00 BRT, tarefa `AetherForge-SFXMint-Daily` às 21:05) e nunca inventar `rbxassetid://` — [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)|ADR-006]].
+> - **Regra 1 · Contexto sob demanda (ADR-004):** roteie pelo [[001 - Context Router (Guia para Agentes)|Context Router]], rode `python tools/atualizar_vault.py --licoes <dominio>` antes da tarefa e `--resumo-agente` (< 650 tokens) — [[ADR-004 - Contexto Sob Demanda (Vault + Kits Isolados)|ADR-004]].
+> - **Regra 2 · Segredos e Git:** nunca commitar `.env`, chaves, tokens, `.bak`, `workspace*.json`, logs ou binários; commits com stage escopado, revisão de `git diff --cached` e nunca `git add .` — [[ERR-018 - Sessoes concorrentes no Git e risco do git add cego|ERR-018]].
 
 ## Notas Legadas Preservadas
 

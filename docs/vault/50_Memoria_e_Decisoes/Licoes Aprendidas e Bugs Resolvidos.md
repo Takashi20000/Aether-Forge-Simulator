@@ -12,7 +12,7 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 
 # Lições Aprendidas e Bugs Resolvidos
 
-Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **21 erros (`ERR-001..ERR-021`)** e **12 acertos (`WIN-001..WIN-012`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
+Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **23 erros (`ERR-001..ERR-023`)** e **16 acertos (`WIN-001..WIN-016`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
 
 > **Regra obrigatória:** antes de iniciar tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>` para revisar os erros e acertos históricos daquele domínio. Domínios: `ui`, `economia`, `arquitetura`, `blender`, `sfx`, `studio`, `ci`, `git`, `agentes`, `moderacao` (visão geral: `--licoes all-resumo`).
 
@@ -21,7 +21,7 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 
 ## ui
 
-- **Erros:** [[ERR-016 - Botoes glossy Roleta creme e prompts invisiveis na HUD]] · [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]]
+- **Erros:** [[ERR-016 - Botoes glossy Roleta creme e prompts invisiveis na HUD]] · [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]] · [[ERR-022 - Textos longos e contraste baixo truncavam HUD, Diario, Admin e Loja]]
 - **Acertos:** [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]] · [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]]
 
 ## economia
@@ -37,12 +37,12 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 ## blender
 
 - **Erros:** [[ERR-006 - QA visual cristal v1 com hexagonos ocos verde-menta]] · [[ERR-007 - Minerador v2 com cabo atravessando a mao no close-up]] · [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]
-- **Acertos:** [[WIN-012 - Folga geometrica verificada no anel do CristalEterInstavel]] (ver também [[Pipeline Blender e Skills]] e [[Catalogo de Assets 3D]])
+- **Acertos:** [[WIN-012 - Folga geometrica verificada no anel do CristalEterInstavel]] · [[WIN-013 - limpar_meshy.py com presets e --preserve-rig validados headless]] · [[WIN-014 - V4 do minerador com folga dos dedos validada antes de juntar a malha]] (ver também [[Pipeline Blender e Skills]], [[Pipeline Hibrido Meshy e Blender]] e [[Catalogo de Assets 3D]])
 
 ## sfx
 
-- **Erros:** [[ERR-014 - SFXMint HTTP 429 e URLs pay vazando em logs]]
-- **Acertos:** [[WIN-002 - No-op-first do SfxPlayer com IDs vazios e fallback legado]] · [[WIN-005 - SFXMint idempotente com DryRun e auto-remocao]]
+- **Erros:** [[ERR-014 - SFXMint HTTP 429 e URLs pay vazando em logs]] · [[ERR-023 - SfxPlayer.tocar retornava false em cooldown e acionava o som legado]]
+- **Acertos:** [[WIN-002 - No-op-first do SfxPlayer com IDs vazios e fallback legado]] · [[WIN-005 - SFXMint idempotente com DryRun e auto-remocao]] · [[WIN-016 - Auditoria FFmpeg dos 6 SFX antes do upload Roblox]]
 
 ## studio
 
@@ -52,7 +52,7 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 ## ci
 
 - **Erros:** [[ERR-002 - Baseline luau-lsp 45 erros e gates falhando]] · [[ERR-003 - Binarios do rokit fora do PATH de subagentes]]
-- **Acertos:** [[WIN-010 - Evidencia antes de pronto e publicacao como ato separado]]
+- **Acertos:** [[WIN-010 - Evidencia antes de pronto e publicacao como ato separado]] · [[WIN-015 - Auditoria automatica 8 checks e testes Lune no verify]]
 
 ## git
 

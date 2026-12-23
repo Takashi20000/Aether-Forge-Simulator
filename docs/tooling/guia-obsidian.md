@@ -1,11 +1,11 @@
 # Guia do Obsidian (cofre do projeto)
 
-Status 23/12/2026: **cofre v2.3 / layout Obsidian v4.1** — Home com `Acesso Rápido` 3×3 + `História e Aprendizados` 2×2, grafo com rótulos legíveis, memória histórica, diretrizes, ERR/WIN e `--licoes` (Obsidian 1.16.2, `C:\Apps\Obsidian\Obsidian.exe`). O cofre é a raiz do repositório (`C:\Projetos\NOME-DO-JOGO`), com configuração versionada em `.obsidian/` e validação automática por `tools/atualizar_vault.py`.
+Status 23/12/2026: **cofre v4.2 / layout Obsidian v4.2** — Home com `Acesso Rápido` 3×3, `História e Aprendizados` 2×2 e `Trava Ativa` 3+2 (3 travas + 2 regras em grade escopada), **2 presets do grafo** (constelação macro + zoom leitura), memória histórica, diretrizes, ERR/WIN e `--licoes` (Obsidian 1.16.2, `C:\Apps\Obsidian\Obsidian.exe`). O cofre é a raiz do repositório (`C:\Projetos\NOME-DO-JOGO`), com configuração versionada em `.obsidian/` e validação automática por `tools/atualizar_vault.py`.
 
-- **Números atuais:** **109 notas Markdown** (103 novas + 6 legadas preservadas), **1.085 wikilinks**, **25 tags**, **4 canvas**, **7 templates**, **12 ADRs**, **21 ERR**, **12 WIN**, **0 órfãs**.
-- **Gate:** `python tools/atualizar_vault.py --check` → `VAULT_OK notas=109 links=1085 tags=25 canvas=4 templates=7 adrs=12 err=21 win=12 orfas=0 json=OK sincronizado=OK`.
-- **Mapa para agentes (nunca ler a vault inteira):** `python tools/atualizar_vault.py --resumo-agente` (< 650 tokens, ~2.171 caracteres / ~543 tokens) e, antes de tarefa num domínio, `python tools/atualizar_vault.py --licoes <dominio>` (< 450 tokens/domínio; todos os 10 domínios validados, maior ~446 tokens em `agentes`).
-- **Evidências (ignoradas pelo Git):** `debug_screenshots/tooling/obsidian_vault_home_v5.png`, `obsidian_vault_graph_v5.png`; versões anteriores `v4` e iniciais preservadas.
+- **Números atuais:** **117 notas Markdown** (111 novas + 6 legadas preservadas), **1.170 wikilinks**, **25 tags**, **4 canvas**, **7 templates**, **12 ADRs**, **23 ERR**, **16 WIN**, **0 órfãs**.
+- **Gate:** `python tools/atualizar_vault.py --check` → `VAULT_OK notas=117 links=1170 tags=25 canvas=4 templates=7 adrs=12 err=23 win=16 orfas=0 json=OK sincronizado=OK`.
+- **Mapa para agentes (nunca ler a vault inteira):** `python tools/atualizar_vault.py --resumo-agente` (< 650 tokens; ~2.424 caracteres / ~606 tokens) e, antes de tarefa num domínio, `python tools/atualizar_vault.py --licoes <dominio>` (< 450 tokens/domínio; todos os 10 domínios validados, maior ~445 tokens em `agentes`).
+- **Evidências (ignoradas pelo Git):** `debug_screenshots/tooling/obsidian_vault_home_v5.png`, `obsidian_vault_graph_v5.png`; versões anteriores `v4` e iniciais preservadas; a captura v6 da rodada v4.2 fica em `obsidian_vault_home_v6.png` e `obsidian_vault_graph_v6.png`.
 
 ## 1. Abrir o cofre
 
@@ -16,7 +16,7 @@ Status 23/12/2026: **cofre v2.3 / layout Obsidian v4.1** — Home com `Acesso R�
 5. As 6 notas legadas da raiz de `docs/vault/` (`00 - Painel Aether Forge.md` … `05 - Pets e Mundo.md`) foram preservadas com o conteúdo original, `status: historico` e tag `historico`.
 6. **Quirk do Obsidian 1.16.2:** depois de `Reload app without saving`, a janela pode ficar preta; feche o processo e reabra o app antes de capturar prints ([[ERR-021 - Obsidian 1.16.2 render preto apos reload exige reiniciar]]).
 
-A Home v4.1 mantém o callout superior em **linha única** (`v263 (3cce5c0)` + `vault v2.3 / Obsidian v4.1`) sem duplicar o bloco `Status Atual`. `Acesso Rápido` tem 9 rotas em grade 3×3; os 4 cards históricos ficam no callout próprio `História e Aprendizados` em grade 2×2 (CSS escopado `aether-historia`), preservando os snippets `[[...]]`.
+A Home v4.2 mantém o callout superior em **linha única** (`v263 (3cce5c0)` + `vault v4.2 / Obsidian v4.2`) sem duplicar o bloco `Status Atual`. `Acesso Rápido` tem 9 rotas em grade 3×3; os 4 cards históricos ficam no callout próprio `História e Aprendizados` em grade 2×2 (CSS escopado `aether-historia`). A `Trava Ativa` virou o callout escopado `[!aether-trava]` com **3+2**: a primeira linha traz as 3 travas (Controller/ADR-003, Publicação manual/ADR-011, Áudio e IDs reais/ADR-006) e a segunda linha as 2 regras (Contexto sob demanda/ADR-004, Segredos e Git/ERR-018), em grade de 6 colunas (`li` 1–3 com `span 2`, `li` 4–5 com `span 3`) definida em `zz-aether-forge-palette.css` e validada pelo `--check`.
 
 O estado local (`workspace*.json`, cache, `community-plugins.json`, `core-plugins.json`, `plugins/`) é gerado pelo Obsidian e **nunca vai para o Git**. O cofre legado `vault/` foi preservado e fica fora do índice.
 
@@ -30,12 +30,13 @@ docs/vault/
 ├── 20_Sistemas/           (16)  MOC + mineração, forja, pets, ovos, fusão, diário, roleta,
 │                                poções, runas, códigos, presentes, rebirth, Santuário/Meteoro, loja, ADM
 ├── 30_UI_e_UX/             (5)  MOC, Design System, telas/modais, safe zones, pipeline Figma
-├── 40_Arte_3D_e_Audio/     (5)  MOC, Blender+skills, catálogo 3D, SFXMint+manifesto, animações
-├── 50_Memoria_e_Decisoes/ (15)  MOC, ADR-001…ADR-012, Lições (índice), Histórico (stub compat)
+├── 40_Arte_3D_e_Audio/     (6)  MOC, Blender+skills, pipeline híbrido Meshy, catálogo 3D,
+│                                SFXMint+manifesto, animações
+├── 50_Memoria_e_Decisoes/ (58)  MOC, ADR-001…ADR-012, Lições (índice), Histórico (stub compat),
 │   ├── Historia/           (4)  Linha do Tempo (AUTO Git), Releases (Completo),
 │   │                            Diretrizes e Princípios, Absorção do Cofre/Relatórios
-│   └── Aprendizados/      (33)  21 ERR (ERR-001…ERR-021) + 12 WIN (WIN-001…WIN-012)
-├── 60_QA_e_Auditorias/     (3)  MOC, status auditoria HUD, checklist pré-publish
+│   └── Aprendizados/      (39)  23 ERR (ERR-001…ERR-023) + 16 WIN (WIN-001…WIN-016)
+├── 60_QA_e_Auditorias/     (4)  MOC, status auditoria HUD, auditoria técnica pós-v263, checklist pré-publish
 ├── 70_Roadmap_e_Producao/  (3)  MOC, próximos ciclos, backlog
 ├── 80_Biblioteca_Externa/  (2)  índices LihFolk V2 e Blender Skills (clones fora do repo)
 ├── 90_Templates/           (7)  Sistema, ADR, Asset 3D, Bug Post-Mortem, Lote QA, Novo Pet, Aprendizado (ERR/WIN)
@@ -45,7 +46,7 @@ docs/vault/
 - As notas são **resumos curtos com ponteiros** para `src/`, `docs/` e ferramentas; `src/` continua sendo a fonte da verdade. Nunca copiar código de `src/` para a vault.
 - **Frontmatter obrigatório (8 chaves):** `id, tipo, dominio, status, versao_ref, atualizado_em, arquivos_fonte, tags`. Templates usam `status: template`, `versao_ref: v263`, `arquivos_fonte: []` e tag `template`. Cards `ERR-XXX`/`WIN-XXX` acrescentam `data, commit` (e `gravidade` nos ERR), com `id` igual ao prefixo do arquivo, numeração sequencial e link obrigatório no índice `Licoes Aprendidas e Bugs Resolvidos.md`.
 - **Tags do grafo (13):** `#home #sistema #arquitetura #ui #arte3d #audio #decisao #bug #qa #roadmap #referencia #template #historico`.
-- **Blocos automáticos:** `%% AUTO:START %%` … `%% AUTO:END %%` (comentário oculto do Obsidian) são preenchidos por `tools/atualizar_vault.py` (dashboard da Home, mapas de módulos, remotes, tabela SFX, catálogo 3D, skills Blender e últimos commits na Linha do Tempo com fronteira fixa `b3cb48a`). Edite apenas o texto fora dos marcadores; **nunca** use `<!-- AUTO:START -->` (visível e rejeitado pelo `--check`). `spellcheck=false` no `.obsidian/app.json` evita sublinhado em inglês.
+- **Blocos automáticos:** `%% AUTO:START %%` … `%% AUTO:END %%` (comentário oculto do Obsidian) são preenchidos por `tools/atualizar_vault.py` (dashboard da Home, mapas de módulos, remotes, tabela SFX, catálogo 3D, skills Blender e últimos commits na Linha do Tempo com fronteira fixa `395ca28`). Edite apenas o texto fora dos marcadores; **nunca** use `<!-- AUTO:START -->` (visível e rejeitado pelo `--check`). `spellcheck=false` no `.obsidian/app.json` evita sublinhado em inglês.
 
 ## 3. Tema, CSS e grafo
 
@@ -54,7 +55,9 @@ docs/vault/
 - `.obsidian/graph.json`: `search: "path:docs/vault/"` (esconde ruído do restante do repo), `showOrphans: false`, `hideUnresolved: true`, `showTags: false`, `showAttachments: false` e 13 `colorGroups` por tag:
   `home #e2e8f0 · sistema #6ee696 · arquitetura #5b9dff · ui #f472d0 · arte3d #ffb347 · audio #c084fc · decisao #ffcd5a · bug #ff6b6b · qa #7dd3fc · roadmap #a3e635 · referencia #94a3b8 · template #e2e8f0 · historico #7a6194`.
 - **Ajuste do grafo v4.1:** `repelStrength: 20` (faixa 18–22), `textFadeMultiplier: -0.2` (entre -0.2 e 0.0), `linkStrength: 0.7`, `linkDistance: 190`, `centerStrength: 0.35`, além do CSS local que atenua lua/nebulosa/estrelas (`opacity` menor e leve `brightness`) para os rótulos brancos ficarem legíveis. O `scale` é salvo pelo próprio Obsidian conforme a janela; não é contrato fixo.
-- **Filtro opcional para visão macro:** no campo de busca do grafo, cole `path:docs/vault/ -file:"ERR-" -file:"WIN-"` (ou apenas `-file:"ERR-" -file:"WIN-"`) para ocultar temporariamente os cards de aprendizado e enxergar a arquitetura/sistemas. É só um filtro de visualização: o padrão do `.obsidian/graph.json` continua mostrando a vault inteira (109 notas); não edite o JSON só para isso.
+- **2 presets do grafo (v4.2):**
+  1. **Constelação macro (visualização):** no campo de busca do grafo, cole `path:docs/vault/ -file:"ERR-" -file:"WIN-"` para ocultar temporariamente os 39 cards de aprendizado e enxergar a arquitetura/sistemas (78 notas + 4 canvas). É só filtro de visualização: não edite o `graph.json` para isso; o padrão do arquivo continua mostrando a vault inteira (`path:docs/vault/`, 117 notas).
+  2. **Zoom leitura:** limpe a busca de volta para `path:docs/vault/` (ou mantenha `path:docs/vault/ -file:"ERR-" -file:"WIN-"` e aproxime com o scroll) e use o zoom salvo pelo Obsidian em `.obsidian/graph.json` (`scale` atual ≈ 0,71; o app reescreve o valor ao fechar a janela, então não é contrato fixo). Para leitura focada de um cluster, clique em um nó para centralizar e aproxime; se o grafo abrir longe, use "Fit to view"/reajuste o zoom — o `.obsidian/graph.json` guarda `search`, forças e `scale`, não o `workspace`.
 - **Plugin opcional local:** `lihfolk-graph` (2,1 KB, sem dependências) fica em `.obsidian/plugins/` (ignorado) e é declarado em `community-plugins.json` (também ignorado). O cofre funciona 100% com CSS + grafo nativo; não é necessário instalar plugin de terceiros.
 
 ## 4. O que é ignorado (`userIgnoreFilters` em `.obsidian/app.json`)
@@ -99,7 +102,7 @@ python tools/validar_vault.py
 python -m py_compile tools/atualizar_vault.py tools/validar_vault.py tools/sfxmint_fetch.py
 ```
 
-`tools/atualizar_vault.py` (somente stdlib) lê `src/`, `assets/sfx/manifesto_sfx.json`, `debug_screenshots/tooling/blender_resumo.json` e `git log` (até `FRONTEIRA_GITLOG = "b3cb48a"`) em modo read-only, atualiza os blocos AUTO e valida frontmatter, 100% dos wikilinks contra notas `.md`/`.canvas` do repo, canvas (JSON/nós/arestas/arquivos), JSONs do `.obsidian/`, snippets/atribuição, tags do grafo, órfãs, cards ERR/WIN (sequência, campos, seções e link no índice), ADRs sequenciais, canvas obrigatórios, tamanho de `--licoes`/`--resumo-agente` e sincronização dos blocos. Aceita links simples (`[[Nota]]`), com `#seção`/alias, caminhos relativos ao repo e embeds `![[...]]`. `tools/validar_vault.py` apenas chama `--check`. `--licoes <dominio>` imprime apenas as Regras Preventivas (ERR) e os padrões "Quando repetir" (WIN) do domínio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes, moderacao`).
+`tools/atualizar_vault.py` (somente stdlib) lê `src/`, `assets/sfx/manifesto_sfx.json`, `debug_screenshots/tooling/blender_resumo.json` e `git log` (até `FRONTEIRA_GITLOG = "395ca28"`) em modo read-only, atualiza os blocos AUTO e valida frontmatter, 100% dos wikilinks contra notas `.md`/`.canvas` do repo, canvas (JSON/nós/arestas/arquivos), JSONs do `.obsidian/`, snippets/atribuição, tags do grafo, camada CSS/estrutura da `Trava Ativa 3+2` (`aether-trava` e 5 cards), órfãs, cards ERR/WIN (sequência, campos, seções e link no índice), ADRs sequenciais, canvas obrigatórios, tamanho de `--licoes`/`--resumo-agente` e sincronização dos blocos. Aceita links simples (`[[Nota]]`), com `#seção`/alias, caminhos relativos ao repo e embeds `![[...]]`. `tools/validar_vault.py` apenas chama `--check`. `--licoes <dominio>` imprime apenas as Regras Preventivas (ERR) e os padrões "Quando repetir" (WIN) do domínio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes, moderacao`).
 
 ## 7. LihFolk Vault V2 (referência externa, CC BY 4.0)
 

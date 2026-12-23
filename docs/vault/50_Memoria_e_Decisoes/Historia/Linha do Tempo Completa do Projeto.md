@@ -12,7 +12,7 @@ aliases: ["Linha do Tempo Completa do Projeto", "História do Aether Forge"]
 
 # Linha do Tempo Completa do Projeto
 
-Cobertura: do 1º commit **`82e919d`** (02/12/2026, estrutura inicial) até **`b3cb48a`** (22/12/2026, Blender v3 + fiação SfxPlayer + vault v2.2), mais esta rodada de vault (sem publish). São **72 commits** no `main` (sem tags), conferidos por `git log`; datas e números vêm de `DEVLOG.md`, `PROJECT_STATE.md`, `docs/qa/`, `PROMPTS.md` e `README.md`.
+Cobertura histórica: do 1º commit **`82e919d`** (02/12/2026, estrutura inicial) até **`b3cb48a`** (22/12/2026, Blender v3 + fiação SfxPlayer + vault v2.2), mais as rodadas de vault e a maratona pós-v263 (fases 1–4 até `395ca28`). O bloco AUTO abaixo usa a fronteira fixa `FRONTEIRA_GITLOG = "395ca28"` (78 commits no `main` até a fase 4, sem tags); datas e números vêm de `DEVLOG.md`, `PROJECT_STATE.md`, `docs/qa/`, `PROMPTS.md` e `README.md`.
 
 - Voltar: [[000 - Home Aether Forge]] · [[MOC - Memoria e ADRs]] · [[001 - Context Router (Guia para Agentes)]]
 - Visão por versão: [[Historico de Releases (Completo)]] · Diretrizes: [[Registro de Diretrizes e Principios]] · Absorção: [[Absorcao do Cofre Legado e Relatorios]]
@@ -20,10 +20,16 @@ Cobertura: do 1º commit **`82e919d`** (02/12/2026, estrutura inicial) até **`b
 ## Últimos commits (AUTO)
 
 %% AUTO:START %%
-Ultimos commits ate a fronteira fixa `b3cb48a` (bumpar `FRONTEIRA_GITLOG` em `tools/atualizar_vault.py` ao fechar nova rodada):
+Ultimos commits ate a fronteira fixa `395ca28` (bumpar `FRONTEIRA_GITLOG` em `tools/atualizar_vault.py` ao fechar nova rodada):
 
 | Commit | Data | Assunto |
 |---|---|---|
+| `395ca28` | 2026-12-23 | docs(sfx): auditoria tecnica 6/15 e checklist de upload roblox |
+| `601692a` | 2026-12-23 | feat(blender): limpar_meshy.py, testes headless e guia pipeline hibrido |
+| `f0ccae1` | 2026-12-23 | fix(core): hardening servidor/economia/datastore e auditar_projeto.py |
+| `f2d33e9` | 2026-12-23 | fix(ui): contraste, tipografia >=12px, MELHOR VALOR, Diario, ADM e polimento HUD |
+| `d40a152` | 2026-12-23 | chore(pos-v263): sfxmint 6/15, obsidian v4.1, cristal v3.1 e smoke studio |
+| `0502eb6` | 2026-12-22 | docs(vault): memoria historica completa, diretrizes, err/win e --licoes |
 | `b3cb48a` | 2026-12-22 | feat(polish): blender v3, call sites sfx adr-006 e vault v2.2 |
 | `bd70b37` | 2026-12-22 | feat(economia): recalibrar Config.PacotesMoeda com escala por Rebirth |
 | `7297ab8` | 2026-12-22 | feat(polish): vault v2.1, blender v2, infra sfx adr-006 e micro-ajustes pos-v263 |
@@ -33,12 +39,6 @@ Ultimos commits ate a fronteira fixa `b3cb48a` (bumpar `FRONTEIRA_GITLOG` em `to
 | `31a1b7b` | 2026-12-21 | feat(ui): lote 4 - painel admin, complemento lote 3, i18n e polimento final |
 | `c0f4ade` | 2026-12-21 | feat(ui): lote 3 e polimentos lote 2 - secundarios, contraste e safe zones |
 | `d092da9` | 2026-12-21 | feat(ui): lote 2 - roleta, pets, fusao, loja, diario e botoes hud |
-| `fd40c6b` | 2026-12-21 | feat(ui): lote 0 e 1 - design system, ovos, pilha topo e prompts |
-| `3ceaee0` | 2026-12-20 | docs(qa): auditoria completa do HUD e design system |
-| `730bdc2` | 2026-12-20 | chore(release): registrar publicacao v260 e smoke check |
-| `60150fd` | 2026-12-19 | fix(visual): ajustar grip dos extratores, prompts compactos, billboards de ovo/meteoro, lanterna e contraste do Vender |
-| `2d31a80` | 2026-12-19 | fix(hud): sincronizar rotulo Vender com gamepasses e validar Eter |
-| `2d56a1b` | 2026-12-19 | fix(etapa-b): assentar altar 3D, unificar Colecao e compactar Rebirth |
 %% AUTO:END %%
 
 ## Era 0 — Fundação e protótipo jogável (02/12/2026)

@@ -4,8 +4,8 @@ tipo: guia
 dominio: home
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
-arquivos_fonte: [tools/atualizar_vault.py, AGENTS.md, CLAUDE.md, docs/tooling/guia-obsidian.md]
+atualizado_em: 2026-12-23
+arquivos_fonte: [tools/atualizar_vault.py, AGENTS.md, CLAUDE.md, docs/tooling/guia-obsidian.md, docs/tooling/pipeline-hibrido-meshy.md, docs/tooling/auditoria_sfx_6_15.md, tools/blender_pipeline/limpar_meshy.py]
 tags: [home, guia, indice]
 ---
 
@@ -32,12 +32,13 @@ Regra de ouro: **nunca leia a vault inteira**. Rode `python tools/atualizar_vaul
 | UI/UX, safe zones, telas | [[MOC - UI e UX]], [[Safe Zones Mobile e Desktop]] | `src/client/UiTheme.luau`, `src/client/Hud.luau`, `tools/qa/auditar_hud.luau` |
 | Figma -> Luau | [[Pipeline Figma para Luau]] | `docs/tooling/pipeline-figma.md`, `src/client/UiTheme.luau`, `src/shared/config/IconsConfig.luau` |
 | Blender, models 3D, skills | [[Pipeline Blender e Skills]], [[Catalogo de Assets 3D]] | `tools/blender_pipeline/gerar_artefatos.py`, `docs/tooling/pipeline-blender.md`, `debug_screenshots/tooling/blender_test_render_v3.png` |
-| SFX, SFXMint, áudio | [[Pipeline SFXMint e Manifesto]], [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]] | `assets/sfx/manifesto_sfx.json`, `tools/sfxmint_fetch.py`, `tools/sfxmint_daily.ps1`, `src/client/Sons.luau` |
+| Meshy, orgânicos e pipeline híbrido | [[Pipeline Hibrido Meshy e Blender]], [[Catalogo de Assets 3D]] | `tools/blender_pipeline/limpar_meshy.py`, `docs/tooling/pipeline-hibrido-meshy.md` |
+| SFX, SFXMint, áudio | [[Pipeline SFXMint e Manifesto]], [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]] | `assets/sfx/manifesto_sfx.json`, `tools/sfxmint_fetch.py`, `tools/sfxmint_daily.ps1`, `docs/tooling/auditoria_sfx_6_15.md`, `docs/tooling/checklist-upload-sfx.md`, `src/client/SfxPlayer.luau` |
 | Animações / trava do controller | [[Animacoes e Trava ClientAnimationController]], [[ADR-003 - Trava em ClientAnimationController]] | `src/client/ClientAnimationController.client.luau` (NÃO TOCAR), `src/shared/world/Assets3D.luau` |
 | Decisões, diretrizes e ADRs | [[MOC - Memoria e ADRs]], [[Registro de Diretrizes e Principios]] | `AGENTS.md`, `docs/vault/50_Memoria_e_Decisoes/` |
 | História, releases e absorção | [[Linha do Tempo Completa do Projeto]], [[Historico de Releases (Completo)]], [[Absorcao do Cofre Legado e Relatorios]] | `PROJECT_STATE.md`, `DEVLOG.md`, `docs/qa/`, `vault/` (legado) |
 | Erros e acertos (ERR/WIN) | [[Licoes Aprendidas e Bugs Resolvidos]] + `--licoes <dominio>` | `docs/vault/50_Memoria_e_Decisoes/Aprendizados/` |
-| QA, auditoria, pre-publish | [[Status Auditoria HUD (8 Criticos e 18 Altos)]], [[Checklist Pre-Publish e Smoke Test]] | `tools/ci/verify.ps1`, `tools/verificar_handoff.ps1`, `docs/qa/2026-12-20-auditoria-completa-hud.md` |
+| QA, auditoria, pre-publish | [[Auditoria Tecnica Pos-v263]], [[Status Auditoria HUD (8 Criticos e 18 Altos)]], [[Checklist Pre-Publish e Smoke Test]] | `docs/qa/auditoria_tecnica_pos_v263.md`, `tools/auditar_projeto.py`, `tests/run.luau`, `tools/ci/verify.ps1`, `tools/verificar_handoff.ps1` |
 | Roadmap / próximos passos | [[Proximos Ciclos Pos-v263]], [[Backlog de Ideias]] | `docs/ROADMAP.md`, `PROJECT_STATE.md` |
 | Referências externas | [[Indice LihFolk Vault V2 (59 Secoes)]], [[Indice Blender Skills (Core + Catalogo)]] | `C:\Projetos\_referencias\...` (fora do repo, nunca copiar) |
 

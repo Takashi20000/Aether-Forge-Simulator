@@ -5,13 +5,13 @@ dominio: arte3d
 status: ativo
 versao_ref: v263
 atualizado_em: 2026-12-23
-arquivos_fonte: [docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py, tools/blender_pipeline/gerar_cristal_eter_instavel.py, debug_screenshots/tooling/blender_test_render_v3.png, debug_screenshots/tooling/blender_closeup_mao_v3.png, debug_screenshots/tooling/blender_closeup_mao_v3_alt.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_alt.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_lado.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_topo.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_comparativo.png, debug_screenshots/tooling/blender_resumo.json, debug_screenshots/tooling/blender_cristal_instavel_resumo.json]
+arquivos_fonte: [docs/tooling/pipeline-blender.md, docs/tooling/pipeline-hibrido-meshy.md, tools/blender_pipeline/limpar_meshy.py, tools/blender_pipeline/gerar_artefatos.py, tools/blender_pipeline/gerar_cristal_eter_instavel.py, debug_screenshots/tooling/blender_test_render_v3.png, debug_screenshots/tooling/blender_closeup_mao_v4_frente.png, debug_screenshots/tooling/blender_closeup_mao_v4_lado.png, debug_screenshots/tooling/blender_closeup_mao_v4_traseiro.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_alt.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_lado.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_topo.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_comparativo.png, debug_screenshots/tooling/blender_resumo.json, debug_screenshots/tooling/blender_cristal_instavel_resumo.json]
 tags: [arte3d, referencia]
 ---
 
 # Pipeline Blender e Skills
 
-Guia completo: `docs/tooling/pipeline-blender.md`. Status (22/12/2026): **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, protocolo 23) conectados** (`uvx mcp-for-blender`, servidor local `127.0.0.1:9876`). Nenhum `rbxassetid://` inventado.
+Guia completo: `docs/tooling/pipeline-blender.md`. Status (23/12/2026): **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, protocolo 23) conectados** (`uvx mcp-for-blender`, servidor local `127.0.0.1:9876`), `MineradorCorpo` **v4** (1.500 tris, dedos arredondados com folga validada de 2 mm) e `CristalEterInstavel` v3.1. Para malhas orgânicas do Meshy, use o pipeline complementar [[Pipeline Hibrido Meshy e Blender]] (`tools/blender_pipeline/limpar_meshy.py`, 1 unidade = 1 stud). Nenhum `rbxassetid://` inventado.
 
 ## 1. Core de skills Blender (MIT)
 
@@ -52,7 +52,8 @@ Core de 15 skills Blender (MIT, repositório externo `arjun988/blender-skills`, 
 ```
 
 - Saídas em `assets/blender_src/` (ignoradas): `minicristal_eter.glb`, `minicristal_eter.fbx`, `minerador_teste.fbx`, `aether_forge_blender_teste.blend`, `cristal_eter_instavel.glb`, `cristal_eter_instavel.fbx`, `cristal_eter_instavel.blend`.
-- Resumos técnicos em `debug_screenshots/tooling/blender_resumo.json` (v3) e `blender_cristal_instavel_resumo.json` (**v3.1**); renders em `debug_screenshots/tooling/blender_test_render_v3.png` (1280×720, Cycles 48 samples), `blender_closeup_mao_v3.png` + `blender_closeup_mao_v3_alt.png` (close-up mão/picareta em 2 ângulos) e `blender_cristal_instavel_v3_1.png`, `_alt.png` (trás), `_lado.png`, `_topo.png` e `_comparativo.png` (MinicristalEter + MineradorCorpo).
+- Resumos técnicos em `debug_screenshots/tooling/blender_resumo.json` (v4) e `blender_cristal_instavel_resumo.json` (**v3.1**); renders em `debug_screenshots/tooling/blender_test_render_v3.png` (1280×720, Cycles 48 samples), `blender_closeup_mao_v4_frente.png` / `_lado.png` / `_traseiro.png` (close-ups v4 da mão/picareta em 3 ângulos; v3 como histórico local) e `blender_cristal_instavel_v3_1.png`, `_alt.png` (trás), `_lado.png`, `_topo.png` e `_comparativo.png` (MinicristalEter + MineradorCorpo).
+- Pipeline híbrido: `tools/blender_pipeline/limpar_meshy.py` (presets pet/criatura, `--preserve-rig`, teto 20k tris por malha, QA JSON + 5 renders) e guia em [[Pipeline Hibrido Meshy e Blender]] / `docs/tooling/pipeline-hibrido-meshy.md`.
 - Detalhes de cada artefato e checklist QA: [[Catalogo de Assets 3D]].
 
 ## 3. Convenções Blender -> Roblox
@@ -67,7 +68,7 @@ Core de 15 skills Blender (MIT, repositório externo `arjun988/blender-skills`, 
 
 O render v2 mostrava o minicristal ciano/roxo e o minerador blocky com a picareta simples. Na v3, o core de 15 skills foi reaplicado em `tools/blender_pipeline/` (Blender 5.3.0) e validado em render Cycles:
 
-- **Picareta e mão (`rigging` + `prop-artist` + `character-artist`):** picareta de *Aether Forge* presa ao osso `Hand_R` — cabeça arqueada facetada dourada (loft hexagonal) com ponta de aço afiada e ponta de cristal de Éter ciano emissiva, soquete e aro dourado no encontro cabo-cabeça; cabo curto com 2 mm de folga da palma (não atravessa a mão), pomo dourado e luva em C (2 laterais + 4 dedos) na frente do cabo; zero clipping conferido em `blender_closeup_mao_v3.png` (frente) e `blender_closeup_mao_v3_alt.png` (lado). Malha do mineiro com **1.244 triângulos**, **9 ossos** e poses `idle`/`minerar` (frames 1–30 @ 30 fps).
+- **Picareta e mão (`rigging` + `prop-artist` + `character-artist`):** picareta de *Aether Forge* presa ao osso `Hand_R` — cabeça arqueada facetada dourada (loft hexagonal) com ponta de aço afiada e ponta de cristal de Éter ciano emissiva, soquete e aro dourado no encontro cabo-cabeça; cabo curto com 2 mm de folga da palma (não atravessa a mão), pomo dourado e luva em C (2 laterais + 4 dedos). **v4:** os 4 dedos (`LuvaDedo1..4`) receberam bevel de 10 mm em 2 segmentos; `validar_folga_luva_cabo(partes)` mede os vértices no mundo e exige folga ≥ 1,5 mm entre o verso de cada dedo e a frente do `CaboPicareta` antes de juntar a malha (medido: 0,002 m nos 4 dedos). Zero clipping conferido em `blender_closeup_mao_v4_frente.png` (frente), `_lado.png` (lado) e `_traseiro.png` (trás). Malha do mineiro com **1.500 triângulos**, **9 ossos** e poses `idle`/`minerar` (frames 1–30 @ 30 fps).
 - **Cristal de Éter Instável v3.1 (`materials` + `lookdev` + `stylized-style` + `uv-workflow` + `asset-optimization` + `qa-review` + `export-pipeline`):** cluster assimétrico massivo de facetas pontiagudas (núcleo central + 7 espigões), veios/fissuras emissivos ciano `#64E1FF` e violeta `#A855F7`, 5 lascas orbitais, anel dourado inclinado/fragmentado (3 arcos com runas) e pedestal hexagonal em degraus com aro dourado e runas violeta; **1.170 triângulos**, 659 vértices, 6 materiais, 14,64 × 14,32 × 11,53 studs (`4,099×4,009×3,229 m`), base Z=0, pivô (0,0), UV `UVMap` (2.658 loops), sem texturas externas. A v3.1 corrigiu o clipping do anel ([[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]): `_analisar_folga_anel` recorta os triângulos dos obstáculos na faixa inclinada e exige **folga mínima `0,1335 m`** (anel 0,1943 m / runas 0,1335 m, crítico `EspigaoEter4`) antes de juntar/exportar/renderizar; renders frente/trás/lado/topo/comparativo `blender_cristal_instavel_v3_1*.png`; status `candidato_pronto_para_sandbox` em [[Catalogo de Assets 3D]] e padrão em [[WIN-012 - Folga geometrica verificada no anel do CristalEterInstavel]].
 - **Checklist antes de importar:** [[Checklist Pre-Publish e Smoke Test]], `tools/ci/verify.ps1`, importação em sandbox (nunca salvar sobre `build.rbxlx`) e nenhum ID fictício.
 
@@ -80,4 +81,4 @@ O render v2 mostrava o minicristal ciano/roxo e o minerador blocky com a picaret
 
 ## Ligações
 
-- [[MOC - Arte 3D e Audio]] · [[Catalogo de Assets 3D]] · [[Animacoes e Trava ClientAnimationController]] · [[docs/tooling/pipeline-blender|docs/tooling/pipeline-blender.md]]
+- [[MOC - Arte 3D e Audio]] · [[Catalogo de Assets 3D]] · [[Pipeline Hibrido Meshy e Blender]] · [[Animacoes e Trava ClientAnimationController]] · [[docs/tooling/pipeline-blender|docs/tooling/pipeline-blender.md]]
