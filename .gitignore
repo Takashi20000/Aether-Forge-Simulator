@@ -132,7 +132,17 @@ assets/archive_test/
 .obsidian/plugins/
 .obsidian/community-plugins.json
 .obsidian/core-plugins.json
+# Chaves/configs locais de plugins (Local REST API with MCP, Copilot etc.)
+.obsidian/data.json
+.obsidian/plugins/*/data.json
+data.json
 assets/obsidian/
+
+# ===== Crew (logbook compartilhado de agentes) =====
+# Lock, cursores de leitura e mapa de sessoes ficam sempre locais.
+.crew.lock
+.crew-readers/
+.crew-writers/
 
 # ===== Pipeline Blender (artefatos pesados gerados) =====
 assets/blender_src/*

@@ -5,7 +5,7 @@ dominio: decisoes
 status: ativo
 versao_ref: v263
 atualizado_em: 2026-12-23
-arquivos_fonte: [docs/tooling/guia-obsidian.md, PROJECT_STATE.md, DEVLOG.md, AGENTS.md, docs/vault/50_Memoria_e_Decisoes/]
+arquivos_fonte: [docs/tooling/guia-obsidian.md, tools/atualizar_vault.py, tools/crew.py, PROJECT_STATE.md, DEVLOG.md, AGENTS.md, docs/vault/50_Memoria_e_Decisoes/]
 tags: [decisao, indice]
 aliases: ["MOC - Memória e ADRs"]
 ---
@@ -16,6 +16,12 @@ Decisões arquiteturais, história e aprendizados que valem para qualquer sessã
 
 - Voltar: [[000 - Home Aether Forge]] · [[001 - Context Router (Guia para Agentes)]]
 - Consulta rápida antes de tarefa: `python tools/atualizar_vault.py --licoes <dominio>`
+
+## Camadas de apoio (raw, Crew e veredito second brain)
+
+- [[docs/vault/95_Fontes_Brutas/README|Fontes Brutas (raw)]] — camada imutável para docs Roblox, changelogs, artigos e transcrições; a IA nunca edita nem apaga os brutos, apenas resume em notas linkadas.
+- [[docs/vault/50_Memoria_e_Decisoes/Crew/README|Crew — Logbook]] — logbook compartilhado entre agentes via `tools/crew.py` (lock/escrita atômica, sem hooks); dados operacionais ficam fora da validação do `--check`.
+- [[docs/vault/80_Biblioteca_Externa/Referencia Second Brain e LLM Wiki|Referência — Second Brain, LLM Wiki e Crew]] — veredito dos 3 repositórios (o que entrou/ficou fora, `UNSUPPORTED_PLATFORM` no Windows nativo e padrão SHA-256/`--dry-run`/rollback).
 
 ## ADRs (ADR-001…ADR-012)
 

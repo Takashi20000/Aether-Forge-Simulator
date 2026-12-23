@@ -12,10 +12,19 @@ O que faz:
 - `--licoes <dominio>`: imprime apenas Regras Preventivas (ERR) e Quando Repetir (WIN)
   do dominio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes,
   moderacao`) ou `all-resumo` com a contagem por dominio.
+- `--dry-run`: mostra o plano SHA-256 dos blocos AUTO sem escrever; `--aprovar-sha256`
+  so aplica se o hash do plano bater; gravacao atomica com revalidacao e rollback.
+- `--analise-grafo`: diagnostico read-only do grafo (hubs, folhas/sinks, componentes,
+  stale, termos recorrentes e possiveis divergencias de estado).
+- Escrita: `docs/vault/` so e alterada por este script; `95_Fontes_Brutas/` (exceto
+  README) e dados operacionais de `50_Memoria_e_Decisoes/Crew/` ficam fora da validacao.
 
 Uso:
     python tools/atualizar_vault.py
+    python tools/atualizar_vault.py --dry-run
+    python tools/atualizar_vault.py --aprovar-sha256 <PLANO_SHA256>
     python tools/atualizar_vault.py --check
+    python tools/atualizar_vault.py --analise-grafo
     python tools/atualizar_vault.py --resumo-agente
     python tools/atualizar_vault.py --licoes blender
     python tools/atualizar_vault.py --licoes all-resumo
@@ -24,10 +33,14 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +70,8 @@ PASTA_APRENDIZADOS = VAULT / "50_Memoria_e_Decisoes" / "Aprendizados"
 INDICE_APRENDIZADOS = (
     VAULT / "50_Memoria_e_Decisoes" / "Licoes Aprendidas e Bugs Resolvidos.md"
 )
+PASTA_CREW = VAULT / "50_Memoria_e_Decisoes" / "Crew"
+PASTA_FONTES_BRUTAS = VAULT / "95_Fontes_Brutas"
 DOMINIOS_LICOES = (
     "ui",
     "economia",
@@ -168,10 +183,10 @@ Rotas (tarefa → leia 1–2 notas → fontes reais):
 - Decisões/histórico → 50_Memoria_e_Decisoes/MOC - Memória e ADRs (ADR-001..012) + Historia/Linha do Tempo + Lições (ERR/WIN)
 - QA/pre-publish → 60_QA_e_Auditorias/Auditoria Técnica Pós-v263 + Checklist Pre-Publish e Smoke Test → docs/qa/auditoria_tecnica_pos_v263.md, tools/auditar_projeto.py, tests/run.luau, tools/ci/verify.ps1
 - Roadmap → 70_Roadmap_e_Producao/Próximos Ciclos Pós-v263
-- Externo/automação → 80_Biblioteca_Externa/Índice LihFolk Vault V2 + Índice Blender Skills; docs/GUIA_AUTOMATION.md
+- Externo/automação/segundo cérebro → 80_Biblioteca_Externa (LihFolk, Blender Skills, Referencia Second Brain e LLM Wiki) + docs/GUIA_AUTOMATION.md; raw imutável em 95_Fontes_Brutas; Crew em 50_Memoria_e_Decisoes/Crew (tools/crew.py)
 Templates: 90_Templates. Canvas: 99_Canvas. Home: 00_Home/000 - Home Aether Forge.
 
-Fluxo: rode --licoes do domínio, roteie pela tabela, abra só as notas/arquivos indicados; nunca despeje a vault; pós-editar rode `python tools/atualizar_vault.py` e `python tools/atualizar_vault.py --check`.
+Fluxo: --licoes do domínio → rotas → notas/fontes; nunca despeje a vault. Editar vault: --dry-run, --aprovar-sha256 <hash>, --check; --analise-grafo read-only; Crew/challenge no Context Router.
 """
 
 
@@ -188,6 +203,53 @@ def contar_linhas(caminho: Path) -> int:
 
 def rel(caminho: Path) -> str:
     return caminho.relative_to(RAIZ).as_posix()
+
+
+def _nota_gerenciada(caminho: Path) -> bool:
+    """Notas de conhecimento: exclui dados operacionais do Crew e fontes brutas."""
+    relativo = caminho.relative_to(VAULT).as_posix()
+    if relativo.startswith("50_Memoria_e_Decisoes/Crew/"):
+        return relativo == "50_Memoria_e_Decisoes/Crew/README.md"
+    if relativo.startswith("95_Fontes_Brutas/"):
+        return relativo == "95_Fontes_Brutas/README.md"
+    return True
+
+
+def notas_da_vault() -> list[Path]:
+    if not VAULT.exists():
+        return []
+    return sorted(n for n in VAULT.rglob("*.md") if _nota_gerenciada(n))
+
+
+def _sha256(dados: bytes) -> str:
+    return hashlib.sha256(dados).hexdigest()
+
+
+def _hash_plano(itens: list[dict[str, Any]]) -> str:
+    linhas = [
+        f"{item['rel']}:{item['sha_atual']}:{item['sha_novo']}"
+        for item in sorted(itens, key=lambda i: i["rel"])
+    ]
+    return _sha256("\n".join(linhas).encode("utf-8"))
+
+
+def _gravar_atomico(caminho: Path, dados: bytes) -> None:
+    """Staging no mesmo diretorio + os.replace (atomico no NTFS)."""
+    fd, temp_nome = tempfile.mkstemp(
+        prefix=".atualizar_vault_", suffix=".tmp", dir=str(caminho.parent)
+    )
+    temp = Path(temp_nome)
+    try:
+        with os.fdopen(fd, "wb") as arquivo:
+            arquivo.write(dados)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        os.replace(temp, caminho)
+    finally:
+        try:
+            temp.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def status_sfx() -> dict[str, Any]:
@@ -211,7 +273,7 @@ def status_sfx() -> dict[str, Any]:
 
 
 def _bloco_home() -> str:
-    notas = list(VAULT.rglob("*.md")) if VAULT.exists() else []
+    notas = notas_da_vault()
     canvas = list(VAULT.rglob("*.canvas")) if VAULT.exists() else []
     templates = [n for n in notas if n.parent.name == "90_Templates"]
     adrs = [n for n in notas if n.name.startswith("ADR-")]
@@ -548,15 +610,17 @@ GERADORES = {
 }
 
 
-def aplicar_blocos(*, escrever: bool) -> tuple[int, int, list[str]]:
-    """Atualiza (ou confere) blocos AUTO. Retorna (notas, blocos, erros)."""
+def planejar_blocos() -> tuple[int, int, list[dict[str, Any]], list[str]]:
+    """Le a vault e calcula o plano AUTO sem escrever nada no disco."""
     erros: list[str] = []
     notas = 0
     blocos = 0
+    itens: list[dict[str, Any]] = []
     if not VAULT.exists():
-        return 0, 0, [f"Vault ausente: {VAULT}"]
-    for nota in sorted(VAULT.rglob("*.md")):
-        texto = ler_texto(nota)
+        return 0, 0, itens, [f"Vault ausente: {VAULT}"]
+    for nota in notas_da_vault():
+        bytes_atuais = nota.read_bytes()
+        texto = bytes_atuais.decode("utf-8")
         if AUTO_LEGADO_RE.search(texto):
             erros.append(
                 f"Marcadores AUTO legados (comentario HTML) em {rel(nota)}; use %% AUTO:START %% / %% AUTO:END %%"
@@ -581,19 +645,100 @@ def aplicar_blocos(*, escrever: bool) -> tuple[int, int, list[str]]:
             erros.append(f"Sem gerador AUTO para {rel(nota)}")
             continue
         novo = texto
+        mudou = False
         for m_ini, m_fim in reversed(list(zip(inicios, fins))):
             conteudo_esperado = "\n" + gerador() + "\n"
             conteudo_atual = novo[m_ini.end() : m_fim.start()]
             blocos += 1
             if conteudo_atual != conteudo_esperado:
-                if not escrever:
-                    erros.append(
-                        f"Bloco AUTO desatualizado em {rel(nota)} (rode python tools/atualizar_vault.py)"
-                    )
-                    break
                 novo = novo[: m_ini.end()] + conteudo_esperado + novo[m_fim.start() :]
-        if escrever and novo != texto:
-            nota.write_text(novo, encoding="utf-8", newline="\n")
+                mudou = True
+        if mudou:
+            bytes_novos = novo.encode("utf-8")
+            itens.append(
+                {
+                    "caminho": nota,
+                    "rel": rel(nota),
+                    "bytes_originais": bytes_atuais,
+                    "bytes_novos": bytes_novos,
+                    "sha_atual": _sha256(bytes_atuais),
+                    "sha_novo": _sha256(bytes_novos),
+                }
+            )
+    return notas, blocos, itens, erros
+
+
+def imprimir_plano(itens: list[dict[str, Any]], notas: int, blocos: int) -> str:
+    print("DRY_RUN (nenhum arquivo alterado)")
+    if not itens:
+        print("- sem alteracoes nos blocos AUTO")
+    for item in sorted(itens, key=lambda i: i["rel"]):
+        print(f"- {item['rel']}: {item['sha_atual']} -> {item['sha_novo']}")
+    plano_sha = _hash_plano(itens)
+    print(f"PLANO_SHA256={plano_sha}")
+    print(f"notas_com_auto={notas} blocos={blocos} arquivos_afetados={len(itens)}")
+    return plano_sha
+
+
+def aplicar_plano(itens: list[dict[str, Any]]) -> list[str]:
+    """Revalida SHA-256, grava via os.replace e faz rollback se o lote falhar."""
+    erros: list[str] = []
+    for item in itens:
+        try:
+            atual = _sha256(item["caminho"].read_bytes())
+        except OSError as exc:
+            erros.append(f"ERRO de leitura em {item['rel']}: {exc}")
+            continue
+        if atual != item["sha_atual"]:
+            erros.append(
+                f"CONFLITO SHA-256 em {item['rel']}: esperado {item['sha_atual']}, "
+                f"atual {atual}; arquivo alterado externamente, nada foi sobrescrito"
+            )
+    if erros:
+        return erros
+    escritos: list[dict[str, Any]] = []
+    for item in itens:
+        caminho = item["caminho"]
+        try:
+            atual = _sha256(caminho.read_bytes())
+            if atual != item["sha_atual"]:
+                raise ValueError(
+                    f"CONFLITO SHA-256 em {item['rel']} durante o lote "
+                    f"(esperado {item['sha_atual']}, atual {atual})"
+                )
+            _gravar_atomico(caminho, item["bytes_novos"])
+            if _sha256(caminho.read_bytes()) != item["sha_novo"]:
+                raise ValueError(f"verificacao pos-escrita falhou em {item['rel']}")
+            escritos.append(item)
+        except Exception as exc:
+            falhas_rollback: list[str] = []
+            for antigo in reversed(escritos):
+                try:
+                    _gravar_atomico(antigo["caminho"], antigo["bytes_originais"])
+                except OSError as exc_rb:
+                    falhas_rollback.append(f"{antigo['rel']}: {exc_rb}")
+            msg = (
+                f"ERRO ao gravar {item['rel']}: {exc}; "
+                f"rollback tentado em {len(escritos)} arquivo(s)"
+            )
+            if falhas_rollback:
+                msg += " | FALHA no rollback: " + "; ".join(falhas_rollback)
+            return [msg]
+    return []
+
+
+def aplicar_blocos(*, escrever: bool) -> tuple[int, int, list[str]]:
+    """Atualiza (ou confere) blocos AUTO. Retorna (notas, blocos, erros)."""
+    notas, blocos, itens, erros = planejar_blocos()
+    if erros:
+        return notas, blocos, erros
+    if not escrever:
+        for item in itens:
+            erros.append(
+                f"Bloco AUTO desatualizado em {item['rel']} (rode python tools/atualizar_vault.py)"
+            )
+        return notas, blocos, erros
+    erros.extend(aplicar_plano(itens))
     return notas, blocos, erros
 
 
@@ -607,6 +752,9 @@ def coletar_universo() -> tuple[dict[str, set[str]], dict[str, Path]]:
         r = rel(arq)
         if r.startswith("vault/"):
             continue
+        if arq.suffix.lower() == ".md" and arq.is_relative_to(VAULT):
+            if not _nota_gerenciada(arq):
+                continue
         partes = r.split("/")
         if any(p in PASTAS_IGNORADAS for p in partes[:-1]):
             continue
@@ -949,6 +1097,320 @@ def validar_canvas(texto: str, arq_rel: str, canonico: dict[str, Path]) -> list[
     return erros
 
 
+TERMOS_COMUNS = {
+    "python",
+    "tools",
+    "src",
+    "docs",
+    "vault",
+    "obsidian",
+    "luau",
+    "roblox",
+    "studio",
+    "true",
+    "false",
+    "nil",
+    "local",
+    "function",
+    "return",
+    "end",
+    "string",
+    "number",
+    "table",
+    "boolean",
+    "any",
+    "readonly",
+    "default",
+    "main",
+    "json",
+    "markdown",
+    "commit",
+    "branch",
+    "push",
+    "pull",
+    "status",
+    "check",
+    "update",
+    "error",
+    "info",
+    "warn",
+    "debug",
+    "id",
+    "ids",
+    "ok",
+    "byte",
+    "bytes",
+    "hash",
+    "sha",
+    "sha256",
+    "windows",
+    "macos",
+    "bash",
+    "shell",
+    "ms",
+    "px",
+    "gui",
+    "hud",
+    "auto",
+    "start",
+    "stop",
+    "note",
+    "notes",
+    "nota",
+    "notas",
+    "link",
+    "links",
+    "wikilink",
+    "wikilinks",
+    "frontmatter",
+    "canvas",
+    "template",
+    "templates",
+    "adr",
+    "adrs",
+    "err",
+    "win",
+    "moc",
+    "roadmap",
+    "qa",
+    "api",
+    "cli",
+    "mcp",
+    "url",
+    "urls",
+    "http",
+    "https",
+    "www",
+    "com",
+    "br",
+    "rbx",
+    "lua",
+    "luau-lsp",
+    "rojo",
+    "selene",
+    "stylua",
+    "lune",
+}
+
+
+def _grafo_das_notas() -> tuple[
+    list[Path], dict[str, Path], dict[str, set[str]], dict[str, set[str]], int
+]:
+    notas = notas_da_vault()
+    por_rel = {rel(n): n for n in notas}
+    universo, _ = coletar_universo()
+    saida: dict[str, set[str]] = {r: set() for r in por_rel}
+    entrada: dict[str, set[str]] = {r: set() for r in por_rel}
+    total_links = 0
+    for nota in notas:
+        nr = rel(nota)
+        for bruto in LINK_RE.findall(ler_texto(nota)):
+            total_links += 1
+            for alvo in resolver_alvo(bruto, nr, universo):
+                if alvo in por_rel and alvo != nr:
+                    saida[nr].add(alvo)
+                    entrada[alvo].add(nr)
+    return notas, por_rel, saida, entrada, total_links
+
+
+def _componentes_grafo(
+    por_rel: dict[str, Path], saida: dict[str, set[str]], entrada: dict[str, set[str]]
+) -> list[set[str]]:
+    adj = {r: set(saida[r]) | set(entrada[r]) for r in por_rel}
+    vistos: set[str] = set()
+    comps: list[set[str]] = []
+    for r in sorted(por_rel):
+        if r in vistos:
+            continue
+        pilha = [r]
+        comp: set[str] = set()
+        while pilha:
+            v = pilha.pop()
+            if v in vistos:
+                continue
+            vistos.add(v)
+            comp.add(v)
+            pilha.extend(sorted(adj[v] - vistos))
+        comps.append(comp)
+    comps.sort(key=lambda c: (-len(c), sorted(c)[0]))
+    return comps
+
+
+def _termos_recorrentes_sem_nota(
+    notas: list[Path],
+) -> tuple[list[tuple[int, str, list[str]]], int]:
+    identidades: list[str] = []
+    for nota in notas:
+        texto = ler_texto(nota)
+        fm = parse_frontmatter(texto) or {}
+        aliases = fm.get("aliases") or []
+        if isinstance(aliases, str):
+            aliases = [aliases]
+        identidades.append(
+            " ".join(
+                [nota.stem, str(fm.get("id") or ""), *[str(a) for a in aliases]]
+            ).lower()
+        )
+    contagem: dict[str, set[str]] = {}
+    padrao = re.compile(r"`([A-Za-z][A-Za-z0-9_.-]{2,40})`")
+    for nota in notas:
+        nr = rel(nota)
+        vistos: set[str] = set()
+        for m in padrao.finditer(ler_texto(nota)):
+            termo = m.group(1)
+            baixo = termo.lower()
+            if baixo in TERMOS_COMUNS or termo in vistos:
+                continue
+            if not re.search(r"[A-Z]", termo):
+                continue
+            if re.fullmatch(r"[0-9a-fA-F]{7,40}", termo):
+                continue
+            if re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+){2,}", termo):
+                continue
+            if any(
+                baixo.endswith(ext)
+                for ext in (
+                    ".md",
+                    ".luau",
+                    ".py",
+                    ".json",
+                    ".css",
+                    ".canvas",
+                    ".ps1",
+                    ".ogg",
+                    ".mp3",
+                    ".rbxlx",
+                    ".glb",
+                    ".png",
+                    ".yml",
+                    ".yaml",
+                    ".txt",
+                    ".toml",
+                    ".sh",
+                )
+            ):
+                continue
+            vistos.add(termo)
+            contagem.setdefault(termo, set()).add(nr)
+    candidatos: list[tuple[int, str, list[str]]] = []
+    for termo, notas_termo in contagem.items():
+        if len(notas_termo) < 3:
+            continue
+        baixo = termo.lower()
+        if any(baixo in ident for ident in identidades):
+            continue
+        candidatos.append((len(notas_termo), termo, sorted(notas_termo)))
+    candidatos.sort(key=lambda x: (-x[0], x[1].lower()))
+    return candidatos[:10], len(candidatos)
+
+
+def _divergencias_estado(notas: list[Path], total_notas: int) -> list[str]:
+    achados: list[str] = []
+    pad_notas = re.compile(r"(?<![\d.,])\b(\d{2,3})\s+notas\b")
+    pad_notas_eq = re.compile(r"(?<![\w])notas=(\d+)")
+    for nota in notas:
+        nr = rel(nota)
+        if nr.startswith("docs/vault/50_Memoria_e_Decisoes/Aprendizados/"):
+            continue
+        if nr.startswith("docs/vault/50_Memoria_e_Decisoes/Historia/"):
+            continue
+        texto = ler_texto(nota)
+        fm = parse_frontmatter(texto) or {}
+        if str(fm.get("status") or "").strip() == "historico":
+            continue
+        versao = str(fm.get("versao_ref") or "").strip()
+        if versao and versao != "v263":
+            achados.append(
+                f"{nr}: frontmatter versao_ref={versao} (referencia congelada v263)"
+            )
+        for num, linha in enumerate(texto.splitlines(), start=1):
+            motivos: list[str] = []
+            if re.search(r"\b[0-5]/15\b", linha):
+                motivos.append("progresso SFXMint antigo (atual 6/15)")
+            if re.search(r"\b(?:vault|obsidian)\s+v4\.[01]\b", linha, re.I):
+                motivos.append("versao da vault antiga (atual v4.2)")
+            for m in list(pad_notas.finditer(linha)) + list(
+                pad_notas_eq.finditer(linha)
+            ):
+                valor = int(m.group(1))
+                if valor != total_notas and valor >= 10:
+                    motivos.append(f"contagem de notas {valor} != {total_notas}")
+            if motivos:
+                trecho = linha.strip()[:140]
+                achados.append(
+                    f"{nr}:{num}: {'; '.join(sorted(set(motivos)))} -> {trecho}"
+                )
+    return achados
+
+
+def rodar_analise_grafo() -> int:
+    """Diagnostico read-only inspirado no graph_analyzer.py (stdlib, zero escrita)."""
+    notas, por_rel, saida, entrada, total_links = _grafo_das_notas()
+    comps = _componentes_grafo(por_rel, saida, entrada)
+    print("ANALISE_GRAFO (read-only; nenhum arquivo alterado)")
+    print(
+        f"notas={len(por_rel)} links_texto={total_links} "
+        f"links_validos={sum(len(v) for v in saida.values())} componentes={len(comps)}"
+    )
+    print("\nHubs de saida (top 5):")
+    for r, _ in sorted(por_rel.items(), key=lambda kv: (-len(saida[kv[0]]), kv[0]))[:5]:
+        print(f"- {r} ({len(saida[r])} out)")
+    print("\nHubs de entrada (top 5):")
+    for r, _ in sorted(por_rel.items(), key=lambda kv: (-len(entrada[kv[0]]), kv[0]))[
+        :5
+    ]:
+        print(f"- {r} ({len(entrada[r])} in)")
+    folhas = sorted(r for r in por_rel if not entrada[r])
+    sinks = sorted(r for r in por_rel if not saida[r])
+    print(f"\nFolhas (sem entrada): {len(folhas)}")
+    for r in folhas[:8]:
+        print(f"- {r}")
+    print(f"\nSinks (sem saida): {len(sinks)}")
+    for r in sinks[:8]:
+        print(f"- {r}")
+    print(f"\nComponentes conexos: {len(comps)}")
+    for comp in comps[:8]:
+        amostra = ", ".join(sorted(Path(r).stem for r in comp)[:3])
+        print(f"- tamanho={len(comp)} amostra=[{amostra}]")
+
+    hoje = date.today()
+    datas: list[tuple[date, str]] = []
+    sem_data = 0
+    for nota in notas:
+        fm = parse_frontmatter(ler_texto(nota)) or {}
+        valor = str(fm.get("atualizado_em") or "").strip()
+        try:
+            dt = date.fromisoformat(valor[:10])
+        except ValueError:
+            sem_data += 1
+            continue
+        datas.append((dt, rel(nota)))
+    datas.sort(key=lambda x: (x[0], x[1]))
+    stale = [(dt, r) for dt, r in datas if (hoje - dt).days > 90]
+    print(f"\nStale (>90 dias): {len(stale)} (sem data: {sem_data})")
+    print("Notas mais antigas (top 8):")
+    for dt, r in datas[:8]:
+        print(f"- {r} ({dt.isoformat()}, {(hoje - dt).days} dias)")
+    if stale:
+        print("Stale detectadas:")
+        for dt, r in stale[:10]:
+            print(f"- {r} ({dt.isoformat()}, {(hoje - dt).days} dias)")
+
+    termos, total_termos = _termos_recorrentes_sem_nota(notas)
+    print(f"\nTermos recorrentes sem nota propria (>=3 notas): {total_termos}")
+    for qtd, termo, notas_termo in termos:
+        amostra = ", ".join(Path(r).stem for r in notas_termo[:3])
+        print(f"- `{termo}`: {qtd} notas (ex.: {amostra})")
+
+    divergencias = _divergencias_estado(notas, len(notas))
+    print(f"\nPossiveis divergencias de estado: {len(divergencias)}")
+    for achado in divergencias[:20]:
+        print(f"- {achado}")
+    if len(divergencias) > 20:
+        print(f"- ... mais {len(divergencias) - 20} (limite de exibicao)")
+    return 0
+
+
 def rodar_check() -> int:
     erros: list[str] = []
     erros += validar_obsidian()
@@ -957,7 +1419,7 @@ def rodar_check() -> int:
     cards = validar_cards_aprendizados(erros)
 
     universo, canonico = coletar_universo()
-    notas = sorted(VAULT.rglob("*.md")) if VAULT.exists() else []
+    notas = notas_da_vault()
     canvas = sorted(VAULT.rglob("*.canvas")) if VAULT.exists() else []
     total_links = 0
     tags: set[str] = set()
@@ -1117,6 +1579,22 @@ def main() -> int:
             f"({', '.join(DOMINIOS_LICOES)}) ou all-resumo (<450 tokens/dominio)."
         ),
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Mostra o plano SHA-256 dos blocos AUTO sem alterar nenhum arquivo.",
+    )
+    parser.add_argument(
+        "--aprovar-sha256",
+        metavar="HASH",
+        default=None,
+        help="So aplica o plano se o hash geral bater com o --dry-run revisado.",
+    )
+    parser.add_argument(
+        "--analise-grafo",
+        action="store_true",
+        help="Analise read-only do grafo (hubs, sinks, componentes, stale, divergencias).",
+    )
     args = parser.parse_args()
     if args.licoes is not None:
         valor = args.licoes.strip()
@@ -1134,11 +1612,43 @@ def main() -> int:
     if args.resumo_agente:
         print(RESUMO_AGENTE.strip())
         return 0
+    if args.analise_grafo:
+        return rodar_analise_grafo()
     if args.check:
         return rodar_check()
-    notas, blocos, erros = aplicar_blocos(escrever=True)
+    if args.dry_run:
+        notas, blocos, itens, erros = planejar_blocos()
+        if erros:
+            for erro in erros:
+                print("ERRO:", erro, file=sys.stderr)
+            return 1
+        plano_sha = imprimir_plano(itens, notas, blocos)
+        if args.aprovar_sha256 is not None:
+            if args.aprovar_sha256.strip().lower() != plano_sha:
+                print(
+                    "ERRO: --aprovar-sha256 nao corresponde ao plano do --dry-run",
+                    file=sys.stderr,
+                )
+                return 1
+        return 0
+    notas, blocos, itens, erros = planejar_blocos()
     if erros:
         for erro in erros:
+            print("ERRO:", erro, file=sys.stderr)
+        return 1
+    plano_sha = _hash_plano(itens)
+    if args.aprovar_sha256 is not None:
+        aprovado = args.aprovar_sha256.strip().lower()
+        if aprovado != plano_sha:
+            print(
+                "ERRO: plano divergente do --aprovar-sha256 "
+                f"(atual {plano_sha}, aprovado {aprovado}); nada foi escrito",
+                file=sys.stderr,
+            )
+            return 1
+    erros_aplicacao = aplicar_plano(itens)
+    if erros_aplicacao:
+        for erro in erros_aplicacao:
             print("ERRO:", erro, file=sys.stderr)
         return 1
     print(f"VAULT_UPDATE notas_com_auto={notas} blocos={blocos} (idempotente)")

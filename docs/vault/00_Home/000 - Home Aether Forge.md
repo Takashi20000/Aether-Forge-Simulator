@@ -20,7 +20,7 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 %% AUTO:START %%
 > [!aether-status] Resumo da rodada
 > - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada
-> - **Vault:** 117 notas · 4 canvas · 7 templates · 12 ADRs · 23 ERR · 16 WIN
+> - **Vault:** 120 notas · 4 canvas · 7 templates · 12 ADRs · 23 ERR · 16 WIN
 > - **Módulos Luau (`server`/`client`/`shared`):** 10/23/17
 > - **SFX SFXMint:** 6/15 prontos · 9/15 faltando (reset 00:00 UTC / 21:00 BRT)
 > - **Áudio (ADR-006):** `PlaybackSpeed` 0.92–1.08 em `hit`/`footstep`/`pickup`, cooldown por evento e teto de vozes
@@ -83,3 +83,6 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 > - [[Indice LihFolk Vault V2 (59 Secoes)|Índice LihFolk Vault V2 (59 Seções)]] — clone em `C:\Projetos\_referencias\lihfolk-v2-vault` (CC BY 4.0); nenhuma nota copiada.
 > - [[Indice Blender Skills (Core + Catalogo)|Índice Blender Skills (Core + Catálogo)]] — clone em `C:\Projetos\_referencias\blender-skills` (MIT); 15 skills core espelhadas localmente em `.opencode/skills/` (ignorado).
 > - [[docs/GUIA_AUTOMATION|Guia de Automação (OpenCode)]] — como criar, listar, pausar e agendar automações neste projeto.
+> - [[docs/vault/80_Biblioteca_Externa/Referencia Second Brain e LLM Wiki|Referência — Second Brain, LLM Wiki e Crew]] — veredito 3/3: skill `llm-wiki`, `raw/` imutável, `--analise-grafo`, Crew (`tools/crew.py`) e escrita SHA-256 (`--dry-run`, rollback).
+> - [[docs/vault/95_Fontes_Brutas/README|Fontes Brutas (raw)]] — camada raw imutável (IA lê, nunca edita nem apaga).
+> - [[docs/vault/50_Memoria_e_Decisoes/Crew/README|Crew — Logbook Compartilhado]] — registro de 1 linha ao fechar rodada e leitura de outros agentes ao abrir sessão.
