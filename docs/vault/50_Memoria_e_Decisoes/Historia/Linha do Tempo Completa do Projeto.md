@@ -3,7 +3,7 @@ id: linha-do-tempo-completa
 tipo: referencia
 dominio: decisoes
 status: ativo
-versao_ref: v263
+versao_ref: v264
 atualizado_em: 2026-12-23
 arquivos_fonte: [DEVLOG.md, PROJECT_STATE.md, PROMPTS.md, README.md, docs/qa/, docs/tooling/]
 tags: [historico, referencia]
@@ -12,7 +12,7 @@ aliases: ["Linha do Tempo Completa do Projeto", "História do Aether Forge"]
 
 # Linha do Tempo Completa do Projeto
 
-Cobertura histórica: do 1º commit **`82e919d`** (02/12/2026, estrutura inicial) até **`b3cb48a`** (22/12/2026, Blender v3 + fiação SfxPlayer + vault v2.2), mais as rodadas de vault e a maratona pós-v263 (fases 1–4 até `395ca28`). O bloco AUTO abaixo usa a fronteira fixa `FRONTEIRA_GITLOG = "395ca28"` (78 commits no `main` até a fase 4, sem tags); datas e números vêm de `DEVLOG.md`, `PROJECT_STATE.md`, `docs/qa/`, `PROMPTS.md` e `README.md`.
+Cobertura histórica: do 1º commit **`82e919d`** (02/12/2026, estrutura inicial) até **`b3cb48a`** (22/12/2026, Blender v3 + fiação SfxPlayer + vault v2.2), mais as rodadas de vault, a maratona pós-v263 (fases 1–4 até `395ca28`), a correção cirúrgica pré-v264 e o publish da **v264** (`5d2da70`, 23/12/2026). O bloco AUTO abaixo usa a fronteira fixa `FRONTEIRA_GITLOG = "5d2da70"` (83 commits no `main` até o publish v264, sem tags); datas e números vêm de `DEVLOG.md`, `PROJECT_STATE.md`, `docs/qa/`, `PROMPTS.md` e `README.md`.
 
 - Voltar: [[000 - Home Aether Forge]] · [[MOC - Memoria e ADRs]] · [[001 - Context Router (Guia para Agentes)]]
 - Visão por versão: [[Historico de Releases (Completo)]] · Diretrizes: [[Registro de Diretrizes e Principios]] · Absorção: [[Absorcao do Cofre Legado e Relatorios]]
@@ -20,10 +20,15 @@ Cobertura histórica: do 1º commit **`82e919d`** (02/12/2026, estrutura inicial
 ## Últimos commits (AUTO)
 
 %% AUTO:START %%
-Ultimos commits ate a fronteira fixa `395ca28` (bumpar `FRONTEIRA_GITLOG` em `tools/atualizar_vault.py` ao fechar nova rodada):
+Ultimos commits ate a fronteira fixa `5d2da70` (bumpar `FRONTEIRA_GITLOG` em `tools/atualizar_vault.py` ao fechar nova rodada):
 
 | Commit | Data | Assunto |
 |---|---|---|
+| `5d2da70` | 2026-12-23 | fix(ui): ocultar Backpack em modais, compactar Admin Recursos e Loja Moedas, reposicionar GUIA mobile e vault v4.3 |
+| `eca3722` | 2026-12-23 | chore(vault): aplicar veredito llm-wiki, crew e escrita sha256 |
+| `f75a8f3` | 2026-12-23 | docs(estado): fechar maratona pos-v263 |
+| `1a5a362` | 2026-12-23 | fix(ui): HUD mobile 667x375 sem sobreposicao da BarraTopo |
+| `3f00a86` | 2026-12-23 | docs(vault): trava ativa 3+2, pipeline hibrido, auditoria e err/win |
 | `395ca28` | 2026-12-23 | docs(sfx): auditoria tecnica 6/15 e checklist de upload roblox |
 | `601692a` | 2026-12-23 | feat(blender): limpar_meshy.py, testes headless e guia pipeline hibrido |
 | `f0ccae1` | 2026-12-23 | fix(core): hardening servidor/economia/datastore e auditar_projeto.py |
@@ -34,11 +39,6 @@ Ultimos commits ate a fronteira fixa `395ca28` (bumpar `FRONTEIRA_GITLOG` em `to
 | `bd70b37` | 2026-12-22 | feat(economia): recalibrar Config.PacotesMoeda com escala por Rebirth |
 | `7297ab8` | 2026-12-22 | feat(polish): vault v2.1, blender v2, infra sfx adr-006 e micro-ajustes pos-v263 |
 | `c68cc48` | 2026-12-22 | chore(vault): obsidian celestial, context router, blender-skills, lihfolk v2, sfx auto e adr-006 |
-| `1933088` | 2026-12-22 | chore(tooling): configurar blender, obsidian, figma e sfxmint |
-| `3cce5c0` | 2026-12-21 | chore(release): registra publicacao pos-auditoria UI (lotes 0-4) |
-| `31a1b7b` | 2026-12-21 | feat(ui): lote 4 - painel admin, complemento lote 3, i18n e polimento final |
-| `c0f4ade` | 2026-12-21 | feat(ui): lote 3 e polimentos lote 2 - secundarios, contraste e safe zones |
-| `d092da9` | 2026-12-21 | feat(ui): lote 2 - roleta, pets, fusao, loja, diario e botoes hud |
 %% AUTO:END %%
 
 ## Era 0 — Fundação e protótipo jogável (02/12/2026)

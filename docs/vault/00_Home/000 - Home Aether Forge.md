@@ -3,7 +3,7 @@ id: home-aether-forge
 tipo: painel
 dominio: home
 status: ativo
-versao_ref: v263
+versao_ref: v264
 atualizado_em: 2026-12-23
 arquivos_fonte: [PROJECT_STATE.md, DEVLOG.md, src/shared/GameConfig.luau, assets/sfx/manifesto_sfx.json, docs/GUIA_AUTOMATION.md]
 tags: [home, indice, aether-forge]
@@ -13,13 +13,13 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 
 # 000 - Home Aether Forge
 
-> [!aether-route] Painel de comando · v263 (3cce5c0) publicada e congelada · vault v4.3 / Obsidian v4.3 local (sem publish)
+> [!aether-route] Painel de comando · v264 (5d2da70) publicada em 23/12/2026 · vault v4.3 / Obsidian v4.3 local (sem publish)
 
 ## Status Atual
 
 %% AUTO:START %%
 > [!aether-status] Resumo da rodada
-> - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada
+> - **Versão publicada de referência:** v264 (`5d2da70`) — publicada em 23/12/2026
 > - **Vault:** 120 notas · 4 canvas · 7 templates · 12 ADRs · 23 ERR · 16 WIN
 > - **Módulos Luau (`server`/`client`/`shared`):** 10/23/17
 > - **SFX SFXMint:** 6/15 prontos · 9/15 faltando (reset 00:00 UTC / 21:00 BRT)
@@ -59,9 +59,9 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 
 ## Trava Ativa
 
-> [!aether-trava] 3 travas + 2 regras (v263 congelada; sem publish sem aprovação)
+> [!aether-trava] 3 travas + 2 regras (v264 publicada em 23/12/2026; sem publish sem aprovação)
 > - **Trava 1 · Controller congelado (ADR-003):** não tocar em `src/client/ClientAnimationController.client.luau` sem animações reais aprovadas — [[ADR-003 - Trava em ClientAnimationController|ADR-003]].
-> - **Trava 2 · Publicação manual (ADR-011):** a v263 (`3cce5c0`) permanece publicada e intocada; nenhum publish sem aprovação explícita — melhorias pós-v263 aguardam o próximo publish controlado — [[ADR-011 - Publicacao Manual Controlada|ADR-011]].
+> - **Trava 2 · Publicação manual (ADR-011):** a v264 (`5d2da70`) é a versão publicada atual (substitui a v263 `3cce5c0`); nenhum publish sem aprovação explícita — novos ajustes aguardam o próximo publish controlado — [[ADR-011 - Publicacao Manual Controlada|ADR-011]].
 > - **Trava 3 · Áudio e IDs reais (ADR-006):** zero sons irritantes; `PlaybackSpeed` aleatório entre **0.92 e 1.08** em todo `hit`, `footstep` e `pickup`, cooldown por evento e teto de vozes; SFXMint 3 downloads/dia (reset 00:00 UTC / 21:00 BRT, tarefa `AetherForge-SFXMint-Daily` às 21:05) e nunca inventar `rbxassetid://` — [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)|ADR-006]].
 > - **Regra 1 · Contexto sob demanda (ADR-004):** roteie pelo [[001 - Context Router (Guia para Agentes)|Context Router]], rode `python tools/atualizar_vault.py --licoes <dominio>` antes da tarefa e `--resumo-agente` (< 560 tokens) — [[ADR-004 - Contexto Sob Demanda (Vault + Kits Isolados)|ADR-004]].
 > - **Regra 2 · Segredos e Git:** nunca commitar `.env`, chaves, tokens, `.bak`, `workspace*.json`, logs ou binários; commits com stage escopado, revisão de `git diff --cached` e nunca `git add .` — [[ERR-018 - Sessoes concorrentes no Git e risco do git add cego|ERR-018]].

@@ -3,7 +3,7 @@ id: context-router
 tipo: guia
 dominio: home
 status: ativo
-versao_ref: v263
+versao_ref: v264
 atualizado_em: 2026-12-23
 arquivos_fonte: [tools/atualizar_vault.py, tools/crew.py, AGENTS.md, CLAUDE.md, docs/tooling/guia-obsidian.md, docs/tooling/pipeline-hibrido-meshy.md, docs/tooling/auditoria_sfx_6_15.md, tools/blender_pipeline/limpar_meshy.py, docs/vault/50_Memoria_e_Decisoes/Crew/README.md, docs/vault/95_Fontes_Brutas/README.md]
 tags: [home, guia, indice]
@@ -46,7 +46,7 @@ Regra de ouro: **nunca leia a vault inteira**. Rode `python tools/atualizar_vaul
 
 ## Regras invioláveis (checar antes de qualquer ação)
 
-1. **v263 publicada/congelada** (`3cce5c0`); `src/client/ClientAnimationController.client.luau` é intocável sem animações reais aprovadas. Não publicar sem aprovação (nunca rodar `tools/publicar_roblox.py` por conta própria; ver [[ADR-011 - Publicacao Manual Controlada]]).
+1. **v264 publicada** (`5d2da70`, 23/12/2026; anterior: v263 `3cce5c0`); `src/client/ClientAnimationController.client.luau` é intocável sem animações reais aprovadas. Não publicar sem aprovação (nunca rodar `tools/publicar_roblox.py` por conta própria; ver [[ADR-011 - Publicacao Manual Controlada]]).
 2. **Áudio ADR-006:** preferência permanente do usuário — zero sons irritantes/repetitivos/estridentes; randomizar `PlaybackSpeed` em **0.92–1.08** para todo `hit`, `footstep` e `pickup`; cooldown e limite de vozes. Obrigatório ao plugar qualquer SFX (ver [[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]]).
 3. **SFXMint:** 3 downloads/dia (reset 00:00 UTC / 21:00 BRT); Task Scheduler `AetherForge-SFXMint-Daily` 21:05; `--status` não gasta cota; nunca inventar asset ID.
 4. **Contexto sob demanda e lições:** roteie pela tabela; rode `python tools/atualizar_vault.py --licoes <dominio>` antes da tarefa; atualize blocos automáticos com `python tools/atualizar_vault.py` (`--dry-run` revisa o plano SHA-256; `--aprovar-sha256 <hash>` só aplica esse plano); valide com `python tools/atualizar_vault.py --check`; `--analise-grafo` é diagnóstico read-only.

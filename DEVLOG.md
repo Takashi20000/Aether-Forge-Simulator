@@ -2,6 +2,15 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## 2026-12-23 - Publish manual v264 (5d2da70): Backpack, Admin Recursos, Loja Moedas, GUIA mobile e vault v4.3 no ar
+
+- **Publish autorizado:** `python tools/publicar_roblox.py` → **versão 264** em 23/12/2026 15:04 BRT (commit `5d2da70`, HTTP 200, universe `10780483876`, place `109182943303424`, `build.rbxl` 1050.5 KB); substitui a v263 (`3cce5c0`). `ClientAnimationController.client.luau` intocado; SFXMint sem consumo de cota (6/15; tarefa 21:05 BRT mantida); `assets/refs-ui/` fora do Git.
+- **Pré-checagem:** `HEAD` `5d2da70` limpo; 6 `Config.PacotesMoeda` com `developerProductId=0`/`ativo=false` (`EM BREVE`); `SfxPlayer` no-op com `Id==""`; Backpack cobre Poções (`JanelaLoja`/`JanelaPocoes`), Config (`JanelaConfig`), Códigos (`JanelaCodigosHub`/`JanelaCodigosLegacy`), Presentes (`JanelaPresentes`), Rebirth (`JanelaRebirth`), Runas (`JanelaRunas`), Fusão (`JanelaFusao`) e Diário/Roleta/Santuário/`ModalOvo`, restaurando `true` ao fechar e persistindo via CoreGui após respawn sem modal.
+- **No ar (v264):** Backpack nativa oculta em modais; GUIA mobile acima da `BarraMochilaHUD` sem cruzar `Abrir Códigos` (844×390 e 667×375); `AdminPanel > RECURSOS` com 4 recursos visíveis + scrollbar e rolagem validada; `Loja > Moedas` com 6 cards `EM BREVE` inteiros; vault v4.3 e revisão MineradorCorpo v4 (folga 2 mm).
+- **Docs pós-publish:** Home (`versao_ref: v264`, cabeçalho e `Trava Ativa` → `v264 (5d2da70)`), Context Router regra 1, bloco AUTO da Home (`v264 (5d2da70) — publicada em 23/12/2026`), `FRONTEIRA_GITLOG="5d2da70"` (83 commits) e `--analise-grafo` aceitando v263/v264 em `tools/atualizar_vault.py`; Crew registrado (`release`).
+- **Gates:** `py_compile` OK; `atualizar_vault.py --check` → `VAULT_OK ... orfas=0`; `--resumo-agente` 2.235 chars/559 tokens (< 560); `--analise-grafo` 0 divergências; `verificar_handoff.ps1` `HANDOFF OK`.
+- **Próximos passos:** monitorar a v264; aguardar SFXMint 21:05 BRT (6/15) e aprovação para subir IDs reais; criar os 6 Developer Products + `ProcessReceipt` idempotente no próximo ciclo aprovado.
+
 ## 2026-12-23 - Correção cirúrgica pré-v264: Backpack nativa, Admin Recursos, Loja Moedas, GUIA mobile, vault v4.3 e revisão MineradorCorpo v4
 
 - **Base `eca3722`; sem publicar** (`tools/publicar_roblox.py` não executado); **v263 (`3cce5c0`) publicada e intocada**; `src/client/ClientAnimationController.client.luau` intocado; SFXMint sem consumo de cota (6/15; tarefa 21:05 BRT mantida); `assets/refs-ui/`, clones externos, `data.json`, `.obsidian/plugins/`, `.crew.lock`, `.crew-readers/`, logs e screenshots fora do commit.

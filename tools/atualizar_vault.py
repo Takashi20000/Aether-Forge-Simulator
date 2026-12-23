@@ -65,7 +65,11 @@ LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
 
 # Fronteira fixa do log Git no bloco AUTO da Linha do Tempo: bumpar a cada
 # rodada publicada no Git mantem o `--check` verde depois do commit atual.
-FRONTEIRA_GITLOG = "395ca28"
+FRONTEIRA_GITLOG = "5d2da70"
+# Versao publicada de referencia (Home/AUTO e leniencia do --analise-grafo).
+VERSAO_PUBLICADA = "v264"
+COMMIT_PUBLICADO = "5d2da70"
+DATA_PUBLICACAO = "23/12/2026"
 PASTA_APRENDIZADOS = VAULT / "50_Memoria_e_Decisoes" / "Aprendizados"
 INDICE_APRENDIZADOS = (
     VAULT / "50_Memoria_e_Decisoes" / "Licoes Aprendidas e Bugs Resolvidos.md"
@@ -171,7 +175,7 @@ PREFIXOS_IGNORADOS = (
 )
 
 RESUMO_AGENTE = """# Aether Forge — rotas sob demanda (nunca leia a vault toda)
-Regras: v263 publicada/congelada; NÃO tocar ClientAnimationController.client.luau sem aprovação; áudio ADR-006: zero sons irritantes, PlaybackSpeed 0.92–1.08 em hit/footstep/pickup; SFXMint 3/dia (reset 00:00 UTC / 21:00 BRT, tarefa 21:05); publish só com aprovação; segredos nunca no Git.
+Regras: v264 publicada (5d2da70); NÃO tocar ClientAnimationController.client.luau sem aprovação; áudio ADR-006: zero sons irritantes, PlaybackSpeed 0.92–1.08 em hit/footstep/pickup; SFXMint 3/dia (reset 00:00 UTC / 21:00 BRT, tarefa 21:05); publish só com aprovação; segredos nunca no Git.
 Antes de tarefa: `python tools/atualizar_vault.py --licoes <dominio>` (all-resumo) para revisar erros/acertos.
 
 Rotas (tarefa → notas → fontes):
@@ -286,7 +290,7 @@ def _bloco_home() -> str:
     }
     linhas = [
         "> [!aether-status] Resumo da rodada",
-        "> - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada",
+        f"> - **Versão publicada de referência:** {VERSAO_PUBLICADA} (`{COMMIT_PUBLICADO}`) — publicada em {DATA_PUBLICACAO}",
         f"> - **Vault:** {len(notas)} notas · {len(canvas)} canvas · {len(templates)} templates · {len(adrs)} ADRs · {len(errs)} ERR · {len(wins)} WIN",
         f"> - **Módulos Luau (`server`/`client`/`shared`):** {modulos['server']}/{modulos['client']}/{modulos['shared']}",
         f"> - **SFX SFXMint:** {sfx['prontos']}/{sfx['total']} prontos · {sfx['faltando']}/{sfx['total']} faltando (reset 00:00 UTC / 21:00 BRT)",
@@ -1319,9 +1323,10 @@ def _divergencias_estado(notas: list[Path], total_notas: int) -> list[str]:
         if str(fm.get("status") or "").strip() == "historico":
             continue
         versao = str(fm.get("versao_ref") or "").strip()
-        if versao and versao != "v263":
+        if versao and versao not in ("v263", VERSAO_PUBLICADA):
             achados.append(
-                f"{nr}: frontmatter versao_ref={versao} (referencia congelada v263)"
+                f"{nr}: frontmatter versao_ref={versao} "
+                f"(referencia publicada {VERSAO_PUBLICADA}; v263 historica aceita)"
             )
         for num, linha in enumerate(texto.splitlines(), start=1):
             motivos: list[str] = []
