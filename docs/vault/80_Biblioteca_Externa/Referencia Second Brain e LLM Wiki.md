@@ -31,6 +31,6 @@ Veredito executado em 23/12/2026 para três repositórios de referência clonado
 
 ## Verificação
 
-- `python tools/atualizar_vault.py --dry-run` (sem escrita), `--analise-grafo` (read-only), `--check` (`VAULT_OK`), `--resumo-agente` (< 650 tokens) e `--licoes` (< 450 tokens/domínio).
+- `python tools/atualizar_vault.py --dry-run` (sem escrita), `--analise-grafo` (read-only), `--check` (`VAULT_OK`), `--resumo-agente` (< 560 tokens) e `--licoes` (< 390 tokens/domínio).
 - `tools/crew.py`: registro/`show --new` testados em Windows nativo; lições ficam `open` até decisão humana `keep`/`drop`.
 - Rotas: [[MOC - Memoria e ADRs]] · [[001 - Context Router (Guia para Agentes)]] · [[docs/tooling/guia-obsidian.md|Guia do Obsidian]]

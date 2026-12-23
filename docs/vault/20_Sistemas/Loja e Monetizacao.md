@@ -4,7 +4,7 @@ tipo: sistema
 dominio: gameplay
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [src/shared/MonetizationConfig.luau, src/server/MonetizationServer.luau, src/server/GameServer.luau, src/client/Hud.luau, docs/contracts/RemoteEvents.md]
 tags: [sistema, gameplay]
 aliases: ["Loja e Monetização"]
@@ -41,6 +41,7 @@ Os 6 pacotes ficam centralizados em `src/shared/MonetizationConfig.luau` (`Confi
 - **Fórmula real de Rebirth:** `multiplicador = 1 + Rebirths × 0,50` (`GameConfig.Rebirth.BonusPorRebirth = 0.50`, mesma conta de `Economy.Multiplicadores`: `reb = 1 + rb * Config.Rebirth.BonusPorRebirth`). O helper `Config.calcularOuroPacote(pacote, rebirths)` sanitiza `rebirths` (`math.max(0, math.floor(rebirths))`), multiplica **apenas** `pacote.baseOuro` por esse fator e retorna `math.floor(...)`, sem empilhar Game Passes (`DobroOuro`/`ImperadorVIP`/`Mestre da Forja`) nem poções.
 - **`robuxRef` é preço base em Robux (não BRL/reais)** para cadastro no Creator Hub. Em compras ativas, o preço exibido deve vir de `MarketplaceService:GetProductInfoAsync`/`GetDeveloperProductsAsync` (compatível com Managed Pricing / Regional Pricing), nunca fixo de `robuxRef`.
 - A UI dos cards usa `Config.calcularOuroPacote(pacote, rebirthsAtuais)` (atualizado em `Hud.atualizar`), exibe nome, selo de destaque (`POPULAR`/`MELHOR VALOR`), ouro abreviado (`750K` / `1,5M`) e `EM BREVE`; `robuxRef` só aparece como referência enquanto inativo.
+- **Layout dos cards (23/12/2026):** grade `CellSize (0.333,-8,0,166)`, `CellPadding` 10/8 e padding da página 6 px; card 166 px de altura com medalhão 46 px, textos em `y=8/28/57/80/110` e botão `EM BREVE` 28 px em `y=132`; os 6 cards ficam inteiros na viewport dock 1096×394 (janela 1280×720), sem cortar a 2ª linha.
 
 | `id` | Nome | `baseOuro` (Rebirth 0) | Ouro em Rebirth 0 / 2 / 5 | `robuxRef` (Robux) | Ouro/Robux (R0) | `destaque` | `developerProductId` | `ativo` |
 |---|---|---:|---|---:|---:|---|---:|---|

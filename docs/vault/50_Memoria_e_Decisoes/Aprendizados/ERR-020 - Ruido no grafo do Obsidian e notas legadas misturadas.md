@@ -35,7 +35,7 @@ Configuração padrão do grafo (`showTags=true`, anexos e órfãos visíveis, s
 
 ## Regra preventiva
 
-Na próxima vez, filtre o grafo com `search: path:docs/vault/`, desligue tags/anexos/órfãos, pinte por tag (13 grupos) e confira no print real.
+Filtre o grafo com `search: path:docs/vault/`, desligue tags/anexos/órfãos, pinte por tag (13 grupos) e confira no print.
 
 ## Ligações
 

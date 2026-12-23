@@ -187,6 +187,21 @@ body.theme-dark .aether-dashboard .callout[data-callout="aether-trava"] .callout
   display: none;
 }
 
+/* ================================================================ v4.3 (Aether Forge)
+   Home: Notas Legadas Preservadas em grade 3x2 (6 links). */
+body.theme-dark .aether-dashboard .callout[data-callout="aether-rule"] ul:has(> li > a.internal-link) {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px 10px !important;
+  list-style: none !important;
+  margin: .5em 0 0 !important;
+  padding-left: 0 !important;
+}
+body.theme-dark .aether-dashboard .callout[data-callout="aether-rule"] ul:has(> li > a.internal-link) > li {
+  min-width: 0;
+  list-style: none !important;
+}
+
 /* Comentarios %% AUTO %% nunca aparecem no dashboard (Leitura ou Live Preview). */
 body.theme-dark .aether-dashboard .cm-comment {
   display: none !important;

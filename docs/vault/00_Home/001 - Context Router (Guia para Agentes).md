@@ -11,7 +11,7 @@ tags: [home, guia, indice]
 
 # 001 - Context Router (Guia para Agentes)
 
-Regra de ouro: **nunca leia a vault inteira**. Rode `python tools/atualizar_vault.py --resumo-agente` (mapa compacto, < 650 tokens) e, **antes de iniciar qualquer tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>`** para revisar erros e acertos históricos daquele domínio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes, moderacao`; visão geral `--licoes all-resumo`). Depois use a tabela abaixo e abra apenas 1–2 notas + os arquivos-fonte indicados. [[000 - Home Aether Forge]] · [[002 - Glossario e Convencoes]].
+Regra de ouro: **nunca leia a vault inteira**. Rode `python tools/atualizar_vault.py --resumo-agente` (mapa compacto, < 560 tokens) e, **antes de iniciar qualquer tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>`** para revisar erros e acertos históricos daquele domínio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes, moderacao`; `--licoes all-resumo` para visão geral; < 390 tokens/domínio). Depois use a tabela abaixo e abra apenas 1–2 notas + os arquivos-fonte indicados. [[000 - Home Aether Forge]] · [[002 - Glossario e Convencoes]].
 
 ## Tabela de rotas por tarefa
 

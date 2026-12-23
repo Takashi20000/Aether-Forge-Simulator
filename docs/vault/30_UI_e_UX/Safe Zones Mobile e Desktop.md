@@ -4,7 +4,7 @@ tipo: referencia
 dominio: ui
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [src/client/Hud.luau, tools/qa/auditar_hud.luau, docs/qa/2026-12-21-lote-4-admin-polimento-final.md]
 tags: [ui, qa]
 ---
@@ -30,6 +30,8 @@ touch: EscalaGlobal limitada a 0.9
 - **Botões de ação (base 354x176):** margem direita `12 / escalaGui` (touch) ou `16 / escalaGui` (desktop); margem inferior **`162 / escalaGui` no touch** (zona de pulo nativa 150 + 12 de respiro) e **10 px no desktop**.
 - **`BtAdmin`:** 58x22 em `<=700x400`, senão 72x28.
 - **BarraMochilaHUD:** acima da hotbar nativa, centralizada; Y `-104` (touch) / `-92` (desktop); largura 240/300.
+- **GuiaObjetivo em compacto/touch:** `AnchorPoint (0.5,1)`, `Position (0.5,0,1,-138)`, acima da `BarraMochilaHUD` e longe do prompt do baú; em 844×390 mediu centro 265,199 (313×19) com mochila em 340,226 (163×15), e em 667×375 guia 181,184 (303×19) com mochila 251,211 (163×15) — folga de 8 px e sem cruzar `Abrir Códigos`.
+- **Backpack nativa:** oculta com `StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)` enquanto qualquer modal está aberto e restaurada `true` ao fechar todos (Play: `true` → `false` com modal → `true` ao fechar; `pcall` evita travar a mochila em erro).
 - **Faixa da hotbar (auditoria):** proibido invadir `|centroX - vp.X/2| < 340` e `Y + altura > vp.Y - 90` (painéis no canto inferior direito não contam).
 
 ## 3. Medições reais (Lote 4)

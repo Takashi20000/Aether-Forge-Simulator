@@ -34,7 +34,7 @@ Chamadas do supervisor/`auto_loop.py` ao **OpenRouter** retornavam **HTTP 402 (P
 
 ## Regra preventiva
 
-Na próxima vez, dimensione `max_tokens` ao saldo e valide a chave antes do lote; em 402/403/429/503, deixe a cadeia de fallback e o cooldown agirem.
+Dimensione `max_tokens` ao saldo e valide a chave antes do lote; em 402/403/429/503, deixe fallback/cooldown agirem.
 
 ## Ligações
 

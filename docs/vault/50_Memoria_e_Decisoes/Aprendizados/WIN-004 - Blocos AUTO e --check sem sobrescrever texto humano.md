@@ -26,7 +26,7 @@ Todo texto curado fora dos marcadores é intocável; o conteúdo gerado é idemp
 
 ## Quando repetir
 
-Repita para todo número/tabela de `src/`/assets/Git: gere em `%% AUTO:START/END %%`, registre em `GERADORES` e valide com `--check` — nunca edite à mão.
+Para todo número/tabela de `src/`/assets/Git: gere em `%% AUTO:START/END %%`, registre em `GERADORES` e valide no `--check`; nunca edite à mão.
 
 ## Referência
 

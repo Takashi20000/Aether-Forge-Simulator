@@ -26,7 +26,7 @@ Custo de tokens baixo (carrega só a skill/consulta necessária), licenças e or
 
 ## Quando repetir
 
-Repita ao usar biblioteca/skill externa: clone fora do repo, carregue só a necessária, registre licença e não copie notas para a vault.
+Ao usar skill/biblioteca externa: clone fora do repo, carregue só a necessária, registre licença e não copie notas à vault.
 
 ## Referência
 

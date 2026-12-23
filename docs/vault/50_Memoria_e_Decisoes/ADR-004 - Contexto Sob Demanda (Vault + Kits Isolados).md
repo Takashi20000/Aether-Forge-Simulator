@@ -17,10 +17,10 @@ tags: [decisao, home]
 ## Decisão
 
 - **Context Router** ([[001 - Context Router (Guia para Agentes)]]): toda tarefa começa por uma tabela "tarefa -> 1–2 notas -> arquivos-fonte". O agente **nunca le a vault inteira**.
-- `python tools/atualizar_vault.py --resumo-agente` imprime um mapa compacto (< 600 tokens) com rotas, regras invioláveis e comandos; e a fonte para `AGENTS.md`/`CLAUDE.md`.
+- `python tools/atualizar_vault.py --resumo-agente` imprime um mapa compacto (< 560 tokens) com rotas, regras invioláveis e comandos; e a fonte para `AGENTS.md`/`CLAUDE.md`.
 - **Kits isolados:** carregar apenas o kit correspondente ao projeto (Roblox x Web); nunca os dois sem necessidade. Clones externos de terceiros ficam fora do repo (`C:\Projetos\_referencias`), são consultados sob demanda e nunca commitados.
 - Notas são **resumos com ponteiros** para arquivos/linhas reais; `src/` é a fonte da verdade. Blocos automáticos (`AUTO:START`/`AUTO:END`) mantém contagens/tabelas sem duplicar dados.
-- Custo de contexto medido/referencia: plugin LihFolk (Claude Code) ~1.311 tokens/sessao always-on; skills LihFolk ~880–6.100 tokens quando invocadas; uma busca na vault LihFolk ~575 tokens; resumo-agente local < 600 tokens (alvo).
+- Custo de contexto medido/referencia: plugin LihFolk (Claude Code) ~1.311 tokens/sessao always-on; skills LihFolk ~880–6.100 tokens quando invocadas; uma busca na vault LihFolk ~575 tokens; resumo-agente local < 560 tokens (alvo).
 
 ## Consequências
 

@@ -26,7 +26,7 @@ Em vez de trocar modelo manualmente a cada 402/403/429/503, a cadeia + cooldown 
 
 ## Quando repetir
 
-Repita ao integrar LLM/visão: cadeia por faixa, cooldown por tipo de erro e limite de tokens compatível, deixando o fallback agir.
+Ao integrar LLM/visão: cadeia por faixa, cooldown por erro e limite de tokens compatível; deixe o fallback agir.
 
 ## Referência
 

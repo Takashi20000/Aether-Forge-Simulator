@@ -4,7 +4,7 @@ tipo: referencia
 dominio: ui
 status: historico
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [src/client/UiTheme.luau, src/client/UiIcons.luau, src/shared/config/IconsConfig.luau, src/client/Hud.luau]
 tags: [aether-forge, ui, design-system, historico]
 ---
@@ -66,7 +66,8 @@ Tema visual "glossy RPG" escuro consolidado nos Lotes 0–4 e publicado na **v26
 - **Lateral:** `UIScale` 0,82 / 0,9 / 1 e deslocada para abaixo do `BtAdmin` quando o admin está visível.
 - **BtAdmin:** canto superior esquerdo abaixo da BarraTopo; 58×22 em `<=700×400`, senão 72×28.
 - **BarraMochilaHUD:** acima da hotbar nativa, centralizada, Y `-104` (touch) / `-92` (desktop), largura 240/300.
-- **GuiaObjetivo:** oculta em touch, muito pequeno ou com prompt de ovo ativo; `ChipsBuffs` desce conforme a guia visível.
+- **GuiaObjetivo:** visível quando `Preferencias.Guia`, texto não vazio e sem prompt de ovo ativo; em compacto/touch usa `AnchorPoint (0.5,1)` em `Position (0.5,0,1,-138)` (acima da `BarraMochilaHUD`, longe do prompt do baú) e `ChipsBuffs` sobe para `topo+6`; no desktop fica no topo (`topo+6`) com `ChipsBuffs` em `topo+34`.
+- **Backpack nativa:** `StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)` enquanto qualquer modal está aberto (`Hud.alternar`, Diário, Roleta, Santuário ou `ModalOvo`) e restaurada `true` quando todos fecham (via `pcall`).
 - **Auditoria matemática de colisão:** `tools/qa/auditar_hud.luau` e a regra de não invadir PlayerList (`X > Viewport.X - 220` e `Y < 160`) nem a faixa central da hotbar.
 
 ## 6. Escopo e regras de evolução

@@ -72,7 +72,7 @@ local COR_LINHA = Color3.fromRGB(42, 52, 72)
 local COR_LINHA_ATIVA = Color3.fromRGB(28, 78, 112)
 local COR_BORDA_LINHA = Color3.fromRGB(100, 120, 152)
 local COR_TEXTO = Color3.fromRGB(238, 244, 252)
-local COR_SCROLL = Color3.fromRGB(86, 100, 128)
+local COR_SCROLL = Color3.fromRGB(148, 168, 200)
 
 local VALORES_QTD: { [string]: { Valor: number, Modo: string } } = {}
 for _, q in ipairs(AdminConfig.Quantidades) do
@@ -119,8 +119,10 @@ local function criarBotao(pai: Instance, nome: string, texto: string, cor: Color
 	return b
 end
 
-local function criarLinha(pagina: ScrollingFrame, texto: string, ordem: number): TextButton
-	local linha = criarBotao(pagina, "Linha_" .. ordem, texto, COR_LINHA, UDim2.new(1, -8, 0, 48))
+local function criarLinha(pagina: ScrollingFrame, texto: string, ordem: number, altura: number?): TextButton
+	-- Altura opcional: linhas de interruptor/recurso usam 30 px para caber sem rolar.
+	local alturaLinha = altura or 48
+	local linha = criarBotao(pagina, "Linha_" .. ordem, texto, COR_LINHA, UDim2.new(1, -8, 0, alturaLinha))
 	linha.LayoutOrder = ordem
 	linha.TextScaled = false
 	linha.TextSize = 14
@@ -132,10 +134,11 @@ local function criarLinha(pagina: ScrollingFrame, texto: string, ordem: number):
 	linha.Font = UiTheme.Corpo
 	linha.TextStrokeTransparency = 0.86
 	local pad = Instance.new("UIPadding")
+	local padV = if alturaLinha <= 34 then 2 else 4
 	pad.PaddingLeft = UDim.new(0, 12)
 	pad.PaddingRight = UDim.new(0, 10)
-	pad.PaddingTop = UDim.new(0, 4)
-	pad.PaddingBottom = UDim.new(0, 4)
+	pad.PaddingTop = UDim.new(0, padV)
+	pad.PaddingBottom = UDim.new(0, padV)
 	pad.Parent = linha
 	-- Borda discreta ja na criacao: linhas nao selecionadas ficam legiveis.
 	local fundoLinha = linha:FindFirstChild("Fundo")
@@ -425,7 +428,7 @@ end
 local function criarTituloSecao(paginaAlvo: ScrollingFrame, texto: string, ordem: number, cor: Color3?)
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Secao_" .. ordem
-	lbl.Size = UDim2.new(1, -8, 0, 22)
+	lbl.Size = UDim2.new(1, -8, 0, 18)
 	lbl.BackgroundTransparency = 1
 	lbl.Text = texto
 	lbl.TextColor3 = cor or UiTheme.Dourado
@@ -599,13 +602,14 @@ end
 -- Interruptores ficam no topo da aba Economia.
 local function montarInterruptoresNoTopo(paginaAlvo: ScrollingFrame, ordemInicio: number): number
 	local ordem = ordemInicio
-	criarTituloSecao(paginaAlvo, "INTERRUPTORES", ordem, UiTheme.Roxo)
+	-- Ordem própria por elemento evita título empatar com a última linha anterior.
 	ordem += 1
+	criarTituloSecao(paginaAlvo, "INTERRUPTORES", ordem, UiTheme.Roxo)
 	for _, itemAny in ipairs(AdminConfig.Interruptores) do
 		local item: any = itemAny
 		ordem += 1
 		local nome = ROTULO_INTERRUPTOR[tostring(item.Id)] or tostring(item.Nome)
-		local linha = criarLinha(paginaAlvo, nome .. " · Desativado", ordem)
+		local linha = criarLinha(paginaAlvo, nome .. " · Desativado", ordem, 30)
 		linhasToggle[tostring(item.Id)] = linha
 		linha.Activated:Connect(function()
 			escolher({
@@ -626,19 +630,19 @@ local function montarEconomiaCompleta()
 	end
 	local ordem = 0
 	ordem = montarInterruptoresNoTopo(alvo, ordem)
-	criarTituloSecao(alvo, "RECURSOS", ordem, UiTheme.Dourado)
 	ordem += 1
+	criarTituloSecao(alvo, "RECURSOS", ordem, UiTheme.Dourado)
 	for _, recursoAny in ipairs(AdminConfig.Recursos) do
 		local recurso: any = recursoAny
 		ordem += 1
 		local nome = tostring(recurso.Nome)
-		local linha = criarLinha(alvo, nome, ordem)
+		local linha = criarLinha(alvo, nome, ordem, 30)
 		linha.Activated:Connect(function()
 			escolher({ Tipo = "Recurso", Chave = tostring(recurso.Chave), Rotulo = nome }, linha)
 		end)
 	end
-	criarTituloSecao(alvo, "UTILIDADES", ordem, UiTheme.Dourado)
 	ordem += 1
+	criarTituloSecao(alvo, "UTILIDADES", ordem, UiTheme.Dourado)
 	for _, presetAny in ipairs(AdminConfig.Presets) do
 		local preset: any = presetAny
 		if preset.Grupo == "economia" then
@@ -776,7 +780,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	if not (conteudo and conteudo:IsA("Frame")) then
 		return
 	end
-	conteudo.Size = UDim2.new(1, -28, 1, -222)
+	conteudo.Size = UDim2.new(1, -28, 1, -206)
 
 	for _, filho in ipairs(conteudo:GetChildren()) do
 		if filho:IsA("ScrollingFrame") then
@@ -792,7 +796,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 		alvo.BorderSizePixel = 0
 		alvo.ScrollBarThickness = 8
 		alvo.ScrollBarImageColor3 = COR_SCROLL
-		alvo.ScrollBarImageTransparency = 0.1
+		alvo.ScrollBarImageTransparency = 0
 		alvo.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
 		alvo.ClipsDescendants = true
 		alvo.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -801,21 +805,21 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 		alvo.Visible = false
 		alvo.Parent = conteudo
 		local pad = Instance.new("UIPadding")
-		pad.PaddingTop = UDim.new(0, 4)
-		pad.PaddingBottom = UDim.new(0, 10)
+		pad.PaddingTop = UDim.new(0, 3)
+		pad.PaddingBottom = UDim.new(0, 6)
 		pad.PaddingLeft = UDim.new(0, 2)
 		pad.PaddingRight = UDim.new(0, 20)
 		pad.Parent = alvo
 		local pilha = Instance.new("UIListLayout")
-		pilha.Padding = UDim.new(0, 8)
+		pilha.Padding = UDim.new(0, 4)
 		pilha.SortOrder = Enum.SortOrder.LayoutOrder
 		pilha.Parent = alvo
 	end
 
 	local barra = Instance.new("Frame")
 	barra.Name = "BarraAcao"
-	barra.Position = UDim2.new(0, 14, 1, -136)
-	barra.Size = UDim2.new(1, -28, 0, 112)
+	barra.Position = UDim2.new(0, 14, 1, -116)
+	barra.Size = UDim2.new(1, -28, 0, 92)
 	barra.BackgroundColor3 = Color3.fromRGB(24, 29, 42)
 	barra.BorderSizePixel = 0
 	barra.Parent = janela
@@ -830,8 +834,8 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 
 	local titulo = Instance.new("TextLabel")
 	titulo.Name = "AcaoTitulo"
-	titulo.Position = UDim2.new(0, 14, 0, 8)
-	titulo.Size = UDim2.new(1, -28, 0, 22)
+	titulo.Position = UDim2.new(0, 14, 0, 6)
+	titulo.Size = UDim2.new(1, -28, 0, 20)
 	titulo.Text = "Selecione um item da lista"
 	titulo.TextXAlignment = Enum.TextXAlignment.Left
 	titulo.TextScaled = true
@@ -846,8 +850,8 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 
 	local dica = Instance.new("TextLabel")
 	dica.Name = "AcaoDica"
-	dica.Position = UDim2.new(0, 14, 0, 31)
-	dica.Size = UDim2.new(1, -28, 0, 18)
+	dica.Position = UDim2.new(0, 14, 0, 25)
+	dica.Size = UDim2.new(1, -28, 0, 17)
 	dica.Text = "Lista montada a partir do jogo, sem nomes fixos."
 	dica.TextXAlignment = Enum.TextXAlignment.Left
 	dica.TextTruncate = Enum.TextTruncate.AtEnd
@@ -857,8 +861,8 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 
 	local chips = Instance.new("ScrollingFrame")
 	chips.Name = "Chips"
-	chips.Position = UDim2.new(0, 14, 0, 58)
-	chips.Size = UDim2.new(1, -232, 0, 28)
+	chips.Position = UDim2.new(0, 14, 0, 46)
+	chips.Size = UDim2.new(1, -232, 0, 26)
 	chips.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
 	chips.BackgroundTransparency = 0.05
 	chips.BorderSizePixel = 0
@@ -875,10 +879,10 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	fila.Parent = chips
 
 	local principal =
-		criarBotao(barra, "BtPrincipal", "Aguardando", Color3.fromRGB(60, 66, 82), UDim2.fromOffset(196, 44))
+		criarBotao(barra, "BtPrincipal", "Aguardando", Color3.fromRGB(60, 66, 82), UDim2.fromOffset(196, 38))
 	principal.AnchorPoint = Vector2.new(1, 0)
-	principal.Position = UDim2.new(1, -14, 0, 54)
-	principal.Size = UDim2.fromOffset(196, 44)
+	principal.Position = UDim2.new(1, -14, 0, 42)
+	principal.Size = UDim2.fromOffset(196, 38)
 	principal.TextSize = 14
 	principal.MouseButton1Click:Connect(aplicarEscolha)
 

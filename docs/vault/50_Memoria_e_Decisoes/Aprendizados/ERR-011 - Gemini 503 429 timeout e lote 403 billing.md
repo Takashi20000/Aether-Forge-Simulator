@@ -34,7 +34,7 @@ Indisponibilidade/cota por modelo e billing/cota do projeto em chamadas paralela
 
 ## Regra preventiva
 
-Na próxima vez, não troque modelo a cada 503/429: use a cadeia de fallback por faixa e só rode lotes de visão após conferir billing/cota.
+Não troque modelo a cada 503/429: use fallback por faixa; lotes de visão só após conferir billing/cota.
 
 ## Ligações
 

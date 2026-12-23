@@ -35,7 +35,7 @@ No cofre Obsidian, o corretor ortográfico em inglês sublinhava quase todas as 
 
 ## Regra preventiva
 
-Na próxima vez, use `%% AUTO:START/END %%` (nunca `<!-- AUTO -->` visível) e mantenha `spellcheck=false` validado pelo `--check`.
+Use `%% AUTO:START/END %%` (nunca `<!-- AUTO -->` visível) e `spellcheck=false` validado no `--check`.
 
 ## Ligações
 

@@ -33,7 +33,7 @@ O reload interno do Obsidian 1.16.2 deixou o processo em um estado sem pintura d
 
 ## Regra preventiva
 
-Após reload no Obsidian 1.16.2, reinicie o app antes de capturar prints.
+Após reload no Obsidian 1.16.2, reinicie o app antes dos prints.
 
 ## Ligações
 

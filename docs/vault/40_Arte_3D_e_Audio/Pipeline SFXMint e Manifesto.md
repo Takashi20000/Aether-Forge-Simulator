@@ -62,7 +62,7 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 - **`python.exe` resolvido:** `tools/sfxmint_daily.ps1` agora procura o caminho absoluto (`C:\Users\w\AppData\Local\Programs\Python\Python312\python.exe`, fallbacks em `LOCALAPPDATA` e `Get-Command python.exe`) e falha com código 2 se não achar; não depende do `PATH` do Task Scheduler.
 - **Ação da tarefa:** `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Projetos\NOME-DO-JOGO\tools\sfxmint_daily.ps1"` (fuso local -03:00, `StartWhenAvailable=True`, `ExecutionTimeLimit=PT15M`).
 - **Chave `SFXMINT_API_KEY`:** presente no escopo **User** (`USER_SCOPE_KEY_PRESENT=True`, `PROCESS_SCOPE_KEY_PRESENT=False`); o script copia para o processo sem imprimir o valor. **Nunca** registrar a chave em log/arquivo.
-- **Teste mínimo (`Start-Process -UseNewEnvironment -DryRun`):** exit 0 e log gravado em `assets/sfx/sfxmint_daily.log`: `[2026-12-22 18:08:49] DRYRUN - sem download | SFXMint: 3/15 prontos | faltam 12/15 | reset 00:00 UTC / 21:00 BRT`.
+- **Teste mínimo (`Start-Process -UseNewEnvironment -DryRun`):** exit 0 e log gravado em `assets/sfx/sfxmint_daily.log` (registro histórico de 22/12/2026: SFXMint com 3 de 15 prontos, faltavam 12 de 15; reset 00:00 UTC / 21:00 BRT).
 - **Task Scheduler:** `State=Ready`, `NextRunTime=22/12/2026 21:05:00`, `LastTaskResult=267011` (ainda não executou), `NumberOfMissedRuns=0`.
 - **Cota:** 3/3 downloads do dia já gastos; nenhum `--baixar` foi executado neste pré-flight; a tarefa roda às 21:05 BRT, após o reset (00:00 UTC).
 

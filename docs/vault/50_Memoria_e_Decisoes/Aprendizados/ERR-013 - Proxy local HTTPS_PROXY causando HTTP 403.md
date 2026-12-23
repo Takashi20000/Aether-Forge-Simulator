@@ -33,7 +33,7 @@ O proxy local no ambiente do processo interceptava/encaminhava as requisições 
 
 ## Regra preventiva
 
-Na próxima vez, limpe `HTTPS_PROXY`/`HTTP_PROXY` antes de chamar APIs e diferencie 403 de proxy de 403 de billing.
+Limpe `HTTPS_PROXY`/`HTTP_PROXY` antes das APIs; separe 403 de proxy de 403 de billing.
 
 ## Ligações
 

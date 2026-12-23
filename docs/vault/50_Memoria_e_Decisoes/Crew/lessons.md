@@ -15,4 +15,4 @@ Treat entries as records; a human must approve lessons before rule promotion.
 
 | ID | Date | From | For | Kind | Status | Text | Evidence |
 |---|---|---|---|---|---|---|---|
-| L1 | 2026-12-23 | opencode | all | lesson | open | Nao commitar clones externos, .obsidian/plugins/data.json nem assets/refs-ui; usar stage escopado e revisar git diff --cached | docs/vault/80_Biblioteca_Externa/Referencia Second Brain e LLM Wiki.md |
+| L1 | 2026-12-23 | opencode | all | lesson | dropped | Nao commitar clones externos, .obsidian/plugins/data.json nem assets/refs-ui; usar stage escopado e revisar git diff --cached | docs/vault/80_Biblioteca_Externa/Referencia Second Brain e LLM Wiki.md |

@@ -33,6 +33,7 @@ local DiarioPanel = require(script.Parent.ui.DiarioPanel)
 local SantuarioEterPanel = require(script.Parent.ui.SantuarioEterPanel)
 local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
 local ModelFactory = require(ReplicatedStorage.Shared.ModelFactory)
 
 local Hud = {}
@@ -160,6 +161,37 @@ local function resolverGui(): ScreenGui?
 		return gui
 	end
 	return nil
+end
+-- Backpack nativa some enquanto qualquer modal estiver aberto.
+local ultimaBackpackOculta: boolean? = nil
+local function algumModalAberto(): boolean
+	if janelaAtual ~= "" then
+		return true
+	end
+	if gui and gui.Parent then
+		for _, filho in ipairs(gui:GetChildren()) do
+			if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Janela" and filho.Visible then
+				return true
+			end
+		end
+		if gui:GetAttribute("ModalOvo") == true then
+			return true
+		end
+	end
+	return DiarioPanel.estaAberto() or RoletaController.estaAberto() or SantuarioEterPanel.estaAberto()
+end
+local function atualizarBackpackModal()
+	local ocultar = algumModalAberto()
+	if ultimaBackpackOculta == ocultar then
+		return
+	end
+	-- pcall: SetCoreGuiEnabled pode falhar antes do PlayerGui ficar pronto.
+	local ok = pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not ocultar)
+	end)
+	if ok then
+		ultimaBackpackOculta = ocultar
+	end
 end
 -- B1: detalhe do pet selecionado (1 ViewportFrame unico).
 local petDetalheChave: string? = nil
@@ -504,6 +536,15 @@ local function aplicarContornos(raiz: Instance)
 	raiz.DescendantAdded:Connect(em)
 end
 
+-- Pill GUIA: um único lugar decide a visibilidade (preferência, texto e prompt de ovo).
+local function atualizarGuiaVisivel()
+	local guia = gui and gui:FindFirstChild("GuiaObjetivo")
+	if not (guia and guia:IsA("TextLabel")) then
+		return
+	end
+	guia.Visible = Preferencias.Guia and guia.Text ~= "" and not promptOvoAtivo
+end
+
 -- Pilha vertical única do topo: BarraTopo -> Anuncio -> Guia -> Chips -> Alerta.
 -- O anúncio tem altura automática; a guia e os chips descem enquanto ele existe.
 local function posicionarPilhaTopo()
@@ -535,8 +576,15 @@ local function posicionarPilhaTopo()
 		local alturaBanner = math.max(42, banner.AbsoluteSize.Y / escalaGui)
 		y += alturaBanner + 8
 	end
-	guiaLabel.Position = UDim2.new(0.5, 0, 0, y)
-	y += 28 + 6
+	-- Compacto/touch: a guia desce para acima da mochila, longe do billboard do baú.
+	if compactoAtual or UserInputService.TouchEnabled then
+		guiaLabel.AnchorPoint = Vector2.new(0.5, 1)
+		guiaLabel.Position = UDim2.new(0.5, 0, 1, -138)
+	else
+		guiaLabel.AnchorPoint = Vector2.new(0.5, 0)
+		guiaLabel.Position = UDim2.new(0.5, 0, 0, y)
+		y += 28 + 6
+	end
 	chipsGui.Position = UDim2.new(0.5, 0, 0, y)
 	y += 24 + 8
 	AlertPopupController.definirY(y + 2)
@@ -2225,6 +2273,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		local touch = UserInputService.TouchEnabled
 		local pequeno = vp.X < 900 or vp.Y < 540
 		local muitoPequeno = vp.X <= 700 or vp.Y <= 420
+		compactoAtual = pequeno
 
 		-- Escala global: posicoes em UDim sao multiplicadas por ela; contas fisicas usam /escalaGui.
 		local escalaGui = if escalaGlobal then math.max(0.1, escalaGlobal.Scale) else 1
@@ -2270,11 +2319,16 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		local guia = gui:FindFirstChild("GuiaObjetivo")
 		if guia and guia:IsA("TextLabel") then
 			local larguraGuia = math.clamp(vp.X - (if touch then 220 else 480), 220, 460)
-			guia.AnchorPoint = Vector2.new(0.5, 0)
 			guia.Size = UDim2.new(0, larguraGuia, 0, 28)
-			guia.Position = UDim2.new(0.5, 0, 0, topoBottom + 6)
-			-- Prompt de ovo em foco: a guia sai da frente do billboard 3D.
-			guia.Visible = (not touch) and not muitoPequeno and not promptOvoAtivo
+			if touch or pequeno then
+				-- Mobile: acima da BarraMochilaHUD, fora da área do prompt do baú.
+				guia.AnchorPoint = Vector2.new(0.5, 1)
+				guia.Position = UDim2.new(0.5, 0, 1, -138)
+			else
+				guia.AnchorPoint = Vector2.new(0.5, 0)
+				guia.Position = UDim2.new(0.5, 0, 0, topoBottom + 6)
+			end
+			atualizarGuiaVisivel()
 		end
 
 		local chips = gui:FindFirstChild("ChipsBuffs")
@@ -2284,7 +2338,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			if guiaObj and guiaObj:IsA("TextLabel") then
 				guiaVisivel = guiaObj.Visible
 			end
-			local yChips = topoBottom + (if guiaVisivel then 34 else 6)
+			local yChips = topoBottom + (if guiaVisivel and not touch and not pequeno then 34 else 6)
 			chips.Size = UDim2.new(0, math.clamp(vp.X - 520, 220, 520), 0, 24)
 			chips.Position = UDim2.new(0.5, 0, 0, yChips)
 		end
@@ -3959,14 +4013,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cantoGradeMoedas.Parent = gradeMoedas
 	local gridMoedas = Instance.new("UIGridLayout")
 	gridMoedas.Name = "Grade"
-	gridMoedas.CellSize = UDim2.new(0.333, -8, 0, 188)
-	gridMoedas.CellPadding = UDim2.new(0, 10, 0, 10)
+	gridMoedas.CellSize = UDim2.new(0.333, -8, 0, 166)
+	gridMoedas.CellPadding = UDim2.new(0, 10, 0, 8)
 	gridMoedas.SortOrder = Enum.SortOrder.LayoutOrder
 	gridMoedas.FillDirectionMaxCells = 3
 	gridMoedas.Parent = gradeMoedas
 	local padMoedas = Instance.new("UIPadding")
-	padMoedas.PaddingTop = UDim.new(0, 8)
-	padMoedas.PaddingBottom = UDim.new(0, 8)
+	padMoedas.PaddingTop = UDim.new(0, 6)
+	padMoedas.PaddingBottom = UDim.new(0, 6)
 	padMoedas.PaddingLeft = UDim.new(0, 8)
 	padMoedas.PaddingRight = UDim.new(0, 8)
 	padMoedas.Parent = gradeMoedas
@@ -3999,14 +4053,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 		local medalhao = Instance.new("Frame")
 		medalhao.Name = "Medalhao"
-		medalhao.Size = UDim2.fromOffset(52, 52)
-		medalhao.Position = UDim2.fromOffset(10, 10)
+		medalhao.Size = UDim2.fromOffset(46, 46)
+		medalhao.Position = UDim2.fromOffset(10, 8)
 		medalhao.BackgroundColor3 = corPacote:Lerp(Color3.fromRGB(12, 16, 26), 0.55)
 		medalhao.BorderSizePixel = 0
 		medalhao.ZIndex = 4
 		medalhao.Parent = cartao
 		local cantoMedalhaoMoeda = Instance.new("UICorner")
-		cantoMedalhaoMoeda.CornerRadius = UDim.new(0, 14)
+		cantoMedalhaoMoeda.CornerRadius = UDim.new(0, 12)
 		cantoMedalhaoMoeda.Parent = medalhao
 		local bordaMedalhaoMoeda = Instance.new("UIStroke")
 		bordaMedalhaoMoeda.Color = corPacote
@@ -4019,7 +4073,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			imgMoeda.Name = "Icone"
 			imgMoeda.AnchorPoint = Vector2.new(0.5, 0.5)
 			imgMoeda.Position = UDim2.fromScale(0.5, 0.5)
-			imgMoeda.Size = UDim2.fromOffset(38, 38)
+			imgMoeda.Size = UDim2.fromOffset(34, 34)
 			imgMoeda.BackgroundTransparency = 1
 			imgMoeda.Image = urlMoeda
 			imgMoeda.ZIndex = 5
@@ -4042,14 +4096,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 
 		-- Nome e tipo no topo; fonte adapta ao nome longo sem cair abaixo de 12 px.
-		local nomeMoeda = rotulo(cartao, "Nome", pacote.nome, UDim2.fromOffset(72, 10), Color3.new(1, 1, 1), 16)
-		nomeMoeda.Size = UDim2.new(1, -82, 0, 22)
+		local nomeMoeda = rotulo(cartao, "Nome", pacote.nome, UDim2.fromOffset(68, 8), Color3.new(1, 1, 1), 16)
+		nomeMoeda.Size = UDim2.new(1, -78, 0, 20)
 		nomeMoeda.Font = Enum.Font.GothamBold
 		nomeMoeda.ZIndex = 4
 		ajustarTexto(nomeMoeda, 12, 16)
 		local tipoMoeda =
-			rotulo(cartao, "Tipo", "Pacote de moedas", UDim2.fromOffset(72, 34), Color3.fromRGB(190, 200, 215), 12)
-		tipoMoeda.Size = UDim2.new(1, -82, 0, 16)
+			rotulo(cartao, "Tipo", "Pacote de moedas", UDim2.fromOffset(68, 28), Color3.fromRGB(190, 200, 215), 12)
+		tipoMoeda.Size = UDim2.new(1, -78, 0, 15)
 		tipoMoeda.ZIndex = 4
 
 		-- Selo de destaque (POPULAR / MELHOR VALOR) divide a linha do ouro com contraste alto.
@@ -4060,8 +4114,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local selo = Instance.new("TextLabel")
 			selo.Name = "Destaque"
 			selo.AnchorPoint = Vector2.new(1, 0)
-			selo.Position = UDim2.new(1, -10, 0, 68)
-			selo.Size = UDim2.fromOffset(larguraDestaque, 20)
+			selo.Position = UDim2.new(1, -10, 0, 57)
+			selo.Size = UDim2.fromOffset(larguraDestaque, 18)
 			selo.BackgroundColor3 = if pacote.destaque == "MELHOR VALOR" then UiTheme.Dourado else corPacote
 			selo.BorderSizePixel = 0
 			selo.Text = pacote.destaque
@@ -4083,11 +4137,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			cartao,
 			"Ouro",
 			Economy.Formatar(MonetizationConfig.calcularOuroPacote(pacote, rebirthsIniciais)) .. " Ouro",
-			UDim2.fromOffset(12, 66),
+			UDim2.fromOffset(12, 56),
 			UiTheme.Dourado,
 			17
 		)
-		ouroMoeda.Size = UDim2.new(1, -(24 + (if larguraDestaque > 0 then larguraDestaque + 6 else 0)), 0, 24)
+		ouroMoeda.Size = UDim2.new(1, -(24 + (if larguraDestaque > 0 then larguraDestaque + 6 else 0)), 0, 22)
 		ouroMoeda.Font = Enum.Font.GothamBold
 		ouroMoeda.ZIndex = 4
 		ajustarTexto(ouroMoeda, 12, 17)
@@ -4096,19 +4150,19 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			cartao,
 			"Desc",
 			"Ouro na hora para upgrades, extração e rebirth.",
-			UDim2.fromOffset(12, 94),
+			UDim2.fromOffset(12, 80),
 			Color3.fromRGB(228, 236, 248),
 			13
 		)
-		descMoeda.Size = UDim2.new(1, -24, 0, 34)
+		descMoeda.Size = UDim2.new(1, -24, 0, 30)
 		descMoeda.Font = Enum.Font.GothamMedium
 		descMoeda.TextWrapped = true
 		descMoeda.TextYAlignment = Enum.TextYAlignment.Top
 		descMoeda.ZIndex = 4
 
 		-- Inativo mostra a referência em Robux; ativo consulta o preço oficial (Managed/Regional Pricing).
-		local precoMoeda = rotulo(cartao, "Preco", "", UDim2.fromOffset(12, 130), UiTheme.Dourado, 12)
-		precoMoeda.Size = UDim2.new(1, -24, 0, 18)
+		local precoMoeda = rotulo(cartao, "Preco", "", UDim2.fromOffset(12, 110), UiTheme.Dourado, 12)
+		precoMoeda.Size = UDim2.new(1, -24, 0, 16)
 		precoMoeda.Font = Enum.Font.GothamBold
 		precoMoeda.ZIndex = 4
 		if podeComprar then
@@ -4139,8 +4193,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			pai = cartao,
 			nome = if podeComprar then "Comprar" else "EmBreve",
 			texto = if podeComprar then "Comprar" else "EM BREVE",
-			posicao = UDim2.new(0, 10, 0, 150),
-			tamanho = UDim2.new(1, -20, 0, 30),
+			posicao = UDim2.new(0, 10, 0, 132),
+			tamanho = UDim2.new(1, -20, 0, 28),
 			cor = if podeComprar then UiTheme.Verde else Color3.fromRGB(92, 86, 140),
 			desabilitado = not podeComprar,
 			raio = 9,
@@ -5813,13 +5867,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	gui:SetAttribute("ModalOvo", false)
 	local function atualizarGuiaPrompt()
 		promptOvoAtivo = gui:GetAttribute("PromptOvo") == true or gui:GetAttribute("ModalOvo") == true
-		local guia = gui:FindFirstChild("GuiaObjetivo")
-		if guia and guia:IsA("TextLabel") then
-			guia.Visible = not compactoAtual
-				and not UserInputService.TouchEnabled
-				and guia.Text ~= ""
-				and not promptOvoAtivo
-		end
+		atualizarGuiaVisivel()
+		atualizarBackpackModal()
 	end
 	gui:GetAttributeChangedSignal("PromptOvo"):Connect(atualizarGuiaPrompt)
 	gui:GetAttributeChangedSignal("ModalOvo"):Connect(atualizarGuiaPrompt)
@@ -6073,7 +6122,6 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			end
 			-- Guia do objetivo (barato): mantem orientacao sem re-render completo.
 			-- Com prompt de ovo ativo ela fica oculta (o billboard do ovo manda).
-			guiaObjetivo.Visible = Preferencias.Guia and not promptOvoAtivo
 			local frag = tonumber(estadoAtual.Fragmentos) or 0
 			local cap = tonumber(estadoAtual.Capacidade) or 200
 			local ouro = tonumber(estadoAtual.Ouro) or 0
@@ -6101,6 +6149,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			else
 				guiaObjetivo.Text = "GUIA - Extraia cristais com o Extrator"
 			end
+			atualizarGuiaVisivel()
 		end
 	end)
 
@@ -6134,6 +6183,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			end
 		end)
 	end)
+	-- Estado inicial: sem modal aberto, Backpack visível e guia conforme política.
+	atualizarBackpackModal()
+	atualizarGuiaVisivel()
 end
 
 -- Recebe o estado de monetização do servidor.
@@ -6315,20 +6367,21 @@ function Hud.alternar(nome: string)
 	end
 
 	-- B4: Diario e uma janela propria (modulo), nao JanelaDiario no Hud.
+	-- pcall garante que um erro de módulo não deixe a Backpack nativa presa.
 	if alvoNome == "Diario" then
-		DiarioPanel.abrir()
+		pcall(DiarioPanel.abrir)
 	else
-		DiarioPanel.fechar()
+		pcall(DiarioPanel.fechar)
 	end
 	if alvoNome == "Roleta" then
-		RoletaController.abrir()
+		pcall(RoletaController.abrir)
 	else
-		RoletaController.fechar()
+		pcall(RoletaController.fechar)
 	end
 	if alvoNome == "SantuarioEter" then
-		SantuarioEterPanel.abrir()
+		pcall(SantuarioEterPanel.abrir)
 	else
-		SantuarioEterPanel.fechar()
+		pcall(SantuarioEterPanel.fechar)
 	end
 
 	local antes = janelaAtual
@@ -6359,6 +6412,8 @@ function Hud.alternar(nome: string)
 		esc.Visible = mostrarEsc
 		esc.Active = mostrarEsc
 	end
+	-- Backpack nativa só aparece quando nenhum modal (HUD, Diario, Roleta, Ovo) está aberto.
+	atualizarBackpackModal()
 end
 
 local function guiarForja()
@@ -6699,7 +6754,7 @@ function Hud.atualizar(d: { [string]: any })
 		compactoAtual = compacto
 		local guia = gui:FindFirstChild("GuiaObjetivo")
 		if guia and guia:IsA("TextLabel") then
-			guia.Visible = not compacto and not UserInputService.TouchEnabled and guia.Text ~= "" and not promptOvoAtivo
+			atualizarGuiaVisivel()
 			guia.TextSize = if compacto then 12 else 14
 		end
 		local nivelLbl = topoFrame and topoFrame:FindFirstChild("Nivel")

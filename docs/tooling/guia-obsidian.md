@@ -1,10 +1,10 @@
 # Guia do Obsidian (cofre do projeto)
 
-Status 23/12/2026: **cofre v4.2 / layout Obsidian v4.2** — Home com `Acesso Rápido` 3×3, `História e Aprendizados` 2×2 e `Trava Ativa` 3+2 (3 travas + 2 regras em grade escopada), **2 presets do grafo** (constelação macro + zoom leitura), memória histórica, diretrizes, ERR/WIN e `--licoes` (Obsidian 1.16.2, `C:\Apps\Obsidian\Obsidian.exe`). O cofre é a raiz do repositório (`C:\Projetos\NOME-DO-JOGO`), com configuração versionada em `.obsidian/` e validação automática por `tools/atualizar_vault.py`.
+Status 23/12/2026: **cofre v4.3 / layout Obsidian v4.3** — Home com `Acesso Rápido` 3×3, `História e Aprendizados` 2×2, `Trava Ativa` 3+2 (3 travas + 2 regras em grade escopada) e `Notas Legadas Preservadas` 3×2 (6 links), **2 presets do grafo** (constelação macro + zoom leitura), memória histórica, diretrizes, ERR/WIN e `--licoes` (Obsidian 1.16.2, `C:\Apps\Obsidian\Obsidian.exe`). O cofre é a raiz do repositório (`C:\Projetos\NOME-DO-JOGO`), com configuração versionada em `.obsidian/` e validação automática por `tools/atualizar_vault.py`.
 
 - **Números atuais:** **120 notas Markdown** (114 novas + 6 legadas preservadas), **1.190 wikilinks**, **26 tags**, **4 canvas**, **7 templates**, **12 ADRs**, **23 ERR**, **16 WIN**, **0 órfãs**.
 - **Gate:** `python tools/atualizar_vault.py --check` → `VAULT_OK notas=120 links=1190 tags=26 canvas=4 templates=7 adrs=12 err=23 win=16 orfas=0 json=OK sincronizado=OK`.
-- **Mapa para agentes (nunca ler a vault inteira):** `python tools/atualizar_vault.py --resumo-agente` (< 650 tokens; ~2.511 caracteres / ~628 tokens) e, antes de tarefa num domínio, `python tools/atualizar_vault.py --licoes <dominio>` (< 450 tokens/domínio; todos os 10 domínios validados, maior ~445 tokens em `agentes`).
+- **Mapa para agentes (nunca ler a vault inteira):** `python tools/atualizar_vault.py --resumo-agente` (< 560 tokens; ~2.235 caracteres / ~559 tokens) e, antes de tarefa num domínio, `python tools/atualizar_vault.py --licoes <dominio>` (< 390 tokens/domínio; todos os 10 domínios validados, maior ~379 tokens em `agentes`).
 - **Evidências (ignoradas pelo Git):** `debug_screenshots/tooling/obsidian_vault_home_v5.png`, `obsidian_vault_graph_v5.png`; versões anteriores `v4` e iniciais preservadas; a captura v6 da rodada v4.2 fica em `obsidian_vault_home_v6.png` (Trava Ativa 3+2), `obsidian_vault_home_v6_topo.png` (contadores) e `obsidian_vault_graph_v6.png`.
 - **Escrita única:** `tools/atualizar_vault.py` é o único escritor automatizado da vault (agora com `--dry-run`, `--aprovar-sha256`, revalidação SHA-256, `os.replace` atômico e rollback); `tools/crew.py` é só logbook local de agentes e `95_Fontes_Brutas/` é raw imutável.
 
@@ -101,10 +101,10 @@ python tools/atualizar_vault.py --check
 # Diagnóstico read-only do grafo (hubs, folhas/sinks, componentes, stale, termos, divergências)
 python tools/atualizar_vault.py --analise-grafo
 
-# Mapa compacto para agentes (< 650 tokens)
+# Mapa compacto para agentes (< 560 tokens)
 python tools/atualizar_vault.py --resumo-agente
 
-# Lições de um domínio (< 450 tokens) ou visão geral
+# Lições de um domínio (< 390 tokens) ou visão geral
 python tools/atualizar_vault.py --licoes blender
 python tools/atualizar_vault.py --licoes all-resumo
 

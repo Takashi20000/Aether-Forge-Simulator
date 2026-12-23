@@ -8,10 +8,10 @@ O que faz:
 - `--check`: valida 100% dos wikilinks, frontmatter obrigatorio, cards ERR/WIN e
   ADRs sequenciais, .canvas, JSONs do .obsidian/, blocos AUTO sincronizados, conta
   notas/links/tags/orfas e confere o tamanho de `--licoes`.
-- `--resumo-agente`: imprime o mapa de rotas sob demanda (< 650 tokens) para agentes.
+- `--resumo-agente`: imprime o mapa de rotas sob demanda (< 560 tokens) para agentes.
 - `--licoes <dominio>`: imprime apenas Regras Preventivas (ERR) e Quando Repetir (WIN)
   do dominio (`ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes,
-  moderacao`) ou `all-resumo` com a contagem por dominio.
+  moderacao`) ou `all-resumo` com a contagem por dominio (< 390 tokens/dominio).
 - `--dry-run`: mostra o plano SHA-256 dos blocos AUTO sem escrever; `--aprovar-sha256`
   so aplica se o hash do plano bater; gravacao atomica com revalidacao e rollback.
 - `--analise-grafo`: diagnostico read-only do grafo (hubs, folhas/sinks, componentes,
@@ -85,8 +85,8 @@ DOMINIOS_LICOES = (
     "moderacao",
 )
 GRAVIDADES_ERR = ("critica", "alta", "media", "baixa")
-LIMITE_TOKENS_LICOES = 450
-LIMITE_TOKENS_RESUMO = 650
+LIMITE_TOKENS_LICOES = 390
+LIMITE_TOKENS_RESUMO = 560
 CANVAS_OBRIGATORIOS = (
     "Arquitetura Aether Forge.canvas",
     "Ecossistema de Agentes e Ferramentas.canvas",
@@ -170,23 +170,23 @@ PREFIXOS_IGNORADOS = (
     "assets/obsidian/",
 )
 
-RESUMO_AGENTE = """# Aether Forge — rotas sob demanda (NUNCA leia a vault inteira)
-Regras invioláveis: v263 publicada/congelada; NÃO tocar src/client/ClientAnimationController.client.luau sem entrega aprovada; áudio ADR-006 = zero sons irritantes, PlaybackSpeed 0.92–1.08 em hit/footstep/pickup; SFXMint 3/dia (reset 00:00 UTC / 21:00 BRT), Task Scheduler 21:05; sem publish sem aprovação; segredos nunca no Git.
-Antes de tarefa num domínio: `python tools/atualizar_vault.py --licoes <dominio>` (ui, economia, arquitetura, blender, sfx, studio, ci, git, agentes, moderacao; all-resumo = visão geral) para revisar erros/acertos históricos.
+RESUMO_AGENTE = """# Aether Forge — rotas sob demanda (nunca leia a vault toda)
+Regras: v263 publicada/congelada; NÃO tocar ClientAnimationController.client.luau sem aprovação; áudio ADR-006: zero sons irritantes, PlaybackSpeed 0.92–1.08 em hit/footstep/pickup; SFXMint 3/dia (reset 00:00 UTC / 21:00 BRT, tarefa 21:05); publish só com aprovação; segredos nunca no Git.
+Antes de tarefa: `python tools/atualizar_vault.py --licoes <dominio>` (all-resumo) para revisar erros/acertos.
 
-Rotas (tarefa → leia 1–2 notas → fontes reais):
-- Arquitetura/remotes → 10_Arquitetura/MOC - Arquitetura + Contratos de Rede (Remotes) → src/server/GameServer.luau, MonetizationServer.luau, docs/contracts/RemoteEvents.md
-- Economia/pets/ovos/fusão/rebirth → 20_Sistemas/MOC - Sistemas de Gameplay + nota do sistema → src/shared/GameConfig.luau, Economy.luau, config/*.luau
-- UI/HUD/safe zones → 30_UI_e_UX/MOC - UI e UX + Safe Zones Mobile e Desktop → src/client/UiTheme.luau, Hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md
-- 3D/Blender → 40_Arte_3D_e_Audio/Pipeline Blender e Skills + Catálogo de Assets 3D + Pipeline Híbrido Meshy e Blender → docs/tooling/pipeline-blender.md, pipeline-hibrido-meshy.md, tools/blender_pipeline/{gerar_artefatos,limpar_meshy}.py
-- SFX/SFXMint → 40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto + ADR-006 → assets/sfx/manifesto_sfx.json, docs/tooling/auditoria_sfx_6_15.md, checklist-upload-sfx.md, tools/sfxmint_fetch.py, src/client/SfxPlayer.luau
-- Decisões/histórico → 50_Memoria_e_Decisoes/MOC - Memória e ADRs (ADR-001..012) + Historia/Linha do Tempo + Lições (ERR/WIN)
-- QA/pre-publish → 60_QA_e_Auditorias/Auditoria Técnica Pós-v263 + Checklist Pre-Publish e Smoke Test → docs/qa/auditoria_tecnica_pos_v263.md, tools/auditar_projeto.py, tests/run.luau, tools/ci/verify.ps1
+Rotas (tarefa → notas → fontes):
+- Arquitetura/remotes → 10_Arquitetura/{MOC - Arquitetura, Contratos de Rede (Remotes)} → src/server/{GameServer,MonetizationServer}.luau, docs/contracts/RemoteEvents.md
+- Economia/pets/ovos/fusão/rebirth → 20_Sistemas/{MOC - Sistemas de Gameplay, nota do sistema} → src/shared/{GameConfig,Economy}.luau, config/*.luau
+- UI/HUD/safe zones → 30_UI_e_UX/{MOC - UI e UX, Safe Zones Mobile e Desktop} → src/client/{UiTheme,Hud}.luau, docs/qa/2026-12-20-auditoria-completa-hud.md
+- 3D/Blender → 40_Arte_3D_e_Audio/{Pipeline Blender e Skills, Catálogo de Assets 3D, Pipeline Híbrido Meshy e Blender} → docs/tooling/{pipeline-blender,pipeline-hibrido-meshy}.md, tools/blender_pipeline/{gerar_artefatos,limpar_meshy}.py
+- SFX/SFXMint → 40_Arte_3D_e_Audio/Pipeline SFXMint e Manifesto + ADR-006 → assets/sfx/manifesto_sfx.json, docs/tooling/{auditoria_sfx_6_15,checklist-upload-sfx}.md, tools/sfxmint_fetch.py, client/SfxPlayer.luau
+- Decisões → 50_Memoria_e_Decisoes/{MOC - Memória e ADRs, Historia/Linha do Tempo, Lições (ERR/WIN)}
+- QA/pre-publish → 60_QA_e_Auditorias/{Auditoria Técnica Pós-v263, Checklist Pre-Publish/Smoke Test} → docs/qa/auditoria_tecnica_pos_v263.md, tools/{auditar_projeto.py,ci/verify.ps1}, tests/run.luau
 - Roadmap → 70_Roadmap_e_Producao/Próximos Ciclos Pós-v263
-- Externo/automação/segundo cérebro → 80_Biblioteca_Externa (LihFolk, Blender Skills, Referencia Second Brain e LLM Wiki) + docs/GUIA_AUTOMATION.md; raw imutável em 95_Fontes_Brutas; Crew em 50_Memoria_e_Decisoes/Crew (tools/crew.py)
-Templates: 90_Templates. Canvas: 99_Canvas. Home: 00_Home/000 - Home Aether Forge.
+- Externo/2º cérebro → 80_Biblioteca_Externa (LihFolk, Blender Skills, Second Brain/LLM Wiki), docs/GUIA_AUTOMATION.md; raw 95_Fontes_Brutas (imutável); Crew 50_Memoria_e_Decisoes/Crew (tools/crew.py)
+Templates: 90_Templates. Canvas: 99_Canvas. Home: 00_Home/000 - Home Aether Forge
 
-Fluxo: --licoes do domínio → rotas → notas/fontes; nunca despeje a vault. Editar vault: --dry-run, --aprovar-sha256 <hash>, --check; --analise-grafo read-only; Crew/challenge no Context Router.
+Fluxo: --licoes → rotas → notas/fontes; nunca despeje a vault. Editar: --dry-run/--aprovar-sha256 <hash>/--check; --analise-grafo read-only; Crew/challenge: Context Router.
 """
 
 
@@ -1568,7 +1568,7 @@ def main() -> int:
     parser.add_argument(
         "--resumo-agente",
         action="store_true",
-        help="Mapa de rotas sob demanda (<650 tokens).",
+        help="Mapa de rotas sob demanda (<560 tokens).",
     )
     parser.add_argument(
         "--licoes",
@@ -1576,7 +1576,7 @@ def main() -> int:
         default=None,
         help=(
             "Imprime Regras Preventivas (ERR) + Padroes de Acerto (WIN) do dominio "
-            f"({', '.join(DOMINIOS_LICOES)}) ou all-resumo (<450 tokens/dominio)."
+            f"({', '.join(DOMINIOS_LICOES)}) ou all-resumo (<390 tokens/dominio)."
         ),
     )
     parser.add_argument(

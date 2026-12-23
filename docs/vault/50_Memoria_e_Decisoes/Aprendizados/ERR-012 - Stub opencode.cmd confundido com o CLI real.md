@@ -33,7 +33,7 @@ O `opencode.cmd` é apenas um **stub do launcher** `opencodeinf`, não o CLI rea
 
 ## Regra preventiva
 
-Na próxima vez, valide MCPs/CLI pelo `opencode-cli.exe` (não pelo stub `opencode.cmd`) e teste no cliente certo (OAuth separado).
+Teste MCPs/CLI pelo `opencode-cli.exe` (não o stub `opencode.cmd`) no cliente certo (OAuth à parte).
 
 ## Ligações
 

@@ -26,7 +26,7 @@ Cada sessão seguinte encontra estado real, decisões, arquivos e próximos pass
 
 ## Quando repetir
 
-Repita no início e no fim de toda sessão: leia estado + Git, registre em `PROJECT_STATE.md`/`DEVLOG.md`, rode handoff e deixe a árvore limpa.
+No início/fim da sessão: leia estado + Git, registre em `PROJECT_STATE.md`/`DEVLOG.md`, rode handoff e deixe a árvore limpa.
 
 ## Referência
 

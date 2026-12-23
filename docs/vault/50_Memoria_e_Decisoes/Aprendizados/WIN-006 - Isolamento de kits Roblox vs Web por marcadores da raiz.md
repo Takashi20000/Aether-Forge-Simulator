@@ -26,7 +26,7 @@ Evita carregar skills/gates do tipo errado (ex.: Vite/SEO em projeto Roblox, ou 
 
 ## Quando repetir
 
-Repita no início de toda sessão: declare o kit ativo pelos marcadores da raiz e nunca carregue o kit oposto.
+No início da sessão: declare o kit ativo pelos marcadores da raiz e nunca carregue o oposto.
 
 ## Referência
 
