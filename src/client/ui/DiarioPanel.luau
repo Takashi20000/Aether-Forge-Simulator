@@ -173,7 +173,7 @@ local function estilizarBotao(b: TextButton, texto: string, cor: Color3?)
 	b.TextStrokeTransparency = 0.4
 end
 
--- Marco do Diário: 4 linhas separadas (título, progresso, recompensa e status) sem stroke.
+-- Marco do Diário: 4 blocos separados (título em até 2 linhas, progresso, recompensa e status).
 local function montarMarco(bt: TextButton, alvo: string, progresso: string, rec: string)
 	bt.Text = ""
 	local function linha(nome: string, y: number, h: number, size: number, cor: Color3)
@@ -196,16 +196,21 @@ local function montarMarco(bt: TextButton, alvo: string, progresso: string, rec:
 	end
 	local titulo = bt:FindFirstChild("Titulo")
 	if not (titulo and titulo:IsA("TextLabel")) then
-		titulo = linha("Titulo", 3, 18, 15, Color3.new(1, 1, 1))
-		linha("Progresso", 21, 15, 13, Color3.fromRGB(214, 224, 240))
-		linha("Recompensa", 37, 15, 13, Color3.fromRGB(255, 224, 140))
-		local status = linha("Status", 54, 23, 12, Color3.new(1, 1, 1))
+		titulo = linha("Titulo", 2, 30, 13, Color3.new(1, 1, 1))
+		linha("Progresso", 32, 15, 13, Color3.fromRGB(214, 224, 240))
+		linha("Recompensa", 46, 15, 13, Color3.fromRGB(255, 224, 140))
+		local status = linha("Status", 60, 21, 12, Color3.new(1, 1, 1))
 		status.BackgroundTransparency = 0
 		local canto = Instance.new("UICorner")
 		canto.CornerRadius = UDim.new(0, 6)
 		canto.Parent = status
 	end
-	(titulo :: TextLabel).Text = alvo
+	-- Título completo em até duas linhas, sem reticências: 13 px legíveis em 182 px.
+	local tituloLabel = titulo :: TextLabel
+	tituloLabel.TextWrapped = true
+	tituloLabel.TextTruncate = Enum.TextTruncate.None
+	tituloLabel.TextYAlignment = Enum.TextYAlignment.Center
+	tituloLabel.Text = alvo
 	local prog = bt:FindFirstChild("Progresso")
 	if prog and prog:IsA("TextLabel") then
 		prog.Text = progresso
@@ -274,13 +279,16 @@ local function mostrarAba(nome: string)
 		local bt = janela:FindFirstChild(id)
 		if bt and bt:IsA("TextButton") then
 			local ativo = (id == "AbaColecao" and nome == "Colecao") or (id == "AbaMissoes" and nome == "Missoes")
-			-- Aba inativa legível: texto claro suave, sem contorno pesado.
-			bt.BackgroundColor3 = if ativo then UiTheme.Dourado else Color3.fromRGB(104, 116, 138)
-			bt.TextColor3 = if ativo then Color3.fromRGB(24, 20, 8) else Color3.fromRGB(215, 224, 240)
+			-- Aba inativa em azul-escuro com texto quase branco em negrito: contraste alto.
+			bt.BackgroundColor3 = if ativo then UiTheme.Dourado else Color3.fromRGB(42, 52, 74)
+			bt.TextColor3 = if ativo then Color3.fromRGB(24, 20, 8) else Color3.fromRGB(242, 247, 255)
+			bt.Font = Enum.Font.GothamBold
+			bt.TextSize = 14
 			bt.TextStrokeTransparency = 1
 			local bordaAba = bt:FindFirstChildOfClass("UIStroke")
 			if bordaAba then
-				bordaAba.Transparency = if ativo then 1 else 0.55
+				bordaAba.Color = if ativo then Color3.fromRGB(120, 86, 20) else Color3.fromRGB(118, 140, 176)
+				bordaAba.Transparency = if ativo then 1 else 0.15
 			end
 		end
 	end
@@ -297,7 +305,7 @@ local function criarLinhaMissao(pai: Instance, nome: string, ordem: number): Fra
 	local canto = Instance.new("UICorner")
 	canto.CornerRadius = UDim.new(0, 8)
 	canto.Parent = linha
-	local txt = mkLabel(linha, "Texto", "...", UDim2.new(0, 10, 0, 5), UDim2.new(1, -164, 0, 20), UiTheme.Texto, 13)
+	local txt = mkLabel(linha, "Texto", "", UDim2.new(0, 10, 0, 5), UDim2.new(1, -164, 0, 20), UiTheme.Texto, 13)
 	txt.Font = Enum.Font.GothamBold
 	txt.TextTruncate = Enum.TextTruncate.AtEnd
 	mkLabel(linha, "Progresso", "0/1", UDim2.new(0, 10, 0, 27), UDim2.new(0, 100, 0, 16), UiTheme.Ciano, 12)
@@ -309,7 +317,7 @@ local function criarLinhaMissao(pai: Instance, nome: string, ordem: number): Fra
 		UDim2.new(0, 116, 0, 27),
 		UDim2.new(1, -292, 0, 16),
 		Color3.fromRGB(255, 214, 120),
-		11
+		12
 	)
 	recompensa.TextXAlignment = Enum.TextXAlignment.Right
 	recompensa.TextTruncate = Enum.TextTruncate.AtEnd
@@ -490,6 +498,8 @@ local function garantirJanela(): Frame?
 	abaColecao.Parent = janela
 	estilizarBotao(abaColecao, "Coleção", UiTheme.Dourado)
 	abaColecao.TextColor3 = Color3.fromRGB(24, 20, 8)
+	abaColecao.Font = Enum.Font.GothamBold
+	abaColecao.TextSize = 14
 	abaColecao.MouseButton1Click:Connect(function()
 		SfxPlayer.tocar("ui_select")
 		mostrarAba("Colecao")
@@ -500,9 +510,16 @@ local function garantirJanela(): Frame?
 	abaMissoes.Position = UDim2.new(0.5, 6, 0, 44)
 	abaMissoes.Size = UDim2.new(0.5, -22, 0, 32)
 	abaMissoes.Parent = janela
-	estilizarBotao(abaMissoes, "Missões", Color3.fromRGB(104, 116, 138))
-	abaMissoes.TextColor3 = Color3.fromRGB(215, 224, 240)
+	estilizarBotao(abaMissoes, "Missões", Color3.fromRGB(42, 52, 74))
+	abaMissoes.TextColor3 = Color3.fromRGB(242, 247, 255)
+	abaMissoes.Font = Enum.Font.GothamBold
+	abaMissoes.TextSize = 14
 	abaMissoes.TextStrokeTransparency = 1
+	local bordaMissoes = abaMissoes:FindFirstChildOfClass("UIStroke")
+	if bordaMissoes then
+		bordaMissoes.Color = Color3.fromRGB(118, 140, 176)
+		bordaMissoes.Transparency = 0.15
+	end
 	abaMissoes.MouseButton1Click:Connect(function()
 		SfxPlayer.tocar("ui_select")
 		mostrarAba("Missoes")

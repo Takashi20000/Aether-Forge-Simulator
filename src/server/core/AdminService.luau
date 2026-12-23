@@ -388,15 +388,15 @@ function AdminService.Executar(jogador: Player, comando: string, args: any?): (b
 			jogador:SetAttribute("AdminFly", ativo)
 			jogador:SetAttribute("AdminVelocidade", velocidade)
 			if ativo then
-				return true, "Voo admin ligado (velocidade " .. velocidade .. ")"
+				return true, "Voo admin ativado (velocidade " .. velocidade .. ")"
 			end
-			return true, "Voo admin desligado"
+			return true, "Voo admin desativado"
 		elseif chave == "Noclip" then
 			jogador:SetAttribute("AdminNoclip", ativo)
 			if ativo then
-				return true, "Noclip ligado"
+				return true, "Noclip ativado"
 			end
-			return true, "Noclip desligado"
+			return true, "Noclip desativado"
 		end
 		return false, "Interruptor desconhecido: " .. chave
 	end

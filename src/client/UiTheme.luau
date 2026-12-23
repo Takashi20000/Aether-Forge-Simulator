@@ -227,6 +227,27 @@ function UiTheme.botao(opcoes: OpcoesBotao): TextButton
 	if opcoes.clique then
 		botao.MouseButton1Click:Connect(opcoes.clique)
 	end
+	-- Feedback tátil leve: encolhe 4% ao pressionar e volta com mola (reutilizável).
+	local escalaToque = Instance.new("UIScale")
+	escalaToque.Name = "EscalaToque"
+	escalaToque.Parent = botao
+	local function pulsar(alvo: number)
+		if botao:GetAttribute("Desabilitado") == true then
+			return
+		end
+		TweenService:Create(escalaToque, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Scale = alvo,
+		}):Play()
+	end
+	botao.MouseButton1Down:Connect(function()
+		pulsar(0.96)
+	end)
+	botao.MouseButton1Up:Connect(function()
+		pulsar(1)
+	end)
+	botao.MouseLeave:Connect(function()
+		pulsar(1)
+	end)
 	botao.Parent = opcoes.pai
 	aplicarVisual(botao, if opcoes.desabilitado then "disabled" else "normal")
 	return botao

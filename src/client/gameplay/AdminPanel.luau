@@ -68,11 +68,10 @@ local ROTULO_INTERRUPTOR: { [string]: string } = {
 	Noclip = "Atravessar paredes",
 }
 
-local COR_LINHA = Color3.fromRGB(38, 46, 64)
+local COR_LINHA = Color3.fromRGB(42, 52, 72)
 local COR_LINHA_ATIVA = Color3.fromRGB(28, 78, 112)
-local COR_BORDA = Color3.fromRGB(18, 22, 32)
-local COR_BORDA_LINHA = Color3.fromRGB(64, 80, 110)
-local COR_TEXTO = Color3.fromRGB(226, 234, 246)
+local COR_BORDA_LINHA = Color3.fromRGB(100, 120, 152)
+local COR_TEXTO = Color3.fromRGB(238, 244, 252)
 local COR_SCROLL = Color3.fromRGB(86, 100, 128)
 
 local VALORES_QTD: { [string]: { Valor: number, Modo: string } } = {}
@@ -202,7 +201,7 @@ local function definirChips(valores: { string }, padrao: string, rotulos: { [str
 	for indice, valor in ipairs(valores) do
 		local exibicao = if rotulos and rotulos[valor] then rotulos[valor] else valor
 		local ativo = valor == padrao
-		local cor = if ativo then UiTheme.acao else Color3.fromRGB(52, 60, 80)
+		local cor = if ativo then UiTheme.acao else Color3.fromRGB(46, 56, 78)
 		local chip = criarBotao(frame, "Chip_" .. indice, exibicao, cor, UDim2.fromOffset(66, 28))
 		chip.LayoutOrder = indice
 		chip.Size = UDim2.fromOffset(66, 28)
@@ -210,7 +209,7 @@ local function definirChips(valores: { string }, padrao: string, rotulos: { [str
 		chip.TextSize = 12
 		chip.TextWrapped = false
 		chip.TextTruncate = Enum.TextTruncate.AtEnd
-		chip.TextColor3 = if ativo then Color3.new(1, 1, 1) else Color3.fromRGB(215, 224, 240)
+		chip.TextColor3 = if ativo then Color3.new(1, 1, 1) else Color3.fromRGB(238, 244, 252)
 		chip.Font = if ativo then UiTheme.CorpoBold else UiTheme.Corpo
 		chip.TextStrokeTransparency = 0.82
 		chip.ZIndex = 14
@@ -219,9 +218,9 @@ local function definirChips(valores: { string }, padrao: string, rotulos: { [str
 			fundo.ZIndex = 13
 			local borda = fundo:FindFirstChild("Borda")
 			if borda and borda:IsA("UIStroke") then
-				borda.Color = if ativo then Color3.fromRGB(150, 210, 255) else COR_BORDA
+				borda.Color = if ativo then Color3.fromRGB(150, 210, 255) else COR_BORDA_LINHA
 				borda.Thickness = if ativo then 1.4 else 1.0
-				borda.Transparency = if ativo then 0.2 else 0.5
+				borda.Transparency = if ativo then 0.2 else 0.35
 			end
 		end
 		chip.MouseButton1Click:Connect(function()
@@ -319,7 +318,7 @@ refletirEscolha = function()
 		local ligado = if atual.Chave == "Voo" then st.Fly else st.Noclip
 		local detalhe = if atual.Detalhe and atual.Detalhe ~= "" then " · " .. atual.Detalhe else ""
 		dica.Text = (if ligado then "Estado atual: Ativado" else "Estado atual: Desativado") .. detalhe
-		botao.Text = if ligado then "Desligar" else "Ligar"
+		botao.Text = if ligado then "Desativar" else "Ativar"
 		aplicarCorBotao(botao, if ligado then UiTheme.perigo else UiTheme.sucesso)
 		definirChips({}, "")
 	elseif tipo == "Preset" then
@@ -606,7 +605,7 @@ local function montarInterruptoresNoTopo(paginaAlvo: ScrollingFrame, ordemInicio
 		local item: any = itemAny
 		ordem += 1
 		local nome = ROTULO_INTERRUPTOR[tostring(item.Id)] or tostring(item.Nome)
-		local linha = criarLinha(paginaAlvo, nome .. " · ...", ordem)
+		local linha = criarLinha(paginaAlvo, nome .. " · Desativado", ordem)
 		linhasToggle[tostring(item.Id)] = linha
 		linha.Activated:Connect(function()
 			escolher({
@@ -733,7 +732,7 @@ function AdminPanel.mostrarAba(id: string)
 			if fundo and fundo:IsA("GuiObject") then
 				local borda = fundo:FindFirstChild("Borda")
 				if borda and borda:IsA("UIStroke") then
-					borda.Color = if ativo then Color3.fromRGB(150, 210, 255) else COR_BORDA
+					borda.Color = if ativo then Color3.fromRGB(150, 210, 255) else COR_BORDA_LINHA
 					borda.Thickness = if ativo then 1.5 else 1.0
 					borda.Transparency = if ativo then 0.12 else 0.45
 				end
@@ -854,7 +853,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	dica.TextTruncate = Enum.TextTruncate.AtEnd
 	dica.Parent = barra
 	estilizarTexto(dica, 13)
-	dica.TextColor3 = Color3.fromRGB(214, 224, 240)
+	dica.TextColor3 = Color3.fromRGB(232, 240, 250)
 
 	local chips = Instance.new("ScrollingFrame")
 	chips.Name = "Chips"
@@ -887,6 +886,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	painel = janela
 
 	AdminPanel.mostrarAba(AdminConfig.Abas[1].Id)
+	AdminPanel.atualizar()
 end
 
 return AdminPanel

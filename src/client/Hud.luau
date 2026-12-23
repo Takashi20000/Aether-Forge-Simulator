@@ -1779,7 +1779,7 @@ local function criarLinhaFusao(pai: Instance, chave: string): Frame
 		raio = 9,
 		fonte = Enum.Font.GothamBold,
 		tamanhoTexto = 14,
-		minTexto = 10,
+		minTexto = 12,
 	})
 	fundir.AnchorPoint = Vector2.new(1, 0.5)
 	fundir.Position = UDim2.new(1, -8, 0.5, 0)
@@ -2036,17 +2036,18 @@ local function atualizarAdmin()
 	end
 end
 
--- Aba da Loja: ativa em dourado com texto escuro; inativa clara, sem stroke pesado.
+-- Aba da Loja: ativa em dourado; inativa em azul-escuro com texto quase branco em negrito.
 local function pintarAbaLoja(bt: TextButton, ativo: boolean)
-	bt.BackgroundColor3 = if ativo then UiTheme.Dourado else Color3.fromRGB(70, 78, 92)
-	bt.TextColor3 = if ativo then Color3.fromRGB(24, 20, 8) else Color3.fromRGB(215, 224, 240)
-	bt.Font = if ativo then Enum.Font.GothamBold else UiTheme.Corpo
+	bt.BackgroundColor3 = if ativo then UiTheme.Dourado else Color3.fromRGB(44, 54, 76)
+	bt.TextColor3 = if ativo then Color3.fromRGB(24, 20, 8) else Color3.fromRGB(242, 247, 255)
+	bt.Font = Enum.Font.GothamBold
+	bt.TextSize = 14
 	bt.TextStrokeTransparency = 1
 	local st = bt:FindFirstChildOfClass("UIStroke")
 	if st and st:IsA("UIStroke") then
-		st.Color = if ativo then Color3.fromRGB(120, 86, 20) else Color3.fromRGB(46, 54, 70)
+		st.Color = if ativo then Color3.fromRGB(120, 86, 20) else Color3.fromRGB(118, 140, 176)
 		st.Thickness = if ativo then 2 else 1.2
-		st.Transparency = if ativo then 0 else 0.35
+		st.Transparency = if ativo then 0 else 0.15
 	end
 end
 
@@ -2863,10 +2864,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	seloGratis.AnchorPoint = Vector2.new(1, 0)
 	seloGratis.Position = UDim2.new(1, -6, 0, 3)
 	seloGratis.AutomaticSize = Enum.AutomaticSize.X
-	seloGratis.Size = UDim2.new(0, 0, 0, 17)
+	seloGratis.Size = UDim2.new(0, 0, 0, 18)
 	seloGratis.BackgroundColor3 = Color3.fromRGB(34, 160, 88)
 	seloGratis.Text = "GRÁTIS!"
-	seloGratis.TextSize = 11
+	seloGratis.TextSize = 12
 	seloGratis.Font = Enum.Font.GothamBold
 	seloGratis.TextColor3 = Color3.new(1, 1, 1)
 	seloGratis.TextStrokeColor3 = Color3.fromRGB(8, 40, 20)
@@ -3131,7 +3132,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		raio = 8,
 		fonte = Enum.Font.GothamBold,
 		tamanhoTexto = 13,
-		minTexto = 11,
+		minTexto = 12,
 	})
 	btFusaoDetalhe.AnchorPoint = Vector2.new(0, 1)
 	btFusaoDetalhe.Position = UDim2.new(0, 12, 1, -8)
@@ -3262,7 +3263,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		raio = 10,
 		fonte = Enum.Font.GothamBold,
 		tamanhoTexto = 15,
-		minTexto = 11,
+		minTexto = 12,
 	})
 	ctaVazioPets.AnchorPoint = Vector2.new(0.5, 0)
 	ctaVazioPets.Position = UDim2.new(0.5, 0, 0, 292)
@@ -3849,10 +3850,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		b.Position = UDim2.new(0, 14 + (ordem - 1) * 150, 0, 42)
 		b.Size = UDim2.new(0, 140, 0, 32)
 		b.Text = texto
-		b.Font = UiTheme.Corpo
+		b.Font = UiTheme.CorpoBold
 		b.TextSize = 14
 		b.TextColor3 = Color3.new(1, 1, 1)
-		b.BackgroundColor3 = Color3.fromRGB(70, 78, 92)
+		b.BackgroundColor3 = Color3.fromRGB(44, 54, 76)
 		b.BorderSizePixel = 0
 		b.ZIndex = 4
 		b.Parent = loja
@@ -4042,7 +4043,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		-- Selo de destaque (POPULAR / MELHOR VALOR) divide a linha do ouro com contraste alto.
 		local larguraDestaque = 0
 		if type(pacote.destaque) == "string" and pacote.destaque ~= "" then
-			larguraDestaque = if pacote.destaque == "MELHOR VALOR" then 106 else 78
+			-- Largura fixa com folga: "MELHOR VALOR" inteiro em 12 px, sem TextScaled cortando.
+			larguraDestaque = if pacote.destaque == "MELHOR VALOR" then 136 else 88
 			local selo = Instance.new("TextLabel")
 			selo.Name = "Destaque"
 			selo.AnchorPoint = Vector2.new(1, 0)
@@ -4054,16 +4056,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			selo.TextColor3 = UiTheme.TextoEscuro
 			selo.Font = Enum.Font.GothamBold
 			selo.TextSize = 12
-			selo.TextScaled = true
+			selo.TextScaled = false
+			selo.TextWrapped = false
+			selo.TextTruncate = Enum.TextTruncate.None
 			selo.ZIndex = 5
 			selo.Parent = cartao
 			local cantoSelo = Instance.new("UICorner")
 			cantoSelo.CornerRadius = UDim.new(0, 6)
 			cantoSelo.Parent = selo
-			local limiteSelo = Instance.new("UITextSizeConstraint")
-			limiteSelo.MinTextSize = 12
-			limiteSelo.MaxTextSize = 12
-			limiteSelo.Parent = selo
 		end
 
 		-- Ouro efetivo com o multiplicador real de Rebirth do jogador (sem Game Passes/poções).
@@ -4085,10 +4085,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			"Desc",
 			"Ouro na hora para upgrades, extração e rebirth.",
 			UDim2.fromOffset(12, 94),
-			Color3.fromRGB(205, 214, 228),
-			12
+			Color3.fromRGB(228, 236, 248),
+			13
 		)
 		descMoeda.Size = UDim2.new(1, -24, 0, 34)
+		descMoeda.Font = Enum.Font.GothamMedium
 		descMoeda.TextWrapped = true
 		descMoeda.TextYAlignment = Enum.TextYAlignment.Top
 		descMoeda.ZIndex = 4
@@ -4178,7 +4179,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		raio = 10,
 		fonte = Enum.Font.GothamBold,
 		tamanhoTexto = 15,
-		minTexto = 11,
+		minTexto = 12,
 	})
 	btnVerTodos.AnchorPoint = Vector2.new(0.5, 1)
 	btnVerTodos.Position = UDim2.new(0.5, 0, 1, -8)
@@ -4279,9 +4280,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				elseif textoBadge ~= "" then "MELHOR VALOR"
 				else "DESTAQUE"
 			-- Selo na segunda linha à direita: o nome usa a largura inteira sem esmagar.
-			local selo = rotulo(cartao, "Selo", seloTexto, UDim2.new(1, -8, 0, 34), Color3.fromRGB(255, 230, 140), 10)
+			local selo = rotulo(cartao, "Selo", seloTexto, UDim2.new(1, -8, 0, 34), Color3.fromRGB(255, 230, 140), 12)
 			selo.AnchorPoint = Vector2.new(1, 0)
-			selo.Size = UDim2.fromOffset(96, 18)
+			selo.Size = UDim2.fromOffset(if seloTexto == "DESTAQUE" then 88 else 124, 18)
 			selo.BackgroundColor3 = Color3.fromRGB(48, 36, 12)
 			selo.BackgroundTransparency = 0.05
 			selo.Font = Enum.Font.GothamBold
@@ -4343,7 +4344,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			raio = 9,
 			fonte = Enum.Font.GothamBold,
 			tamanhoTexto = 15,
-			minTexto = 11,
+			minTexto = 12,
 		})
 		bt.AnchorPoint = Vector2.new(1, 0)
 		bt.Position = UDim2.new(1, -10, 0, 144)
@@ -4470,7 +4471,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		badgeQtd.Text = "x0"
 		badgeQtd.TextColor3 = Color3.new(1, 1, 1)
 		badgeQtd.Font = Enum.Font.GothamBold
-		badgeQtd.TextSize = 11
+		badgeQtd.TextSize = 12
 		badgeQtd.ZIndex = 5
 		badgeQtd.Parent = cartao
 		local cantoBadge = Instance.new("UICorner")
@@ -5002,8 +5003,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	conteudoAdmin.Parent = admin
 	AdminPanel.montar(admin, evento, Hud.aviso)
 	Hud.mostrarAbaAdmin(AdminConfig.Abas[1].Id)
-	local resultadoAdmin = rotulo(admin, "Resultado", "", UDim2.new(0, 18, 1, -22), UiTheme.Verde, 12)
-	resultadoAdmin.Size = UDim2.new(1, -36, 0, 18)
+	local resultadoAdmin = rotulo(admin, "Resultado", "", UDim2.new(0, 18, 1, -24), UiTheme.Verde, 13)
+	resultadoAdmin.Size = UDim2.new(1, -36, 0, 20)
+	resultadoAdmin.Font = Enum.Font.GothamBold
 	resultadoAdmin.TextXAlignment = Enum.TextXAlignment.Left
 	resultadoAdmin.TextStrokeTransparency = 1
 
