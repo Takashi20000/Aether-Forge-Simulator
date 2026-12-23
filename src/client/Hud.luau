@@ -2230,6 +2230,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		local escalaGui = if escalaGlobal then math.max(0.1, escalaGlobal.Scale) else 1
 		local topo = gui:FindFirstChild("BarraTopo")
 		local topoBottom = 104
+		local topoDireitaFisico = 0
 		if topo and topo:IsA("Frame") then
 			local estreito = vp.X <= 700
 			local larguraDesejada = if estreito then 400 elseif muitoPequeno then 420 else (if pequeno then 540 else 620)
@@ -2263,6 +2264,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			topo.Size = UDim2.new(0, math.floor(larguraTopo), 0, alturaTopo)
 			topo.Position = UDim2.new(0, math.floor(centroFisico / escalaGui), 0, 8)
 			topoBottom = 8 + math.floor(alturaTopo * escalaTopo.Scale)
+			topoDireitaFisico = centroFisico + meiaFisica
 		end
 
 		local guia = gui:FindFirstChild("GuiaObjetivo")
@@ -2326,6 +2328,16 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local larguraDisponivel = vp.X / escalaGui - margemDireita - 8 / escalaGui
 			local alturaDisponivel = vp.Y / escalaGui - margemBaixo - (topoBottom + 6)
 			s = math.min(s, larguraDisponivel / larguraBase, alturaDisponivel / alturaBase)
+			-- Em telas touch baixas (ex.: 667x375) a altura util da ScreenGui e menor que a
+			-- viewport por causa do topbar nativo: se as faixas verticais cruzarem a BarraTopo,
+			-- reduz o conjunto para caber a direita dela. O inset e lido direto do GuiService
+			-- porque AbsoluteSize pode estar defasado no instante do sinal de ViewportSize.
+			local alturaGuiUtil = (vp.Y - GuiService:GetGuiInset().Y) / escalaGui
+			local topoBotoesGui = alturaGuiUtil - margemBaixo - alturaBase * s
+			if topoDireitaFisico > 0 and topoBotoesGui < topoBottom + 4 then
+				local larguraLivreGui = vp.X / escalaGui - margemDireita - (topoDireitaFisico + 6) / escalaGui
+				s = math.min(s, larguraLivreGui / larguraBase)
+			end
 			escala.Scale = math.clamp(s, 0.5, 1)
 		end
 
