@@ -582,6 +582,45 @@ def criar_chave_pose(
             pose.keyframe_insert(data_path="location", frame=frame)
 
 
+def _limites_mundo_vertices(obj: bpy.types.Object) -> tuple[Vector, Vector]:
+    """Caixa alinhada aos eixos a partir dos vertices reais no mundo."""
+    pontos = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    minimo = Vector(
+        (min(p.x for p in pontos), min(p.y for p in pontos), min(p.z for p in pontos))
+    )
+    maximo = Vector(
+        (max(p.x for p in pontos), max(p.y for p in pontos), max(p.z for p in pontos))
+    )
+    return minimo, maximo
+
+
+def validar_folga_luva_cabo(partes: list[bpy.types.Object]) -> dict:
+    """v4: exige folga positiva entre os 4 dedos arredondados e o cabo da picareta."""
+    bpy.context.view_layer.update()
+    por_nome = {obj.name: obj for obj in partes}
+    cabo = por_nome.get("CaboPicareta")
+    dedos = [por_nome.get(f"LuvaDedo{i}") for i in range(1, 5)]
+    if cabo is None or any(d is None for d in dedos):
+        raise RuntimeError("v4: CaboPicareta ou LuvaDedo1..4 ausente")
+    min_cabo, _ = _limites_mundo_vertices(cabo)
+    folgas: dict[str, float] = {}
+    for dedo in dedos:
+        assert dedo is not None
+        _, max_dedo = _limites_mundo_vertices(dedo)
+        # Dedos ficam em -Y (frente) e o cabo atras (+Y): folga = frente do cabo - verso do dedo.
+        folga = min_cabo.y - max_dedo.y
+        if folga < 0.0015:
+            raise RuntimeError(
+                f"v4: {dedo.name} sem folga segura do cabo (folga={folga:.4f} m)"
+            )
+        folgas[dedo.name] = round(folga, 6)
+    return {
+        "folga_minima_m": round(min(folgas.values()), 6),
+        "folga_por_dedo_m": folgas,
+        "regra": "folga minima de 1,5 mm entre verso de cada dedo e frente do cabo",
+    }
+
+
 def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
     colecao = bpy.data.collections.new("Aether_MineradorTeste")
     bpy.context.scene.collection.children.link(colecao)
@@ -849,6 +888,11 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
     for nome, dims, centro, mat, osso, rot in pecas:
         # Chanfro proporcional ao tamanho da peca (leitura de luz sem perder low-poly).
         bevel = max(0.006, min(0.018, min(dims) * 0.16))
+        bevel_segmentos = 1
+        # v4: dedos da luva com chanfro maior em 2 segmentos (mais arredondados, mesma caixa).
+        if nome in ("LuvaDedo1", "LuvaDedo2", "LuvaDedo3", "LuvaDedo4"):
+            bevel = 0.010
+            bevel_segmentos = 2
         obj = adicionar_mesh(
             nome,
             "cubo",
@@ -858,6 +902,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
             rotacao=rot,
             escala=dims,
             bevel=bevel,
+            bevel_segmentos=bevel_segmentos,
         )
         grupo = obj.vertex_groups.new(name=osso)
         grupo.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
@@ -937,6 +982,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         grupo.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
         partes.append(obj)
 
+    folga_v4 = validar_folga_luva_cabo(partes)
     corpo = juntar_objetos(partes, "MineradorCorpo")
     corpo.parent = arm_obj
     modificador = corpo.modifiers.new(name="Armature", type="ARMATURE")
@@ -1100,7 +1146,8 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         "fps": 30,
         "ferramenta": {
             "osso": "Hand_R",
-            "observacao": "v3: cabo curto com folga de 2 mm da palma (sem atravessar a mao), luva em C com 4 dedos, cabeca arqueada com ponta de aco e ponta de cristal de Eter",
+            "observacao": "v4: cabo curto com folga de 2 mm da palma (sem atravessar a mao), luva em C com 4 dedos arredondados (bevel 10 mm, 2 segmentos), cabeca arqueada com ponta de aco e ponta de cristal de Eter",
+            "folga_luva_cabo_v4": folga_v4,
         },
         "triangulos_corpo": contar_triangulos(corpo),
         "dimensoes_m": [round(v, 3) for v in dimensoes_mundiais(corpo)],
@@ -1312,6 +1359,10 @@ def renderizar_closeup_mao(
         # Angulo alternativo (outro lado do punho) para conferir a folga mao/cabo.
         cam_obj.location = ponto + Vector((1.05, -1.45, 0.55))
         cam_obj.data.lens = 56.0
+    elif variante == "traseiro":
+        # Por tras do punho (lado externo): confere o verso dos dedos e o cabo.
+        cam_obj.location = ponto + Vector((-0.78, 1.12, 0.34))
+        cam_obj.data.lens = 60.0
     else:
         cam_obj.location = ponto + Vector((-1.0, -1.55, 0.42))
         cam_obj.data.lens = 58.0
@@ -1347,10 +1398,12 @@ def main() -> None:
     caminho_blend = PASTA_ASSETS / "aether_forge_blender_teste.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(caminho_blend))
     bpy.ops.render.render(write_still=True)
-    caminho_closeup = PASTA_RENDER / "blender_closeup_mao_v3.png"
+    caminho_closeup = PASTA_RENDER / "blender_closeup_mao_v4_frente.png"
     renderizar_closeup_mao(arm_obj, caminho_closeup, "frente")
-    caminho_closeup_alt = PASTA_RENDER / "blender_closeup_mao_v3_alt.png"
+    caminho_closeup_alt = PASTA_RENDER / "blender_closeup_mao_v4_lado.png"
     renderizar_closeup_mao(arm_obj, caminho_closeup_alt, "lado")
+    caminho_closeup_tras = PASTA_RENDER / "blender_closeup_mao_v4_traseiro.png"
+    renderizar_closeup_mao(arm_obj, caminho_closeup_tras, "traseiro")
 
     # Evidencias de conteudo dos arquivos exportados.
     import struct
@@ -1425,6 +1478,10 @@ def main() -> None:
             "render_closeup_alt": {
                 "caminho": str(caminho_closeup_alt),
                 "bytes": caminho_closeup_alt.stat().st_size,
+            },
+            "render_closeup_tras": {
+                "caminho": str(caminho_closeup_tras),
+                "bytes": caminho_closeup_tras.stat().st_size,
             },
         },
         "convencao": {
