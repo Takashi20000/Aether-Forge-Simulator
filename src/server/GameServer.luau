@@ -134,6 +134,15 @@ end
 -- Cooldown de abertura de ovos (memoria de servidor; nao vai para o save).
 local ultimaAbertura: { [number]: number } = {}
 local frenesiCooldown: { [number]: number } = {}
+-- Hardening de rede: rate limit por jogador, cooldowns de evento e single-flight VIP.
+local janelaEventos: { [number]: { Inicio: number, Contagem: number } } = {}
+local cooldownMeteoro: { [number]: number } = {}
+local cooldownSantuario: { [number]: number } = {}
+local vipEmAndamento: { [number]: boolean } = {}
+local vipAgendado: { [number]: boolean } = {}
+local vipUltimo: { [number]: number } = {}
+local filtrosPet: { [number]: { Filtro: RaycastParams, Char: Model? } } = {}
+local LIMITE_EVENTOS_POR_SEGUNDO = 20
 -- Extrator na mão: 15% mais rápido, além do +50% de rendimento.
 local VELOCIDADE_EXTRATOR = 0.15
 -- Preenchida na seção VIP, mas usada pelo AetherEvent e pelo respawn.
@@ -555,7 +564,7 @@ local function reconstruirPets(jogador: Player)
 end
 
 -- Estilhaços magnéticos: pedras que saltam e voltam ao tronco do jogador.
-local function estilhacos(jogador: Player, pos: Vector3, combo: number)
+local function estilhacos(jogador: Player, pos: Vector3, _combo: number)
 	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not hrp then
 		return
@@ -583,7 +592,8 @@ local function estilhacos(jogador: Player, pos: Vector3, combo: number)
 		end)
 	end
 	local som = Instance.new("Sound")
-	som.PlaybackSpeed = 1 + combo * 0.12
+	-- ADR-006: pitch aleatório na faixa 0,92–1,08 (nunca cresce com o combo).
+	som.PlaybackSpeed = 0.92 + math.random() * 0.16
 	som.Volume = 0.25
 	som.Parent = hrp
 	som:Play()
@@ -1188,6 +1198,10 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 		return
 	end
 	local parte = cristal :: BasePart
+	-- Só cristais do mapa: instâncias forjadas pelo cliente não contam.
+	if not parte:IsDescendantOf(cristaisFolder) then
+		return
+	end
 	-- Cristal sem preparo (CristalReal): atributos criados no primeiro toque.
 	if parte:GetAttribute("MaxHP") == nil then
 		prepararCristal(parte)
@@ -1244,27 +1258,13 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 
 	local gear = Config.Gear[d.GearTier]
 	local atual = combos[jogador.UserId] or { 0, 0 }
-	if os.clock() - atual[2] <= Config.Combo.Janela then
-		atual[1] = math.min(atual[1] + 1, Config.Combo.Maximo)
-	else
-		atual[1] = 1
-	end
-	atual[2] = os.clock()
-	combos[jogador.UserId] = atual
-
-	-- Marcos de combo (10/25/50): bônus imediato de fragmentos, escalado pela zona.
-	local MARCOS_COMBO: { [number]: number } = { [10] = 3, [25] = 8, [50] = 20 }
-	local bonusMarco = MARCOS_COMBO[atual[1]]
-	if bonusMarco then
-		local escala = math.max(1, (parte:GetAttribute("Zona") :: number?) or 1)
-		local ganho = bonusMarco * escala
-		local teto = capacidade(jogador, d)
-		d.Fragmentos = math.min(teto, d.Fragmentos + ganho)
-		notificar(jogador, "Combo", { Nivel = atual[1], Fragmentos = ganho })
-	end
+	local agoraExtracao = os.clock()
+	local dentroJanela = agoraExtracao - atual[2] <= Config.Combo.Janela
+	-- Combo prospectivo só calcula o desconto; só é confirmado depois dos gates.
+	local comboAgora = if dentroJanela then math.min(atual[1] + 1, Config.Combo.Maximo) else 1
 
 	-- Cooldown do tier com descontos e piso autoritativo de 0,55 s.
-	local desconto = math.min((atual[1] - 1) * Config.Combo.ReducaoPorCombo, Config.Combo.ReducaoMaxima)
+	local desconto = math.min((comboAgora - 1) * Config.Combo.ReducaoPorCombo, Config.Combo.ReducaoMaxima)
 	local cooldown = gear.Cooldown * (1 - desconto)
 	if d.Runas.Velocidade then
 		cooldown *= (1 - Config.Runas.Velocidade.Bonus)
@@ -1290,6 +1290,21 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 			Motivo = raridade,
 		})
 		return
+	end
+
+	-- Gate vencido: agora sim confirma o combo e paga o marco (nunca em spam).
+	atual[1] = comboAgora
+	atual[2] = agoraExtracao
+	combos[jogador.UserId] = atual
+	-- Marcos de combo (10/25/50): bônus imediato de fragmentos, escalado pela zona.
+	local MARCOS_COMBO: { [number]: number } = { [10] = 3, [25] = 8, [50] = 20 }
+	local bonusMarco = MARCOS_COMBO[atual[1]]
+	if bonusMarco then
+		local escala = math.max(1, (parte:GetAttribute("Zona") :: number?) or 1)
+		local ganho = bonusMarco * escala
+		local teto = capacidade(jogador, d)
+		d.Fragmentos = math.min(teto, d.Fragmentos + ganho)
+		notificar(jogador, "Combo", { Nivel = atual[1], Fragmentos = ganho })
 	end
 
 	local fase = (os.clock() % Config.Critico.PeriodoPontoFraco) / Config.Critico.PeriodoPontoFraco
@@ -1862,6 +1877,15 @@ local function danificarMeteoro(jogador: Player, dano: number)
 	if not m then
 		return
 	end
+	local hrpMeteoro = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrpMeteoro or (hrpMeteoro.Position - m.Position).Magnitude > 24 then
+		return
+	end
+	local agoraMeteoro = os.clock()
+	if agoraMeteoro - (cooldownMeteoro[jogador.UserId] or 0) < 0.3 then
+		return
+	end
+	cooldownMeteoro[jogador.UserId] = agoraMeteoro
 	local hp = m:GetAttribute("HP") :: number?
 	if not hp or hp <= 0 then
 		return
@@ -2422,13 +2446,25 @@ local function girarRoleta(jogador: Player, carga: any)
 					Cor = fatia.Cor,
 				})
 			elseif fatia.Tipo == "Pet" and fatia.Pet then
-				DarPet(d, fatia.Pet)
-				table.insert(resultados, {
-					Indice = indice,
-					Texto = fatia.Nome .. " Lendário",
-					Icone = fatia.Icone,
-					Cor = fatia.Cor,
-				})
+				if contarPetsPerfil(d) < capacidadePets(jogador, d) then
+					DarPet(d, fatia.Pet)
+					table.insert(resultados, {
+						Indice = indice,
+						Texto = fatia.Nome .. " Lendário",
+						Icone = fatia.Icone,
+						Cor = fatia.Cor,
+					})
+				else
+					-- Inventário cheio: converte em ouro padrão da zona sem estourar o teto.
+					local ouro = RoletaService.OuroDaZona(RoletaConfig.Fatias[1].OuroBase or 750, zona)
+					d.Ouro += ouro
+					table.insert(resultados, {
+						Indice = indice,
+						Texto = "+" .. Economy.Formatar(ouro) .. " Ouro (inventário cheio)",
+						Icone = fatia.Icone,
+						Cor = fatia.Cor,
+					})
+				end
 			end
 		end
 	end
@@ -2449,8 +2485,20 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 	if type(acao) ~= "string" or not dadosJogador[jogador.UserId] then
 		return
 	end
+	-- Rate limit global: 20 eventos por segundo por jogador evita spam de rede/CPU.
+	local agoraRede = os.clock()
+	local janela = janelaEventos[jogador.UserId]
+	if not janela or agoraRede - janela.Inicio >= 1 then
+		janelaEventos[jogador.UserId] = { Inicio = agoraRede, Contagem = 1 }
+	else
+		janela.Contagem += 1
+		if janela.Contagem > LIMITE_EVENTOS_POR_SEGUNDO then
+			return
+		end
+	end
 	if acao == "Extrair" and typeof(carga) == "Instance" then
-		extrair(jogador, carga, extra == true)
+		-- Crítico de ritmo exige janela de tempo do servidor, nunca flag do cliente.
+		extrair(jogador, carga, false)
 	elseif acao == "Vender" then
 		vender(jogador)
 	elseif acao == "EvoluirGear" then
@@ -2492,10 +2540,21 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 	elseif acao == "ResgatarMarcoDiario" and type(carga) == "string" then
 		resgatarMarcoDiario(jogador, carga)
 	elseif acao == "IrSantuarioEter" then
-		-- Botão do menu leva o personagem às proximidades do Santuário de Éter.
+		-- Santuário fica na Zona 2: exige nível e portal liberado, com cooldown curto.
+		local d = dadosJogador[jogador.UserId]
+		local zonaEter = Config.Zonas[Config.Eter.Zona]
+		if not d or d.Nivel < zonaEter.Nivel or not DataManager.zonaLiberada(jogador, Config.Eter.Zona) then
+			notificar(jogador, "Aviso", "Libere o portal do Vale Esmeralda primeiro!")
+			return
+		end
+		local agoraSantuario = os.clock()
+		if agoraSantuario - (cooldownSantuario[jogador.UserId] or 0) < 2 then
+			return
+		end
 		local ancora = estacoes:FindFirstChild("AncoraEter") or estacoes:FindFirstChild("SantuarioEter")
 		local char = jogador.Character
 		if ancora and ancora:IsA("BasePart") and char then
+			cooldownSantuario[jogador.UserId] = agoraSantuario
 			local destino = ancora.Position + Vector3.new(10, 4, 10)
 			char:PivotTo(CFrame.new(destino))
 			notificar(jogador, "Aviso", "Você chegou ao Santuário de Éter!")
@@ -2550,7 +2609,10 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 			notificar(jogador, "AdminResultado", { ok = false, mensagem = "Sem permissão de admin" })
 			return
 		end
-		local ok, resultado = AdminService.Executar(jogador, comando, argumentos)
+		local chamou, ok, resultado = pcall(AdminService.Executar, jogador, comando, argumentos)
+		if not chamou then
+			ok, resultado = false, "Erro interno no comando"
+		end
 		local mensagem = if type(resultado) == "string"
 			then resultado
 			else (if ok then "Comando executado" else "Falha ao executar")
@@ -2740,13 +2802,44 @@ end
 
 -- Atualiza atributo, colisão e HUD; nunca confia no cliente.
 atualizarVIP = function(jogador: Player)
-	local tem = consultarVIP(jogador)
-	if not tem and Monetization.possui(jogador, "ImperadorVIP") then
-		tem = true
+	-- Single-flight + cooldown: spam de VIPComprado não abre várias consultas web.
+	if vipEmAndamento[jogador.UserId] then
+		if not vipAgendado[jogador.UserId] then
+			vipAgendado[jogador.UserId] = true
+			task.delay(0.2, function()
+				vipAgendado[jogador.UserId] = nil
+				if dadosJogador[jogador.UserId] then
+					atualizarVIP(jogador)
+				end
+			end)
+		end
+		return
 	end
-	jogador:SetAttribute("HasVIP", tem)
-	definirColisaoVIP(jogador, tem)
-	notificar(jogador, "VIPAtivo", tem)
+	local agoraVip = os.clock()
+	local restante = 3 - (agoraVip - (vipUltimo[jogador.UserId] or -math.huge))
+	if restante > 0 then
+		if not vipAgendado[jogador.UserId] then
+			vipAgendado[jogador.UserId] = true
+			task.delay(restante, function()
+				vipAgendado[jogador.UserId] = nil
+				if dadosJogador[jogador.UserId] then
+					atualizarVIP(jogador)
+				end
+			end)
+		end
+		return
+	end
+	vipEmAndamento[jogador.UserId] = true
+	vipUltimo[jogador.UserId] = agoraVip
+	local okVip, tem = pcall(consultarVIP, jogador)
+	vipEmAndamento[jogador.UserId] = nil
+	local presente = okVip and tem == true
+	if not presente and Monetization.possui(jogador, "ImperadorVIP") then
+		presente = true
+	end
+	jogador:SetAttribute("HasVIP", presente)
+	definirColisaoVIP(jogador, presente)
+	notificar(jogador, "VIPAtivo", presente)
 end
 
 local barreiraVIP = estacoes:FindFirstChild("BarreiraVIP")
@@ -2944,12 +3037,18 @@ local function alturaDoChao(pos: Vector3, filtro: RaycastParams?): number
 end
 
 -- Animação contínua: pets em arco, núcleo de fusão e meteoro girando.
+local nucleosFusao: { BasePart } = {}
+for _, nome in ipairs({ "NucleoFusao", "NucleoFusaoZ2", "NucleoFusaoZ3" }) do
+	local nucleo = estacoes:FindFirstChild(nome)
+	if nucleo and nucleo:IsA("BasePart") then
+		table.insert(nucleosFusao, nucleo)
+	end
+end
 local anguloMundo = 0
 RunService.Heartbeat:Connect(function(dt)
 	anguloMundo += dt
-	for _, nome in ipairs({ "NucleoFusao", "NucleoFusaoZ2", "NucleoFusaoZ3" }) do
-		local nucleo = estacoes:FindFirstChild(nome)
-		if nucleo and nucleo:IsA("BasePart") then
+	for _, nucleo in ipairs(nucleosFusao) do
+		if nucleo.Parent then
 			nucleo.Rotation = Vector3.new(0, anguloMundo * 60, 0)
 		end
 	end
@@ -2958,15 +3057,22 @@ RunService.Heartbeat:Connect(function(dt)
 		local hrp = j and j.Character and j.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if hrp then
 			local total = #corpos
-			-- Um filtro por jogador: o raycast ignora todos os pets e o próprio personagem.
-			local filtro = RaycastParams.new()
-			filtro.FilterType = Enum.RaycastFilterType.Exclude
-			local ignorar: { Instance } = { petsFolder }
+			-- Um filtro em cache por jogador: recriado só quando o personagem muda.
 			local char = j.Character
-			if char then
-				table.insert(ignorar, char)
+			local cacheFiltro = filtrosPet[userId]
+			if not cacheFiltro or cacheFiltro.Char ~= char then
+				local novo = RaycastParams.new()
+				novo.FilterType = Enum.RaycastFilterType.Exclude
+				local ignorar: { Instance } = { petsFolder }
+				if char then
+					table.insert(ignorar, char)
+				end
+				novo.FilterDescendantsInstances = ignorar
+				local criado: { Filtro: RaycastParams, Char: Model? } = { Filtro = novo, Char = char }
+				filtrosPet[userId] = criado
+				cacheFiltro = criado
 			end
-			filtro.FilterDescendantsInstances = ignorar
+			local filtro = (cacheFiltro :: { Filtro: RaycastParams, Char: Model? }).Filtro
 			-- Amortecimento por dt: suave e sem trancos em FPS diferente.
 			local alpha = 1 - math.exp(-math.clamp(dt, 0, 0.1) * 10)
 			local i = 0
@@ -3059,7 +3165,7 @@ end)
 -- Comandos exclusivos de Game Passes, todos validados no servidor.
 Monetization.registrar("VenderAgora", function(jogador)
 	if not Monetization.possui(jogador, "MestreForja") then
-		notificar(jogador, "Aviso", "Requer Mestre Forja (10 R$)")
+		notificar(jogador, "Aviso", "Requer Mestre Forja (10 Robux)")
 		return
 	end
 	vender(jogador)
@@ -3082,10 +3188,14 @@ AdminService.RegistrarAcao("meteoro", function(_jogador, carga)
 	if meteorAtual then
 		return false, "Já existe um meteoro ativo"
 	end
-	local zona = tonumber(carga.Zona)
+	local brutoZona = tonumber(carga.Zona)
+	local zona: number? = nil
+	if brutoZona and brutoZona == brutoZona and brutoZona ~= math.huge and brutoZona ~= -math.huge then
+		zona = math.clamp(math.floor(brutoZona), 1, 3)
+	end
 	spawnMeteor(zona)
 	if zona then
-		return true, "Meteoro disparado na Zona " .. math.clamp(math.floor(zona), 1, 3)
+		return true, "Meteoro disparado na Zona " .. zona
 	end
 	return true, "Meteoro disparado"
 end)
@@ -3096,7 +3206,11 @@ AdminService.RegistrarAcao("frenesi", function(_jogador, carga)
 	if mult ~= 2 and mult ~= 5 then
 		return false, "Multiplicador inválido: use 2 ou 5"
 	end
-	local minutos = math.clamp(math.floor(tonumber(carga.Minutos) or 5), 1, 30)
+	local brutoMin = tonumber(carga.Minutos)
+	local minutos = 5
+	if brutoMin and brutoMin == brutoMin and brutoMin ~= math.huge and brutoMin ~= -math.huge then
+		minutos = math.clamp(math.floor(brutoMin), 1, 30)
+	end
 	frenesiAdmin = { Multiplicador = mult, Expira = os.clock() + minutos * 60 }
 	AetherNotify:FireAllClients(
 		"Anuncio",
@@ -3110,7 +3224,11 @@ AdminService.RegistrarAcao("cristais", function(_jogador, carga)
 	if acao ~= "Quebrar" and acao ~= "Respawnar" then
 		return false, "Ação inválida: use Quebrar ou Respawnar"
 	end
-	local zona = tonumber(carga.Zona)
+	local brutoZona = tonumber(carga.Zona)
+	local zona: number? = nil
+	if brutoZona and brutoZona == brutoZona and brutoZona ~= math.huge and brutoZona ~= -math.huge then
+		zona = math.floor(brutoZona)
+	end
 	local total = 0
 	for _, c in ipairs(cristaisFolder:GetChildren()) do
 		local parte = parteDoCristal(c)
@@ -3318,7 +3436,7 @@ end
 Players.PlayerRemoving:Connect(function(jogador)
 	local d = dadosJogador[jogador.UserId]
 	if d then
-		DataManager.salvar(jogador.UserId, d)
+		DataManager.descarregar(jogador)
 	end
 	limparPets(jogador)
 	dadosJogador[jogador.UserId] = nil
@@ -3326,19 +3444,49 @@ Players.PlayerRemoving:Connect(function(jogador)
 	combos[jogador.UserId] = nil
 	contribuidores[jogador.UserId] = nil
 	portaisLiberados[jogador.UserId] = nil
+	cooldowns[jogador.UserId] = nil
+	sessaoInicio[jogador.UserId] = nil
+	buffMeteoro[jogador.UserId] = nil
+	buffEter[jogador.UserId] = nil
+	frenesiAtivo[jogador.UserId] = nil
+	frenesiCooldown[jogador.UserId] = nil
+	ultimaAbertura[jogador.UserId] = nil
+	janelaEventos[jogador.UserId] = nil
+	cooldownMeteoro[jogador.UserId] = nil
+	cooldownSantuario[jogador.UserId] = nil
+	vipEmAndamento[jogador.UserId] = nil
+	vipAgendado[jogador.UserId] = nil
+	vipUltimo[jogador.UserId] = nil
+	filtrosPet[jogador.UserId] = nil
 end)
 
 task.spawn(function()
 	while true do
 		task.wait(60)
-		for userId, dados in pairs(dadosJogador) do
-			DataManager.salvar(userId, dados)
+		for userId, _ in pairs(dadosJogador) do
+			-- Throttle: o autosave de 60 s não grava de novo quem acabou de salvar.
+			DataManager.salvarAutosave(userId)
 		end
 	end
 end)
 game:BindToClose(function()
+	local pendentes = 0
+	for _ in pairs(dadosJogador) do
+		pendentes += 1
+	end
+	if pendentes == 0 then
+		return
+	end
+	-- Salva em paralelo e espera até 25 s dentro da janela de 30 s do Roblox.
 	for userId, dados in pairs(dadosJogador) do
-		DataManager.salvar(userId, dados)
+		task.spawn(function()
+			DataManager.salvar(userId, dados)
+			pendentes -= 1
+		end)
+	end
+	local inicio = os.clock()
+	while pendentes > 0 and os.clock() - inicio < 25 do
+		task.wait(0.1)
 	end
 end)
 
@@ -3346,19 +3494,19 @@ end)
 if RunService:IsStudio() then
 	local Setores: { [string]: (DataManager.Dados, any) -> () } = {
 		Ouro = function(d, v)
-			d.Ouro = tonumber(v) or d.Ouro
+			d.Ouro = math.floor(Economy.SanitizeNumber(tonumber(v) or d.Ouro, 9e15))
 		end,
 		Nivel = function(d, v)
-			d.Nivel = tonumber(v) or d.Nivel
+			d.Nivel = math.clamp(math.floor(Economy.SanitizeNumber(tonumber(v) or d.Nivel, 1000)), 1, 1000)
 		end,
 		XP = function(d, v)
-			d.XP = tonumber(v) or d.XP
+			d.XP = math.floor(Economy.SanitizeNumber(tonumber(v) or d.XP, 9e15))
 		end,
 		Gemas = function(d, v)
-			d.Gemas = tonumber(v) or d.Gemas
+			d.Gemas = math.floor(Economy.SanitizeNumber(tonumber(v) or d.Gemas, 9e15))
 		end,
 		Fragmentos = function(d, v)
-			d.Fragmentos = tonumber(v) or d.Fragmentos
+			d.Fragmentos = math.floor(Economy.SanitizeNumber(tonumber(v) or d.Fragmentos, 9e15))
 		end,
 		Rebirths = function(d, v)
 			local n = tonumber(v)
@@ -3398,31 +3546,57 @@ if RunService:IsStudio() then
 			d.Upgrades.SlotPet = limitar("SlotPet", d.Upgrades.SlotPet)
 		end,
 		InventarioPets = function(d, v)
-			-- Formato legado {["Nome|Estagio"]=qtd}: expande cada unidade.
+			-- Formato legado {["Nome|Estagio"]=qtd}: expande cada unidade até o teto.
 			if type(v) ~= "table" then
 				return
 			end
 			local t = v :: { [any]: any }
+			local total = 0
+			for _ in pairs(d.Pets) do
+				total += 1
+			end
 			for chave, valor in pairs(t) do
-				if type(chave) == "string" and type(valor) == "number" then
+				if total >= Config.MAX_PET_INVENTORY_COM_PASS then
+					break
+				end
+				if
+					type(chave) == "string"
+					and type(valor) == "number"
+					and valor == valor
+					and valor ~= math.huge
+					and valor > 0
+				then
 					local nome, estagio = Economy.SepararChave(chave)
-					for _ = 1, math.max(0, math.floor(valor)) do
-						DarPet(d, nome, estagio)
+					if Economy.Pet(nome) and Economy.EstagioValido(estagio) then
+						local qtd = math.min(math.floor(valor), Config.MAX_PET_INVENTORY_COM_PASS - total)
+						for _ = 1, qtd do
+							DarPet(d, nome, estagio)
+							total += 1
+						end
 					end
 				end
 			end
 		end,
 		Pets = function(d, v)
-			-- Formato novo {[id]={Nome,Estagio}}: normaliza ids e estágios.
+			-- Formato novo {[id]={Nome,Estagio}}: valida pet/estágio e respeita o teto.
 			if type(v) ~= "table" then
 				return
 			end
 			local t = v :: { [any]: any }
+			local total = 0
+			for _ in pairs(d.Pets) do
+				total += 1
+			end
 			for id, pet in pairs(t) do
-				if type(id) == "string" and type(pet) == "table" then
+				if type(id) == "string" and type(pet) == "table" and total < Config.MAX_PET_INVENTORY_COM_PASS then
 					local info = pet :: { [any]: any }
-					if type(info.Nome) == "string" then
-						local estagio = if type(info.Estagio) == "string" then info.Estagio else "Normal"
+					if type(info.Nome) == "string" and Economy.Pet(info.Nome) then
+						local estagio = if type(info.Estagio) == "string" and Economy.EstagioValido(info.Estagio)
+							then info.Estagio
+							else "Normal"
+						if not d.Pets[id] then
+							total += 1
+						end
 						d.Pets[id] = { Nome = info.Nome, Estagio = estagio }
 					end
 				end
@@ -3496,12 +3670,19 @@ if RunService:IsStudio() then
 			-- Devolve contagem e ids para provar que são slots distintos.
 			return { Equipados = #d.PetsEquipados, Ids = d.PetsEquipados }
 		elseif acao == "irPara" and type(carga) == "table" then
-			local c = carga :: { X: number?, Y: number?, Z: number? }
+			local c = carga :: { X: any, Y: any, Z: any }
 			local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if not hrp or not c.X or not c.Z then
+			local cx, cy, cz = tonumber(c.X), tonumber(c.Y), tonumber(c.Z)
+			local function finito(n: number?): boolean
+				return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+			end
+			if not hrp or not finito(cx) or not finito(cz) then
 				return false
 			end
-			hrp.CFrame = CFrame.new(c.X, c.Y or 5, c.Z)
+			local xFinal = math.clamp(cx :: number, -700, 700)
+			local yFinal = if finito(cy) then math.clamp(cy :: number, -500, 500) else 5
+			local zFinal = math.clamp(cz :: number, -700, 700)
+			hrp.CFrame = CFrame.new(xFinal, yFinal, zFinal)
 			return true
 		elseif acao == "extrair" then
 			-- Extrai o cristal mais próximo (respeita alcance, cooldown e zona).

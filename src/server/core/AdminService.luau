@@ -120,14 +120,24 @@ local function persistir(): boolean
 	end
 	local store = Store
 	local copia = copiar()
-	local ok, err = pcall(function()
-		store:SetAsync(CHAVE, copia)
-	end)
-	if not ok then
-		emMemoria = true
-		warn("[AdminService] SetAsync falhou (" .. tostring(err) .. "). Alterações só nesta sessão.")
+	local ultimoErro: any = nil
+	-- UpdateAsync com retry/backoff: falha transitória não trava o DataStore para sempre.
+	for tentativa = 1, 3 do
+		local ok, err = pcall(function()
+			store:UpdateAsync(CHAVE, function()
+				return copia
+			end)
+		end)
+		if ok then
+			return true
+		end
+		ultimoErro = err
+		if tentativa < 3 then
+			task.wait(0.25 * tentativa)
+		end
 	end
-	return ok
+	warn("[AdminService] UpdateAsync falhou (" .. tostring(ultimoErro) .. "). Alterações só nesta sessão.")
+	return false
 end
 
 -- Leitura única por servidor, com fallback explícito em Studio.

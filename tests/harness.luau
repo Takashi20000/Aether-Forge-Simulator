@@ -1,0 +1,218 @@
+--!strict
+-- Harness mínimo em Lune: carrega módulos Luau com stubs de Roblox e asserções.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+
+local Harness = {}
+
+local function cframeFake(): any
+	local c = {}
+	setmetatable(c, {
+		__mul = function(_a: any, _b: any): any
+			return cframeFake()
+		end,
+	})
+	return c
+end
+
+local Color3 = {
+	fromRGB = function(r: number, g: number, b: number): any
+		return setmetatable({ R = r, G = g, B = b }, {})
+	end,
+	new = function(r: number?, g: number?, b: number?): any
+		return setmetatable({ R = r or 0, G = g or 0, B = b or 0 }, {})
+	end,
+}
+
+local Vector3 = {
+	new = function(x: number?, y: number?, z: number?): any
+		return { X = x or 0, Y = y or 0, Z = z or 0 }
+	end,
+}
+
+local CFrame = {
+	new = function(_x: any, _y: any, _z: any): any
+		return cframeFake()
+	end,
+	Angles = function(_x: any, _y: any, _z: any): any
+		return cframeFake()
+	end,
+}
+
+local RandomFake = {
+	new = function(): any
+		return {
+			NextNumber = function(_self: any, minimo: number?, maximo: number?): number
+				local a = if minimo ~= nil then minimo else 0
+				local b = if maximo ~= nil then maximo else 1
+				return a + math.random() * (b - a)
+			end,
+			NextInteger = function(_self: any, minimo: number, maximo: number): number
+				return math.random(minimo, maximo)
+			end,
+		}
+	end,
+}
+
+-- Nó fake de Instance: suporta script.Parent, filhos por ponto e WaitForChild.
+local function criarNo(nome: string, arquivo: string?): any
+	local filhos: { [string]: any } = {}
+	local no: any = { __nome = nome, __arquivo = arquivo, __filhos = filhos }
+	setmetatable(no, {
+		__index = function(_t: any, chave: any): any
+			if chave == "WaitForChild" then
+				return function(_self: any, k: string): any
+					local f = filhos[k]
+					if f == nil then
+						error("WaitForChild ausente em " .. nome .. ": " .. tostring(k))
+					end
+					return f
+				end
+			elseif chave == "FindFirstChild" then
+				return function(_self: any, k: string): any
+					return filhos[k]
+				end
+			end
+			local f = filhos[chave]
+			if f == nil then
+				error("Filho ausente em " .. nome .. ": " .. tostring(chave))
+			end
+			return f
+		end,
+		__tostring = function(): string
+			return "No<" .. nome .. ">"
+		end,
+	})
+	return no
+end
+
+local function anexar(pai: any, nome: string, filho: any): any
+	rawget(pai, "__filhos")[nome] = filho
+	return filho
+end
+
+local nos: { [string]: any } = {}
+local noShared = criarNo("Shared")
+local noConfig = anexar(noShared, "config", criarNo("config"))
+local noMath = anexar(noShared, "math", criarNo("math"))
+anexar(noShared, "world", criarNo("world"))
+
+local function registrar(chave: string, pai: any, nome: string, arquivo: string): any
+	local no = criarNo(nome, arquivo)
+	anexar(no, "Parent", pai)
+	anexar(pai, nome, no)
+	nos[chave] = no
+	return no
+end
+
+registrar("GameConfig", noShared, "GameConfig", "src/shared/GameConfig.luau")
+registrar("Economy", noShared, "Economy", "src/shared/Economy.luau")
+registrar("MonetizationConfig", noShared, "MonetizationConfig", "src/shared/MonetizationConfig.luau")
+registrar("BigNum", noMath, "BigNum", "src/shared/math/BigNum.luau")
+registrar("RoletaConfig", noConfig, "RoletaConfig", "src/shared/config/RoletaConfig.luau")
+registrar("BoostConfig", noConfig, "BoostConfig", "src/shared/config/BoostConfig.luau")
+
+local noServer = criarNo("Server")
+local noCore = anexar(noServer, "core", criarNo("core"))
+registrar("RebirthService", noCore, "RebirthService", "src/server/core/RebirthService.luau")
+registrar("BoostService", noCore, "BoostService", "src/server/core/BoostService.luau")
+registrar("RoletaService", noCore, "RoletaService", "src/server/core/RoletaService.luau")
+
+local noReplicated = criarNo("ReplicatedStorage")
+anexar(noReplicated, "Shared", noShared)
+local gameMock = {
+	GetService = function(_self: any, nome: string): any
+		if nome == "ReplicatedStorage" then
+			return noReplicated
+		end
+		error("Serviço não mockado: " .. tostring(nome))
+	end,
+}
+
+local cache: { [string]: any } = {}
+
+local function carregarNo(no: any): any
+	local arquivo = rawget(no, "__arquivo")
+	if type(arquivo) ~= "string" then
+		error("Nó não é módulo: " .. tostring(no))
+	end
+	local existente = cache[arquivo]
+	if existente ~= nil then
+		return existente
+	end
+	local fonte = fs.readFile(arquivo)
+	local env: { [any]: any } = {
+		script = no,
+		game = gameMock,
+		Color3 = Color3,
+		Vector3 = Vector3,
+		CFrame = CFrame,
+		Random = RandomFake,
+		require = function(alvo: any): any
+			if type(alvo) ~= "table" or rawget(alvo, "__arquivo") == nil then
+				error("require inesperado no harness: " .. tostring(alvo))
+			end
+			return carregarNo(alvo)
+		end,
+	}
+	local chunk = luau.load(fonte, { debugName = arquivo, environment = env })
+	local resultado = chunk()
+	cache[arquivo] = resultado
+	return resultado
+end
+
+function Harness.carregar(chave: string): any
+	local no = nos[chave]
+	if no == nil then
+		error("Módulo não registrado no harness: " .. chave)
+	end
+	return carregarNo(no)
+end
+
+Harness.total = 0
+Harness.falhas = {}
+
+function Harness.teste(nome: string, fn: () -> ())
+	Harness.total += 1
+	local ok, err = pcall(fn)
+	if ok then
+		print("  [OK] " .. nome)
+	else
+		local texto = tostring(err)
+		table.insert(Harness.falhas, nome .. ": " .. texto)
+		print("  [FALHOU] " .. nome .. ": " .. texto)
+	end
+end
+
+function Harness.igual(obtido: any, esperado: any, msg: string?)
+	if obtido ~= esperado then
+		error((msg or "igual") .. " — esperado " .. tostring(esperado) .. ", obtido " .. tostring(obtido), 2)
+	end
+end
+
+function Harness.verdadeiro(valor: any, msg: string?)
+	if not valor then
+		error(msg or "esperado verdadeiro", 2)
+	end
+end
+
+function Harness.aproximado(obtido: number, esperado: number, tol: number?, msg: string?)
+	local t = tol or 1e-6
+	if math.abs(obtido - esperado) > t then
+		error((msg or "aproximado") .. " — esperado " .. tostring(esperado) .. ", obtido " .. tostring(obtido), 2)
+	end
+end
+
+function Harness.finalizar(): number
+	if #Harness.falhas > 0 then
+		print("FALHOU: " .. #Harness.falhas .. " de " .. Harness.total .. " testes")
+		for _, falha in ipairs(Harness.falhas) do
+			print(" - " .. falha)
+		end
+		return 1
+	end
+	print("OK: " .. Harness.total .. " testes passaram")
+	return 0
+end
+
+return Harness

@@ -59,6 +59,20 @@ local Store: DataStore? = nil
 local cache: { [number]: Dados } = {}
 local modoMemoria = false
 local avisou = false
+-- Falha de leitura bloqueia só aquele perfil: nunca grava default por cima do save real.
+local bloqueados: { [number]: boolean } = {}
+local ultimoSalvo: { [number]: number } = {}
+local TENTATIVAS = 3
+local INTERVALO_AUTOSAVE = 45
+local TETO_INTEIRO = 9007199254740991
+
+-- Inteiro finito dentro de [minimo, maximo]; NaN/infinito/nil caem no padrão.
+local function inteiroLimitado(valor: any, minimo: number, maximo: number, padrao: number): number
+	if type(valor) ~= "number" or valor ~= valor or valor == math.huge or valor == -math.huge then
+		return padrao
+	end
+	return math.clamp(math.floor(valor), minimo, maximo)
+end
 
 local function avisar(mensagem: string)
 	if avisou then
@@ -135,10 +149,18 @@ local function lerPetsNovos(raw: any, dados: Dados)
 	if type(raw.Pets) ~= "table" then
 		return
 	end
+	local total = 0
 	for id, pet in pairs(raw.Pets) do
+		if total >= MAX_PETS then
+			break
+		end
 		if type(id) == "string" and type(pet) == "table" and type(pet.Nome) == "string" then
 			local estagio = if type(pet.Estagio) == "string" then pet.Estagio else "Normal"
-			dados.Pets[id] = { Nome = pet.Nome, Estagio = estagio }
+			-- Whitelist: só pet do catálogo e estágio conhecido entram no save.
+			if Economy.Pet(pet.Nome) ~= nil and Economy.EstagioValido(estagio) then
+				dados.Pets[id] = { Nome = pet.Nome, Estagio = estagio }
+				total += 1
+			end
 		end
 	end
 	local ids: { string } = {}
@@ -161,7 +183,11 @@ local function migrarPetsLegado(raw: any, dados: Dados)
 			if type(nome) == "string" and type(quantidade) == "number" then
 				local chave = if string.find(nome, "|", 1, true) then nome else nome .. "|Normal"
 				local nomePet, estagio = Economy.SepararChave(chave)
-				local qtd = math.floor(Economy.SanitizeNumber(quantidade, MAX_PETS))
+				if not Economy.EstagioValido(estagio) then
+					estagio = "Normal"
+				end
+				local valido = Economy.Pet(nomePet) ~= nil
+				local qtd = if valido then math.floor(Economy.SanitizeNumber(quantidade, MAX_PETS)) else 0
 				porChave[chave] = porChave[chave] or {}
 				for _ = 1, qtd do
 					if total >= MAX_PETS then
@@ -209,7 +235,7 @@ local function normalizarMissoes(raw: any, dados: Dados)
 	if type(raw) ~= "table" or type(raw.Capitulo) ~= "number" then
 		return -- array antigo de 3 missões: descartado sem erro.
 	end
-	dados.Missoes.Capitulo = math.clamp(math.floor(raw.Capitulo), 1, 3)
+	dados.Missoes.Capitulo = inteiroLimitado(raw.Capitulo, 1, 3, 1)
 	if type(raw.Resgatadas) == "table" then
 		for id, valor in pairs(raw.Resgatadas) do
 			if type(id) == "string" and valor == true then
@@ -220,7 +246,7 @@ local function normalizarMissoes(raw: any, dados: Dados)
 	if type(raw.Progresso) == "table" then
 		for id, valor in pairs(raw.Progresso) do
 			if type(id) == "string" and type(valor) == "number" then
-				dados.Missoes.Progresso[id] = math.max(0, math.floor(valor))
+				dados.Missoes.Progresso[id] = inteiroLimitado(valor, 0, TETO_INTEIRO, 0)
 			end
 		end
 	end
@@ -230,7 +256,7 @@ local function normalizarMissoes(raw: any, dados: Dados)
 	end
 	local diarias = dados.Missoes.Diarias
 	if type(diariasRaw.Dia) == "number" then
-		diarias.Dia = math.max(0, math.floor(diariasRaw.Dia))
+		diarias.Dia = inteiroLimitado(diariasRaw.Dia, 0, TETO_INTEIRO, 0)
 	end
 	if type(diariasRaw.Ids) == "table" then
 		for _, id in ipairs(diariasRaw.Ids) do
@@ -242,7 +268,7 @@ local function normalizarMissoes(raw: any, dados: Dados)
 	if type(diariasRaw.Progresso) == "table" then
 		for id, valor in pairs(diariasRaw.Progresso) do
 			if type(id) == "string" and type(valor) == "number" then
-				diarias.Progresso[id] = math.max(0, math.floor(valor))
+				diarias.Progresso[id] = inteiroLimitado(valor, 0, TETO_INTEIRO, 0)
 			end
 		end
 	end
@@ -261,34 +287,35 @@ local function normalizar(raw: any): Dados
 	if type(raw) ~= "table" then
 		return dados
 	end
+	-- Inteiros saneados: NaN/infinito/negativo nunca entram no perfil em memória.
 	if type(raw.Ouro) == "number" then
-		dados.Ouro = math.max(0, math.floor(raw.Ouro))
+		dados.Ouro = inteiroLimitado(raw.Ouro, 0, TETO_INTEIRO, 0)
 	end
 	if type(raw.OuroGanho) == "number" then
-		dados.OuroGanho = math.max(0, math.floor(raw.OuroGanho))
+		dados.OuroGanho = inteiroLimitado(raw.OuroGanho, 0, TETO_INTEIRO, 0)
 	end
 	if type(raw.Nivel) == "number" then
-		dados.Nivel = math.clamp(math.floor(raw.Nivel), 1, 1000)
+		dados.Nivel = inteiroLimitado(raw.Nivel, 1, 1000, 1)
 	end
 	if type(raw.XP) == "number" then
-		dados.XP = math.max(0, math.floor(raw.XP))
+		dados.XP = inteiroLimitado(raw.XP, 0, TETO_INTEIRO, 0)
 	end
 	if type(raw.GearTier) == "number" then
-		dados.GearTier = math.clamp(math.floor(raw.GearTier), 1, 5)
+		dados.GearTier = inteiroLimitado(raw.GearTier, 1, 5, 1)
 	end
 	if type(raw.Fragmentos) == "number" then
-		dados.Fragmentos = math.max(0, math.floor(raw.Fragmentos))
+		dados.Fragmentos = inteiroLimitado(raw.Fragmentos, 0, TETO_INTEIRO, 0)
 	end
 	if type(raw.Gemas) == "number" then
-		dados.Gemas = math.max(0, math.floor(raw.Gemas))
+		dados.Gemas = inteiroLimitado(raw.Gemas, 0, TETO_INTEIRO, 0)
 	end
 	if type(raw.Rebirths) == "number" then
-		dados.Rebirths = math.clamp(math.floor(raw.Rebirths), 0, Config.Rebirth.MaxRebirths)
+		dados.Rebirths = inteiroLimitado(raw.Rebirths, 0, Config.Rebirth.MaxRebirths, 0)
 	end
 	-- Timestamp Unix do baú VIP: inteiro >= 0, sem NaN nem infinito.
 	local vip = raw.LastVipChestClaim
-	if type(vip) == "number" and vip == vip and vip ~= math.huge and vip ~= -math.huge then
-		dados.LastVipChestClaim = math.max(0, math.floor(vip))
+	if type(vip) == "number" then
+		dados.LastVipChestClaim = inteiroLimitado(vip, 0, TETO_INTEIRO, 0)
 	end
 	if type(raw.Upgrades) == "table" then
 		local tabela: any = dados.Upgrades
@@ -338,8 +365,8 @@ local function normalizar(raw: any): Dados
 	dados.BoostInventory = if type(bruto.BoostInventory) == "table" then bruto.BoostInventory else {}
 	dados.ActiveBoosts = if type(bruto.ActiveBoosts) == "table" then bruto.ActiveBoosts else {}
 	-- Roleta: tolera save antigo sem os campos e limita giros acumulados.
-	dados.LastFreeSpinTime = math.max(0, math.floor(tonumber(bruto.LastFreeSpinTime) or 0))
-	dados.BonusSpins = math.clamp(math.floor(tonumber(bruto.BonusSpins) or 0), 0, 30)
+	dados.LastFreeSpinTime = inteiroLimitado(tonumber(bruto.LastFreeSpinTime), 0, TETO_INTEIRO, 0)
+	dados.BonusSpins = inteiroLimitado(tonumber(bruto.BonusSpins), 0, 30, 0)
 	-- Preferências: qualquer valor ausente volta a ligado.
 	local prefRaw: any = bruto.Preferencias
 	if type(prefRaw) == "table" then
@@ -391,14 +418,26 @@ function DataManager.carregar(userId: number): Dados
 	end
 	local dados = novo()
 	if not modoMemoria and Store then
-		local ok, resultado = pcall(function()
-			return Store:GetAsync(tostring(userId))
-		end)
-		if ok then
-			dados = normalizar(resultado)
-		else
-			modoMemoria = true
-			avisar("GetAsync falhou (ative API Services): " .. tostring(resultado) .. ".")
+		local carregou = false
+		local ultimoErro: any = nil
+		for tentativa = 1, TENTATIVAS do
+			local ok, resultado = pcall(function()
+				return Store:GetAsync(tostring(userId))
+			end)
+			if ok then
+				dados = normalizar(resultado)
+				carregou = true
+				break
+			end
+			ultimoErro = resultado
+			if tentativa < TENTATIVAS then
+				task.wait(0.25 * tentativa)
+			end
+		end
+		if not carregou then
+			-- Sem leitura confiável: bloqueia só este perfil para não sobrescrever o save real.
+			bloqueados[userId] = true
+			avisar("GetAsync falhou (ative API Services): " .. tostring(ultimoErro) .. ".")
 		end
 	end
 	cache[userId] = dados
@@ -430,7 +469,7 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 		return false
 	end
 	cache[userId] = perfil
-	if modoMemoria or not Store then
+	if bloqueados[userId] or modoMemoria or not Store then
 		return false
 	end
 	local copia = {
@@ -520,14 +559,49 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 	for id, valor in pairs(perfil.DiarioMarcosResgatados) do
 		copia.DiarioMarcosResgatados[id] = valor
 	end
-	local ok, err = pcall(function()
-		Store:SetAsync(tostring(userId), copia)
-	end)
-	if not ok then
-		modoMemoria = true
-		avisar("SetAsync falhou (ative API Services): " .. tostring(err) .. ".")
+	-- UpdateAsync com retry/backoff: respeita conflitos e nunca derruba o Store inteiro.
+	local ultimoErro: any = nil
+	for tentativa = 1, TENTATIVAS do
+		local ok, err = pcall(function()
+			Store:UpdateAsync(tostring(userId), function()
+				return copia
+			end)
+		end)
+		if ok then
+			ultimoSalvo[userId] = os.clock()
+			return true
+		end
+		ultimoErro = err
+		if tentativa < TENTATIVAS then
+			task.wait(0.25 * tentativa)
+		end
 	end
-	return ok
+	avisar("UpdateAsync falhou (ative API Services): " .. tostring(ultimoErro) .. ".")
+	return false
+end
+
+-- Autosave com throttle: não repete gravação do mesmo perfil dentro da janela.
+function DataManager.salvarAutosave(alvo: Player | number): boolean
+	local userId = idDe(alvo)
+	local ultimo = ultimoSalvo[userId]
+	if ultimo and os.clock() - ultimo < INTERVALO_AUTOSAVE then
+		return false
+	end
+	return DataManager.salvar(userId)
+end
+
+-- Saída do jogador: persiste e libera a memória; em falha mantém para o BindToClose.
+function DataManager.descarregar(alvo: Player | number)
+	local userId = idDe(alvo)
+	if not bloqueados[userId] then
+		local salvou = DataManager.salvar(userId)
+		if not salvou and not modoMemoria then
+			return
+		end
+	end
+	cache[userId] = nil
+	bloqueados[userId] = nil
+	ultimoSalvo[userId] = nil
 end
 
 -- Atalho para o GameServer: persiste o perfil já carregado do jogador.

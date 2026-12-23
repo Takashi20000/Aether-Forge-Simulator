@@ -42,8 +42,20 @@ end
 
 -- Ouro cresce 2x por zona: a roleta nunca vira troco na zona seguinte.
 function RoletaService.OuroDaZona(base: number, zona: number): number
-	local fator = 2 ^ (math.max(1, zona) - 1)
-	return math.floor(base * fator)
+	-- Sanitiza base/zona: NaN/infinito/negativo nunca geram prêmio inválido.
+	local b = if type(base) == "number"
+			and base == base
+			and base ~= math.huge
+			and base ~= -math.huge
+			and base > 0
+		then base
+		else 0
+	local z: any = zona
+	if type(z) ~= "number" or z ~= z or z == math.huge or z == -math.huge or z < 1 then
+		z = 1
+	end
+	local fator = 2 ^ (math.min(math.floor(z), 3) - 1)
+	return math.floor(b * fator)
 end
 
 function RoletaService.PrecoPorGiros(giros: number): RoletaConfig.Preco?

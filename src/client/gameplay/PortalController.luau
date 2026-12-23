@@ -92,7 +92,6 @@ local function aplicarZonas(mapa: any)
 		-- Anúncio único: só quando a placa existe e a zona está liberada.
 		if liberada and #lista > 0 and not portaisAnunciados[indice] then
 			portaisAnunciados[indice] = true
-			print("[QA] Portal " .. indice .. ": AREA LIBERADA")
 		end
 	end
 end
@@ -102,7 +101,6 @@ local function comprarVIP()
 		return
 	end
 	-- Marcador de QA: prova que o prompt foi aberto com o id certo.
-	print("[QA] PromptGamePassPurchase VIP", PASS_VIP)
 	jogador:SetAttribute("QA_VIPPrompt", true)
 	MarketplaceService:PromptGamePassPurchase(jogador, PASS_VIP)
 end

@@ -279,7 +279,7 @@ local function rotuloVenda(): string
 	if passesOwned.MestreForja then
 		return "Vender Agora"
 	end
-	return string.format("🔒 Vender %d R$", precoMestreForja())
+	return string.format("🔒 Vender %d Robux", precoMestreForja())
 end
 
 -- Feedback curto: troca o texto por "Vendendo..." e restaura em 0,6 s.
@@ -2968,7 +2968,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 					MonetizationConfig.PorChave.MestreForja.GamePassId
 				)
 			end)
-			Hud.aviso(string.format("Mestre da Forja - %d R$", precoMestreForja()))
+			Hud.aviso(string.format("Mestre da Forja - %d Robux", precoMestreForja()))
 		end
 	end)
 	btVender.TextScaled = false

@@ -25,12 +25,17 @@ export type DadosEconomia = {
 	},
 }
 
--- Barreira única contra NaN, infinito e negativos.
+-- Barreira única contra NaN, infinito, negativos e valores não numéricos.
 function Economy.SanitizeNumber(value: number, maxCap: number?): number
-	if value ~= value or value == math.huge or value == -math.huge or value < 0 then
+	if type(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge or value < 0 then
 		return 0
 	end
-	return math.clamp(value, 0, maxCap or Config.LimiteGlobal)
+	local teto: number = Config.LimiteGlobal
+	local bruto: any = maxCap
+	if type(bruto) == "number" and bruto == bruto and bruto ~= math.huge and bruto ~= -math.huge and bruto >= 0 then
+		teto = bruto
+	end
+	return math.clamp(value, 0, teto)
 end
 
 -- Formatação compacta central: delega para o BigNum (1,5K, 2,3M).
@@ -40,19 +45,21 @@ function Economy.Formatar(valor: number): string
 	return BigNum.Abreviar(seguro)
 end
 
--- Preço em Robux: mesma abreviação, sem centavos, com sufixo de moeda.
+-- Preço em Robux: rótulo explícito "Robux" (nunca R$ ambíguo, ERR-015).
 function Economy.FormatarRobux(valor: number): string
-	return BigNum.Abreviar(math.floor(Economy.SanitizeNumber(valor, Config.LimiteGlobal))) .. " R$"
+	return BigNum.Abreviar(math.floor(Economy.SanitizeNumber(valor, Config.LimiteGlobal))) .. " Robux"
 end
 
 function Economy.XpNecessario(nivel: number): number
-	return math.floor(Config.XpBase * nivel ^ Config.ExpoenteXp)
+	local n = math.clamp(math.floor(Economy.SanitizeNumber(nivel, 1000)), 1, 1000)
+	return math.floor(Config.XpBase * n ^ Config.ExpoenteXp)
 end
 
 function Economy.Patente(nivel: number): string
+	local n = math.floor(Economy.SanitizeNumber(nivel, 1000000))
 	local atual = Config.Patentes[1].Nome
 	for _, p in ipairs(Config.Patentes) do
-		if nivel >= p.Nivel then
+		if n >= p.Nivel then
 			atual = p.Nome
 		end
 	end
@@ -122,11 +129,17 @@ function Economy.IdsValidos(Pets: { [string]: PetInstancia }, PetsEquipados: { s
 end
 
 function Economy.MultiplicadorEstagio(estagio: string): number
+	if type(estagio) ~= "string" then
+		return 1
+	end
 	return Config.Fusao.Multiplicadores[estagio] or 1
 end
 
 -- Próximo estágio da fusão, ou nil quando já é Etéreo.
 function Economy.ProximoEstagio(estagio: string): string?
+	if type(estagio) ~= "string" then
+		return nil
+	end
 	-- Local tipado evita indexar a config sem tipo.
 	local estagios: { string } = Config.Fusao.Estagios
 	for i, nome in ipairs(estagios) do
@@ -137,6 +150,19 @@ function Economy.ProximoEstagio(estagio: string): string?
 	return nil
 end
 
+-- Estágio conhecido de fusão: usado também na whitelist do save.
+function Economy.EstagioValido(estagio: any): boolean
+	if type(estagio) ~= "string" then
+		return false
+	end
+	for _, nome in ipairs(Config.Fusao.Estagios) do
+		if nome == estagio then
+			return true
+		end
+	end
+	return false
+end
+
 -- Multiplicador do pet: Ouro limitado à faixa da raridade.
 function Economy.MultiplicadorPet(pet: PetInfo): number
 	local faixa = Config.Raridades[pet.Raridade] or Config.Raridades.Comum
@@ -145,19 +171,27 @@ end
 
 -- Multiplicadores finais: soma dentro da categoria, produto entre pilares.
 function Economy.Multiplicadores(nivel: number, pets: { string }, rebirths: number?): (number, number)
-	-- Local tipado: parâmetro opcional não estreita após reatribuição.
-	local rb: number = rebirths or 0
-	local baseOuro = 1 + (nivel - 1) * Config.BonusOuroPorNivel
+	-- Sanitiza entradas antes da exponencial: NaN/infinito nunca viram multiplicador.
+	local nv = math.clamp(math.floor(Economy.SanitizeNumber(nivel, 1000)), 1, 1000)
+	local rb = math.clamp(
+		math.floor(Economy.SanitizeNumber(rebirths or 0, Config.Rebirth.MaxRebirths)),
+		0,
+		Config.Rebirth.MaxRebirths
+	)
+	local baseOuro = 1 + (nv - 1) * Config.BonusOuroPorNivel
 	local baseXp = 1
 	local reb = 1 + rb * Config.Rebirth.BonusPorRebirth
 	local somaOuro, somaXp = 0, 0
-	for _, chave in ipairs(pets) do
-		local nome, estagio = Economy.SepararChave(chave)
-		local pet = Economy.Pet(nome)
-		if pet then
-			local estagioMult = Economy.MultiplicadorEstagio(estagio)
-			somaOuro += Economy.MultiplicadorPet(pet) * estagioMult - 1
-			somaXp += pet.XP * estagioMult - 1
+	local lista: { string } = if type(pets) == "table" then pets else {}
+	for _, chave in ipairs(lista) do
+		if type(chave) == "string" then
+			local nome, estagio = Economy.SepararChave(chave)
+			local pet = Economy.Pet(nome)
+			if pet then
+				local estagioMult = Economy.MultiplicadorEstagio(estagio)
+				somaOuro += Economy.MultiplicadorPet(pet) * estagioMult - 1
+				somaXp += pet.XP * estagioMult - 1
+			end
 		end
 	end
 	local petOuro = 1 + somaOuro
@@ -173,49 +207,75 @@ function Economy.RolarPet(chaveOvo: string, sorteAtiva: boolean?): PetOvo?
 	end
 	local pesos = {}
 	local total = 0
+	local ultimoValido: PetOvo? = nil
 	for i, pet in ipairs(ovo.Pets) do
 		local peso = pet.Chance
+		if type(peso) ~= "number" or peso ~= peso or peso == math.huge or peso <= 0 then
+			peso = 0
+		end
 		if sorteAtiva and pet.Raridade ~= "Comum" then
 			peso *= 2
 		end
 		pesos[i] = peso
 		total += peso
+		if peso > 0 then
+			ultimoValido = pet
+		end
+	end
+	-- Tabela sem peso positivo: nunca chama NextNumber(0, 0); devolve o último pet válido.
+	if total <= 0 or not ultimoValido then
+		return ovo.Pets[1]
 	end
 	local sorteio = Random.new():NextNumber(0, total)
 	local acumulado = 0
 	for i, peso in ipairs(pesos) do
-		acumulado += peso
-		if sorteio <= acumulado then
-			return ovo.Pets[i]
+		if peso > 0 then
+			acumulado += peso
+			if sorteio <= acumulado then
+				return ovo.Pets[i]
+			end
 		end
 	end
-	return ovo.Pets[#ovo.Pets]
+	return ultimoValido
 end
 
 -- Custo do próximo nível: no teto retorna infinito para travar a compra.
 function Economy.CustoUpgrade(chave: string, nivelAtual: number): number
 	local info = Config.Upgrades[chave]
-	if not info or nivelAtual >= info.MaxLevel then
+	if not info then
 		return math.huge
 	end
-	local nivel = math.max(0, math.floor(nivelAtual))
+	-- Infinito ou nível no teto travam a compra; NaN/negativo caem no nível 0.
+	if type(nivelAtual) ~= "number" or nivelAtual ~= nivelAtual or nivelAtual <= 0 then
+		nivelAtual = 0
+	elseif nivelAtual == math.huge or nivelAtual >= info.MaxLevel then
+		return math.huge
+	end
+	local nivel = math.min(math.floor(nivelAtual), info.MaxLevel)
+	if nivel >= info.MaxLevel then
+		return math.huge
+	end
 	return Economy.SanitizeNumber(math.floor(info.Preco * info.Crescimento ^ nivel))
 end
 
 -- Custo do próximo rebirth: progressão geométrica a partir do ouro base.
 function Economy.CustoRebirth(rebirths: number): number
-	local n = math.max(0, math.floor(rebirths))
+	local n = math.clamp(
+		math.floor(Economy.SanitizeNumber(rebirths, Config.Rebirth.MaxRebirths)),
+		0,
+		Config.Rebirth.MaxRebirths
+	)
 	return Economy.SanitizeNumber(math.floor(Config.Rebirth.OuroBase * Config.Rebirth.CrescimentoCusto ^ n))
 end
 
 -- Requisitos do próximo rebirth: nível e ouro crescem com o histórico.
 function Economy.RequisitosRebirth(rebirths: number): { Nivel: number, Ouro: number }
-	-- Sanitiza NaN/infinito e trava no teto antes da exponencial.
-	local bruto = rebirths
-	if bruto ~= bruto or bruto == math.huge or bruto == -math.huge then
-		bruto = 0
-	end
-	local n = math.clamp(math.floor(bruto), 0, Config.Rebirth.MaxRebirths)
+	-- Sanitiza NaN/infinito/nil e trava no teto antes da exponencial.
+	local n = math.clamp(
+		math.floor(Economy.SanitizeNumber(rebirths, Config.Rebirth.MaxRebirths)),
+		0,
+		Config.Rebirth.MaxRebirths
+	)
 	return {
 		Nivel = 10 + n * 5,
 		Ouro = math.floor(10000 * (2.6 ^ n)),
@@ -224,11 +284,11 @@ end
 
 -- Recompensa após o rebirth: multiplicador resultante, gemas e ganho base.
 function Economy.RecompensasRebirth(rebirths: number): { Mult: number, Gemas: number, Ganho: number }
-	local bruto = rebirths
-	if bruto ~= bruto or bruto == math.huge or bruto == -math.huge then
-		bruto = 0
-	end
-	local n = math.clamp(math.floor(bruto), 0, Config.Rebirth.MaxRebirths)
+	local n = math.clamp(
+		math.floor(Economy.SanitizeNumber(rebirths, Config.Rebirth.MaxRebirths)),
+		0,
+		Config.Rebirth.MaxRebirths
+	)
 	return {
 		Mult = 1 + (n + 1) * 0.50,
 		Gemas = 10 + n * 5,
@@ -238,20 +298,24 @@ end
 
 -- Espaço de pets: base somada ao upgrade, respeitando o teto.
 function Economy.Capacidade(d: DadosEconomia): number
-	local inventario = d.Upgrades.Inventario or 0
+	local inventario = math.floor(Economy.SanitizeNumber(d.Upgrades.Inventario or 0, 1000))
 	return math.min(Config.INVENTARIO_BASE + inventario * Config.INVENTARIO_PACOTE, Config.MAX_PET_INVENTORY)
 end
 
 -- Slots de pet equipados: base + upgrade + bônus de passe, com teto final.
 function Economy.SlotsEquipados(d: DadosEconomia, passBonus: number?): number
-	local slot = d.Upgrades.SlotPet or 0
-	return math.min(Config.SlotsPetBase + slot + (passBonus or 0), Config.MAX_EQUIPPED_SLOTS_COM_PASS)
+	local slot = math.floor(Economy.SanitizeNumber(d.Upgrades.SlotPet or 0, 1000))
+	local bonus = math.floor(Economy.SanitizeNumber(passBonus or 0, 100))
+	return math.min(Config.SlotsPetBase + slot + bonus, Config.MAX_EQUIPPED_SLOTS_COM_PASS)
 end
 
 -- Sorteia o ScaleFactor de um cristal conforme a tabela da raridade.
 function Economy.RolarEscala(raridade: string): number
 	local escalas: any = Config.Cristais.Escalas
-	local tabela: { { number } } = escalas[raridade] or escalas.Comum
+	local tabela: { { number } } = (if type(raridade) == "string" then escalas[raridade] else nil) or escalas.Comum
+	if type(tabela) ~= "table" or #tabela == 0 then
+		return 1
+	end
 	local sorteio = Random.new():NextNumber(0, 1)
 	local acumulado = 0
 	for _, par in ipairs(tabela) do

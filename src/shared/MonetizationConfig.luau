@@ -179,13 +179,21 @@ Config.PacotesMoeda = PacotesMoeda
 -- Mesma fórmula de Economy.Multiplicadores (reb = 1 + rb * Config.Rebirth.BonusPorRebirth),
 -- sem empilhar Game Passes (DobroOuro/VIP/Mestre da Forja) nem poções.
 function Config.calcularOuroPacote(pacote: PacoteMoeda, rebirths: number): number
-	local bruto = rebirths
-	if bruto ~= bruto or bruto == math.huge or bruto == -math.huge then
+	if type(pacote) ~= "table" or type(pacote.baseOuro) ~= "number" then
+		return 0
+	end
+	local base = pacote.baseOuro
+	if base ~= base or base == math.huge or base == -math.huge or base < 0 then
+		base = 0
+	end
+	-- Rebirths nil/NaN/infinito/negativo contam como 0; teto = MaxRebirths do save.
+	local bruto: any = rebirths
+	if type(bruto) ~= "number" or bruto ~= bruto or bruto == math.huge or bruto == -math.huge then
 		bruto = 0
 	end
-	local n = math.max(0, math.floor(bruto))
+	local n = math.clamp(math.floor(bruto), 0, GameConfig.Rebirth.MaxRebirths)
 	local multiplicador = 1 + n * GameConfig.Rebirth.BonusPorRebirth
-	return math.floor(pacote.baseOuro * multiplicador)
+	return math.floor(base * multiplicador)
 end
 
 -- Mapa por chave para consulta rápida no servidor e na interface.

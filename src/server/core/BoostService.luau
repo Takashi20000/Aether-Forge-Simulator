@@ -93,9 +93,13 @@ function BoostService.Comprar(d: Perfil, id: string): (boolean, string)
 	if d.Gemas < item.Gemas then
 		return false, "Faltam gemas (preço: " .. item.Gemas .. ")"
 	end
-	d.Gemas -= item.Gemas
 	local atual = d.BoostInventory[id] or 0
-	d.BoostInventory[id] = math.min(MAX_FRASCOS, atual + 1)
+	-- Confere o teto ANTES de cobrar: frasco cheio não consome gemas.
+	if atual >= MAX_FRASCOS then
+		return false, "Limite de frascos atingido (" .. MAX_FRASCOS .. ")"
+	end
+	d.Gemas -= item.Gemas
+	d.BoostInventory[id] = atual + 1
 	return true, "Poção comprada"
 end
 
