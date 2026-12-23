@@ -22,7 +22,7 @@ tags: [audio, decisao]
 
 ## Por que deu certo
 
-No-op-first (ADR-006 + ADR-002) permitiu plugar toda a fiação antes de existir asset real: com IDs vazios o `SfxPlayer` é silencioso e o legado continua tocando; quando os 12 sons restantes forem baixados/aprovados e enviados, basta preencher `SfxConfig.luau` que o fallback legado sai sozinho. Sem sobreposição: avisos de venda/fusão/rebirth/gear não tocam `ui_notify`, e FloatText de venda não toca `mine_hit`.
+No-op-first (ADR-006 + ADR-002) permitiu plugar toda a fiação antes de existir asset real: com IDs vazios o `SfxPlayer` é silencioso e o legado continua tocando; quando os 9 sons restantes forem baixados/aprovados e enviados, basta preencher `SfxConfig.luau` que o fallback legado sai sozinho (6/15 já baixados em 23/12). Sem sobreposição: avisos de venda/fusão/rebirth/gear não tocam `ui_notify`, e FloatText de venda não toca `mine_hit`.
 
 ## Quando repetir
 

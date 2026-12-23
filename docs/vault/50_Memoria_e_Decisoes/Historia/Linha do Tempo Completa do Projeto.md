@@ -4,7 +4,7 @@ tipo: referencia
 dominio: decisoes
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [DEVLOG.md, PROJECT_STATE.md, PROMPTS.md, README.md, docs/qa/, docs/tooling/]
 tags: [historico, referencia]
 aliases: ["Linha do Tempo Completa do Projeto", "História do Aether Forge"]
@@ -62,7 +62,7 @@ Ultimos commits ate a fronteira fixa `b3cb48a` (bumpar `FRONTEIRA_GITLOG` em `to
 - **Objetivo:** reformar visual e economicamente o jogo e reconstruir o mundo em 5 fases com progressão real.
 - **Entregas/commits:** `abd9119` (fusão/HUD/estado vazio de pets), `7912a43` (reforma visual das 4 fases, `ModelFactory` hero, economia v2.1 com tetos rígidos e `PassoVeloz`/Botas Aladas), `e17ba40` (mundo fase 2A, *gating* de portal), `36db956` (pets sem colisão, billboard), `62ae09e` (Extrator Etéreo, meteoro e prompt `[E]`), `ae8481f` (entrega 8), `f367c9b` (entrega 9), `ce665a8` (entrega 10), `e7090ac` (entrega 11 — V2 em 5 fases, HP de cristais, extratores, raridade, Rebirth progressivo, fusão 3:1, Santuário), `3d539a0` (entrega 12 — pets por UUID, poções com Gemas, ovos com cooldown, `TriploOvoAuto`, ilhas +40%, Sala VIP), `fb1eb32` (entrega 13 — missões por capítulo/diárias, admin com whitelist OP, BigNum K–Dc, remodelagem 3D), `1dcb058` (captura 16:9 sem F11, Admin `1855967753`, 7 prints de diagnóstico).
 - **Decisões:** chaves internas ASCII separadas de nomes exibidos em pt-BR ([[ADR-010 - Nomes Internos vs Exibicao e Moderacao]]); escala de Rebirth `1 + 0,50 × Rebirths`; tetos rígidos de economia; extras do jogador (extratores, portal, Santuário, meteoro) validados no servidor.
-- **Problemas:** nome `PassoVeloz` censurado (`####`) na UI (fonte: memória/contexto; ver [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]); `GetBoundingBox()` orientado e off-by-one em `CFrame:GetComponents()` na ancoragem 3D ([[ERR-005 - Bbox orientada troca eixos e off-by-one em GetComponents]]); ajustes de eixo de cilindros/árvores/lanternas; capturas fora de 16:9.
+- **Problemas:** nome `PassoVeloz` censurado (`####`) na UI (`fonte: memória/conversa anterior (03/12/2026)`; ver [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]); `GetBoundingBox()` orientado e off-by-one em `CFrame:GetComponents()` na ancoragem 3D ([[ERR-005 - Bbox orientada troca eixos e off-by-one em GetComponents]]); ajustes de eixo de cilindros/árvores/lanternas; capturas fora de 16:9.
 - **O que mudou depois:** protocolo de captura 16:9 em `AGENTS.md` §6; `fixarBaseCristal` pelo centro real da bbox ([[ERR-004 - Ancoragem fixarBaseCristal pelo centro real da bbox]]).
 
 ## Era 3 — Conteúdo v2.2.0–v2.5.5, 72 ícones, refs 3D e 36 modelos (12–14/12/2026)
@@ -108,12 +108,12 @@ Ultimos commits ate a fronteira fixa `b3cb48a` (bumpar `FRONTEIRA_GITLOG` em `to
   - **Esta rodada (vault v2.3):** História completa, Registro de Diretrizes, Absorção do cofre legado/relatórios, Aprendizados (`ERR-001..020`, `WIN-001..011`), ADRs 007–012, canvas `Linha do Tempo e Licoes`, `--licoes <dominio>` e `--check` ampliado.
 - **Decisões:** v263 congelada, sem publish; nenhum `rbxassetid://`/Developer Product ID inventado; fontes externas (LihFolk/LihFolk Blender Skills) só por demanda ([[ADR-005 - Uso Controlado de Skills Externas]], [[ADR-009 - Isolamento de Kits (Roblox vs Web)]]); áudio ADR-006 permanente.
 - **Problemas:** QA visual Blender (cristal v1, cabo do minerador v2, anel dourado do v3 — [[ERR-006 - QA visual cristal v1 com hexagonos ocos verde-menta]], [[ERR-007 - Minerador v2 com cabo atravessando a mao no close-up]], [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]), Studio com place em memória desatualizado ([[ERR-009 - Studio com place em memoria desatualizado frente ao src]]), `R$` ambíguo/`39.999` ([[ERR-015 - R$ ambiguo e teto 39.999 descolado do Rebirth]]), SFXMint 429 ([[ERR-014 - SFXMint HTTP 429 e URLs pay vazando em logs]]).
-- **O que mudou depois:** Aguardando a próxima rodada: tarefa 21:05 baixar os 12 sons restantes, criar os 6 Developer Products reais + `ProcessReceipt`, importar os modelos v3 em sandbox e publicar v264+ somente com aprovação explícita.
+- **O que mudou depois:** Aguardando a próxima rodada: baixar os 9 sons restantes (6/15 prontos em 23/12; execução extra de 00:53 parou no 429 com 0 baixados), criar os 6 Developer Products reais + `ProcessReceipt`, importar os modelos v3/v3.1 em sandbox e publicar v264+ somente com aprovação explícita.
 
 ## Lacunas e fontes não confirmadas
 
 - **v261/v262:** não existem registros no repositório (`DEVLOG.md`, `PROJECT_STATE.md`, `docs/qa/`); os publishes confirmados após v260 foram v263.
-- **Censura `####` do `PassoVeloz`:** fato de sessão/QA (04/12/2026) não registrado textualmente nos arquivos; código atual comprova `Chave="PassoVeloz"` e `Nome="Botas Aladas"` (ver [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]).
+- **Censura `####` do `PassoVeloz`:** fato de sessão/QA de 03–04/12/2026 registrado como `fonte: memória/conversa anterior (03/12/2026)`; sem transcrição no Git. O código atual comprova `Chave = "PassoVeloz"` / `Nome = "Botas Aladas"` (literal com espaço) e a QA de 04/12 confirma a exibição ([[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]], [[Registro de Diretrizes e Principios]]).
 - **QA visual Blender v1/v2/v3:** hexágonos ocos verde-menta, cabo atravessando a mão e anel dourado inclinado atravessando cristais vêm de observação de QA/contexto (sem transcrição no Git); os números de triângulos/renders dos scripts e do `DEVLOG.md` são confirmados.
 - **v229:** o número aparece como referência de correção visual da Etapa B (18/12); não há confirmação textual de `HTTP 200`/versionNumber para ele nesta varredura (diferente de 174/181/223/257/260/263).
 

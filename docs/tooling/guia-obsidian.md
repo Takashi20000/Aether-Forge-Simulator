@@ -1,11 +1,11 @@
 # Guia do Obsidian (cofre do projeto)
 
-Status 22/12/2026: **cofre v2.3 — memória histórica, diretrizes, ERR/WIN e `--licoes`** (Obsidian 1.16.2, `C:\Users\w\AppData\Local\Programs\Obsidian\Obsidian.exe`). O cofre é a raiz do repositório (`C:\Projetos\NOME-DO-JOGO`), com configuração versionada em `.obsidian/` e validação automática por `tools/atualizar_vault.py`.
+Status 23/12/2026: **cofre v2.3 / layout Obsidian v4.1** — Home com `Acesso Rápido` 3×3 + `História e Aprendizados` 2×2, grafo com rótulos legíveis, memória histórica, diretrizes, ERR/WIN e `--licoes` (Obsidian 1.16.2, `C:\Apps\Obsidian\Obsidian.exe`). O cofre é a raiz do repositório (`C:\Projetos\NOME-DO-JOGO`), com configuração versionada em `.obsidian/` e validação automática por `tools/atualizar_vault.py`.
 
-- **Números atuais:** **107 notas Markdown** (101 novas + 6 legadas preservadas), **1.062 wikilinks**, **25 tags**, **4 canvas**, **7 templates**, **12 ADRs**, **20 ERR**, **11 WIN**, **0 órfãs**.
-- **Gate:** `python tools/atualizar_vault.py --check` → `VAULT_OK notas=107 links=1062 tags=25 canvas=4 templates=7 adrs=12 err=20 win=11 orfas=0 json=OK sincronizado=OK`.
-- **Mapa para agentes (nunca ler a vault inteira):** `python tools/atualizar_vault.py --resumo-agente` (< 650 tokens, ~2.187 caracteres) e, antes de tarefa num domínio, `python tools/atualizar_vault.py --licoes <dominio>` (< 450 tokens/domínio).
-- **Evidências (ignoradas pelo Git):** `debug_screenshots/tooling/obsidian_vault_home.png`, `obsidian_vault_graph.png` e versões `v4` quando capturadas.
+- **Números atuais:** **109 notas Markdown** (103 novas + 6 legadas preservadas), **1.085 wikilinks**, **25 tags**, **4 canvas**, **7 templates**, **12 ADRs**, **21 ERR**, **12 WIN**, **0 órfãs**.
+- **Gate:** `python tools/atualizar_vault.py --check` → `VAULT_OK notas=109 links=1085 tags=25 canvas=4 templates=7 adrs=12 err=21 win=12 orfas=0 json=OK sincronizado=OK`.
+- **Mapa para agentes (nunca ler a vault inteira):** `python tools/atualizar_vault.py --resumo-agente` (< 650 tokens, ~2.171 caracteres / ~543 tokens) e, antes de tarefa num domínio, `python tools/atualizar_vault.py --licoes <dominio>` (< 450 tokens/domínio; todos os 10 domínios validados, maior ~446 tokens em `agentes`).
+- **Evidências (ignoradas pelo Git):** `debug_screenshots/tooling/obsidian_vault_home_v5.png`, `obsidian_vault_graph_v5.png`; versões anteriores `v4` e iniciais preservadas.
 
 ## 1. Abrir o cofre
 
@@ -14,6 +14,9 @@ Status 22/12/2026: **cofre v2.3 — memória histórica, diretrizes, ERR/WIN e `
 3. Selecione `C:\Projetos\NOME-DO-JOGO`.
 4. A home é `docs/vault/00_Home/000 - Home Aether Forge.md` (dashboard automático + MOCs + canvas + templates). O roteador é `docs/vault/00_Home/001 - Context Router (Guia para Agentes).md`.
 5. As 6 notas legadas da raiz de `docs/vault/` (`00 - Painel Aether Forge.md` … `05 - Pets e Mundo.md`) foram preservadas com o conteúdo original, `status: historico` e tag `historico`.
+6. **Quirk do Obsidian 1.16.2:** depois de `Reload app without saving`, a janela pode ficar preta; feche o processo e reabra o app antes de capturar prints ([[ERR-021 - Obsidian 1.16.2 render preto apos reload exige reiniciar]]).
+
+A Home v4.1 mantém o callout superior em **linha única** (`v263 (3cce5c0)` + `vault v2.3 / Obsidian v4.1`) sem duplicar o bloco `Status Atual`. `Acesso Rápido` tem 9 rotas em grade 3×3; os 4 cards históricos ficam no callout próprio `História e Aprendizados` em grade 2×2 (CSS escopado `aether-historia`), preservando os snippets `[[...]]`.
 
 O estado local (`workspace*.json`, cache, `community-plugins.json`, `core-plugins.json`, `plugins/`) é gerado pelo Obsidian e **nunca vai para o Git**. O cofre legado `vault/` foi preservado e fica fora do índice.
 
@@ -31,7 +34,7 @@ docs/vault/
 ├── 50_Memoria_e_Decisoes/ (15)  MOC, ADR-001…ADR-012, Lições (índice), Histórico (stub compat)
 │   ├── Historia/           (4)  Linha do Tempo (AUTO Git), Releases (Completo),
 │   │                            Diretrizes e Princípios, Absorção do Cofre/Relatórios
-│   └── Aprendizados/      (31)  20 ERR (ERR-001…ERR-020) + 11 WIN (WIN-001…WIN-011)
+│   └── Aprendizados/      (33)  21 ERR (ERR-001…ERR-021) + 12 WIN (WIN-001…WIN-012)
 ├── 60_QA_e_Auditorias/     (3)  MOC, status auditoria HUD, checklist pré-publish
 ├── 70_Roadmap_e_Producao/  (3)  MOC, próximos ciclos, backlog
 ├── 80_Biblioteca_Externa/  (2)  índices LihFolk V2 e Blender Skills (clones fora do repo)
@@ -50,6 +53,8 @@ docs/vault/
 - **Atribuição obrigatória:** `.obsidian/snippets/ATTRIBUTION.md` registra autor (LihFolk), licença CC BY 4.0, URLs e os arquivos copiados. Não remover esse arquivo.
 - `.obsidian/graph.json`: `search: "path:docs/vault/"` (esconde ruído do restante do repo), `showOrphans: false`, `hideUnresolved: true`, `showTags: false`, `showAttachments: false` e 13 `colorGroups` por tag:
   `home #e2e8f0 · sistema #6ee696 · arquitetura #5b9dff · ui #f472d0 · arte3d #ffb347 · audio #c084fc · decisao #ffcd5a · bug #ff6b6b · qa #7dd3fc · roadmap #a3e635 · referencia #94a3b8 · template #e2e8f0 · historico #7a6194`.
+- **Ajuste do grafo v4.1:** `repelStrength: 20` (faixa 18–22), `textFadeMultiplier: -0.2` (entre -0.2 e 0.0), `linkStrength: 0.7`, `linkDistance: 190`, `centerStrength: 0.35`, além do CSS local que atenua lua/nebulosa/estrelas (`opacity` menor e leve `brightness`) para os rótulos brancos ficarem legíveis. O `scale` é salvo pelo próprio Obsidian conforme a janela; não é contrato fixo.
+- **Filtro opcional para visão macro:** no campo de busca do grafo, cole `path:docs/vault/ -file:"ERR-" -file:"WIN-"` (ou apenas `-file:"ERR-" -file:"WIN-"`) para ocultar temporariamente os cards de aprendizado e enxergar a arquitetura/sistemas. É só um filtro de visualização: o padrão do `.obsidian/graph.json` continua mostrando a vault inteira (109 notas); não edite o JSON só para isso.
 - **Plugin opcional local:** `lihfolk-graph` (2,1 KB, sem dependências) fica em `.obsidian/plugins/` (ignorado) e é declarado em `community-plugins.json` (também ignorado). O cofre funciona 100% com CSS + grafo nativo; não é necessário instalar plugin de terceiros.
 
 ## 4. O que é ignorado (`userIgnoreFilters` em `.obsidian/app.json`)
@@ -69,7 +74,9 @@ O `.gitignore` ignora `.obsidian/*`, exceto:
 - `.obsidian/graph.json` (cores/filtros do grafo);
 - `.obsidian/snippets/*.css` e `.obsidian/snippets/ATTRIBUTION.md`.
 
-Ficam fora: `workspace*.json`, cache, `plugins/`, `community-plugins.json`, `core-plugins.json`, `assets/obsidian/`, áudios baixados, logs, `debug_screenshots/`, `assets/refs-ui/`, `.opencode/` (incluindo as 15 skills core Blender de terceiros) e `.claude/skills` (junction). **Sempre revisar `git status` antes do commit e usar stage escopado** (sessões concorrentes).
+`.obsidian/plugins/` e qualquer `data.json` (na raiz `.obsidian/` ou dentro de plugin) permanecem ignorados; a exceção é apenas `graph.json`/`app.json`/`appearance.json` e os snippets.
+
+Ficam fora: `workspace*.json`, cache, `plugins/` (incluindo `data.json` de plugins), `data.json`, `community-plugins.json`, `core-plugins.json`, áudios baixados, logs, `debug_screenshots/`, `assets/refs-ui/`, `.opencode/` (incluindo as 15 skills core Blender de terceiros) e `.claude/skills` (junction). Confirmado com `git check-ignore -v` para `.obsidian/plugins/...`, `.obsidian/data.json`, `.obsidian/plugins/x/data.json` e `.obsidian/workspace.json`. **Sempre revisar `git status` antes do commit e usar stage escopado** (sessões concorrentes).
 
 ## 6. Ferramentas e validação
 

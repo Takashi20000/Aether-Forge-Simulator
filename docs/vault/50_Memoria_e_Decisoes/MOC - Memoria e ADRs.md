@@ -42,7 +42,7 @@ Decisões arquiteturais, história e aprendizados que valem para qualquer sessã
 
 ## Aprendizados (índice vivo)
 
-- [[Licoes Aprendidas e Bugs Resolvidos]] — índice por 10 domínios de **20 ERR** (`ERR-001..ERR-020`) e **11 WIN** (`WIN-001..WIN-011`); consulte com `--licoes <dominio>`.
+- [[Licoes Aprendidas e Bugs Resolvidos]] — índice por 10 domínios de **21 ERR** (`ERR-001..ERR-021`) e **12 WIN** (`WIN-001..WIN-012`); consulte com `--licoes <dominio>`.
 - [[Template - Aprendizado (ERR e WIN)]] — estrutura de card de erro/acerto; [[Template - Bug Post-Mortem]] para post-mortem curto.
 - Destaques: moderação [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]; CI [[ERR-002 - Baseline luau-lsp 45 erros e gates falhando]]; Blender [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]; Studio [[ERR-009 - Studio com place em memoria desatualizado frente ao src]]; monetização [[ERR-015 - R$ ambiguo e teto 39.999 descolado do Rebirth]]; HUD [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]]; acertos [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]], [[WIN-003 - Helper puro calcularOuroPacote com escala por Rebirth]], [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]].
 

@@ -4,7 +4,7 @@ tipo: referencia
 dominio: decisoes
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [AGENTS.md, CLAUDE.md, README.md, docs/ROADMAP.md, docs/ARCHITECTURE.md, docs/tooling/pipeline-figma.md, docs/tooling/pipeline-blender.md, docs/tooling/pipeline-sfxmint.md, docs/tooling/guia-obsidian.md, docs/GUIA_AUTOMATION.md, src/shared/GameConfig.luau, src/shared/MonetizationConfig.luau]
 tags: [referencia, decisao, historico]
 aliases: ["Registro de Diretrizes e Princípios", "Diretrizes do Aether Forge"]
@@ -67,14 +67,14 @@ Consolidação das diretrizes **vigentes** e das **substituídas** do Aether For
 
 - **Estilo low-poly estilizado:** legibilidade de silhueta, sem clipping; 1 unidade = 1 m ≈ 3,57 studs; base em **Z = 0**, pivô na base, frente `-Y`; UVMap obrigatório; exportar GLB/FBX/blend em `assets/blender_src/` (fora do Git).
 - **Pipeline:** Blender 5.3.0 + `mcp-for-blender` 2.7.0 (addon 2.11/protocolo 23); 15 skills core MIT em `.opencode/skills/` (ignorado) + junction `.claude/skills`; QA por render 1280×720 + close-ups; status `candidato_pronto_para_sandbox` → importar em sandbox antes do Studio.
-- **Números atuais:** `MineradorCorpo` 1.244 tris, 9 ossos, 4,54×3,29×6,08 studs; `MinicristalEter` 744 tris; `CristalEterInstavel` 1.170 tris, 659 vértices, 6 materiais, 11,15×12,76×11,53 studs, UVMap 2.658 loops; GLB 95.440 B / FBX 59.116 B / blend 127.540 B.
+- **Números atuais (v3.1):** `MineradorCorpo` 1.244 tris, 9 ossos, 4,54×3,29×6,08 studs; `MinicristalEter` 744 tris; `CristalEterInstavel` v3.1 1.170 tris, 659 vértices, 6 materiais, 14,64×14,32×11,53 studs, UVMap 2.658 loops, folga mínima do anel 0,1335 m; GLB 95.440 B / FBX 59.100 B / blend 127.909 B; renders v3.1 frente/trás/lado/topo/comparativo.
 - **Ancoragem no mundo:** usar o **centro real da bounding box** (`fixarBaseCristal`/`GroundY`) e projeção no eixo Y do mundo; `Model:GetBoundingBox()` é caixa orientada e troca eixos; em peça só rotacionada em Y, `Part.Position.Y ± Size.Y/2`; `apoiarTemplo` usa `MeshPart.Size.Y = 34,125`; `AltarNormV = 5`.
 - **Áudio — ADR-006 (preferência permanente):** zero sons irritantes/repetitivos/estridentes; `PlaybackSpeed` aleatório em **0.92–1.08** para todo `hit`, `footstep` e `pickup`; cooldown por evento; teto de **2 vozes** simultâneas; `SfxConfig` (15 eventos) + `SfxPlayer.tocar` (no-op silencioso com `Id = ""`), `Sons.luau` (9 sons locais) como fallback; nunca commitar áudio baixado.
 - **SFXMint:** 3 downloads/dia (reset 00:00 UTC / 21:00 BRT); tarefa Windows `AetherForge-SFXMint-Daily` às 21:05 (-03:00) com `tools/sfxmint_daily.ps1` (`-StartWhenAvailable`, auto-remoção em 15/15); **não duplicar** em OpenCode Automations; parar no 429 e nunca trocar de IP; sanitizar `/pay/...`/Bearer.
 
 **Substituídas / corrigidas**
 
-- Cristal v1 (hexágonos ocos verde-menta), cabo do minerador v2 atravessando a mão, anel dourado inclinado do `CristalEterInstavel` v3 atravessando cristais → ver [[ERR-006 - QA visual cristal v1 com hexagonos ocos verde-menta]], [[ERR-007 - Minerador v2 com cabo atravessando a mao no close-up]], [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]] (pendência v3.1).
+- Cristal v1 (hexágonos ocos verde-menta), cabo do minerador v2 atravessando a mão, anel dourado inclinado do `CristalEterInstavel` v3 atravessando cristais → ver [[ERR-006 - QA visual cristal v1 com hexagonos ocos verde-menta]], [[ERR-007 - Minerador v2 com cabo atravessando a mao no close-up]], [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]] (corrigido na v3.1 com folga geométrica de 0,1335 m e renders multiângulo).
 - `GetBoundingBox()` do Model como base no mundo e off-by-one de `CFrame:GetComponents()` → helpers `minYDe`/`minYDaPeca`/`maxYDaPeca` corrigidos ([[ERR-004 - Ancoragem fixarBaseCristal pelo centro real da bbox]], [[ERR-005 - Bbox orientada troca eixos e off-by-one em GetComponents]]).
 - Pitch fixo/repetição sem cooldown → política ADR-006 ([[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]]).
 
@@ -82,7 +82,7 @@ Consolidação das diretrizes **vigentes** e das **substituídas** do Aether For
 
 **Vigente**
 
-- **11 Game Passes** (2 a 500 R$, Robux inteiro): `PassoVeloz` (Botas Aladas, 2), `MochilaDupla` (5), `ImaEtereo` (8), `MestreForja` (10), `DobroXP` (25), `DobroOuro` (45), `MaisSlotsPet` (65), `SorteDivina` (95), `TriploOvoAuto` (180), `PoderTitanico` (300), `ImperadorVIP` (500). Posse conferida com `UserOwnsGamePassAsync` em `pcall`.
+- **11 Game Passes** (2 a 500 R$, Robux inteiro): `PassoVeloz` (`Chave` ASCII; exibição `Botas Aladas`, 2 R$, `GamePassId = 2109209383`; o termo técnico antigo saía censurado como `####` — `fonte: memória/conversa anterior (03/12/2026)`; ver [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]] e [[ADR-010 - Nomes Internos vs Exibicao e Moderacao]]), `MochilaDupla` (5), `ImaEtereo` (8), `MestreForja` (10), `DobroXP` (25), `DobroOuro` (45), `MaisSlotsPet` (65), `SorteDivina` (95), `TriploOvoAuto` (180), `PoderTitanico` (300), `ImperadorVIP` (500). Posse conferida com `UserOwnsGamePassAsync` em `pcall`.
 - **Empilhamento** em `MonetizationConfig.Stack`: ex. `DobroOuro = 2`, `MestreForja = 1.15`, `ImperadorVIP = 1.5`, `PassoVeloz = 1.3`, `RaioIma = 35` (teto agregado 3,45× ouro / 3,0× XP no README).
 - **Pacotes de moeda (`Config.PacotesMoeda`):** 6 pacotes `moedas_1..6` (5.000 até 750.000 ouro), `robuxRef` 29/79/199/449/899/1.999 **Robux** (preço base, não BRL), `developerProductId = 0`, `ativo = false`, selos `POPULAR`/`MELHOR VALOR`; UI em `EM BREVE` ([[ADR-002 - Placeholders EM BREVE em Moedas]], [[ADR-012 - Moeda Premium Robux e Escala por Rebirth]]).
 - **Preço real:** compras ativas devem usar `MarketplaceService:GetProductInfoAsync`/`GetDeveloperProductsAsync` (Managed/Regional Pricing), nunca `robuxRef` fixo.

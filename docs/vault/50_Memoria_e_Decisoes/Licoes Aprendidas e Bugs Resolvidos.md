@@ -4,7 +4,7 @@ tipo: referencia
 dominio: decisoes
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [docs/vault/50_Memoria_e_Decisoes/Aprendizados/, tools/atualizar_vault.py, DEVLOG.md, docs/qa/]
 tags: [decisao, bug, indice]
 aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR e WIN)"]
@@ -12,7 +12,7 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 
 # Lições Aprendidas e Bugs Resolvidos
 
-Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **20 erros (`ERR-001..ERR-020`)** e **11 acertos (`WIN-001..WIN-011`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
+Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **21 erros (`ERR-001..ERR-021`)** e **12 acertos (`WIN-001..WIN-012`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
 
 > **Regra obrigatória:** antes de iniciar tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>` para revisar os erros e acertos históricos daquele domínio. Domínios: `ui`, `economia`, `arquitetura`, `blender`, `sfx`, `studio`, `ci`, `git`, `agentes`, `moderacao` (visão geral: `--licoes all-resumo`).
 
@@ -37,7 +37,7 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 ## blender
 
 - **Erros:** [[ERR-006 - QA visual cristal v1 com hexagonos ocos verde-menta]] · [[ERR-007 - Minerador v2 com cabo atravessando a mao no close-up]] · [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]
-- **Acertos:** — (pipeline em [[Pipeline Blender e Skills]] e [[Catalogo de Assets 3D]])
+- **Acertos:** [[WIN-012 - Folga geometrica verificada no anel do CristalEterInstavel]] (ver também [[Pipeline Blender e Skills]] e [[Catalogo de Assets 3D]])
 
 ## sfx
 
@@ -61,7 +61,7 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 
 ## agentes
 
-- **Erros:** [[ERR-010 - OpenRouter HTTP 402 por max_tokens e saldo]] · [[ERR-011 - Gemini 503 429 timeout e lote 403 billing]] · [[ERR-012 - Stub opencode.cmd confundido com o CLI real]] · [[ERR-013 - Proxy local HTTPS_PROXY causando HTTP 403]] · [[ERR-019 - Spellcheck em ingles e marcadores AUTO visiveis no Obsidian]] · [[ERR-020 - Ruido no grafo do Obsidian e notas legadas misturadas]]
+- **Erros:** [[ERR-010 - OpenRouter HTTP 402 por max_tokens e saldo]] · [[ERR-011 - Gemini 503 429 timeout e lote 403 billing]] · [[ERR-012 - Stub opencode.cmd confundido com o CLI real]] · [[ERR-013 - Proxy local HTTPS_PROXY causando HTTP 403]] · [[ERR-019 - Spellcheck em ingles e marcadores AUTO visiveis no Obsidian]] · [[ERR-020 - Ruido no grafo do Obsidian e notas legadas misturadas]] · [[ERR-021 - Obsidian 1.16.2 render preto apos reload exige reiniciar]]
 - **Acertos:** [[WIN-004 - Blocos AUTO e --check sem sobrescrever texto humano]] · [[WIN-006 - Isolamento de kits Roblox vs Web por marcadores da raiz]] · [[WIN-007 - Fallback em cadeia e cooldown no auto_loop Gemini]] · [[WIN-008 - Skills externas sob demanda com clones fora do repo e atribuicao]] · [[WIN-011 - Ritual de continuidade entre sessoes]]
 
 ## moderacao

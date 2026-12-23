@@ -4,8 +4,8 @@ tipo: guia
 dominio: arte3d
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
-arquivos_fonte: [docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py, tools/blender_pipeline/gerar_cristal_eter_instavel.py, debug_screenshots/tooling/blender_test_render_v3.png, debug_screenshots/tooling/blender_closeup_mao_v3.png, debug_screenshots/tooling/blender_closeup_mao_v3_alt.png, debug_screenshots/tooling/blender_cristal_instavel_v2.png, debug_screenshots/tooling/blender_cristal_instavel_v2_alt.png, debug_screenshots/tooling/blender_resumo.json, debug_screenshots/tooling/blender_cristal_instavel_resumo.json]
+atualizado_em: 2026-12-23
+arquivos_fonte: [docs/tooling/pipeline-blender.md, tools/blender_pipeline/gerar_artefatos.py, tools/blender_pipeline/gerar_cristal_eter_instavel.py, debug_screenshots/tooling/blender_test_render_v3.png, debug_screenshots/tooling/blender_closeup_mao_v3.png, debug_screenshots/tooling/blender_closeup_mao_v3_alt.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_alt.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_lado.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_topo.png, debug_screenshots/tooling/blender_cristal_instavel_v3_1_comparativo.png, debug_screenshots/tooling/blender_resumo.json, debug_screenshots/tooling/blender_cristal_instavel_resumo.json]
 tags: [arte3d, referencia]
 ---
 
@@ -52,7 +52,7 @@ Core de 15 skills Blender (MIT, repositório externo `arjun988/blender-skills`, 
 ```
 
 - Saídas em `assets/blender_src/` (ignoradas): `minicristal_eter.glb`, `minicristal_eter.fbx`, `minerador_teste.fbx`, `aether_forge_blender_teste.blend`, `cristal_eter_instavel.glb`, `cristal_eter_instavel.fbx`, `cristal_eter_instavel.blend`.
-- Resumos técnicos em `debug_screenshots/tooling/blender_resumo.json` (v3) e `blender_cristal_instavel_resumo.json` (v2); renders em `debug_screenshots/tooling/blender_test_render_v3.png` (1280×720, Cycles 48 samples), `blender_closeup_mao_v3.png` + `blender_closeup_mao_v3_alt.png` (close-up mão/picareta em 2 ângulos) e `blender_cristal_instavel_v2.png` + `blender_cristal_instavel_v2_alt.png`.
+- Resumos técnicos em `debug_screenshots/tooling/blender_resumo.json` (v3) e `blender_cristal_instavel_resumo.json` (**v3.1**); renders em `debug_screenshots/tooling/blender_test_render_v3.png` (1280×720, Cycles 48 samples), `blender_closeup_mao_v3.png` + `blender_closeup_mao_v3_alt.png` (close-up mão/picareta em 2 ângulos) e `blender_cristal_instavel_v3_1.png`, `_alt.png` (trás), `_lado.png`, `_topo.png` e `_comparativo.png` (MinicristalEter + MineradorCorpo).
 - Detalhes de cada artefato e checklist QA: [[Catalogo de Assets 3D]].
 
 ## 3. Convenções Blender -> Roblox
@@ -63,17 +63,17 @@ Core de 15 skills Blender (MIT, repositório externo `arjun988/blender-skills`, 
 - **Escala na importação:** conferir `model:GetBoundingBox()` no Studio; GLB costuma chegar ~3,57x menor (1 m = 1 stud) e FBX ~28x maior (1 cm = 1 stud) — corrigir o fator antes de usar.
 - **Materiais:** `Aether_*` em Principled BSDF; baixos budgets de triângulos (props: centenas; personagens: milhares).
 
-## 4. Melhorias aplicadas na v3 (22/12/2026)
+## 4. Melhorias aplicadas na v3 (22/12/2026) e v3.1 (23/12/2026)
 
 O render v2 mostrava o minicristal ciano/roxo e o minerador blocky com a picareta simples. Na v3, o core de 15 skills foi reaplicado em `tools/blender_pipeline/` (Blender 5.3.0) e validado em render Cycles:
 
 - **Picareta e mão (`rigging` + `prop-artist` + `character-artist`):** picareta de *Aether Forge* presa ao osso `Hand_R` — cabeça arqueada facetada dourada (loft hexagonal) com ponta de aço afiada e ponta de cristal de Éter ciano emissiva, soquete e aro dourado no encontro cabo-cabeça; cabo curto com 2 mm de folga da palma (não atravessa a mão), pomo dourado e luva em C (2 laterais + 4 dedos) na frente do cabo; zero clipping conferido em `blender_closeup_mao_v3.png` (frente) e `blender_closeup_mao_v3_alt.png` (lado). Malha do mineiro com **1.244 triângulos**, **9 ossos** e poses `idle`/`minerar` (frames 1–30 @ 30 fps).
-- **Cristal de Éter Instável v2 (`prop-artist` + `materials` + `lookdev` + `stylized-style` + `uv-workflow` + `asset-optimization` + `qa-review` + `export-pipeline`):** cluster assimétrico massivo de facetas pontiagudas (núcleo central + 7 espigões), veios/fissuras emissivos ciano `#64E1FF` e violeta `#A855F7`, 5 lascas orbitais, anel dourado inclinado/fragmentado (3 arcos com runas) e pedestal hexagonal em degraus com aro dourado e runas violeta; **1.170 triângulos**, 6 materiais, 11,15 × 12,76 × 11,53 studs, base Z=0, pivô (0,0), UV `UVMap`, sem texturas externas; render `blender_cristal_instavel_v2.png` + `_alt.png`; status `candidato_pronto_para_sandbox` em [[Catalogo de Assets 3D]].
+- **Cristal de Éter Instável v3.1 (`materials` + `lookdev` + `stylized-style` + `uv-workflow` + `asset-optimization` + `qa-review` + `export-pipeline`):** cluster assimétrico massivo de facetas pontiagudas (núcleo central + 7 espigões), veios/fissuras emissivos ciano `#64E1FF` e violeta `#A855F7`, 5 lascas orbitais, anel dourado inclinado/fragmentado (3 arcos com runas) e pedestal hexagonal em degraus com aro dourado e runas violeta; **1.170 triângulos**, 659 vértices, 6 materiais, 14,64 × 14,32 × 11,53 studs (`4,099×4,009×3,229 m`), base Z=0, pivô (0,0), UV `UVMap` (2.658 loops), sem texturas externas. A v3.1 corrigiu o clipping do anel ([[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]): `_analisar_folga_anel` recorta os triângulos dos obstáculos na faixa inclinada e exige **folga mínima `0,1335 m`** (anel 0,1943 m / runas 0,1335 m, crítico `EspigaoEter4`) antes de juntar/exportar/renderizar; renders frente/trás/lado/topo/comparativo `blender_cristal_instavel_v3_1*.png`; status `candidato_pronto_para_sandbox` em [[Catalogo de Assets 3D]] e padrão em [[WIN-012 - Folga geometrica verificada no anel do CristalEterInstavel]].
 - **Checklist antes de importar:** [[Checklist Pre-Publish e Smoke Test]], `tools/ci/verify.ps1`, importação em sandbox (nunca salvar sobre `build.rbxlx`) e nenhum ID fictício.
 
 ## 5. Riscos e pendências
 
-- Importação no Studio e animações ainda **não executadas** em sandbox; o `CristalEterInstavel` é candidato (`candidato_pronto_para_sandbox`) e não está plugado no evento.
+- Importação no Studio e animações ainda **não executadas** em sandbox; o `CristalEterInstavel` v3.1 é candidato (`candidato_pronto_para_sandbox`) e não está plugado no evento.
 - `src/client/ClientAnimationController.client.luau` permanece **intocado** ([[ADR-003 - Trava em ClientAnimationController]]).
 - Um cliente MCP por vez falando com o Blender; pare a sessão antes de abrir outra.
 - Renders e binários são locais (ignorados no Git); nenhum publish foi feito nesta rodada (v263 permanece publicada).

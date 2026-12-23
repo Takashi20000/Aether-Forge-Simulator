@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Cristal de Eter Instavel v2 (low-poly facetado) para o SANTUARIO Z2.
+"""Cristal de Eter Instavel v3.1 (low-poly facetado) para o SANTUARIO Z2.
 
 Uso (headless):
     blender.exe --background --python tools/blender_pipeline/gerar_cristal_eter_instavel.py
@@ -9,8 +9,11 @@ Saidas (nao versionadas, ver .gitignore):
     assets/blender_src/cristal_eter_instavel.glb
     assets/blender_src/cristal_eter_instavel.fbx
     assets/blender_src/cristal_eter_instavel.blend
-    debug_screenshots/tooling/blender_cristal_instavel_v2.png
-    debug_screenshots/tooling/blender_cristal_instavel_v2_alt.png
+    debug_screenshots/tooling/blender_cristal_instavel_v3_1.png
+    debug_screenshots/tooling/blender_cristal_instavel_v3_1_alt.png
+    debug_screenshots/tooling/blender_cristal_instavel_v3_1_lado.png
+    debug_screenshots/tooling/blender_cristal_instavel_v3_1_topo.png
+    debug_screenshots/tooling/blender_cristal_instavel_v3_1_comparativo.png
     debug_screenshots/tooling/blender_cristal_instavel_resumo.json
 
 Convencoes:
@@ -23,6 +26,11 @@ um aglomerado macico assimetrico: nucleo facetado grande, 7 espigões pontudos
 inclinados em angulos variados, veios/fissuras emissivos ciano (#64E1FF) e
 violeta (#A855F7), 5 estilhacos bipiramidais em orbita inclinada e anel dourado
 metalico inclinado/fragmentado sobre pedestal hexagonal escalonado com runas.
+
+v3.1 (23/12/2026): anel dourado com raio maior, centro ajustado e inclinacao mais
+suave; validacao geometrica obrigatoria recorta cada triangulo dos cristais,
+veios, fragmentos e pedestal na faixa inclinada do anel e exige folga positiva
+antes de exportar ou renderizar. Renders: frente, tras, lado, topo e comparativo.
 """
 
 from __future__ import annotations
@@ -304,6 +312,114 @@ def criar_arco_anel(
 # ---------------------------------------------------------------------------
 
 
+def _recortar_faixa_slab(pontos: list[Vector], meia: float) -> list[Vector]:
+    """Recorta um poligono 3D na faixa axial local |z| <= meia do plano do anel."""
+
+    def recortar(
+        entrada: list[Vector], limite: float, manter_acima: bool
+    ) -> list[Vector]:
+        if not entrada:
+            return []
+        saida: list[Vector] = []
+        anterior = entrada[-1]
+        dentro_ant = anterior.z >= limite if manter_acima else anterior.z <= limite
+        for atual in entrada:
+            dentro_atu = atual.z >= limite if manter_acima else atual.z <= limite
+            if dentro_atu != dentro_ant:
+                t = (limite - anterior.z) / (atual.z - anterior.z)
+                saida.append(anterior.lerp(atual, t))
+            if dentro_atu:
+                saida.append(atual)
+            anterior = atual
+            dentro_ant = dentro_atu
+        return saida
+
+    return recortar(recortar(pontos, -meia, True), meia, False)
+
+
+def _analisar_folga_anel(
+    objetos_anel: list[bpy.types.Object],
+    objetos_runas: list[bpy.types.Object],
+    objetos_obstaculo: list[bpy.types.Object],
+    centro: tuple[float, float, float],
+    rotacao: tuple[float, float, float],
+    meia_faixa: float,
+) -> dict:
+    """Calcula a folga real na faixa inclinada do anel contra cristais/fragmentos/pedestal.
+
+    Todo trecho de obstaculo dentro da faixa axial |z_local| <= meia_faixa precisa
+    ficar dentro do raio interno do anel (folga positiva = anel orbita livre).
+    """
+    matriz_anel = (
+        Matrix.Translation(Vector(centro)) @ Euler(rotacao, "XYZ").to_matrix().to_4x4()
+    )
+    inv_anel = matriz_anel.inverted()
+
+    def raio_interno_objetos(objetos: list[bpy.types.Object]) -> float:
+        menor = float("inf")
+        for obj in objetos:
+            m = inv_anel @ obj.matrix_world
+            for vertice in obj.data.vertices:
+                p = m @ vertice.co
+                menor = min(menor, math.hypot(p.x, p.y))
+        return menor
+
+    raio_interno_anel = raio_interno_objetos(objetos_anel)
+    raio_interno_runas = raio_interno_objetos(objetos_runas)
+
+    def extremo_axial_objetos(objetos: list[bpy.types.Object]) -> float:
+        maior = 0.0
+        for obj in objetos:
+            m = inv_anel @ obj.matrix_world
+            for vertice in obj.data.vertices:
+                maior = max(maior, abs((m @ vertice.co).z))
+        return maior
+
+    meia_faixa_efetiva = max(meia_faixa, extremo_axial_objetos(objetos_runas))
+
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    maior_rho = 0.0
+    critico = {"objeto": "", "ponto_local": [0.0, 0.0, 0.0]}
+    for obj in objetos_obstaculo:
+        avaliado = obj.evaluated_get(depsgraph)
+        malha = avaliado.to_mesh()
+        try:
+            malha.calc_loop_triangles()
+            m = inv_anel @ obj.matrix_world
+            for tri in malha.loop_triangles:
+                pontos = [m @ malha.vertices[i].co for i in tri.vertices]
+                recortado = _recortar_faixa_slab(pontos, meia_faixa_efetiva)
+                for p in recortado:
+                    rho = math.hypot(p.x, p.y)
+                    if rho > maior_rho:
+                        maior_rho = rho
+                        critico = {
+                            "objeto": obj.name,
+                            "ponto_local": [
+                                round(p.x, 4),
+                                round(p.y, 4),
+                                round(p.z, 4),
+                            ],
+                        }
+        finally:
+            avaliado.to_mesh_clear()
+
+    folga_anel = raio_interno_anel - maior_rho
+    folga_orbitas = raio_interno_runas - maior_rho
+    folga_minima = min(folga_anel, folga_orbitas)
+    return {
+        "raio_interno_anel_m": round(raio_interno_anel, 4),
+        "raio_interno_runas_m": round(raio_interno_runas, 4),
+        "meia_faixa_verificada_m": round(meia_faixa_efetiva, 4),
+        "maior_raio_obstaculo_na_faixa_m": round(maior_rho, 4),
+        "folga_anel_m": round(folga_anel, 4),
+        "folga_orbitas_m": round(folga_orbitas, 4),
+        "folga_minima_m": round(folga_minima, 4),
+        "ponto_critico": critico,
+        "aprovado": folga_minima > 0.0,
+    }
+
+
 def construir_cristal_instavel() -> tuple[bpy.types.Object, dict]:
     colecao = bpy.data.collections.new("Aether_CristalEterInstavel")
     bpy.context.scene.collection.children.link(colecao)
@@ -422,8 +538,12 @@ def construir_cristal_instavel() -> tuple[bpy.types.Object, dict]:
         )
 
     # --- Anel dourado inclinado e fragmentado na base do cristal ---
-    anel_centro = (0.0, 0.0, studs(2.35))
-    anel_rot = (math.radians(19), math.radians(-13), 0.0)
+    # v3.1: raio ampliado + centro mais alto + inclinacao suave para orbitar livre
+    # de TODOS os cristais/fragmentos/pedestal (folga verificada geometricamente).
+    anel_centro = (0.0, 0.0, studs(3.55))
+    anel_rot = (math.radians(16.0), math.radians(-10.0), 0.0)
+    anel_raio_maior = studs(6.35)
+    anel_secao_raio = studs(0.14)
     arcos = [(-15.0, 92.0, 10), (118.0, 224.0, 10), (248.0, 336.0, 8)]
     for idx, (a_ini, a_fim, segs) in enumerate(arcos):
         partes.append(
@@ -431,8 +551,8 @@ def construir_cristal_instavel() -> tuple[bpy.types.Object, dict]:
                 f"AroEnergiaArco{idx + 1}",
                 ouro,
                 colecao,
-                studs(4.0),
-                studs(0.14),
+                anel_raio_maior,
+                anel_secao_raio,
                 a_ini,
                 a_fim,
                 segs,
@@ -443,7 +563,9 @@ def construir_cristal_instavel() -> tuple[bpy.types.Object, dict]:
     # Runas-diamante flutuando nos vaos do anel.
     for idx, ang_deg in enumerate((104.0, 236.0, 342.0)):
         a = math.radians(ang_deg)
-        pos_local = Vector((math.cos(a) * studs(4.0), math.sin(a) * studs(4.0), 0.0))
+        pos_local = Vector(
+            (math.cos(a) * anel_raio_maior, math.sin(a) * anel_raio_maior, 0.0)
+        )
         pos = (
             Matrix.Translation(Vector(anel_centro))
             @ Euler(anel_rot, "XYZ").to_matrix().to_4x4()
@@ -639,12 +761,52 @@ def construir_cristal_instavel() -> tuple[bpy.types.Object, dict]:
             )
         )
 
+    bpy.context.view_layer.update()
+    objetos_anel = [p for p in partes if p.name.startswith("AroEnergiaArco")]
+    objetos_runas = [p for p in partes if p.name.startswith("RunaAnel")]
+    objetos_obstaculo = [
+        p for p in partes if p not in objetos_anel and p not in objetos_runas
+    ]
+    folga_anel = _analisar_folga_anel(
+        objetos_anel,
+        objetos_runas,
+        objetos_obstaculo,
+        anel_centro,
+        anel_rot,
+        anel_secao_raio,
+    )
+    if not folga_anel["aprovado"]:
+        raise RuntimeError(
+            "Anel dourado sem folga geometrica positiva na faixa inclinada: "
+            + json.dumps(folga_anel, ensure_ascii=False)
+        )
+
     asset = juntar_objetos(partes, "CristalEterInstavel")
     asset.location = (0.0, 0.0, 0.0)
     # Escala final: pegada do pedestal em ~12,9 studs (faixa 11-13 studs).
     fator_escala = 1.15
     asset.scale = (fator_escala, fator_escala, fator_escala)
     aplicar_transformacoes(asset)
+    for chave_folga in (
+        "raio_interno_anel_m",
+        "raio_interno_runas_m",
+        "meia_faixa_verificada_m",
+        "maior_raio_obstaculo_na_faixa_m",
+        "folga_anel_m",
+        "folga_orbitas_m",
+        "folga_minima_m",
+    ):
+        folga_anel[chave_folga] = round(folga_anel[chave_folga] * fator_escala, 4)
+
+    # Centraliza o pivo XY no centro do bounding box (o anel ampliado desloca o
+    # centro geometrico em ~2,6 mm se nao recentralizar antes de medir o pivo).
+    cantos_xy = [asset.matrix_world @ Vector(c) for c in asset.bound_box]
+    centro_x = (max(c.x for c in cantos_xy) + min(c.x for c in cantos_xy)) / 2
+    centro_y = (max(c.y for c in cantos_xy) + min(c.y for c in cantos_xy)) / 2
+    if abs(centro_x) > 1e-7 or abs(centro_y) > 1e-7:
+        asset.location.x -= centro_x
+        asset.location.y -= centro_y
+        aplicar_transformacoes(asset)
 
     # Garante base exata em Z=0 (ajuste fino pelo bounding box).
     min_z = min((asset.matrix_world @ Vector(c)).z for c in asset.bound_box)
@@ -673,7 +835,7 @@ def construir_cristal_instavel() -> tuple[bpy.types.Object, dict]:
 
     resumo = {
         "nome": asset.name,
-        "versao": "v2",
+        "versao": "v3.1",
         "origem": "SANTUARIO Z2 - evento Cristal de Eter Instavel (GameConfig.Eter)",
         "triangulos": contar_triangulos(asset),
         "vertices": len(asset.data.vertices),
@@ -684,6 +846,13 @@ def construir_cristal_instavel() -> tuple[bpy.types.Object, dict]:
         "pivo_xy": [round(centro_x, 5), round(centro_y, 5)],
         "uv_layers": uv_layers,
         "uv_loops": loops_uv,
+        "anel": {
+            "centro_m": [round(v * fator_escala, 4) for v in anel_centro],
+            "rotacao_deg": [16.0, -10.0, 0.0],
+            "raio_maior_m": round(anel_raio_maior * fator_escala, 4),
+            "raio_secao_m": round(anel_secao_raio * fator_escala, 4),
+            "folga_geometrica": folga_anel,
+        },
     }
     return asset, resumo
 
@@ -788,7 +957,7 @@ def preparar_cena_render() -> bpy.types.Object:
     cena.render.resolution_y = 720
     cena.render.resolution_percentage = 100
     cena.render.image_settings.file_format = "PNG"
-    cena.render.filepath = str(PASTA_RENDER / "blender_cristal_instavel_v2.png")
+    cena.render.filepath = str(PASTA_RENDER / "blender_cristal_instavel_v3_1.png")
     cena.render.film_transparent = False
     try:
         cena.view_settings.look = "AgX - Medium High Contrast"
@@ -797,17 +966,106 @@ def preparar_cena_render() -> bpy.types.Object:
     return cam_obj
 
 
-def renderizar_alt(cam_obj: bpy.types.Object, caminho: Path) -> None:
-    """Segunda camera (traseira 3/4) para validar o aglomerado por outro angulo."""
-    cena = bpy.context.scene
-    cam_obj.location = (-5.4, 7.7, 3.7)
-    alvo = Vector((0.0, 0.0, 1.45))
+def configurar_camera(
+    cam_obj: bpy.types.Object,
+    local: tuple[float, float, float],
+    alvo: tuple[float, float, float],
+    lens: float,
+) -> None:
+    """Posiciona uma camera livre apontando para o alvo informado."""
+    cam_obj.location = Vector(local)
+    cam_obj.data.lens = lens
     cam_obj.rotation_euler = (
-        (alvo - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
+        (Vector(alvo) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
     )
-    cam_obj.data.lens = 46.0
+
+
+def renderizar_angulo(
+    cam_obj: bpy.types.Object,
+    caminho: Path,
+    local: tuple[float, float, float],
+    alvo: tuple[float, float, float],
+    lens: float = 45.0,
+) -> None:
+    """Render Cycles de um angulo especifico do CristalEterInstavel."""
+    cena = bpy.context.scene
+    configurar_camera(cam_obj, local, alvo, lens)
     cena.render.filepath = str(caminho)
     bpy.ops.render.render(write_still=True)
+
+
+def _bbox_mundial(objetos: list[bpy.types.Object]) -> tuple[Vector, Vector]:
+    pontos = [
+        obj.matrix_world @ Vector(canto)
+        for obj in objetos
+        if obj.type == "MESH"
+        for canto in obj.bound_box
+    ]
+    if not pontos:
+        return Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0))
+    minimo = Vector(
+        (min(p.x for p in pontos), min(p.y for p in pontos), min(p.z for p in pontos))
+    )
+    maximo = Vector(
+        (max(p.x for p in pontos), max(p.y for p in pontos), max(p.z for p in pontos))
+    )
+    return minimo, maximo
+
+
+def _importar_para_comparativo(caminho: Path, centro_x: float, centro_y: float) -> None:
+    """Importa um asset existente sem altera-lo e o apoia em Z=0 na cena atual."""
+    if not caminho.exists():
+        return
+    existentes = set(bpy.data.objects)
+    if caminho.suffix.lower() in {".glb", ".gltf"}:
+        bpy.ops.import_scene.gltf(filepath=str(caminho))
+    elif caminho.suffix.lower() == ".fbx":
+        bpy.ops.import_scene.fbx(filepath=str(caminho))
+    else:
+        return
+    novos = [obj for obj in bpy.data.objects if obj not in existentes]
+    raizes = [obj for obj in novos if obj.parent is None]
+    bpy.context.view_layer.update()
+    minimo, maximo = _bbox_mundial(novos)
+    deslocamento = Vector(
+        (
+            centro_x - (minimo.x + maximo.x) / 2.0,
+            centro_y - (minimo.y + maximo.y) / 2.0,
+            -minimo.z,
+        )
+    )
+    for raiz in raizes:
+        # O FBX do Minerador tem animacao no objeto raiz; delta_location mantem o
+        # deslocamento da cena comparativa mesmo quando o frame e reavaliado.
+        raiz.delta_location += deslocamento
+    bpy.context.view_layer.update()
+
+
+def renderizar_comparativo(cam_obj: bpy.types.Object, caminho: Path) -> None:
+    """Cena comparativa com MinicristalEter e MineradorCorpo (assets ja gerados)."""
+    _importar_para_comparativo(PASTA_ASSETS / "minicristal_eter.glb", 3.8, 0.1)
+    _importar_para_comparativo(PASTA_ASSETS / "minerador_teste.fbx", -3.7, -0.2)
+    # Luz de preenchimento exclusiva da cena comparativa para o minerador escuro.
+    luz = bpy.data.lights.new("Comparativo_LuzMinerador", type="AREA")
+    luz.energy = 700.0
+    luz.color = (1.0, 0.88, 0.72)
+    luz.shape = "DISK"
+    luz.size = 3.0
+    obj_luz = bpy.data.objects.new("Comparativo_LuzMinerador", luz)
+    bpy.context.scene.collection.objects.link(obj_luz)
+    obj_luz.location = Vector((-3.8, -4.2, 3.6))
+    obj_luz.rotation_euler = (
+        (Vector((-3.7, -0.1, 1.2)) - obj_luz.location)
+        .to_track_quat("-Z", "Y")
+        .to_euler()
+    )
+    renderizar_angulo(
+        cam_obj,
+        caminho,
+        (4.8, -11.5, 4.2),
+        (0.4, 0.0, 1.5),
+        38.0,
+    )
 
 
 def main() -> None:
@@ -829,12 +1087,19 @@ def main() -> None:
     cam_obj = preparar_cena_render()
     caminho_blend = PASTA_ASSETS / "cristal_eter_instavel.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(caminho_blend))
-    bpy.ops.render.render(write_still=True)
-    caminho_render = PASTA_RENDER / "blender_cristal_instavel_v2.png"
-    caminho_alt = PASTA_RENDER / "blender_cristal_instavel_v2_alt.png"
-    renderizar_alt(cam_obj, caminho_alt)
+    caminho_render = PASTA_RENDER / "blender_cristal_instavel_v3_1.png"
+    caminho_alt = PASTA_RENDER / "blender_cristal_instavel_v3_1_alt.png"
+    caminho_lado = PASTA_RENDER / "blender_cristal_instavel_v3_1_lado.png"
+    caminho_topo = PASTA_RENDER / "blender_cristal_instavel_v3_1_topo.png"
+    caminho_comparativo = PASTA_RENDER / "blender_cristal_instavel_v3_1_comparativo.png"
+    renderizar_angulo(cam_obj, caminho_render, (4.7, -7.9, 3.8), (0.0, 0.0, 1.45), 45.0)
+    renderizar_angulo(cam_obj, caminho_alt, (-5.4, 7.7, 3.7), (0.0, 0.0, 1.45), 46.0)
+    renderizar_angulo(cam_obj, caminho_lado, (8.2, 0.6, 4.6), (0.0, 0.0, 1.45), 44.0)
+    renderizar_angulo(cam_obj, caminho_topo, (0.6, -5.4, 7.8), (0.0, 0.0, 1.5), 46.0)
+    renderizar_comparativo(cam_obj, caminho_comparativo)
 
     triangulos = resumo["triangulos"]
+    folga_anel = resumo["anel"]["folga_geometrica"]
     qa = {
         "base_z_zero": abs(resumo["origem_z"]) <= 1e-4,
         "pivo_central": abs(resumo["pivo_xy"][0]) <= 1e-3
@@ -844,6 +1109,8 @@ def main() -> None:
         "uv_limpa": bool(resumo["uv_layers"]) and resumo["uv_loops"] > 0,
         "escala_roblox_studs": resumo["dimensoes_studs"],
         "sem_texturas_externas": True,
+        "anel_folga_geometrica_positiva": folga_anel["aprovado"],
+        "anel_folga_minima_m": folga_anel["folga_minima_m"],
         "status": "candidato_pronto_para_sandbox",
     }
     saida = {
@@ -863,6 +1130,18 @@ def main() -> None:
             "render_alt": {
                 "caminho": str(caminho_alt),
                 "bytes": caminho_alt.stat().st_size,
+            },
+            "render_lado": {
+                "caminho": str(caminho_lado),
+                "bytes": caminho_lado.stat().st_size,
+            },
+            "render_topo": {
+                "caminho": str(caminho_topo),
+                "bytes": caminho_topo.stat().st_size,
+            },
+            "render_comparativo": {
+                "caminho": str(caminho_comparativo),
+                "bytes": caminho_comparativo.stat().st_size,
             },
         },
         "convencao": {

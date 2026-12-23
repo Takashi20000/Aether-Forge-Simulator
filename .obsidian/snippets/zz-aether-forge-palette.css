@@ -46,6 +46,7 @@ body.theme-dark {
 body.theme-dark .aether-dashboard .callout[data-callout="aether-status"] { --callout-color: 100, 225, 255; --callout-icon: lucide-sparkles; }
 body.theme-dark .aether-dashboard .callout[data-callout="aether-rule"] { --callout-color: 255, 205, 90; --callout-icon: lucide-shield-alert; }
 body.theme-dark .aether-dashboard .callout[data-callout="aether-route"] { --callout-color: 155, 123, 255; --callout-icon: lucide-compass; }
+body.theme-dark .aether-dashboard .callout[data-callout="aether-historia"] { --callout-color: 122, 97, 148; --callout-icon: lucide-landmark; }
 
 /* ================================================================ v2.1 (Aether Forge)
    Camada local sobre os snippets Celestial (originais permanecem intactos). */
@@ -79,12 +80,12 @@ body.theme-dark .markdown-rendered a.internal-link.is-unresolved { color: #8077a
 
 /* 3) Graph View: escurece lua/nebulosa/estrelas para rotulos brancos legiveis. */
 body.theme-dark .workspace-leaf-content[data-type="graph"] {
-  box-shadow: inset 0 0 0 300vmax rgba(5, 8, 18, .74) !important;
+  box-shadow: inset 0 0 0 300vmax rgba(5, 8, 18, .78) !important;
 }
-body.theme-dark .workspace-leaf-content[data-type="graph"] .view-content::before { opacity: .28 !important; }
-body.theme-dark .workspace-leaf-content[data-type="graph"] .view-content::after { opacity: .2 !important; }
-body.theme-dark .workspace-leaf-content[data-type="graph"]::before { opacity: .26 !important; }
-body.theme-dark .workspace-leaf-content[data-type="graph"]::after { opacity: .32 !important; filter: brightness(.78); }
+body.theme-dark .workspace-leaf-content[data-type="graph"] .view-content::before { opacity: .18 !important; }
+body.theme-dark .workspace-leaf-content[data-type="graph"] .view-content::after { opacity: .12 !important; }
+body.theme-dark .workspace-leaf-content[data-type="graph"]::before { opacity: .18 !important; }
+body.theme-dark .workspace-leaf-content[data-type="graph"]::after { opacity: .22 !important; filter: brightness(.65); }
 body.theme-dark .workspace-leaf-content[data-type="graph"] canvas {
   filter: saturate(1.12) brightness(1.02) !important;
 }
@@ -139,4 +140,19 @@ body.theme-dark .aether-dashboard .callout[data-callout="aether-route"] ul:has(>
 }
 body.theme-dark .aether-dashboard .callout[data-callout="aether-route"] ul:has(> li > a.internal-link) > li {
   min-width: 0;
+}
+
+/* ================================================================ v4.1 (Aether Forge)
+   Home: 4 cards historicos em callout proprio 2x2 (Acesso Rapido segue 3x3). */
+body.theme-dark .aether-dashboard .callout[data-callout="aether-historia"] ul:has(> li > a.internal-link) {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+body.theme-dark .aether-dashboard .callout[data-callout="aether-historia"] ul:has(> li > a.internal-link) > li {
+  min-width: 0;
+}
+
+/* Comentarios %% AUTO %% nunca aparecem no dashboard (Leitura ou Live Preview). */
+body.theme-dark .aether-dashboard .cm-comment {
+  display: none !important;
 }

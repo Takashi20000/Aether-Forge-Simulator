@@ -1,6 +1,6 @@
 # Pipeline SFXMint → áudio do Aether Forge
 
-Status 22/12/2026: **chave configurada no ambiente do usuário (`SFXMINT_API_KEY`, nunca impressa/commitada); 3/15 sons baixados** (`ui_click.ogg` 29.032 B, `ui_toggle.ogg` 16.009 B, `ui_notify.ogg` 34.453 B) e **12/15 faltando**; coleta diária automatizada no Windows Task Scheduler. O manifesto versionado `assets/sfx/manifesto_sfx.json` tem os 15 eventos CC0 curados, `audio_policy` (ADR-006), `pitch_range` nos eventos aplicáveis e `roblox_asset_id: ""` (nenhum ID inventado). A v263 segue intacta, sem `.luau` alterado e sem publish nesta rodada.
+Status 23/12/2026: **chave configurada no ambiente do usuário (`SFXMINT_API_KEY`, nunca impressa/commitada); 6/15 sons baixados** (`ui_click.ogg` 29.032 B, `ui_toggle.ogg` 16.009 B, `ui_notify.ogg` 34.453 B, `ui_success.ogg` 18.056 B, `ui_error.mp3` 6.730 B, `ui_select.ogg` 31.452 B) e **9/15 faltando**; coleta diária automatizada no Windows Task Scheduler. O manifesto versionado `assets/sfx/manifesto_sfx.json` tem os 15 eventos CC0 curados, `audio_policy` (ADR-006), `pitch_range` nos eventos aplicáveis e `roblox_asset_id: ""` (nenhum ID inventado). A v263 segue intacta, sem `.luau` alterado e sem publish nesta rodada.
 
 Fontes oficiais verificadas:
 - `https://sfxmint.com`, `https://sfxmint.com/for-ai`
@@ -71,7 +71,8 @@ Preferência permanente do usuário: **zero sons irritantes/repetitivos/estriden
   - **Pré-flight 22/12/2026:** `SFXMINT_API_KEY` presente no escopo User (`True`), ausente no processo (`False`); `Start-Process -UseNewEnvironment -DryRun` exit 0 e log `[2026-12-22 18:08:49] DRYRUN - sem download | SFXMint: 3/15 prontos | faltam 12/15 | reset 00:00 UTC / 21:00 BRT`; tarefa `Ready`, `NextRunTime=22/12/2026 21:05:00`, `LastTaskResult=267011`, `NumberOfMissedRuns=0`, `StartWhenAvailable=True`. Nenhuma cota gasta no teste.
   - Conferir sem rodar: `Get-ScheduledTask -TaskName AetherForge-SFXMint-Daily | Format-List State,NextRunTime,TaskName` e `Get-ScheduledTaskInfo -TaskName AetherForge-SFXMint-Daily`.
 - **OpenCode Automations:** já existe a automação ativa **`Verificação diária de gates (verify.ps1)`** às 09:00 (`America/Sao_Paulo`, cron `0 9 * * *`). **Não duplicar** a coleta SFXMint no Automation: a tarefa do Windows roda sem tokens e com o app fechado.
-- **Estado atual:** 3/15 prontos; faltam 12; a próxima execução ocorrerá após o reset (00:00 UTC = 21:00 BRT), às 21:05 BRT. **Não rodar `--baixar` manualmente hoje** (a cota de 3/dia já foi gasta).
+- **Estado atual (23/12/2026):** 6/15 prontos; faltam 9/15; a próxima execução agendada é 23/12/2026 às 21:05 BRT (após o reset 00:00 UTC / 21:00 BRT). A cota de 3/dia já foi gasta em 22/12 (3 novos downloads) e a execução extra de 00:53:15 baixou 0 e recebeu HTTP 429. **Não rodar `--baixar` manualmente.**
+- **Auditoria do disparo extra de 2026-12-23 00:53:15:** a tarefa `AetherForge-SFXMint-Daily` tem **uma única** `CalendarTrigger` diária (`StartBoundary=2026-12-22T21:05:00-03:00`, `DaysInterval=1`), `MultipleInstancesPolicy=IgnoreNew`, `StartWhenAvailable=true`, `ExecutionTimeLimit=PT15M`; `Get-ScheduledTaskInfo` mostra `LastRunTime=22/12/2026 21:05:00`, `LastTaskResult=0`, `NextRunTime=23/12/2026 21:05:00`, `NumberOfMissedRuns=0`, e não há outra tarefa SFX agendada. O log operacional `Microsoft-Windows-TaskScheduler/Operational` está desabilitado (`IsEnabled=False`), então o chamador de 00:53 não é rastreável; pela evidência (execução agendada de 21:05 bem-sucedida, `MissedRuns=0`, sem trigger duplicada) foi uma **execução manual/externa de `tools/sfxmint_daily.ps1`**, não catch-up do Task Scheduler. Nenhuma alteração na tarefa foi necessária; o script registrou `0 baixado(s) | 6/15 prontos | faltam 9/15 | HTTP 429` e atualizou a vault sem baixar nada.
 
 ## 5. Sons curados (`assets/sfx/manifesto_sfx.json`)
 
@@ -82,9 +83,9 @@ Status de download: ✅ baixado (`arquivo_baixado: true`) · ⏳ pendente (`fals
 | `ui_click` | `ui-click-57` | ogg | 0,915 s | 0,45 | full/exact | ✅ |
 | `ui_toggle` | `ui-toggle-09` | ogg | 0,140 s | 0,50 | closest/exact | ✅ |
 | `ui_notify` | `futuristic-ui-button-chime-01` | ogg | 1,045 s | 0,50 | closest/partial | ✅ |
-| `ui_success` | `feedback-success-67` | ogg | 0,430 s | 0,55 | closest/partial | ⏳ |
-| `ui_error` | `feedback-error-76` | mp3 | 0,344 s | 0,50 | closest/partial | ⏳ |
-| `ui_select` | `ui-menu-09` | ogg | 0,925 s | 0,45 | closest/partial | ⏳ |
+| `ui_success` | `feedback-success-67` | ogg | 0,430 s | 0,55 | closest/partial | ✅ |
+| `ui_error` | `feedback-error-76` | mp3 | 0,344 s | 0,50 | closest/partial | ✅ |
+| `ui_select` | `ui-menu-09` | ogg | 0,925 s | 0,45 | closest/partial | ✅ |
 | `mine_hit` | `rock-crumbling-03` | mp3 | 0,425 s | 0,55 | closest/partial | ⏳ |
 | `egg_shake` | `spray-paint-06` | mp3 | 1,490 s | 0,50 | closest/partial (aproximação; ouvir antes) | ⏳ |
 | `egg_hatch` | `egg-crack-09` | mp3 | 1,572 s | 0,60 | closest/partial | ⏳ |

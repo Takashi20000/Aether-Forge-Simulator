@@ -7,7 +7,7 @@ data: 2026-12-22
 commit: c68cc48
 status: resolvido
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1, assets/sfx/manifesto_sfx.json, docs/tooling/pipeline-sfxmint.md, PROJECT_STATE.md]
 tags: [bug]
 ---
@@ -20,7 +20,7 @@ tags: [bug]
 
 ## Sintoma
 
-Após a cota diária do SFXMint (**3 downloads/dia**), o script continuava tentando baixar e recebia **HTTP 429 (`download_limit`)**; o corpo do erro pode conter URL assinada `/pay/...` e `Bearer`, que iam crus para o log (risco de vazamento e de repetição indevida). Estado atual do manifesto: **3/15 prontos** (`ui_click.ogg` 29.032 B, `ui_toggle.ogg` 16.009 B, `ui_notify.ogg` 34.453 B), 12/15 faltando.
+Após a cota diária do SFXMint (**3 downloads/dia**), o script continuava tentando baixar e recebia **HTTP 429 (`download_limit`)**; o corpo do erro pode conter URL assinada `/pay/...` e `Bearer`, que iam crus para o log (risco de vazamento e de repetição indevida). Estado atual do manifesto (23/12): **6/15 prontos** (`ui_click.ogg` 29.032 B, `ui_toggle.ogg` 16.009 B, `ui_notify.ogg` 34.453 B, `ui_success.ogg` 18.056 B, `ui_error.mp3` 6.730 B, `ui_select.ogg` 31.452 B), 9/15 faltando; a execução extra de 23/12 00:53 parou no 429 com 0 baixados.
 
 ## Causa raiz
 

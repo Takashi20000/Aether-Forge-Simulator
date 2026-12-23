@@ -4,7 +4,7 @@ tipo: referencia
 dominio: decisoes
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [vault/, docs/vault/00 - Painel Aether Forge.md, docs/qa/, docs/handoffs/]
 tags: [historico, referencia]
 aliases: ["Absorção do Cofre Legado e Relatórios", "Absorcao do Cofre Legado e Relatorios"]
@@ -139,7 +139,7 @@ Os relatórios datados são **evidência cronológica** (prints em `debug_screen
 - **Evidências binárias:** `debug_screenshots/` (prints/renders) e áudios baixados ficam fora do Git e não são copiados para a vault; as notas apontam o caminho lógico.
 - **Relatórios `docs/handoffs/` (22 arquivos):** são handoffs operacionais datados; o conhecimento durável já está nas notas de sistemas/QA e nos cards. Continuam como fonte primária de transição.
 - **Contratos, GDD e balance em `docs/contracts`, `docs/gdd`, `docs/balance`:** permanecem fontes primárias ativas; a vault resume e aponta, não duplica.
-- **Lacunas de registro:** `v261`/`v262` sem registros; censura `####` do `PassoVeloz` e QA visual de imagens Blender v1/v2/v3 são `fonte: memória/contexto` (detalhadas nos cards e em [[Linha do Tempo Completa do Projeto]]).
+- **Lacunas de registro:** `v261`/`v262` sem registros e QA visual de imagens Blender v1/v2/v3 são `fonte: memória/contexto` (detalhadas nos cards e em [[Linha do Tempo Completa do Projeto]]). A censura `####` do `PassoVeloz` foi fechada como `fonte: memória/conversa anterior (03/12/2026)` e o código atual confirma `Chave = "PassoVeloz"` / `Nome = "Botas Aladas"` ([[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]], [[Registro de Diretrizes e Principios]]).
 - **Arquivos externos:** clones LihFolk Vault V2 / Blender Skills ficam fora do repo; nenhuma nota externa foi copiada.
 
 ## Ligações

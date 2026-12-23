@@ -4,7 +4,7 @@ tipo: guia
 dominio: audio
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1, tools/subir_sfx_roblox.py, src/shared/config/SfxConfig.luau, src/client/SfxPlayer.luau, src/client/Sons.luau, src/client/init.client.luau, src/client/Hud.luau, src/client/gameplay/RoletaController.luau, src/client/gameplay/EggHatchController.luau, src/client/gameplay/AdminPanel.luau, src/client/ui/DiarioPanel.luau, docs/tooling/pipeline-sfxmint.md]
 tags: [audio, referencia]
 ---
@@ -23,9 +23,9 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 | `ui_click` | `assets/sfx/ui_click.ogg` | pronto (29032 B) | ogg | 0.915 | 0.45 | — | `ui-click-57` | — |
 | `ui_toggle` | `assets/sfx/ui_toggle.ogg` | pronto (16009 B) | ogg | 0.140 | 0.5 | — | `ui-toggle-09` | — |
 | `ui_notify` | `assets/sfx/ui_notify.ogg` | pronto (34453 B) | ogg | 1.045 | 0.5 | — | `futuristic-ui-button-chime-01` | — |
-| `ui_success` | `assets/sfx/ui_success.ogg` | faltando | ogg | 0.430 | 0.55 | — | `feedback-success-67` | — |
-| `ui_error` | `assets/sfx/ui_error.mp3` | faltando | mp3 | 0.344 | 0.5 | — | `feedback-error-76` | — |
-| `ui_select` | `assets/sfx/ui_select.ogg` | faltando | ogg | 0.925 | 0.45 | — | `ui-menu-09` | — |
+| `ui_success` | `assets/sfx/ui_success.ogg` | pronto (18056 B) | ogg | 0.430 | 0.55 | — | `feedback-success-67` | — |
+| `ui_error` | `assets/sfx/ui_error.mp3` | pronto (6730 B) | mp3 | 0.344 | 0.5 | — | `feedback-error-76` | — |
+| `ui_select` | `assets/sfx/ui_select.ogg` | pronto (31452 B) | ogg | 0.925 | 0.45 | — | `ui-menu-09` | — |
 | `mine_hit` | `assets/sfx/mine_hit.mp3` | faltando | mp3 | 0.425 | 0.55 | 0.92-1.08 | `rock-crumbling-03` | — |
 | `egg_shake` | `assets/sfx/egg_shake.mp3` | faltando | mp3 | 1.490 | 0.5 | — | `spray-paint-06` | — |
 | `egg_hatch` | `assets/sfx/egg_hatch.mp3` | faltando | mp3 | 1.572 | 0.6 | — | `egg-crack-09` | — |
@@ -36,7 +36,7 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 | `sell_coins` | `assets/sfx/sell_coins.ogg` | faltando | ogg | 1.185 | 0.5 | 0.92-1.08 | `office-cash-register-13` | — |
 | `potion_use` | `assets/sfx/potion_use.mp3` | faltando | mp3 | 1.473 | 0.5 | — | `magic-sparkle-21` | — |
 
-**Prontos:** 3/15 · faltam 12/15 · limite SFXMint 3 downloads/dia · reset 00:00 UTC / 21:00 BRT · automação Windows `AetherForge-SFXMint-Daily` 21:05.
+**Prontos:** 6/15 · faltam 9/15 · limite SFXMint 3 downloads/dia · reset 00:00 UTC / 21:00 BRT · automação Windows `AetherForge-SFXMint-Daily` 21:05.
 %% AUTO:END %%
 
 ## Política permanente de áudio (ADR-006)
@@ -65,6 +65,11 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 - **Teste mínimo (`Start-Process -UseNewEnvironment -DryRun`):** exit 0 e log gravado em `assets/sfx/sfxmint_daily.log`: `[2026-12-22 18:08:49] DRYRUN - sem download | SFXMint: 3/15 prontos | faltam 12/15 | reset 00:00 UTC / 21:00 BRT`.
 - **Task Scheduler:** `State=Ready`, `NextRunTime=22/12/2026 21:05:00`, `LastTaskResult=267011` (ainda não executou), `NumberOfMissedRuns=0`.
 - **Cota:** 3/3 downloads do dia já gastos; nenhum `--baixar` foi executado neste pré-flight; a tarefa roda às 21:05 BRT, após o reset (00:00 UTC).
+
+## Execuções e auditoria (22–23/12/2026)
+
+- **22/12 21:05 (agendada):** baixou **3** (`ui_success.ogg` 18.056 B, `ui_error.mp3` 6.730 B, `ui_select.ogg` 31.452 B) → **6/15 prontos, 9/15 faltando**; `assets/sfx/manifesto_sfx.json` atualizado (`gerado_em: 2026-12-23T03:53:15Z`, `arquivo_baixado: true` e `bytes` nos 6) e vault regenerada. Em seguida a cota diária respondeu HTTP 429.
+- **23/12 00:53:15 (extra):** rodou `--baixar`, baixou **0** e recebeu HTTP 429 (nenhuma cota nova). Auditoria read-only: `AetherForge-SFXMint-Daily` tem **uma única** `CalendarTrigger` diária (`StartBoundary=2026-12-22T21:05:00-03:00`, `DaysInterval=1`), `MultipleInstancesPolicy=IgnoreNew`, `StartWhenAvailable=true`, `ExecutionTimeLimit=PT15M`; `LastRunTime=22/12/2026 21:05:00`, `LastTaskResult=0`, `NextRunTime=23/12/2026 21:05:00`, `NumberOfMissedRuns=0`; nenhuma outra tarefa SFX. O log `Microsoft-Windows-TaskScheduler/Operational` está desabilitado (`IsEnabled=False`), então o chamador não é rastreável; a evidência indica execução manual/externa do script, não catch-up do agendador. Nenhum ajuste na tarefa foi necessário.
 
 ## Integração (módulo central criado; IDs reais pendentes)
 

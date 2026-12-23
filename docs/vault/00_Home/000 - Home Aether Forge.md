@@ -4,7 +4,7 @@ tipo: painel
 dominio: home
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-23
 arquivos_fonte: [PROJECT_STATE.md, DEVLOG.md, src/shared/GameConfig.luau, assets/sfx/manifesto_sfx.json, docs/GUIA_AUTOMATION.md]
 tags: [home, indice, aether-forge]
 aliases: ["Home Aether Forge", "Início — Aether Forge"]
@@ -13,17 +13,16 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 
 # 000 - Home Aether Forge
 
-> [!aether-route] Painel de comando do Aether Forge Simulator
-> Versão publicada de referência: **v263** (`3cce5c0`), congelada. Esta rodada é local (vault v2.3 — história completa, diretrizes, ERR/WIN e `--licoes`; sem publish) e **não publicou nada**.
+> [!aether-route] Painel de comando · v263 (3cce5c0) publicada e congelada · vault v2.3 / Obsidian v4.1 local (sem publish)
 
 ## Status Atual
 
 %% AUTO:START %%
 > [!aether-status] Resumo da rodada
 > - **Versão publicada de referência:** v263 (`3cce5c0`) — congelada, sem publish nesta rodada
-> - **Vault:** 107 notas · 4 canvas · 7 templates · 12 ADRs · 20 ERR · 11 WIN
+> - **Vault:** 109 notas · 4 canvas · 7 templates · 12 ADRs · 21 ERR · 12 WIN
 > - **Módulos Luau (`server`/`client`/`shared`):** 10/23/17
-> - **SFX SFXMint:** 3/15 prontos · 12/15 faltando (reset 00:00 UTC / 21:00 BRT)
+> - **SFX SFXMint:** 6/15 prontos · 9/15 faltando (reset 00:00 UTC / 21:00 BRT)
 > - **Áudio (ADR-006):** `PlaybackSpeed` 0.92–1.08 em `hit`/`footstep`/`pickup`, cooldown por evento e teto de vozes
 > - **Gates da rodada:** `verify.ps1` 5/5 · `verificar_handoff.ps1` HANDOFF OK · `atualizar_vault.py --check` OK
 %% AUTO:END %%
@@ -40,8 +39,12 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 > - [[MOC - Memoria e ADRs|MOC — Memória e ADRs]] — ADR-001 a ADR-012, história, lições ERR/WIN e templates.
 > - [[MOC - QA e Auditorias|MOC — QA e Auditorias]] — auditoria HUD, checklist pré-publish e smoke test.
 > - [[MOC - Roadmap|MOC — Roadmap]] — próximos ciclos pós-v263 e backlog.
+
+## História e Aprendizados
+
+> [!aether-historia] Memória histórica, diretrizes e aprendizados (grade 2×2)
 > - [[Linha do Tempo Completa do Projeto|Linha do Tempo Completa]] — eras 0–6, commits `82e919d`…`b3cb48a` e lacunas.
-> - [[Licoes Aprendidas e Bugs Resolvidos|Lições (ERR/WIN)]] — índice por 10 domínios (20 ERR + 11 WIN); consulte com `--licoes <dominio>`.
+> - [[Licoes Aprendidas e Bugs Resolvidos|Lições (ERR/WIN)]] — índice por 10 domínios (21 ERR + 12 WIN); consulte com `--licoes <dominio>`.
 > - [[Registro de Diretrizes e Principios|Registro de Diretrizes]] — o que vale hoje x o que foi substituído.
 > - [[Absorcao do Cofre Legado e Relatorios|Absorção do Cofre Legado]] — mapa de `vault/`, notas legadas e `docs/qa/`.
 

@@ -1,6 +1,6 @@
 # Pipeline Blender → Roblox (Aether Forge)
 
-Status desta rodada: **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, protocolo 23) conectados de verdade**, com **15 skills core Blender (MIT)** instaladas localmente de forma controlada (ver secao 1.1 e `docs/tooling/blender-skills-core.md`). Rodada v3 (22/12/2026): picareta/mao `MineradorCorpo` v3 (1.244 tris) e `CristalEterInstavel` v2 (1.170 tris) gerados e inspecionados em render. Nenhum `rbxassetid://` foi inventado, nenhum arquivo em `src/` foi alterado e a versao publicada **v263** segue intacta.
+Status desta rodada (23/12/2026): **Blender 5.3.0 + MCP for Blender v2.7.0 (addon 2.11, protocolo 23) conectados**, com **15 skills core Blender (MIT)** instaladas localmente de forma controlada (ver secao 1.1 e `docs/tooling/blender-skills-core.md`). Rodada v3.1: `MineradorCorpo` v3 (1.244 tris, inalterado) e `CristalEterInstavel` **v3.1** (1.170 tris, 14,64×14,32×11,53 studs, anel com folga geométrica mínima de **0,1335 m**) com renders frente/trás/lado/topo/comparativo. Nenhum `rbxassetid://` foi inventado, nenhum arquivo em `src/` foi alterado e a versao publicada **v263** segue intacta.
 
 ## 1. O que foi validado
 
@@ -83,12 +83,13 @@ Saidas (binarios ignorados pelo Git; `assets/blender_src/README.md` fica version
 |---|---|
 | `assets/blender_src/minicristal_eter.glb` / `.fbx` | Minicristal de Eter, 744 triangulos, 7 materiais, base em `Z=0`, ~2,53 × 2,53 × 2,54 m (~9,05 × 9,05 × 9,07 studs) |
 | `assets/blender_src/minerador_teste.fbx` | Rig `MineradorRig` + malha `MineradorCorpo` v3 (1.244 tris), 9 ossos, takes `idle` e `minerar` (1–30 @ 30 fps) |
-| `assets/blender_src/cristal_eter_instavel.glb` / `.fbx` / `.blend` | `CristalEterInstavel` v2, 1.170 tris, 6 materiais, ~3,123 × 3,572 × 3,229 m (~11,15 × 12,76 × 11,53 studs), base `Z=0` |
+| `assets/blender_src/cristal_eter_instavel.glb` / `.fbx` / `.blend` | `CristalEterInstavel` v3.1, 1.170 tris, 659 vertices, 6 materiais, 4,099 × 4,009 × 3,229 m (14,64 × 14,32 × 11,53 studs), base `Z=0`, pivo `(0,0)`, UV `UVMap` (2.658 loops); GLB 95.440 B / FBX 59.100 B / BLEND 127.909 B |
 | `assets/blender_src/aether_forge_blender_teste.blend` | Cena completa com os modelos, luzes, camera e chao |
 | `debug_screenshots/tooling/blender_test_render_v3.png` | Render de preview 1280×720 |
 | `debug_screenshots/tooling/blender_closeup_mao_v3.png` / `_alt.png` | Close-up da mao/picareta v3 (frente e lado) |
-| `debug_screenshots/tooling/blender_cristal_instavel_v2.png` / `_alt.png` | Render do `CristalEterInstavel` v2 (principal e alternativo) |
-| `debug_screenshots/tooling/blender_resumo.json` / `blender_cristal_instavel_resumo.json` | Resumos tecnicos lidos por maquina |
+| `debug_screenshots/tooling/blender_cristal_instavel_v3_1.png` / `_alt.png` / `_lado.png` / `_topo.png` | Renders do `CristalEterInstavel` v3.1 (frente, tras, lado, topo; Cycles 1280×720) |
+| `debug_screenshots/tooling/blender_cristal_instavel_v3_1_comparativo.png` | Cena comparativa v3.1 com `MinicristalEter` (GLB) e `MineradorCorpo` (FBX) |
+| `debug_screenshots/tooling/blender_resumo.json` / `blender_cristal_instavel_resumo.json` | Resumos tecnicos v3/v3.1 lidos por maquina |
 
 Os scripts usam apenas `bpy`/`mathutils`/`bmesh` (sem dependencia externa), criam materiais Principled BSDF com cores em sRGB convertidas para linear, exportam GLB (`export_yup=True`) e FBX (`axis_forward='-Z'`, `axis_up='Y'`) e renderizam com Cycles CPU.
 
@@ -103,8 +104,8 @@ Os scripts usam apenas `bpy`/`mathutils`/`bmesh` (sem dependencia externa), cria
 ### 4.1 Melhorias aplicadas (v3)
 
 - **Picareta e mao (`rigging` + `prop-artist` + `character-artist`):** picareta presa ao osso `Hand_R` — cabeca arqueada facetada dourada (loft hexagonal) com ponta de aco afiada e ponta de cristal de Eter ciano emissiva, soquete/aro dourado, cabo curto com 2 mm de folga da palma (nao atravessa a mao), pomo dourado e luva em C (2 laterais + 4 dedos); conferido em `blender_closeup_mao_v3.png` e `_alt.png`; `MineradorCorpo` com 1.244 tris, 9 ossos e acoes `idle`/`minerar`.
-- **Cristal de Eter (`materials` + `lookdev`):** `CristalEterInstavel` v2 com 1.170 tris e 6 materiais — cluster assimetrico de facetas pontiagudas (nucleo + 7 espigoes), veios emissivos ciano/violeta, 5 lascas orbitais, anel dourado inclinado/fragmentado com runas e pedestal hexagonal em degraus; renders `blender_cristal_instavel_v2.png` e `_alt.png`.
-- **Fluxo de validacao:** render 1280×720 → ler imagem → corrigir → exportar (`qa-review`/`asset-optimization`/`export-pipeline`) → importar so em sandbox no Studio, conferir `GetBoundingBox()` (cristal ~9,05 studs; mineiro ~4,54 × 3,29 × 6,08 studs; CristalEterInstavel ~11,15 × 12,76 × 11,53 studs) e nunca salvar sobre `build.rbxlx`. Sem `rbxassetid://` ficticio e sem tocar em `ClientAnimationController.client.luau` sem animacoes reais aprovadas.
+- **Cristal de Eter (`materials` + `lookdev`):** `CristalEterInstavel` v3.1 com 1.170 tris, 659 vertices e 6 materiais — cluster assimetrico de facetas pontiagudas (nucleo + 7 espigoes), veios emissivos ciano/violeta, 5 lascas orbitais, anel dourado inclinado/fragmentado com runas e pedestal hexagonal em degraus. A v3.1 corrigiu o clipping do anel ([[ERR-008]]): parametros `centro=(0,0,3,55 studs)`, rotacao `(16°,-10°,0°)`, `raio_maior=6,35 studs`, secao `0,14 studs`; `_analisar_folga_anel` recorta os triangulos dos obstaculos na faixa inclinada e exige folga positiva antes de exportar/renderizar (`RuntimeError` se <= 0). Medido: `raio_interno_anel=2,0128 m`, `raio_interno_runas=1,9520 m`, maior obstaculo `1,8185 m`, **folga minima `0,1335 m`** (critico `EspigaoEter4`), pivo XY recentralizado em `(0,0)` e base em `Z=0`. Renders v3.1: `blender_cristal_instavel_v3_1.png`, `_alt.png`, `_lado.png`, `_topo.png` e `_comparativo.png` (com `MinicristalEter` e `MineradorCorpo`, com luz de preenchimento dedicada ao mineiro); todos inspecionados sem clipping.
+- **Fluxo de validacao:** render 1280×720 → ler imagem → corrigir → exportar (`qa-review`/`asset-optimization`/`export-pipeline`) → importar so em sandbox no Studio, conferir `GetBoundingBox()` (cristal ~9,05 studs; mineiro ~4,54 × 3,29 × 6,08 studs; CristalEterInstavel v3.1 ~14,64 × 14,32 × 11,53 studs) e nunca salvar sobre `build.rbxlx`. Sem `rbxassetid://` ficticio e sem tocar em `ClientAnimationController.client.luau` sem animacoes reais aprovadas.
 
 ## 5. Rig e animacao para Roblox
 
@@ -123,7 +124,7 @@ Os scripts usam apenas `bpy`/`mathutils`/`bmesh` (sem dependencia externa), cria
 
 1. Abra um place vazio/sandbox (nao salve sobre `build.rbxlx`).
 2. Importe `minicristal_eter.fbx` e `minerador_teste.fbx`.
-3. Meca `GetBoundingBox()` dos modelos e compare com ~9,05 studs (cristal), ~4,54 × 3,29 × 6,08 studs (mineiro) e ~11,15 × 12,76 × 11,53 studs (`CristalEterInstavel`).
+3. Meca `GetBoundingBox()` dos modelos e compare com ~9,05 studs (cristal), ~4,54 × 3,29 × 6,08 studs (mineiro) e ~14,64 × 14,32 × 11,53 studs (`CristalEterInstavel` v3.1).
 4. Confira base no chao (`Y = 0`), frente do personagem e materiais.
 5. Reproduza as animacoes `idle`/`minerar`; remova o sandbox sem publicar.
 

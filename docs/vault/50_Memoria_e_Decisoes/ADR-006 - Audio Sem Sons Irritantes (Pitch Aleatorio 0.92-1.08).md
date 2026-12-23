@@ -37,7 +37,7 @@ aliases: ["ADR-006 - Áudio Sem Sons Irritantes (Pitch Aleatório 0.92-1.08)"]
 
 ### Guia curto de fiação (quando houver IDs reais)
 
-1. Baixar os 12 sons restantes (automação 21:05), ouvir e aprovar; subir com `python tools/subir_sfx_roblox.py --confirmar` (somente com aprovação) e preencher `Id = "rbxassetid://<id_real>"` em `src/shared/config/SfxConfig.luau`.
+1. Baixar os 9 sons restantes (6/15 já baixados em 23/12; automação 21:05), ouvir e aprovar; subir com `python tools/subir_sfx_roblox.py --confirmar` (somente com aprovação) e preencher `Id = "rbxassetid://<id_real>"` em `src/shared/config/SfxConfig.luau`.
 2. No cliente (UI/gameplay), chamar o módulo central em vez de criar `Sound` novo:
    ```luau
    local SfxPlayer = require(script.Parent.SfxPlayer)
