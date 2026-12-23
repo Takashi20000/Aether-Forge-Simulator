@@ -52,7 +52,9 @@ local function removerVoz(alvo: Sound)
 	end
 end
 
--- Toca um evento do catálogo; devolve true apenas se um som real foi disparado.
+-- Toca um evento do catálogo; devolve true quando o evento é tratado pelo SfxPlayer
+-- (tocou agora ou está em cooldown). Devolve false quando o áudio está desligado,
+-- o evento não existe ou ainda está sem Id real — aí o fallback legado pode agir.
 function SfxPlayer.tocar(evento: string): boolean
 	if not Sons.estaLigado() then
 		return false
@@ -64,7 +66,8 @@ function SfxPlayer.tocar(evento: string): boolean
 	local agora = os.clock()
 	local anterior = ultimoDisparo[evento]
 	if anterior and agora - anterior < def.Cooldown then
-		return false
+		-- Em cooldown o evento pertence ao SfxPlayer: true evita sobrepor o som legado.
+		return true
 	end
 	ultimoDisparo[evento] = agora
 
