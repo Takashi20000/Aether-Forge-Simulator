@@ -5,7 +5,7 @@ Status 23/12/2026: **cofre v4.2 / layout Obsidian v4.2** — Home com `Acesso R�
 - **Números atuais:** **117 notas Markdown** (111 novas + 6 legadas preservadas), **1.170 wikilinks**, **25 tags**, **4 canvas**, **7 templates**, **12 ADRs**, **23 ERR**, **16 WIN**, **0 órfãs**.
 - **Gate:** `python tools/atualizar_vault.py --check` → `VAULT_OK notas=117 links=1170 tags=25 canvas=4 templates=7 adrs=12 err=23 win=16 orfas=0 json=OK sincronizado=OK`.
 - **Mapa para agentes (nunca ler a vault inteira):** `python tools/atualizar_vault.py --resumo-agente` (< 650 tokens; ~2.424 caracteres / ~606 tokens) e, antes de tarefa num domínio, `python tools/atualizar_vault.py --licoes <dominio>` (< 450 tokens/domínio; todos os 10 domínios validados, maior ~445 tokens em `agentes`).
-- **Evidências (ignoradas pelo Git):** `debug_screenshots/tooling/obsidian_vault_home_v5.png`, `obsidian_vault_graph_v5.png`; versões anteriores `v4` e iniciais preservadas; a captura v6 da rodada v4.2 fica em `obsidian_vault_home_v6.png` e `obsidian_vault_graph_v6.png`.
+- **Evidências (ignoradas pelo Git):** `debug_screenshots/tooling/obsidian_vault_home_v5.png`, `obsidian_vault_graph_v5.png`; versões anteriores `v4` e iniciais preservadas; a captura v6 da rodada v4.2 fica em `obsidian_vault_home_v6.png` (Trava Ativa 3+2), `obsidian_vault_home_v6_topo.png` (contadores) e `obsidian_vault_graph_v6.png`.
 
 ## 1. Abrir o cofre
 

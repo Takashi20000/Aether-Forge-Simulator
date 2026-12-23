@@ -31,7 +31,7 @@ Módulos em `src/client` (23 arquivos Luau):
 | `src/client/gameplay/EterController.luau` | 165 | 4652 |
 | `src/client/gameplay/PortalController.luau` | 147 | 4839 |
 | `src/client/gameplay/RoletaController.luau` | 928 | 30339 |
-| `src/client/Hud.luau` | 7421 | 269584 |
+| `src/client/Hud.luau` | 7433 | 270373 |
 | `src/client/init.client.luau` | 144 | 5346 |
 | `src/client/Preferencias.luau` | 54 | 1486 |
 | `src/client/SfxPlayer.luau` | 114 | 3286 |
@@ -43,7 +43,7 @@ Módulos em `src/client` (23 arquivos Luau):
 | `src/client/ui/SantuarioEterPanel.luau` | 429 | 10894 |
 | `src/client/UiIcons.luau` | 123 | 4324 |
 | `src/client/UiTheme.luau` | 326 | 10680 |
-| **Total** | **14584** | **495196** |
+| **Total** | **14596** | **495985** |
 %% AUTO:END %%
 
 ## Responsabilidades
