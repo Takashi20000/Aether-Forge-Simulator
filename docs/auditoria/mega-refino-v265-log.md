@@ -108,3 +108,34 @@
   - Capturas antigas de iterações (`f6_mobile667_hud_fix.png`, `f6_mobile667_diario.png`, `f6_desktop_roleta.png`, `f6_desktop_roleta_fix.png`) mantidas como histórico; as finais são as listadas acima.
 - **Higiene do Studio:** device simulator `QA_844x390`/`QA_667x375` removidos, `StopSimulationAsync` executado, Play encerrado (Studio em Edit).
 - **Status:** Fase 6 concluída; próximo: Fase 7 (juice de mineração, retenção, FTUE, eventos).
+
+
+## Fase 7 — Juice de mineração, retenção e filtros de pets
+
+- **Horário:** 2026-12-24 07:16 -03:00. Branch `feat/mega-refino-v265` (base F6 `a3f0a84`).
+- **Commits:** `dc3f415` `feat(juice)` · `75a3147` `feat(retencao)` · `567fc00` `feat(ux-pets)`.
+- **Juice de mineração (`dc3f415`, 7 arquivos, 492+/74−):**
+  - Novo `src/shared/Juice.luau` puro (`Combo` 0..60, `Impacto(combo,critico,quebrou)` → Forca/Duracao/EscalaX/Y/Z/Faiscas/Flash, `AmplitudeTremor`, `TamanhoSquash`) + `tests/juice-v265.spec.luau` (3 testes).
+  - `Effects.luau` com pools (`poolTela` textos HUD, `pool3d` popups BillboardGui, `poolFlash`, `poolFaisca`, `poolIma` 8 bolinhas neon): `burst`, `flash`, `flutuante`, `popup3d`, `magnet`, `shake` (única conexão RenderStepped, amplitude decrescente, respeita `Preferencias.Tremor`) e `impacto(carga)` (squash no alvo, faíscas, flash, burst+magnet ao quebrar, shake em crítico/quebra/combo≥5).
+  - `init.client.luau` chama `Effects.impacto(carga)` em `FloatText`/`Critico`; `GameServer.luau` envia `Alvo`, `Critico`, `Quebrou` nos payloads `AetherFx` de dano e quebra.
+- **Retenção (`75a3147`):**
+  - Novo `src/shared/Retencao.luau` puro: `RecompensasStreak` (dia 1 +100 Ouro; 2 +250 Ouro; 3 +3 Gemas; 4 +500 Ouro; 5 +5 Gemas; 6 +1000 Ouro; 7 +12 Gemas), `ProximoEstado(streak, ultimoDia, hoje)` em dias UTC com reinício após buraco e ciclo 1..7, `BonusColecao` (+0,5% fragmentos por pet único até 12 = +6%), `ProximoUpgrade` (upgrade mais barato disponível, trata máximo), `PassoFTUE`/`PrecisaOnboarding`/`ConcluirFTUE` (60 s derivados do estado), `DescricaoPremio`.
+  - `DataManager.luau`: campos `StreakDias`, `UltimoStreakDia`, `FTUEInicio`, `FTUEConcluido` (defaults + sanitização 0..7/inteiro/booleano) e **correção de `copiaPersistencia`** que descartava `Tremor/Particulas/Feedback/Volume` das Preferências (bug achado na F7).
+  - `GameServer.luau`: `Estado` envia `StreakDias`, `BonusColecao`, `FTUERestante`, `FTUEPasso`, `FTUEConcluido`; no join paga o streak 1×/dia e agenda `Aviso` + `DataManager.salvar` (delay 2 s); veterano com progresso pula o tutorial; `extrair` multiplica a base pelo bônus de coleção; `spawnEter` cria `BeaconEter` neon ciano (0,8×32×0,8) com `PointLight` range 26; `spawnMeteor` cria `BeaconMeteoro` laranja (1,2×36×1,2) com `PointLight` range 30, anuncia “METEORO A CAMINHO! Saia da área de impacto.” e destrói os dois no fim do alerta (3 s).
+  - Testes: `tests/retencao-v265.spec.luau` (4 testes) + `tests/persistencia-v265.spec.luau` (2 testes de legado v264/roundtrip/sanitização).
+- **UX de pets e guia (`567fc00`, `Hud.luau` + `DiarioPanel.luau`, 183+/35−):**
+  - `BtFiltroPets` no cabeçalho de `JanelaPets` cicla `Todos → Comum → Incomum → Raro → Epico → Lendario → Equipados` (92×20, texto `Filtro: X`/`Filtro: Equip.`, fonte 8..13, som `ui_click`); cards filtrados ficam ocultos (sem destruir) com `LayoutOrder` contínuo; aviso `FiltroVazio` (“Nenhum pet neste filtro”) quando o inventário tem pets mas o filtro esconde tudo; detalhe mantém seleção visível ou escolhe o primeiro visível.
+  - **Correção visual achada no zoom:** `Status` e `Dica` sobrepunham-se no painel de detalhe (pré-existente). `Viewport` 232×190→232×132, rótulos em 140/163/179/196, `Dica` 28 px; fallback (medalhão 84, ícone 56, letra 20..38, aviso 11) redimensionado. Sem colisões no desktop (Status 213,5–223,7; Dica 258,0–277,1; BtFusão 279,8–300,2) e com folga prevista no 667×375 (Dica sobe ~31 px e mantém ~3 px de Status).
+  - `GuiaObjetivo`: `GUIA INICIAL (%ds) - <passo>` em azul-claro durante 60 s (contagem via `os.clock() + FTUERestante`); depois mantém prioridades existentes e usa `Retencao.ProximoUpgrade` (“GUIA - Melhore <upgrade> na Bancada de Gear”).
+  - `DiarioPanel`: `Resumo` agora “Coleção: 3/12 (25%) · Sequência: 1/7 · Bônus +1,5%” (bônus em vírgula, porcentagem arredondada).
+- **Validação funcional (cliques reais no Studio, build novo):** filtro ciclou 7× com resultado objetivo — Comum→Golem de Rocha (lo 1); Incomum→vazio (`fv=true`, lista/detalhe ocultos); Raro→Cristalito; Épico→Guardião de Magma; Lendário→vazio; Equip.→vazio; Todos→3 cards (lo 1,2,3). Seed de 3 pets mudou o guia de “Abra um ovo e ganhe seu primeiro pet” para “Equipe um pet na janela Pets” dentro dos 60 s. `AetherTeste("meteoro")` retornou HP 3000 e `Workspace.MeteoroColossal` presente; `AetherTeste("eter")` criou `BeaconEter` com `PointLight.Range=26`. Join novo pagou Ouro 100 (streak dia 1).
+- **Testes/gates:** `lune run tests/run.luau` → **41/41 OK**; `tools/ci/verify.ps1` → **5/5 OK** (selene 0/0, stylua, luau-lsp 0/0, rojo build). Console: só warnings esperados de DataStore (place local).
+- **Vereditos visuais (`.opencode/screenshots/tour/`):**
+  | Arquivo | Fase | Resolução | Analisador | Veredito | Achados |
+  |---|---|---|---|---|---|
+  | `f7_desktop_ftue.png` | F7 | 1280×720 (vp 1085×442) | read | APROVADO | Guia “GUIA INICIAL (39s) - Abra um ovo e ganhe seu primeiro pet” em azul; Ouro 100 do streak dia 1; sem sobreposição. Captura refeita após reiniciar o Studio (primeira sessão saiu com frame obsoleto por perda de foco). |
+  | `f7_desktop_pets.png` | F7 | 1280×720 | read + crop 2× | APROVADO (após ajuste) | Filtro “Filtro: Todos” legível entre Inventário e SaldoChip; 3 pets semeados; painel de detalhe sem sobreposição após correção (antes Status×Dica colidiam). |
+  | `f7_desktop_diario.png` | F7 | 1280×720 | read | APROVADO | “Coleção: 3/12 (25%) · Sequência: 1/7 · Bônus +1,5%” em uma linha acima da barra; abas e marcos legíveis. |
+- **Higiene do Studio:** Play encerrado via MCP (`Game Stopped`), Studio em Edit (build `build.rbxlx` 07:13). Devices QA não recriados.
+- **Pendências:** validação visual mobile 844×390/667×375 dos novos elementos (filtro, detalhe, Resumo) fica para o tour final da F10; sem backlog novo Tier B/C.
+- **Status:** Fase 7 concluída; próximo: Fase 8 (`AnalyticsService` + hardening rate-limit + testes + relatório de performance/segurança).
