@@ -686,7 +686,7 @@ local function montar()
 				end
 			end,
 			raio = 10,
-			minTexto = 10,
+			minTexto = 12,
 			tamanhoTexto = 15,
 		})
 		elevarBotao(bt, 7)
@@ -707,7 +707,7 @@ local function montar()
 			end
 		end,
 		raio = 10,
-		minTexto = 8,
+		minTexto = 12,
 		tamanhoTexto = 13,
 	})
 	elevarBotao(brRobux, 7)

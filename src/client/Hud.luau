@@ -1090,7 +1090,7 @@ local function montarDetalhePet(chave: string?)
 		aviso.Text = "Sem modelo 3D"
 		aviso.TextColor3 = Color3.fromRGB(170, 180, 196)
 		aviso.Font = UiTheme.Corpo
-		aviso.TextSize = 11
+		aviso.TextSize = 12
 		aviso.ZIndex = 6
 		aviso.Parent = fallback
 		-- Fallback também segue o layout compacto (mesmo retângulo do preview).
@@ -3200,7 +3200,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		b.ZIndex = 3
 		b.Parent = linhaLegado
 		local limiteLegado = Instance.new("UITextSizeConstraint")
-		limiteLegado.MinTextSize = 11
+		limiteLegado.MinTextSize = 12
 		limiteLegado.MaxTextSize = 17
 		limiteLegado.Parent = b
 		local c = Instance.new("UICorner")
@@ -3331,7 +3331,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local btFiltroPets = Instance.new("TextButton")
 	btFiltroPets.Name = "BtFiltroPets"
 	btFiltroPets.Position = UDim2.new(0, 366, 0, 34)
-	btFiltroPets.Size = UDim2.new(0, 92, 0, 20)
+	-- Largura maior + piso 12 px: "Filtro: Lendario" e "Filtro: Equip." cabem inteiros.
+	btFiltroPets.Size = UDim2.new(0, 150, 0, 22)
 	btFiltroPets.BackgroundColor3 = Color3.fromRGB(46, 64, 96)
 	btFiltroPets.BorderSizePixel = 0
 	btFiltroPets.Text = textoFiltroPet()
@@ -3351,8 +3352,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	bordaFiltro.Transparency = 0.25
 	bordaFiltro.Parent = btFiltroPets
 	local limiteFiltro = Instance.new("UITextSizeConstraint")
-	limiteFiltro.MinTextSize = 8
-	limiteFiltro.MaxTextSize = 13
+	limiteFiltro.MinTextSize = 12
+	limiteFiltro.MaxTextSize = 14
 	limiteFiltro.Parent = btFiltroPets
 	btFiltroPets.MouseButton1Click:Connect(function()
 		local proximo = "Todos"
@@ -4867,7 +4868,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			raio = 8,
 			fonte = Enum.Font.GothamBold,
 			tamanhoTexto = 13,
-			minTexto = 11,
+			minTexto = 12,
 		})
 		btComprar.AnchorPoint = Vector2.new(1, 0)
 		btComprar.Position = UDim2.new(1, -10, 0, 8)
@@ -4890,7 +4891,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			raio = 8,
 			fonte = Enum.Font.GothamBold,
 			tamanhoTexto = 13,
-			minTexto = 11,
+			minTexto = 12,
 		})
 		btAtivar.AnchorPoint = Vector2.new(1, 0)
 		btAtivar.Position = UDim2.new(1, -10, 0, 46)
@@ -7471,7 +7472,7 @@ function Hud.atualizar(d: { [string]: any })
 		aviso.TextWrapped = true
 		aviso.ZIndex = 4
 		local limiteAviso = Instance.new("UITextSizeConstraint")
-		limiteAviso.MinTextSize = 9
+		limiteAviso.MinTextSize = 12
 		limiteAviso.MaxTextSize = 15
 		limiteAviso.Parent = aviso
 		aviso.Parent = janelaPets

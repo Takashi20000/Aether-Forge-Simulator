@@ -33,11 +33,12 @@ local function criarColuna(
 	local titulo = Instance.new("TextLabel")
 	titulo.Name = "Rotulo"
 	titulo.BackgroundTransparency = 1
-	titulo.Position = UDim2.new(0, 0, 0, 2)
-	titulo.Size = UDim2.new(1, 0, 0, 11)
+	titulo.Position = UDim2.new(0, 0, 0, 1)
+	titulo.Size = UDim2.new(1, 0, 0, 14)
 	titulo.Font = UiTheme.CorpoBold
 	titulo.Text = rotulo
-	titulo.TextSize = 9
+	-- Piso de tipografia do projeto: 12 px (auditar_projeto.py).
+	titulo.TextSize = 12
 	titulo.TextColor3 = Color3.fromRGB(176, 188, 208)
 	titulo.TextXAlignment = Enum.TextXAlignment.Center
 	titulo.TextYAlignment = Enum.TextYAlignment.Center
@@ -48,7 +49,7 @@ local function criarColuna(
 	local valor = Instance.new("TextLabel")
 	valor.Name = "Valor"
 	valor.BackgroundTransparency = 1
-	valor.Position = UDim2.new(0, 0, 0, 13)
+	valor.Position = UDim2.new(0, 0, 0, 15)
 	valor.Size = UDim2.new(1, 0, 0, 18)
 	valor.Font = UiTheme.CorpoBold
 	valor.Text = "0"
