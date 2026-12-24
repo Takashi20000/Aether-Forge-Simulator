@@ -1405,6 +1405,9 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 			Texto = (critico and "CRITICO -" or "-") .. dano .. (if buffEterAtivo then " · x1,5" else ""),
 			Posicao = parte.Position,
 			Combo = atual[1],
+			Alvo = parte,
+			Critico = critico,
+			Quebrou = false,
 		})
 		sincronizar(jogador)
 		return
@@ -1450,6 +1453,9 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 		Texto = "QUEBROU! +" .. quantidade .. " Fragmentos" .. (if buffEterAtivo then " · x1,5" else ""),
 		Posicao = parte.Position,
 		Combo = atual[1],
+		Alvo = parte,
+		Critico = true,
+		Quebrou = true,
 	})
 	notificar(jogador, "Aviso", "Cristal quebrado: +" .. quantidade .. " fragmentos")
 

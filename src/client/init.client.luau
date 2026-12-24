@@ -88,6 +88,7 @@ AetherFx.OnClientEvent:Connect(function(acao, carga)
 		if Preferencias.Popups then
 			Effects.flutuante(carga)
 		end
+		Effects.impacto(carga)
 		Effects.swing()
 		local texto = tostring(carga)
 		local textoCarga = texto
@@ -104,6 +105,7 @@ AetherFx.OnClientEvent:Connect(function(acao, carga)
 		end
 	elseif acao == "Critico" then
 		Effects.critico(carga)
+		Effects.impacto(carga)
 		Effects.swing()
 		-- Golpe crítico/quebra também é batida de mineração (sem som legado antes).
 		SfxPlayer.tocar("mine_hit")
