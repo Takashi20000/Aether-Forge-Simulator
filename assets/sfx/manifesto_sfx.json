@@ -1,5 +1,5 @@
 {
-  "gerado_em": "2026-12-23T03:53:15Z",
+  "gerado_em": "2026-12-24T00:05:11Z",
   "fonte": "SFXMint",
   "site": "https://sfxmint.com",
   "mcp": "https://sfxmint.com/mcp",
@@ -35,7 +35,11 @@
       "duracao_s": 0.915,
       "duracao_original_ms": 2000,
       "audible_ms": 835,
-      "formatos_disponiveis": ["wav", "mp3", "ogg"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3",
+        "ogg"
+      ],
       "volume_sugerido": 0.45,
       "roblox_asset_id": "",
       "bytes": 29032
@@ -61,7 +65,11 @@
       "duracao_s": 0.14,
       "duracao_original_ms": 1000,
       "audible_ms": 50,
-      "formatos_disponiveis": ["wav", "mp3", "ogg"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3",
+        "ogg"
+      ],
       "volume_sugerido": 0.5,
       "roblox_asset_id": "",
       "bytes": 16009
@@ -87,7 +95,11 @@
       "duracao_s": 1.045,
       "duracao_original_ms": 2000,
       "audible_ms": 965,
-      "formatos_disponiveis": ["wav", "mp3", "ogg"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3",
+        "ogg"
+      ],
       "volume_sugerido": 0.5,
       "roblox_asset_id": "",
       "bytes": 34453
@@ -113,7 +125,11 @@
       "duracao_s": 0.43,
       "duracao_original_ms": 1000,
       "audible_ms": 350,
-      "formatos_disponiveis": ["wav", "mp3", "ogg"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3",
+        "ogg"
+      ],
       "volume_sugerido": 0.55,
       "roblox_asset_id": "",
       "bytes": 18056
@@ -139,7 +155,10 @@
       "duracao_s": 0.344,
       "duracao_original_ms": 344,
       "audible_ms": null,
-      "formatos_disponiveis": ["wav", "mp3"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3"
+      ],
       "volume_sugerido": 0.5,
       "roblox_asset_id": "",
       "bytes": 6730
@@ -165,7 +184,11 @@
       "duracao_s": 0.925,
       "duracao_original_ms": 2000,
       "audible_ms": 845,
-      "formatos_disponiveis": ["wav", "mp3", "ogg"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3",
+        "ogg"
+      ],
       "volume_sugerido": 0.45,
       "roblox_asset_id": "",
       "bytes": 31452
@@ -174,7 +197,7 @@
       "evento": "mine_hit",
       "query": "pickaxe hit rock impact mining",
       "arquivo_local": "assets/sfx/mine_hit.mp3",
-      "arquivo_baixado": false,
+      "arquivo_baixado": true,
       "formato": "mp3",
       "nome": "Ground Impact Rock Crumbling 03",
       "slug": "rock-crumbling-03",
@@ -191,16 +214,23 @@
       "duracao_s": 0.425,
       "duracao_original_ms": 489,
       "audible_ms": 425,
-      "formatos_disponiveis": ["wav", "mp3"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3"
+      ],
       "volume_sugerido": 0.55,
       "roblox_asset_id": "",
-      "pitch_range": [0.92, 1.08]
+      "pitch_range": [
+        0.92,
+        1.08
+      ],
+      "bytes": 8820
     },
     {
       "evento": "egg_shake",
       "query": "egg shake rattle",
       "arquivo_local": "assets/sfx/egg_shake.mp3",
-      "arquivo_baixado": false,
+      "arquivo_baixado": true,
       "formato": "mp3",
       "nome": "Can Shake Spray Paint 06",
       "slug": "spray-paint-06",
@@ -217,15 +247,19 @@
       "duracao_s": 1.49,
       "duracao_original_ms": 1490,
       "audible_ms": null,
-      "formatos_disponiveis": ["wav", "mp3"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3"
+      ],
       "volume_sugerido": 0.5,
-      "roblox_asset_id": ""
+      "roblox_asset_id": "",
+      "bytes": 25120
     },
     {
       "evento": "egg_hatch",
       "query": "egg hatch crack magic reveal",
       "arquivo_local": "assets/sfx/egg_hatch.mp3",
-      "arquivo_baixado": false,
+      "arquivo_baixado": true,
       "formato": "mp3",
       "nome": "Magic Hatch Egg Crack 09",
       "slug": "egg-crack-09",
@@ -242,9 +276,13 @@
       "duracao_s": 1.572,
       "duracao_original_ms": 1572,
       "audible_ms": null,
-      "formatos_disponiveis": ["wav", "mp3"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3"
+      ],
       "volume_sugerido": 0.6,
-      "roblox_asset_id": ""
+      "roblox_asset_id": "",
+      "bytes": 26374
     },
     {
       "evento": "roulette_tick",
@@ -267,7 +305,10 @@
       "duracao_s": 0.384,
       "duracao_original_ms": 384,
       "audible_ms": null,
-      "formatos_disponiveis": ["wav", "mp3"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3"
+      ],
       "volume_sugerido": 0.4,
       "roblox_asset_id": ""
     },
@@ -292,7 +333,10 @@
       "duracao_s": 2.21,
       "duracao_original_ms": 2356,
       "audible_ms": 2210,
-      "formatos_disponiveis": ["wav", "mp3"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3"
+      ],
       "volume_sugerido": 0.6,
       "roblox_asset_id": ""
     },
@@ -317,7 +361,10 @@
       "duracao_s": 1.894,
       "duracao_original_ms": 1929,
       "audible_ms": 1840,
-      "formatos_disponiveis": ["wav", "mp3"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3"
+      ],
       "volume_sugerido": 0.6,
       "roblox_asset_id": ""
     },
@@ -342,7 +389,11 @@
       "duracao_s": 0.91,
       "duracao_original_ms": 2000,
       "audible_ms": 830,
-      "formatos_disponiveis": ["wav", "mp3", "ogg"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3",
+        "ogg"
+      ],
       "volume_sugerido": 0.65,
       "roblox_asset_id": ""
     },
@@ -367,10 +418,17 @@
       "duracao_s": 1.185,
       "duracao_original_ms": 2000,
       "audible_ms": 1095,
-      "formatos_disponiveis": ["wav", "mp3", "ogg"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3",
+        "ogg"
+      ],
       "volume_sugerido": 0.5,
       "roblox_asset_id": "",
-      "pitch_range": [0.92, 1.08]
+      "pitch_range": [
+        0.92,
+        1.08
+      ]
     },
     {
       "evento": "potion_use",
@@ -393,14 +451,24 @@
       "duracao_s": 1.473,
       "duracao_original_ms": 1473,
       "audible_ms": null,
-      "formatos_disponiveis": ["wav", "mp3"],
+      "formatos_disponiveis": [
+        "wav",
+        "mp3"
+      ],
       "volume_sugerido": 0.5,
       "roblox_asset_id": ""
     }
   ],
   "audio_policy": {
     "no_annoying_sounds": true,
-    "randomize_pitch_categories": ["hit", "footstep", "pickup"],
-    "pitch_range": [0.92, 1.08]
+    "randomize_pitch_categories": [
+      "hit",
+      "footstep",
+      "pickup"
+    ],
+    "pitch_range": [
+      0.92,
+      1.08
+    ]
   }
 }

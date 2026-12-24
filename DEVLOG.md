@@ -2,6 +2,17 @@
 
 Registro de arquitetura, entregas, testes e ideias futuras.
 
+## 2026-12-23 - Checagem read-only pós-v264: SFXMint automático 6/15 → 9/15, respawn/Backpack e relatório visual 10/10
+
+- **Read-only:** `tools/publicar_roblox.py` não executado; `src/` intacto; `src/client/ClientAnimationController.client.luau` intocado; zero cota SFXMint gasta manualmente; **v264 (`5d2da70`) segue publicada**.
+- **Task Scheduler (`AetherForge-SFXMint-Daily`):** `LastRunTime=23/12/2026 21:05:01`, `LastTaskResult=0`, `NumberOfMissedRuns=0`, `NextRunTime=24/12/2026 21:05:00`, `State=Ready`. Log: `[2026-12-23 21:05:11] baixar (exit 0): SFXMint: 3 baixado(s) nesta execucao | 9/15 prontos | faltam 6/15 | reset 00:00 UTC / 21:00 BRT | limite diario HTTP 429` e `[2026-12-23 21:05:13] vault atualizado apos 3 audio(s) novo(s)`. Log/manifesto sem chaves, tokens ou URLs assinadas.
+- **Manifesto (`assets/sfx/manifesto_sfx.json`):** **9/15 `arquivo_baixado: true`** (avançou de 6/15). Novos em 23/12: `mine_hit.mp3` (8.820 B; ffprobe 0,489 s; pico -1,6 dB / médio -29,6 dB), `egg_shake.mp3` (25.120 B; 1,490 s; pico -1,4 dB / médio -26,2 dB), `egg_hatch.mp3` (26.374 B; 1,572 s; pico -2,7 dB / médio -25,0 dB), todos CC0. Restam 6: `roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use` (previsão 12/15 em 24/12 e 15/15 em 25/12; auto-remove em 15/15).
+- **Vault/estado:** AUTO da Home e de `Pipeline SFXMint e Manifesto` regenerados (`9/15 prontos · 6/15 faltando`); contadores vigentes atualizados em `docs/tooling/pipeline-sfxmint.md`, `docs/tooling/checklist-upload-sfx.md`, `docs/vault/40_Arte_3D_e_Audio/MOC - Arte 3D e Audio.md`, `docs/vault/70_Roadmap_e_Producao/Proximos Ciclos Pos-v263.md` e `ADR-006`; `manifesto_sfx.json` versionado (áudios/logs locais ignorados); `assets/refs-ui/` fora do commit.
+- **Respawn vs Backpack (read-only):** todas as `ScreenGui` de modais usam `ResetOnSpawn=false` (`AetherHud` em `Hud.luau:2210` com Diário/Santuário, `RoletaGui` em `RoletaController.luau:413`, `EggHatchController.luau:166`, `EterController.luau:28`, `Effects.luau:14`); fechadores chamam `Hud.alternar("")`/`ModalOvo` → `atualizarBackpackModal()`; nenhum `CharacterAdded` mexe na Backpack. Sem risco real de mochila presa oculta.
+- **Relatório visual 10/10 (visão direta):** 7 capturas de tour e 3 close-ups v4 aprovados; ressalvas pré-existentes em `loja_gamepasses_fix.png` (corte da 2ª linha sob o rodapé e cursor de hover à esquerda); nenhum `BLOQUEANTE`.
+- **Gates:** `atualizar_vault.py --check` → `VAULT_OK ... orfas=0`; `--resumo-agente` 2.235 chars/559 tokens; commit atômico docs + manifesto; sem publish.
+- **Próximos passos:** aguardar 24/12 e 25/12 21:05 BRT; ouvir/aprovar os novos SFX; criar os 6 Developer Products + `ProcessReceipt` idempotente com aprovação; v264 segue no ar.
+
 ## 2026-12-23 - Publish manual v264 (5d2da70): Backpack, Admin Recursos, Loja Moedas, GUIA mobile e vault v4.3 no ar
 
 - **Publish autorizado:** `python tools/publicar_roblox.py` → **versão 264** em 23/12/2026 15:04 BRT (commit `5d2da70`, HTTP 200, universe `10780483876`, place `109182943303424`, `build.rbxl` 1050.5 KB); substitui a v263 (`3cce5c0`). `ClientAnimationController.client.luau` intocado; SFXMint sem consumo de cota (6/15; tarefa 21:05 BRT mantida); `assets/refs-ui/` fora do Git.

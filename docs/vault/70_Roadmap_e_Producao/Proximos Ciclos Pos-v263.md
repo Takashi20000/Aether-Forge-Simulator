@@ -22,7 +22,7 @@ Ponto de partida: **v263 publicada** (21/12/2026); rodada de tooling/vault em 22
 
 ## 2. SFXMint 15/15 -> ouvir -> subir -> integrar
 
-- **Estado (23/12/2026):** **6/15 baixados** (`ui_click`, `ui_toggle`, `ui_notify` + `ui_success`, `ui_error`, `ui_select`); **faltam 9/15** (`mine_hit`, `egg_shake`, `egg_hatch`, `roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`); Task Scheduler `AetherForge-SFXMint-Daily` roda às 21:05 e coleta até 3/dia (reset 00:00 UTC / 21:00 BRT). A execução extra de 23/12 00:53 baixou 0 e recebeu HTTP 429; a tarefa tem uma única trigger diária (auditoria em `docs/tooling/pipeline-sfxmint.md`).
+- **Estado (23/12/2026, pós-21:05 BRT):** **9/15 baixados** (`ui_click`, `ui_toggle`, `ui_notify` + `ui_success`, `ui_error`, `ui_select` + `mine_hit`, `egg_shake`, `egg_hatch`); **faltam 6/15** (`roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`); Task Scheduler `AetherForge-SFXMint-Daily` roda às 21:05 e coleta até 3/dia (reset 00:00 UTC / 21:00 BRT); execução agendada de 23/12 21:05 baixou 3 (`LastTaskResult=0`, `NextRunTime=24/12/2026 21:05:00`), com previsão de 15/15 em 25/12/2026 (auto-remove ao completar). A execução extra de 23/12 00:53 baixou 0 e recebeu HTTP 429; a tarefa tem uma única trigger diária (auditoria em `docs/tooling/pipeline-sfxmint.md`).
 - Depois de completo: ouvir cada `closest/partial` (atenção ao `egg_shake`), subir com `python tools/subir_sfx_roblox.py --confirmar` (limites 10/100 por mês) e preencher IDs reais.
 - Integrar em `Sons.luau` mantendo fallback `rbxasset://`, pitch **0.92–1.08** em hit/footstep/pickup, cooldown/vozes ([[ADR-006 - Audio Sem Sons Irritantes (Pitch Aleatorio 0.92-1.08)]]).
 

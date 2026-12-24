@@ -1,7 +1,7 @@
 # Checklist de upload dos 15 SFX no Roblox (guia de ~5 minutos)
 
 **Quando usar:** assim que `assets/sfx/manifesto_sfx.json` estiver com **15/15** arquivos baixados (`arquivo_baixado: true`) e você já tiver ouvido e aprovado os candidatos `closest/partial` (atenção especial a `egg_shake` e ao silêncio inicial de `ui_toggle`, ver `auditoria_sfx_6_15.md`).  
-**Estado atual (23/12/2026):** 6/15 baixados; os 9 restantes entram pela tarefa diária `AetherForge-SFXMint-Daily` (21:05 BRT, 3/dia, previsão 25/12/2026). **Não rode `--baixar` manualmente.**
+**Estado atual (23/12/2026, pós-21:05 BRT):** 9/15 baixados; os 6 restantes (`roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`) entram pela tarefa diária `AetherForge-SFXMint-Daily` (21:05 BRT, 3/dia, previsão 25/12/2026). **Não rode `--baixar` manualmente.**
 
 ## 1. Pré-requisitos (1 min)
 

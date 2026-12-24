@@ -26,9 +26,9 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 | `ui_success` | `assets/sfx/ui_success.ogg` | pronto (18056 B) | ogg | 0.430 | 0.55 | — | `feedback-success-67` | — |
 | `ui_error` | `assets/sfx/ui_error.mp3` | pronto (6730 B) | mp3 | 0.344 | 0.5 | — | `feedback-error-76` | — |
 | `ui_select` | `assets/sfx/ui_select.ogg` | pronto (31452 B) | ogg | 0.925 | 0.45 | — | `ui-menu-09` | — |
-| `mine_hit` | `assets/sfx/mine_hit.mp3` | faltando | mp3 | 0.425 | 0.55 | 0.92-1.08 | `rock-crumbling-03` | — |
-| `egg_shake` | `assets/sfx/egg_shake.mp3` | faltando | mp3 | 1.490 | 0.5 | — | `spray-paint-06` | — |
-| `egg_hatch` | `assets/sfx/egg_hatch.mp3` | faltando | mp3 | 1.572 | 0.6 | — | `egg-crack-09` | — |
+| `mine_hit` | `assets/sfx/mine_hit.mp3` | pronto (8820 B) | mp3 | 0.425 | 0.55 | 0.92-1.08 | `rock-crumbling-03` | — |
+| `egg_shake` | `assets/sfx/egg_shake.mp3` | pronto (25120 B) | mp3 | 1.490 | 0.5 | — | `spray-paint-06` | — |
+| `egg_hatch` | `assets/sfx/egg_hatch.mp3` | pronto (26374 B) | mp3 | 1.572 | 0.6 | — | `egg-crack-09` | — |
 | `roulette_tick` | `assets/sfx/roulette_tick.mp3` | faltando | mp3 | 0.384 | 0.4 | — | `prize-wheel-spin-11` | — |
 | `roulette_win` | `assets/sfx/roulette_win.mp3` | faltando | mp3 | 2.210 | 0.6 | — | `casino-jackpot-chime-04` | — |
 | `fusion_complete` | `assets/sfx/fusion_complete.mp3` | faltando | mp3 | 1.894 | 0.6 | — | `magic-buff-01` | — |
@@ -36,7 +36,7 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 | `sell_coins` | `assets/sfx/sell_coins.ogg` | faltando | ogg | 1.185 | 0.5 | 0.92-1.08 | `office-cash-register-13` | — |
 | `potion_use` | `assets/sfx/potion_use.mp3` | faltando | mp3 | 1.473 | 0.5 | — | `magic-sparkle-21` | — |
 
-**Prontos:** 6/15 · faltam 9/15 · limite SFXMint 3 downloads/dia · reset 00:00 UTC / 21:00 BRT · automação Windows `AetherForge-SFXMint-Daily` 21:05.
+**Prontos:** 9/15 · faltam 6/15 · limite SFXMint 3 downloads/dia · reset 00:00 UTC / 21:00 BRT · automação Windows `AetherForge-SFXMint-Daily` 21:05.
 %% AUTO:END %%
 
 ## Política permanente de áudio (ADR-006)
@@ -69,6 +69,7 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 ## Execuções e auditoria (22–23/12/2026)
 
 - **22/12 21:05 (agendada):** baixou **3** (`ui_success.ogg` 18.056 B, `ui_error.mp3` 6.730 B, `ui_select.ogg` 31.452 B) → **6/15 prontos, 9/15 faltando**; `assets/sfx/manifesto_sfx.json` atualizado (`gerado_em: 2026-12-23T03:53:15Z`, `arquivo_baixado: true` e `bytes` nos 6) e vault regenerada. Em seguida a cota diária respondeu HTTP 429.
+- **23/12 21:05 (agendada):** baixou **3** (`mine_hit.mp3` 8.820 B, `egg_shake.mp3` 25.120 B, `egg_hatch.mp3` 26.374 B) → **9/15 prontos, 6/15 faltando**; `Get-ScheduledTaskInfo` → `LastRunTime=23/12/2026 21:05:01`, `LastTaskResult=0`, `NumberOfMissedRuns=0`, `NextRunTime=24/12/2026 21:05:00`; log `[2026-12-23 21:05:11] baixar (exit 0): SFXMint: 3 baixado(s) nesta execucao | 9/15 prontos | faltam 6/15` + `vault atualizado apos 3 audio(s) novo(s)`; a cota diária respondeu HTTP 429 após os 3 downloads. `assets/sfx/manifesto_sfx.json` atualizado (`gerado_em: 2026-12-24T00:05:11Z`, `arquivo_baixado: true` e `bytes` nos 9). Restam 6 (`roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`); próximas execuções 24/12 e 25/12 às 21:05 BRT (12/15 → 15/15, auto-remove em 15/15).
 - **23/12 00:53:15 (extra):** rodou `--baixar`, baixou **0** e recebeu HTTP 429 (nenhuma cota nova). Auditoria read-only: `AetherForge-SFXMint-Daily` tem **uma única** `CalendarTrigger` diária (`StartBoundary=2026-12-22T21:05:00-03:00`, `DaysInterval=1`), `MultipleInstancesPolicy=IgnoreNew`, `StartWhenAvailable=true`, `ExecutionTimeLimit=PT15M`; `LastRunTime=22/12/2026 21:05:00`, `LastTaskResult=0`, `NextRunTime=23/12/2026 21:05:00`, `NumberOfMissedRuns=0`; nenhuma outra tarefa SFX. O log `Microsoft-Windows-TaskScheduler/Operational` está desabilitado (`IsEnabled=False`), então o chamador não é rastreável; a evidência indica execução manual/externa do script, não catch-up do agendador. Nenhum ajuste na tarefa foi necessário.
 
 ## Integração (módulo central criado; IDs reais pendentes)
