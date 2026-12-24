@@ -51,3 +51,15 @@
 - **Achados preliminares para F4/F5:** `BonusSpins` presente no perfil sem consumo em `girarRoleta`; ganho de Ouro dos pacotes cresce monotonicamente (172→375 Ouro/R$) sem inversão; custo de Rebirth ×2,6 vs bônus linear +0,5 sugere muro em R4–R5; ovo Pedra tem EV de Ouro 1,375 para custo 100 (ouro direto não paga; valor no multiplicador do pet).
 - **Vault:** `atualizar_vault.py` OK; `--check` → `VAULT_OK notas=121 links=1204 tags=27 canvas=4 templates=7 adrs=12 err=23 win=16 orfas=0 json=OK sincronizado=OK`; `--resumo-agente` 2.219 chars. Link adicionado em `MOC - Roadmap`.
 - **Status:** Fase 3 concluída; próximo: Fase 4 (pente-fino `src/`).
+
+## Fase 4 — Pente-fino de `src/` (segurança, persistência, economia e edge cases)
+
+- **Horário:** 2026-12-24 04:35 BRT.
+- **Revisão:** todos os módulos de servidor (`GameServer`, `DataManager`, `MonetizationServer`, `AdminService`, `ProcessReceiptService`, `RebirthService`, `QuestService`, `RoletaService`, `BoostService`) + configs compartilhadas e pontos críticos do cliente (`Hud`, `EggHatchController`, `RoletaController`, `Effects`, `SfxPlayer`, `Sons`, `Preferencias`, `init.client`). Relatório em `docs/auditoria/pente-fino-src-v265.md`.
+- **Achados:** 0 CRÍTICO · 3 ALTO (todos corrigidos) · 7 MÉDIO (5 corrigidos, 2 backlog Tier B) · 6 BAIXO/INFO documentados.
+- **Correções aplicadas:**
+  - **ALTO ×3:** `GiftsColetados` resetado por sessão no join (presentes voltam a funcionar); perfis retidos após falha ao sair agora são salvos pelo autosave/BindToClose via `DataManager.perfisPendentes()`; requisito de Ouro do 30º Rebirth limitado a `9e15` (antes 1,08e16 > teto do save).
+  - **MÉDIO ×5:** `RebirthService` imune a NaN/inf (helper `inteiroSeguro`, campo morto `ZonaDesbloqueada` removido); pet exclusivo do Meteoro respeita capacidade e converte em Ouro (helper `contarPetsPerfil` movido antes do uso); admin `pet` bloqueia inventário cheio; admin `recurso`/`dar`/`pocao` reconcilia Tool/stats/patente e reenvia Estado (`reconciliarAdmin`/`ferramentaValida`); `adicionarXP` sanitiza ganho e limita nível a 1000.
+- **Testes:** novo `tests/f4-auditoria.spec.luau` (2 testes) integrado ao `tests/run.luau` → **24/24 verdes** (22 anteriores + 2). `verify.ps1` → **5/5 OK** (`selene 0/0`, `stylua`, `luau-lsp 0/0`, `rojo build`).
+- **Backlog documentado:** last-writer-wins do DataStore, `BonusSpins` zumbi e `Passes = {}` legado no Estado (inócuo); curva de Rebirth 2,6^n a validar no simulador da Fase 5.
+- **Status:** Fase 4 concluída; próximo: Fase 5 (simulador econômico determinístico + 3 perfis).
