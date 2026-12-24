@@ -139,3 +139,24 @@
 - **Higiene do Studio:** Play encerrado via MCP (`Game Stopped`), Studio em Edit (build `build.rbxlx` 07:13). Devices QA não recriados.
 - **Pendências:** validação visual mobile 844×390/667×375 dos novos elementos (filtro, detalhe, Resumo) fica para o tour final da F10; sem backlog novo Tier B/C.
 - **Status:** Fase 7 concluída; próximo: Fase 8 (`AnalyticsService` + hardening rate-limit + testes + relatório de performance/segurança).
+
+
+## Fase 8 — Analytics, performance e segurança de rede
+
+- **Horário:** 2026-12-24 07:35 -03:00. Branch `feat/mega-refino-v265` (base F7 `2b9d6a1`).
+- **Commit:** `d39e2a5` `feat(infra): analytics com fila e rate limit granular por acao (F8)` (12 arquivos, 1623+/49−).
+- **Analytics (`src/shared/AnalyticsCore.luau`, `src/server/AnalyticsService.luau`):**
+  - Wrapper com fila limitada (200), cota local conservadora (`120 + 20×CCU` oficial ÷ 4, piso 30, teto 600/min), dreno em UM `task.spawn` a cada 5 s (lote 40), `pcall` por evento e contadores (Enviados/Falhas/Descartados); no-op dinâmico em Studio/Lune (`RunService:IsStudio()` + serviço ausente).
+  - Onboarding único de 8 passos (`LogOnboardingFunnelStepEvent`, monotônico): entrou, quebrou cristal, vendeu, abriu ovo, equipou pet, evoluiu extrator, abriu loja, concluiu tutorial.
+  - Funil da Loja (`LogFunnelStepEvent`) com `funnelSessionId` via `HttpService:GenerateGUID(false)` e 4 passos; sessão nova a cada abertura da loja (`LojaAberta` no cliente); aba escolhida via `LojaAba` com whitelist `Gamepasses/Pocoes/Moedas`; compra/roleta marcam tentativa e compra.
+  - `LogEconomyEvent` nas fontes/drenos (venda, ovo, extrator, runa, upgrade, código, presente, IAP de Ouro) e `LogCustomEvent` em 21 nomes fechados (sessão, venda, ovo, pets, fusão, gear, rebirth, roleta, código, presente, missão, marco, loja, poções, upgrade, runa, tutorial).
+- **Segurança (`src/shared/Validadores.luau`, `src/shared/RateLimit.luau`, `GameServer`, `MonetizationServer`, `AdminService`):**
+  - Validadores puros: `NumeroFinito`/`Numero`/`Inteiro`/`Id`/`Positivo`/`Texto` (trim + sem controle + utf8)/`Tabela`/`ListaDeTextos`/`NaWhitelist`.
+  - Rate limit granular por jogador/ação (10 buckets: Mine, Sell, Buy, Hatch, Fuse, Spin, Code, Claim, Admin, Teleport) com janela fixa + pausa; mapa cobre todos os 22 literais de `FireServer` do cliente; limpeza no leave e na varredura de 60 s.
+  - `AetherEvent`: validações de tipo/tamanho/faixa antes dos handlers (`ComprarOvo` string/`{Ovo,Count 1..3}`, `Pet` tabela, `Fusao` 48, `Runa/Codigo/Upgrade/poções` 32, `Presente` id 1..20, missões/marco 64, `Preferencias.Volume` 0..1, `AdminComando` 32, `Roleta.Giros` 1..100).
+  - `MonetizationCmd`: rate limit por jogador, `Simular` exige `{Chave,Ligado}`, `Comprar` exige chave existente.
+  - `AdminService`: `userIdValido` via `Validadores.Id`; `PodeAdmin` via `Validadores.NaWhitelist`.
+  - `AetherTeste`: já nasce só em `if RunService:IsStudio()`; guarda interna extra no `OnServerInvoke`.
+- **Testes/gates:** `lune run tests/run.luau` → **60/60 OK** (19 novos em `tests/analytics-seguranca-v265.spec.luau`); `tools/ci/verify.ps1` → **5/5 OK** (selene 0/0, stylua OK, luau-lsp 0/0, rojo build OK). Corrigidos no caminho: parâmetro `agora` morto em `AnalyticsCore.Processar` e `local janela` perdido na edição do handler.
+- **Relatório:** `docs/auditoria/performance-e-seguranca-v265.md` (pontos quentes, custo do analytics, superfície de remotes, tabela de rate limit, validadores, backlog Tier B/C).
+- **Status:** Fase 8 concluída; próximo: Fase 9 (pipeline SFX + Blender v5).
