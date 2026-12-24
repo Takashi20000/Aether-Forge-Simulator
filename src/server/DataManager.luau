@@ -473,6 +473,17 @@ function DataManager.obter(alvo: Player | number): Dados?
 	return cache[idDe(alvo)]
 end
 
+-- Perfis ainda em memória que podem ser gravados (ativos e retidos para nova tentativa).
+function DataManager.perfisPendentes(): { { UserId: number, Dados: Dados } }
+	local lista: { { UserId: number, Dados: Dados } } = {}
+	for userId, perfil in pairs(cache) do
+		if not bloqueados[userId] and perfil ~= nil then
+			table.insert(lista, { UserId = userId, Dados = perfil })
+		end
+	end
+	return lista
+end
+
 -- Aplica stats derivados (velocidade) no personagem já carregado.
 function DataManager.AplicarStats(jogador: Player): boolean
 	local dados = cache[jogador.UserId]

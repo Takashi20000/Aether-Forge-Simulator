@@ -212,6 +212,15 @@ local function DarPet(d: DataManager.Dados, nome: string, estagio: string?): str
 	return id
 end
 
+-- Conta pets vivos no perfil (usado por capacidade em ovos, roleta, admin e evento).
+local function contarPetsPerfil(d: DataManager.Dados): number
+	local n = 0
+	for _ in pairs(d.Pets) do
+		n += 1
+	end
+	return n
+end
+
 local function idEquipado(d: DataManager.Dados, id: string): boolean
 	for _, atual in ipairs(d.PetsEquipados) do
 		if atual == id then
@@ -359,8 +368,13 @@ local function adicionarXP(jogador: Player, quantia: number)
 		return
 	end
 	-- Boost de XP: aplica no ganho final (stacka com passes/rebirth existentes).
-	d.XP += math.floor(quantia * Monetization.multXP(jogador) * (1 + BoostService.BonusXP(d)))
-	while d.XP >= Economy.XpNecessario(d.Nivel) do
+	local ganho =
+		math.floor(Economy.SanitizeNumber(quantia, 9e15) * Monetization.multXP(jogador) * (1 + BoostService.BonusXP(d)))
+	if ganho <= 0 or d.Nivel >= 1000 then
+		return
+	end
+	d.XP = math.min(9e15, Economy.SanitizeNumber(d.XP, 9e15) + ganho)
+	while d.Nivel < 1000 and d.XP >= Economy.XpNecessario(d.Nivel) do
 		d.XP -= Economy.XpNecessario(d.Nivel)
 		d.Nivel += 1
 		if jogador.Character then
@@ -368,6 +382,11 @@ local function adicionarXP(jogador: Player, quantia: number)
 		end
 		notificar(jogador, "Nivel", { Nivel = d.Nivel, Patente = Economy.Patente(d.Nivel) })
 		QuestService.Registrar(jogador, "Nivel", nil, 1)
+	end
+	-- Teto de nível: XP excedente não fica preso em loop nem cresce o save.
+	if d.Nivel >= 1000 then
+		d.Nivel = 1000
+		d.XP = 0
 	end
 end
 
@@ -440,6 +459,45 @@ local function sincronizar(jogador: Player)
 		DiarioMarcosResgatados = d.DiarioMarcosResgatados,
 		EmMemoria = DataManager.estaEmMemoria(),
 	})
+end
+
+-- Ferramenta atual confere com o tier do perfil (evita tool antiga após comando admin).
+local function ferramentaValida(jogador: Player, tier: number): boolean
+	local alvos: { Instance } = {}
+	local backpack = jogador:FindFirstChildOfClass("Backpack")
+	if backpack then
+		for _, item in ipairs(backpack:GetChildren()) do
+			table.insert(alvos, item)
+		end
+	end
+	if jogador.Character then
+		for _, item in ipairs(jogador.Character:GetChildren()) do
+			table.insert(alvos, item)
+		end
+	end
+	for _, item in ipairs(alvos) do
+		if ehFerramenta(item) and item:GetAttribute("Tier") == tier then
+			return true
+		end
+	end
+	return false
+end
+
+-- Depois de alterar o perfil pela bancada admin: stats, patente, tool e Estado no cliente.
+local function reconciliarAdmin(jogador: Player)
+	local d = dadosJogador[jogador.UserId]
+	if not d then
+		return
+	end
+	aplicarStats(jogador)
+	local char = jogador.Character
+	if char then
+		atualizarPatente(jogador, char)
+		if not ferramentaValida(jogador, d.GearTier) then
+			darFerramenta(jogador, d.GearTier)
+		end
+	end
+	sincronizar(jogador)
 end
 
 local function criarPetModelo(jogador: Player, chave: string)
@@ -1923,8 +1981,22 @@ local function danificarMeteoro(jogador: Player, dano: number)
 				QuestService.Registrar(alvo, "OuroGanho", nil, ouro)
 				buffMeteoro[userId] = os.clock() + Config.Meteoro.BuffDuracao
 				if math.random() < Config.Meteoro.ChancePet then
-					DarPet(dados, Config.PetExclusivo.Nome, "Normal")
-					notificar(alvo, "Aviso", "Pet exclusivo: Fragmento Estelar!")
+					if contarPetsPerfil(dados) < capacidadePets(alvo, dados) then
+						DarPet(dados, Config.PetExclusivo.Nome, "Normal")
+						notificar(alvo, "Aviso", "Pet exclusivo: Fragmento Estelar!")
+					else
+						-- Inventário cheio: converte o pet em ouro em vez de estourar a capacidade.
+						local conversao = math.floor(math.max(0, ouro) * 0.5)
+						dados.Ouro += conversao
+						QuestService.Registrar(alvo, "OuroGanho", nil, conversao)
+						notificar(
+							alvo,
+							"Aviso",
+							"Inventário de pets cheio: Fragmento Estelar virou +"
+								.. Economy.Formatar(conversao)
+								.. " Ouro"
+						)
+					end
 				end
 				-- Mensagem exata do que foi creditado, com BigNum formatado.
 				local resumo = listaRecompensas({
@@ -2315,14 +2387,6 @@ local function zonaMaisAlta(d: DataManager.Dados): number
 	return maior
 end
 
-local function contarPetsPerfil(d: DataManager.Dados): number
-	local n = 0
-	for _ in pairs(d.Pets) do
-		n += 1
-	end
-	return n
-end
-
 -- B4: resgata marco do Diário (descoberta de pets). Idempotente e validado no servidor.
 local function resgatarMarcoDiario(jogador: Player, idMarco: string)
 	local d = dadosJogador[jogador.UserId]
@@ -2613,6 +2677,10 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		local chamou, ok, resultado = pcall(AdminService.Executar, jogador, comando, argumentos)
 		if not chamou then
 			ok, resultado = false, "Erro interno no comando"
+		end
+		-- Recurso/pocao mudam o perfil sem reenviar Estado: aplica stats/tool e sincroniza.
+		if ok and (comando == "recurso" or comando == "dar" or comando == "pocao") then
+			reconciliarAdmin(jogador)
 		end
 		local mensagem = if type(resultado) == "string"
 			then resultado
@@ -3290,6 +3358,9 @@ AdminService.RegistrarAcao("pet", function(jogador, carga)
 	if not d then
 		return false, "Dados do alvo ainda não carregados"
 	end
+	if contarPetsPerfil(d) >= capacidadePets(alvo, d) then
+		return false, "Inventário de pets cheio"
+	end
 	DarPet(d, nome, estagio)
 	sincronizar(alvo)
 	return true, "Pet " .. nome .. " (" .. estagio .. ") entregue a " .. alvo.Name
@@ -3355,6 +3426,8 @@ local function aoEntrar(jogador: Player)
 		end)
 	end
 	petCorpos[jogador.UserId] = {}
+	-- Presentes são por sessão: zera o marcador ao entrar para o ciclo diário valer de novo.
+	d.GiftsColetados = {}
 	sessaoInicio[jogador.UserId] = os.time()
 	Monetization.carregar(jogador)
 	-- Zonas salvas e VIP: entrega o estado e revalida no servidor.
@@ -3464,24 +3537,25 @@ end)
 task.spawn(function()
 	while true do
 		task.wait(60)
-		for userId, _ in pairs(dadosJogador) do
-			-- Throttle: o autosave de 60 s não grava de novo quem acabou de salvar.
-			DataManager.salvarAutosave(userId)
+		for _, entrada in ipairs(DataManager.perfisPendentes()) do
+			-- Inclui perfis retidos após falha ao sair: o autosave tenta de novo a cada ciclo.
+			DataManager.salvarAutosave(entrada.UserId)
 		end
 	end
 end)
 game:BindToClose(function()
 	local pendentes = 0
-	for _ in pairs(dadosJogador) do
+	local fila = DataManager.perfisPendentes()
+	for _ in ipairs(fila) do
 		pendentes += 1
 	end
 	if pendentes == 0 then
 		return
 	end
 	-- Salva em paralelo e espera até 25 s dentro da janela de 30 s do Roblox.
-	for userId, dados in pairs(dadosJogador) do
+	for _, entrada in ipairs(fila) do
 		task.spawn(function()
-			DataManager.salvar(userId, dados)
+			DataManager.salvar(entrada.UserId, entrada.Dados)
 			pendentes -= 1
 		end)
 	end

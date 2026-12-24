@@ -265,7 +265,8 @@ function Economy.CustoRebirth(rebirths: number): number
 		0,
 		Config.Rebirth.MaxRebirths
 	)
-	return Economy.SanitizeNumber(math.floor(Config.Rebirth.OuroBase * Config.Rebirth.CrescimentoCusto ^ n))
+	-- Teto de Ouro do perfil: acima disso o requisito ficaria inalcançável (30º rebirth).
+	return Economy.SanitizeNumber(math.floor(Config.Rebirth.OuroBase * Config.Rebirth.CrescimentoCusto ^ n), 9e15)
 end
 
 -- Requisitos do próximo rebirth: nível e ouro crescem com o histórico.
@@ -278,7 +279,8 @@ function Economy.RequisitosRebirth(rebirths: number): { Nivel: number, Ouro: num
 	)
 	return {
 		Nivel = 10 + n * 5,
-		Ouro = math.floor(10000 * (2.6 ^ n)),
+		-- Clamp no teto persistível: o 30º rebirth exige 1,08e16 bruto, acima do limite do save.
+		Ouro = math.floor(math.min(9e15, 10000 * (2.6 ^ n))),
 	}
 end
 
