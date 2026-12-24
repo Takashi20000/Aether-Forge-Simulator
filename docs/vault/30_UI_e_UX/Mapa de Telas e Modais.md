@@ -18,6 +18,7 @@ Fontes: `src/client/Hud.luau` (~7.320 L), `src/client/ui/*`, `src/client/gamepla
 - **`AetherHud`:** `IgnoreGuiInset=false`, `ScreenInsets=CoreUISafeInsets`, `EscalaGlobal` (UIScale) com formula de [[Safe Zones Mobile e Desktop]].
 - **Pilha de topo:** `BarraTopo` -> `Anuncio` (2639) -> `Guia` -> `ChipsBuffs` (5714) -> `Alerta`. Painéis: `Botoes` (2692), `BarraMochilaHUD` (5742), `Escurecimento` (2406). Em compacto/touch a `GuiaObjetivo` fica acima da `BarraMochilaHUD` (`Position (0.5,0,1,-138)`, `AnchorPoint (0.5,1)`).
 - **Backpack nativa:** oculta via `StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)` enquanto qualquer modal está aberto e restaurada `true` ao fechar todos (`pcall`).
+- **Pílula de recursos:** `BarraTopo` é ocultada junto com a Backpack nativa em `atualizarBackpackModal()` enquanto `algumModalAberto()` for verdadeiro (Loja, Diário, Pets, `ModalOvo`, etc.) e restaurada ao fechar; evita a pílula meio coberta atrás dos modais em 1280×720 sem mudar o layout mobile 844×390.
 - **Janelas:** `JanelaCodigosHub` (5027), `DiarioPanel`, `Loja` (abas Ovos/Pocoes/Poderes?), `Roleta`, `SantuarioEterPanel`, `Admin` (somente se `AdminController.estado().Admin`), `Config`, `Gear`, `Runas`, `Presentes`, `Rebirth`, `Missoes`.
 - **Exportações:** `criar`, `alternar`, `atualizar`, `mostrarAbaMissoes`, `mostrarAbaAdmin`, `aviso`, `anunciar`, `codigoOk`, `codigoErro`, `atualizarMissoes`.
 - **Nota:** existem janelas legadas ocultas/inalcancaveis (`JanelaMissoes`, `JanelaPocoes`, `JanelaCodigosLegacy`) mantidas por compatibilidade; não recriar.

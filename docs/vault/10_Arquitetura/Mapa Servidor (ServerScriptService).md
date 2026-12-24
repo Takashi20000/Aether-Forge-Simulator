@@ -22,16 +22,16 @@ Módulos em `src/server` (11 arquivos Luau):
 |---|---:|---:|
 | `src/server/core/AdminService.luau` | 691 | 20081 |
 | `src/server/core/BoostService.luau` | 135 | 4393 |
-| `src/server/core/ProcessReceiptService.luau` | 194 | 6013 |
+| `src/server/core/ProcessReceiptService.luau` | 200 | 6585 |
 | `src/server/core/QuestService.luau` | 329 | 9728 |
 | `src/server/core/RebirthService.luau` | 55 | 2005 |
 | `src/server/core/RoletaService.luau` | 82 | 2361 |
-| `src/server/DataManager.luau` | 757 | 23373 |
+| `src/server/DataManager.luau` | 780 | 24382 |
 | `src/server/GameServer.luau` | 4031 | 139094 |
 | `src/server/init.server.luau` | 3 | 121 |
 | `src/server/MonetizationServer.luau` | 168 | 5667 |
 | `src/server/WorldBuilder.luau` | 3039 | 106904 |
-| **Total** | **9484** | **319740** |
+| **Total** | **9513** | **321321** |
 %% AUTO:END %%
 
 ## Responsabilidades

@@ -4,8 +4,8 @@ tipo: guia
 dominio: audio
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-23
-arquivos_fonte: [assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1, tools/subir_sfx_roblox.py, src/shared/config/SfxConfig.luau, src/client/SfxPlayer.luau, src/client/Sons.luau, src/client/init.client.luau, src/client/Hud.luau, src/client/gameplay/RoletaController.luau, src/client/gameplay/EggHatchController.luau, src/client/gameplay/AdminPanel.luau, src/client/ui/DiarioPanel.luau, docs/tooling/pipeline-sfxmint.md]
+atualizado_em: 2026-12-24
+arquivos_fonte: [assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1, tools/subir_sfx_roblox.py, tools/preparar_sfx_upload.py, src/shared/config/SfxConfig.luau, src/client/SfxPlayer.luau, src/client/Sons.luau, src/client/init.client.luau, src/client/Hud.luau, src/client/gameplay/RoletaController.luau, src/client/gameplay/EggHatchController.luau, src/client/gameplay/AdminPanel.luau, src/client/ui/DiarioPanel.luau, docs/tooling/pipeline-sfxmint.md]
 tags: [audio, referencia]
 ---
 
@@ -100,6 +100,12 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 
 - **Guia para ativar os sons:** depois de ouvir/aprovar e subir os 15 sons (`python tools/subir_sfx_roblox.py --confirmar`), preencher cada `Id` em `SfxConfig.luau` com `rbxassetid://<id_real>`. `Sons.luau` continua com os 9 sons locais `rbxasset://` em 2 canais como fallback e chave liga/desliga; `src/client/ClientAnimationController.client.luau` permanece intocado.
 - `tools/subir_sfx_roblox.py` imprime, no dry-run e após upload, o destino exato em `src/shared/config/SfxConfig.luau`; nenhum ID fictício foi criado. A entrega no jogo fica para o próximo publish controlado (v263 segue publicada).
+
+## Preparo não destrutivo para upload (24/12/2026)
+
+- **`tools/preparar_sfx_upload.py`** (stdlib + `ffmpeg`/`ffprobe`): lê o manifesto (`arquivo_baixado: true`), mede com `silencedetect` (-50 dB/30 ms) e `volumedetect`, corta silêncio inicial/final ≥ 0,10 s com margem 10 ms e fade-in 8 ms/fade-out 10 ms **só no lado cortado**, normaliza apenas pico < -6,0 dBFS (alvo -1,5 dBFS; teto ≤ -1,0 dBFS) e copia byte a byte os `PRONTO`; nunca altera os originais CC0 em `assets/sfx/`, grava em `assets/sfx/upload/` (ignorada no Git), revalida cada saída e gera `docs/tooling/sfx-upload-comparativo.md`.
+- **Resultado 9/15:** total 196.046 B → 143.093 B; 11,893787 s → 7,494195 s; 5 aparados (`ui_click`, `ui_toggle` +18,10 dB, `ui_notify`, `ui_success`, `ui_select` em 2 passadas até 0,858 s), 4 cópias idênticas (`ui_error`, `mine_hit`, `egg_shake`, `egg_hatch`); picos finais ≤ -1,0 dBFS; SHA-256 dos 9 originais inalterados. Em 15/15 basta reexecutar o script (sem rede/cota SFXMint).
+- **Cota:** 9/15 intactos; próxima execução automática 24/12/2026 21:05 BRT (faltam 6: `roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`).
 
 ## Ligações
 

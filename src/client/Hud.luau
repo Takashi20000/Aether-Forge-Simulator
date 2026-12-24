@@ -182,6 +182,11 @@ local function algumModalAberto(): boolean
 end
 local function atualizarBackpackModal()
 	local ocultar = algumModalAberto()
+	-- A pílula de recursos sai junto com os modais para não ficar meio coberta.
+	local barraTopo = gui and gui:FindFirstChild("BarraTopo")
+	if barraTopo and barraTopo:IsA("Frame") then
+		barraTopo.Visible = not ocultar
+	end
 	if ultimaBackpackOculta == ocultar then
 		return
 	end

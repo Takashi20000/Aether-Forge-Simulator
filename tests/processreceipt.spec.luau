@@ -268,4 +268,177 @@ return function(H: any)
 		H.verdadeiro(Recibo.registrarNoHistorico(perfil, "id-novo"))
 		H.igual(#perfil.ComprasProcessadas, 1)
 	end)
+
+	H.teste("ProcessReceipt: OK sincroniza Ouro/histórico sem perder alteração concorrente", function()
+		local fake = catalogo(9001, 1000)
+		local perfil = perfilNovo(100, 0)
+		perfil.ComprasProcessadas = { "ID-ANTIGO" }
+		local persistir = function(_ouro: number, _id: string, _historico: { string }): string
+			-- Simula outra alteração no perfil enquanto a persistência estava em andamento.
+			perfil.Ouro += 500
+			table.insert(perfil.ComprasProcessadas, "ID-CONCORRENTE")
+			return "OK"
+		end
+		local r = Recibo.processar({
+			produtoId = 9001,
+			purchaseId = "PURCHASE-NOVA",
+			perfil = perfil,
+			persistir = persistir,
+			catalogo = fake,
+		})
+		H.igual(r.Decisao, "PurchaseGranted")
+		H.igual(r.Ouro, 1000)
+		H.igual(perfil.Ouro, 1600) -- 100 + 500 concorrente + 1000 da compra
+		H.igual(#perfil.ComprasProcessadas, 3)
+		H.igual(perfil.ComprasProcessadas[1], "ID-ANTIGO")
+		H.igual(perfil.ComprasProcessadas[2], "ID-CONCORRENTE")
+		H.igual(perfil.ComprasProcessadas[3], "PURCHASE-NOVA")
+	end)
+
+	H.teste("ProcessReceipt: persistência que já sincroniza Ouro/histórico não credita em dobro", function()
+		local fake = catalogo(9001, 1000)
+		local perfil = perfilNovo(100, 0)
+		local persistir = function(ouro: number, _id: string, historico: { string }): string
+			-- Contrato do DataManager.persistirCompra: "OK" já deixa memória = salvo.
+			perfil.Ouro += ouro
+			perfil.ComprasProcessadas = historico
+			return "OK"
+		end
+		local r = Recibo.processar({
+			produtoId = 9001,
+			purchaseId = "PURCHASE-SINCRONIZADA",
+			perfil = perfil,
+			persistir = persistir,
+			catalogo = fake,
+		})
+		H.igual(r.Decisao, "PurchaseGranted")
+		H.igual(r.Ouro, 1000)
+		H.igual(perfil.Ouro, 1100)
+		H.igual(#perfil.ComprasProcessadas, 1)
+		H.igual(perfil.ComprasProcessadas[1], "PURCHASE-SINCRONIZADA")
+	end)
+
+	H.teste("ProcessReceipt: contenção de lock (FALHA) nunca devolve PurchaseGranted", function()
+		local fake = catalogo(9001, 1000)
+		local perfil = perfilNovo(40, 0)
+		local chamadas = 0
+		local r = Recibo.processar({
+			produtoId = 9001,
+			purchaseId = "PURCHASE-LOCK",
+			perfil = perfil,
+			persistir = function(): string
+				-- DataManager.persistirCompra devolve "FALHA" quando travarGravacao esgota o timeout.
+				chamadas += 1
+				return "FALHA"
+			end,
+			catalogo = fake,
+		})
+		H.igual(r.Decisao, "NotProcessedYet")
+		H.igual(r.Ouro, 0)
+		H.igual(r.Motivo, "persistencia_falhou")
+		H.igual(chamadas, 1)
+		H.igual(perfil.Ouro, 40)
+		H.igual(#perfil.ComprasProcessadas, 0)
+	end)
+
+	H.teste("ProcessReceipt: DataManager.persistirCompra OK sincroniza memória com o salvo", function()
+		local DataManager = H.carregar("DataManager")
+		local dados: { [string]: any } = {}
+		H.store.GetAsync = function(_self: any, chave: string): any
+			return dados[chave]
+		end
+		H.store.UpdateAsync = function(_self: any, chave: string, transform: (any) -> any): any
+			if H.aoUpdateAsync then
+				H.aoUpdateAsync(chave)
+			end
+			local resultado = transform(dados[chave])
+			dados[chave] = resultado
+			return resultado
+		end
+		local userId = 99001
+		local chave = tostring(userId)
+		local perfil = DataManager.carregar(userId)
+		perfil.Ouro = 100
+		perfil.Rebirths = 0
+		local fake = catalogo(9101, 1000)
+		local persistir = function(ouro: number, id: string, historico: { string }): string
+			return DataManager.persistirCompra(userId, ouro, id, historico)
+		end
+		local r = Recibo.processar({
+			produtoId = 9101,
+			purchaseId = "REAL-OK",
+			perfil = perfil,
+			persistir = persistir,
+			catalogo = fake,
+		})
+		H.igual(r.Decisao, "PurchaseGranted")
+		H.igual(r.Ouro, 1000)
+		H.igual(r.Motivo, "concedida")
+		local salvo = dados[chave]
+		H.igual(salvo.Ouro, 1100)
+		H.igual(#salvo.ComprasProcessadas, 1)
+		H.igual(salvo.ComprasProcessadas[1], "REAL-OK")
+		-- Memória sincronizada EXATAMENTE com o salvo (próximo autosave não reverte).
+		H.igual(perfil.Ouro, salvo.Ouro)
+		H.igual(#perfil.ComprasProcessadas, #salvo.ComprasProcessadas)
+		H.igual(perfil.ComprasProcessadas[1], salvo.ComprasProcessadas[1])
+		-- Reenvio direto no Store (DUPLICADA) não credita nem altera memória.
+		local dup = DataManager.persistirCompra(userId, 500, "REAL-OK", {})
+		H.igual(dup, "DUPLICADA")
+		H.igual(perfil.Ouro, 1100)
+		H.igual(#perfil.ComprasProcessadas, 1)
+		H.igual(dados[chave].Ouro, 1100)
+	end)
+
+	H.teste("ProcessReceipt: DataManager.persistirCompra com lock ocupado nunca concede", function()
+		local DataManager = H.carregar("DataManager")
+		local dados: { [string]: any } = {}
+		H.store.GetAsync = function(_self: any, chave: string): any
+			return dados[chave]
+		end
+		H.store.UpdateAsync = function(_self: any, chave: string, transform: (any) -> any): any
+			if H.aoUpdateAsync then
+				H.aoUpdateAsync(chave)
+			end
+			local resultado = transform(dados[chave])
+			dados[chave] = resultado
+			return resultado
+		end
+		local userId = 99002
+		local chave = tostring(userId)
+		local perfil = DataManager.carregar(userId)
+		perfil.Ouro = 200
+		perfil.Rebirths = 0
+		local fake = catalogo(9102, 1000)
+		local nested: any = nil
+		local disparou = false
+		H.aoUpdateAsync = function(alvoChave: string)
+			if alvoChave ~= chave or disparou then
+				return
+			end
+			disparou = true
+			-- Roda com o lock da gravação externa ainda em poder de DataManager.persistirCompra.
+			nested = Recibo.processar({
+				produtoId = 9102,
+				purchaseId = "DURANTE-LOCK",
+				perfil = perfil,
+				persistir = function(ouro: number, id: string, historico: { string }): string
+					return DataManager.persistirCompra(userId, ouro, id, historico)
+				end,
+				catalogo = fake,
+			})
+		end
+		local okOuter = DataManager.persistirCompra(userId, 300, "OUTER-OK", {})
+		H.aoUpdateAsync = nil
+		H.igual(okOuter, "OK")
+		H.igual(disparou, true)
+		H.igual(nested.Decisao, "NotProcessedYet")
+		H.igual(nested.Ouro, 0)
+		H.igual(nested.Motivo, "persistencia_falhou")
+		H.igual(perfil.Ouro, 500)
+		H.igual(dados[chave].Ouro, 500)
+		H.igual(#perfil.ComprasProcessadas, 1)
+		H.igual(perfil.ComprasProcessadas[1], "OUTER-OK")
+		H.igual(#dados[chave].ComprasProcessadas, 1)
+	end)
 end

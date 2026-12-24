@@ -71,4 +71,4 @@ ffmpeg -hide_banner -nostats -i assets/sfx/<arquivo> -af silencedetect=noise=-60
 - **Faltam 6/15:** `roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`.
 - **Sem gasto de cota:** a próxima execução automática de `AetherForge-SFXMint-Daily` é **24/12/2026 21:05 BRT** (3 downloads/dia; limite diário HTTP 429 já atingido em 23/12).
 - **Upload ao Roblox:** só após 15/15 e aprovação humana; o upload usa `tools/subir_sfx_roblox.py` e não foi executado aqui.
-- **Ajuste opcional:** se o usuário aprovar, aparar/normalizar os `.ogg` de UI em cópia (nunca sobrescrevendo os originais CC0 sem pedido explícito) e revalidar os hashes.
+- **Preparo executado (24/12/2026):** `tools/preparar_sfx_upload.py` gerou as cópias em `assets/sfx/upload/` (ignorada no Git) e o comparativo antes×depois em `docs/tooling/sfx-upload-comparativo.md`: 196.046 B → 143.093 B, 11,893787 s → 7,494195 s, 5 arquivos aparados (`ui_toggle` +18,10 dB; `ui_select` em 2 passadas até 0,858 s), 4 copiados byte a byte, picos finais ≤ -1,0 dBFS e os 9 SHA-256 originais intactos. Em 15/15 basta reexecutar o script; o upload ao Roblox segue pendente de aprovação.

@@ -173,3 +173,5 @@ assets/sfx/*.wav
 assets/sfx/*.flac
 assets/sfx/*.log
 assets/sfx/*.tmp
+# Saida gerada do pipeline nao destrutivo (script + relatorio ficam versionados)
+assets/sfx/upload/

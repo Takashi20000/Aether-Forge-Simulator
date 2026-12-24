@@ -120,6 +120,17 @@ Regras e limites:
 - A chave Open Cloud precisa das permissões de Assets (Add assets / Read / Write) e o endpoint é beta — confira as docs antes de rodar.
 - Enviar só depois de baixar, ouvir e aprovar; nunca inventar `rbxassetid://`.
 
+### Preparo não destrutivo antes do upload (`tools/preparar_sfx_upload.py`, 24/12/2026)
+
+```powershell
+python tools/preparar_sfx_upload.py             # gera assets/sfx/upload/ + docs/tooling/sfx-upload-comparativo.md
+python tools/preparar_sfx_upload.py --dry-run   # só mede e imprime o plano, sem gravar
+```
+
+- Lê `assets/sfx/manifesto_sfx.json` (`arquivo_baixado: true`), nunca altera os originais CC0 em `assets/sfx/` e grava as cópias em `assets/sfx/upload/` (ignorada no Git).
+- Corta silêncio inicial/final ≥ 0,10 s detectado a -50 dBFS/30 ms com margem de 10 ms e fade-in 8 ms/fade-out 10 ms **só no lado cortado**; normaliza apenas pico < -6,0 dBFS (alvo -1,5 dBFS, teto ≤ -1,0 dBFS); `PRONTO` é copiado byte a byte; o resto é reencodado a partir do original (OGG `-q:a 6`, MP3 `-q:a 2`, WAV/FLAC sem perda) e remedido com `ffprobe`/`volumedetect`/`silencedetect`.
+- **Resultado 9/15:** 196.046 B → 143.093 B; 11,893787 s → 7,494195 s; 5 aparados (`ui_click`, `ui_toggle` +18,10 dB, `ui_notify`, `ui_success`, `ui_select` em 2 passadas até 0,858 s), 4 cópias idênticas (`ui_error`, `mine_hit`, `egg_shake`, `egg_hatch`); picos ≤ -1,0 dBFS; 9 SHA-256 originais inalterados. Tabela completa em `docs/tooling/sfx-upload-comparativo.md`. Em 15/15 basta reexecutar (zero rede/cota SFXMint).
+
 ### Alternativa manual (Asset Manager)
 
 1. Creator Dashboard → `Development Items` / `Assets` → `Audio` → Upload (ou Studio → Asset Manager → Bulk Import).

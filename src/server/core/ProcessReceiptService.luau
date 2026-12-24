@@ -130,7 +130,12 @@ function ProcessReceiptService.pacoteAtivoPorProduto(produtoId: any, catalogo: {
 	return nil
 end
 
--- Fluxo idempotente: valida tudo, persiste e só então credita Ouro/histórico no perfil.
+-- Ouro válido para crédito/débito: número finito e não negativo.
+local function ouroValido(valor: any): boolean
+	return type(valor) == "number" and valor == valor and valor ~= math.huge and valor ~= -math.huge and valor >= 0
+end
+
+-- Fluxo idempotente: valida tudo, persiste e só então garante Ouro/histórico no perfil.
 function ProcessReceiptService.processar(entrada: Entrada): Resultado
 	local function negado(motivo: string): Resultado
 		return { Decisao = "NotProcessedYet", Ouro = 0, Motivo = motivo }
@@ -151,14 +156,7 @@ function ProcessReceiptService.processar(entrada: Entrada): Resultado
 	if type(perfil) ~= "table" then
 		return negado("dados_indisponiveis")
 	end
-	local ouroAtual = perfil.Ouro
-	if
-		type(ouroAtual) ~= "number"
-		or ouroAtual ~= ouroAtual
-		or ouroAtual == math.huge
-		or ouroAtual == -math.huge
-		or ouroAtual < 0
-	then
+	if not ouroValido(perfil.Ouro) then
 		return negado("dados_indisponiveis")
 	end
 	local rebirths = perfil.Rebirths
@@ -182,12 +180,20 @@ function ProcessReceiptService.processar(entrada: Entrada): Resultado
 		return negado("persistencia_falhou")
 	end
 	if resultado == "DUPLICADA" then
-		-- DataStore já tinha o PurchaseId: concede sem creditar de novo.
-		perfil.ComprasProcessadas = historico
+		-- DataStore já tinha o PurchaseId: não credita de novo e garante o ID no histórico em memória.
+		ProcessReceiptService.registrarNoHistorico(perfil, id)
 		return { Decisao = "PurchaseGranted", Ouro = 0, Motivo = "duplicada" }
 	end
-	perfil.Ouro = math.min(TETO_INTEIRO, math.floor(ouroAtual) + ouro)
-	perfil.ComprasProcessadas = historico
+	-- "OK": o DataManager.persistirCompra já sincroniza Ouro + histórico no perfil.
+	-- Callbacks simples (stubs de teste) não mutam o perfil; nesse caso aplica o delta
+	-- sobre o estado ATUAL (nunca sobre o snapshot anterior à persistência), uma vez só.
+	if not ProcessReceiptService.jaProcessada(perfil, id) then
+		local ouroAtualPos = perfil.Ouro
+		if ouroValido(ouroAtualPos) then
+			perfil.Ouro = math.min(TETO_INTEIRO, math.floor(ouroAtualPos) + ouro)
+		end
+		ProcessReceiptService.registrarNoHistorico(perfil, id)
+	end
 	return { Decisao = "PurchaseGranted", Ouro = ouro, Motivo = "concedida" }
 end
 

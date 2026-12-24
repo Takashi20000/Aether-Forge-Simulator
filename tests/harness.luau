@@ -2,6 +2,7 @@
 -- Harness mínimo em Lune: carrega módulos Luau com stubs de Roblox e asserções.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local osPadrao = os
 
 local Harness = {}
 
@@ -111,6 +112,7 @@ registrar("MonetizationConfig", noShared, "MonetizationConfig", "src/shared/Mone
 registrar("BigNum", noMath, "BigNum", "src/shared/math/BigNum.luau")
 registrar("RoletaConfig", noConfig, "RoletaConfig", "src/shared/config/RoletaConfig.luau")
 registrar("BoostConfig", noConfig, "BoostConfig", "src/shared/config/BoostConfig.luau")
+registrar("PlayerStats", noConfig, "PlayerStats", "src/shared/config/PlayerStats.luau")
 
 local noServer = criarNo("Server")
 local noCore = anexar(noServer, "core", criarNo("core"))
@@ -118,17 +120,42 @@ registrar("RebirthService", noCore, "RebirthService", "src/server/core/RebirthSe
 registrar("BoostService", noCore, "BoostService", "src/server/core/BoostService.luau")
 registrar("RoletaService", noCore, "RoletaService", "src/server/core/RoletaService.luau")
 registrar("ProcessReceiptService", noCore, "ProcessReceiptService", "src/server/core/ProcessReceiptService.luau")
+registrar("DataManager", noServer, "DataManager", "src/server/DataManager.luau")
 
 local noReplicated = criarNo("ReplicatedStorage")
 anexar(noReplicated, "Shared", noShared)
+
+-- Fake de DataStore/HttpService para testes de persistência do DataManager.
+local fakeStore: any = {}
+local fakeDataStoreService = {
+	GetDataStore = function(_self: any, _nome: string): any
+		return fakeStore
+	end,
+}
+local fakeHttpService = {
+	GenerateGUID = function(_self: any, _semChaves: boolean?): string
+		return "guid-harness"
+	end,
+}
 local gameMock = {
 	GetService = function(_self: any, nome: string): any
 		if nome == "ReplicatedStorage" then
 			return noReplicated
+		elseif nome == "DataStoreService" then
+			return fakeDataStoreService
+		elseif nome == "HttpService" then
+			return fakeHttpService
 		end
 		error("Serviço não mockado: " .. tostring(nome))
 	end,
 }
+Harness.store = fakeStore
+Harness.aoUpdateAsync = nil
+
+local relogioFake = 0
+Harness.relogio = function(): number
+	return relogioFake
+end
 
 local cache: { [string]: any } = {}
 
@@ -149,6 +176,21 @@ local function carregarNo(no: any): any
 		Vector3 = Vector3,
 		CFrame = CFrame,
 		Random = RandomFake,
+		os = setmetatable({
+			clock = function(): number
+				return relogioFake
+			end,
+		}, { __index = osPadrao }),
+		task = {
+			wait = function(segundos: number?): number
+				local passo = if type(segundos) == "number" then segundos else 0
+				relogioFake += passo
+				return passo
+			end,
+		},
+		warn = function()
+			-- Silencioso nos testes puros: warnings de DataStore local não são falhas.
+		end,
 		require = function(alvo: any): any
 			if type(alvo) ~= "table" or rawget(alvo, "__arquivo") == nil then
 				error("require inesperado no harness: " .. tostring(alvo))

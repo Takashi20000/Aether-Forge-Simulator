@@ -624,12 +624,13 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 	return false
 end
 
--- Compra de Developer Product: grava Ouro + histórico atomicamente e detecta duplicata no Store.
+-- Compra de Developer Product: grava Ouro + histórico atomicamente, detecta duplicata
+-- no Store e sincroniza a memória com o que foi persistido antes de devolver "OK".
 function DataManager.persistirCompra(
 	alvo: Player | number,
 	ouro: number,
 	purchaseId: string,
-	historico: { string }
+	_historico: { string }
 ): string
 	local userId = idDe(alvo)
 	local perfil = cache[userId]
@@ -643,16 +644,19 @@ function DataManager.persistirCompra(
 	if type(ouro) ~= "number" or ouro ~= ouro or ouro <= 0 or ouro == math.huge then
 		return "FALHA"
 	end
+	local valorOuro = math.min(TETO_INTEIRO, math.floor(ouro))
+	if valorOuro <= 0 then
+		return "FALHA"
+	end
 	if not ProcessReceiptService.purchaseIdValido(purchaseId) then
 		return "FALHA"
 	end
 	if not travarGravacao(userId) then
 		return "FALHA"
 	end
-	local historicoSeguro = ProcessReceiptService.proximoHistorico(historico, purchaseId)
-	local valorOuro = math.min(TETO_INTEIRO, math.floor(ouro))
 	local ultimoErro: any = nil
 	local status = "FALHA"
+	local ouroSalvo: number? = nil
 	for tentativa = 1, TENTATIVAS do
 		local duplicada = false
 		local ok, err = pcall(function()
@@ -663,16 +667,35 @@ function DataManager.persistirCompra(
 					return brutoAtual
 				end
 				local copia = copiaPersistencia(perfil)
-				copia.Ouro = math.min(TETO_INTEIRO, copia.Ouro + valorOuro)
-				copia.ComprasProcessadas = historicoSeguro
+				-- Histórico canônico vem do perfil no momento da cópia (não de snapshot pré-lock).
+				copia.ComprasProcessadas = ProcessReceiptService.proximoHistorico(copia.ComprasProcessadas, purchaseId)
+				copia.Ouro = math.min(TETO_INTEIRO, math.floor(copia.Ouro) + valorOuro)
+				ouroSalvo = copia.Ouro
 				return copia
 			end)
 		end)
 		if ok then
 			if duplicada then
 				status = "DUPLICADA"
+				-- Store já tinha o ID: garante o histórico em memória (sem creditar Ouro de novo).
+				ProcessReceiptService.registrarNoHistorico(perfil, purchaseId)
 			else
 				status = "OK"
+				-- Memória = estado atual + delta persistido (nunca o snapshot antigo):
+				-- sem alteração concorrente equivale ao salvo; com alteração, fica à frente.
+				local ouroAtual = perfil.Ouro
+				if
+					type(ouroAtual) == "number"
+					and ouroAtual == ouroAtual
+					and ouroAtual ~= math.huge
+					and ouroAtual ~= -math.huge
+					and ouroAtual >= 0
+				then
+					perfil.Ouro = math.min(TETO_INTEIRO, math.floor(ouroAtual) + valorOuro)
+				elseif ouroSalvo ~= nil then
+					perfil.Ouro = ouroSalvo :: number
+				end
+				ProcessReceiptService.registrarNoHistorico(perfil, purchaseId)
 				ultimoSalvo[userId] = os.clock()
 			end
 			break
