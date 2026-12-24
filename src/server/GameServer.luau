@@ -1320,7 +1320,7 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 	local agoraExtracao = os.clock()
 	local dentroJanela = agoraExtracao - atual[2] <= Config.Combo.Janela
 	-- Combo prospectivo só calcula o desconto; só é confirmado depois dos gates.
-	local comboAgora = if dentroJanela then math.min(atual[1] + 1, Config.Combo.Maximo) else 1
+	local comboAgora = Economy.AvancarCombo(atual[1], dentroJanela, Config.Combo.Maximo)
 
 	-- Cooldown do tier com descontos e piso autoritativo de 0,55 s.
 	local desconto = math.min((comboAgora - 1) * Config.Combo.ReducaoPorCombo, Config.Combo.ReducaoMaxima)
@@ -1337,11 +1337,12 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 		return
 	end
 
-	-- Trava de raridade: extrator abaixo do tier exigido não causa dano.
+	-- Trava de raridade: Éter usa o RequiredTier do config; cristais seguem a tabela.
 	local zona = zonaCristal or 1
 	local raridade = (parte:GetAttribute("Raridade") :: string?) or "Comum"
 	local required = (parte:GetAttribute("RequiredTier") :: number?) or 1
-	if not Economy.PodeQuebrar(d.GearTier, zona, raridade) then
+	local ehEter = parte:GetAttribute("Eter") == true
+	if not Economy.PodeQuebrarAlvo(d.GearTier, zona, raridade, ehEter, required) then
 		notificar(jogador, "Aviso", "Requer Extrator Tier " .. required .. "!")
 		AetherFx:FireClient(jogador, "Alerta", {
 			Texto = "Requer Extrator Tier " .. required .. "!",
@@ -1352,18 +1353,16 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 	end
 
 	-- Gate vencido: agora sim confirma o combo e paga o marco (nunca em spam).
+	local comboAnterior = atual[1]
 	atual[1] = comboAgora
 	atual[2] = agoraExtracao
 	combos[jogador.UserId] = atual
-	-- Marcos de combo (10/25/50): bônus imediato de fragmentos, escalado pela zona.
-	local MARCOS_COMBO: { [number]: number } = { [10] = 3, [25] = 8, [50] = 20 }
-	local bonusMarco = MARCOS_COMBO[atual[1]]
-	if bonusMarco then
-		local escala = math.max(1, (parte:GetAttribute("Zona") :: number?) or 1)
-		local ganho = bonusMarco * escala
+	-- Marco de combo (ex.: 10): pago só quando o combo avança, escalado pela zona.
+	local ganhoMarco = Economy.BonusMarcoCombo(comboAnterior, atual[1], (parte:GetAttribute("Zona") :: number?) or 1)
+	if ganhoMarco > 0 then
 		local teto = capacidade(jogador, d)
-		d.Fragmentos = math.min(teto, d.Fragmentos + ganho)
-		notificar(jogador, "Combo", { Nivel = atual[1], Fragmentos = ganho })
+		d.Fragmentos = math.min(teto, d.Fragmentos + ganhoMarco)
+		notificar(jogador, "Combo", { Nivel = atual[1], Fragmentos = ganhoMarco })
 	end
 
 	local fase = (os.clock() % Config.Critico.PeriodoPontoFraco) / Config.Critico.PeriodoPontoFraco
@@ -1527,8 +1526,14 @@ local function vender(jogador: Player, forja: BasePart?)
 	if forja then
 		multZona = (forja:GetAttribute("MultiplicadorVenda") :: number?) or 1
 	end
-	-- Boost de Ouro só na venda: fragmentos e XP seguem a regra antiga.
-	local ganho = math.floor(frag * multOuro * multZona * multFrenesiAdmin() * (1 + BoostService.BonusOuro(d)))
+	-- Boost de Ouro só na venda; passe e extras entram no helper puro (teto do save).
+	local ganho = Economy.OuroVenda(
+		frag,
+		multOuro,
+		multZona,
+		Monetization.multOuro(jogador),
+		multFrenesiAdmin() * (1 + BoostService.BonusOuro(d))
+	)
 	d.Ouro += ganho
 	d.Fragmentos = 0
 	adicionarXP(jogador, math.floor(frag * multXp * Config.XpBonusForja))
@@ -1712,7 +1717,7 @@ local function acaoPet(jogador: Player, carga: any)
 		local lista: { { Id: string, Forca: number } } = {}
 		for id, pet in pairs(d.Pets) do
 			local def = Economy.Pet(pet.Nome)
-			local forca = (def and def.Ouro or 1) * Economy.MultiplicadorEstagio(pet.Estagio)
+			local forca = (def and Economy.MultiplicadorPet(def) or 1) * Economy.MultiplicadorEstagio(pet.Estagio)
 			table.insert(lista, { Id = id, Forca = forca })
 		end
 		table.sort(lista, function(a, b)
@@ -1950,9 +1955,9 @@ local function danificarMeteoro(jogador: Player, dano: number)
 		return
 	end
 	local d = dadosJogador[jogador.UserId]
-	local poder = d and Config.Gear[d.GearTier].Poder or 1
-	-- Poder entra limitado (1..3): 10 a 30 golpes, sem one-shot no tier 5.
-	hp -= dano * math.clamp(poder, 1, 3) * 100
+	-- Poder 1..3 vale para dano E recompensa: sem inflar pelo Poder cru do gear.
+	local poder = Economy.PoderMeteoro(if d then d.GearTier else 1)
+	hp -= dano * poder * 100
 	m:SetAttribute("HP", math.max(0, hp))
 	contribuidores[jogador.UserId] = true
 	local etiqueta = m:FindFirstChild("Etiqueta")
@@ -1967,13 +1972,13 @@ local function danificarMeteoro(jogador: Player, dano: number)
 			local alvo = Players:GetPlayerByUserId(userId)
 			local dados = dadosJogador[userId]
 			if alvo and dados then
-				local poderGear = Config.Gear[dados.GearTier].Poder
-				local ganho = math.floor(Config.Meteoro.BonusFragmentos * poderGear * 5 * multZona)
+				local rec = Economy.RecompensaMeteoro(dados.GearTier, multZona)
+				local ganho = rec.Fragmentos
 				local livre = capacidade(alvo, dados) - dados.Fragmentos
 				local recebido = math.max(0, math.min(ganho, livre))
-				local ouro = math.floor(Config.Meteoro.Ouro * poderGear * multZona)
-				local gemas = math.floor(Config.Meteoro.Gemas * multZona)
-				local xp = math.floor(ganho * Config.XpPorFragmento)
+				local ouro = rec.Ouro
+				local gemas = rec.Gemas
+				local xp = rec.XP
 				dados.Fragmentos += recebido
 				dados.Gemas += gemas
 				dados.Ouro += ouro

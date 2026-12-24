@@ -379,4 +379,117 @@ function Economy.PodeQuebrar(tier: number, zona: number, raridade: string): bool
 	return t >= minimo
 end
 
+-- Gate único de quebra: Cristal de Éter segue o RequiredTier declarado no config.
+function Economy.PodeQuebrarAlvo(
+	tier: number,
+	zona: number,
+	raridade: string,
+	ehEter: boolean,
+	requiredTier: number?
+): boolean
+	local t = math.clamp(math.floor(Economy.SanitizeNumber(tier, 5)), 1, 5)
+	if ehEter then
+		local req: number = Config.Eter.RequiredTier
+		if type(requiredTier) == "number" and requiredTier == requiredTier and requiredTier >= 1 then
+			req = requiredTier
+		end
+		return t >= math.clamp(math.floor(req), 1, 5)
+	end
+	return Economy.PodeQuebrar(t, zona, raridade)
+end
+
+-- Poder do meteoro limitado a 1..3: dano e recompensa usam o mesmo valor.
+function Economy.PoderMeteoro(tier: number): number
+	return math.clamp(math.floor(Economy.SanitizeNumber(tier, 99)), 1, 3)
+end
+
+export type RecompensaMeteoro = {
+	Poder: number,
+	Fragmentos: number,
+	Ouro: number,
+	Gemas: number,
+	XP: number,
+}
+
+-- Recompensa do meteoro proporcional ao tier (1..3) e à zona, sem inflar pelo Poder cru.
+function Economy.RecompensaMeteoro(tier: number, multZona: number): RecompensaMeteoro
+	local poder = Economy.PoderMeteoro(tier)
+	local zonaMult = Economy.SanitizeNumber(multZona, 100)
+	if zonaMult <= 0 then
+		zonaMult = 1
+	end
+	local fragmentos = math.floor(Economy.SanitizeNumber(Config.Meteoro.BonusFragmentos * poder * 5 * zonaMult, 9e15))
+	local ouro = math.floor(Economy.SanitizeNumber(Config.Meteoro.Ouro * poder * zonaMult, 9e15))
+	local gemas = math.floor(Economy.SanitizeNumber(Config.Meteoro.Gemas * zonaMult, 9e15))
+	return {
+		Poder = poder,
+		Fragmentos = fragmentos,
+		Ouro = ouro,
+		Gemas = gemas,
+		XP = math.floor(Economy.SanitizeNumber(fragmentos * Config.XpPorFragmento, 9e15)),
+	}
+end
+
+-- Marcos de combo (Combo -> bônus base): configurados em Config.Combo.Marcos.
+local MARCOS_COMBO: { [number]: number } = {}
+for _, marco in ipairs(Config.Combo.Marcos) do
+	MARCOS_COMBO[marco.Combo] = marco.Bonus
+end
+
+-- Avança o combo: soma 1 dentro da janela até o máximo, senão recomeça em 1.
+function Economy.AvancarCombo(anterior: number, dentroJanela: boolean, maximo: number?): number
+	local teto = math.floor(Economy.SanitizeNumber(maximo or Config.Combo.Maximo, 99))
+	if teto < 1 then
+		teto = Config.Combo.Maximo
+	end
+	if not dentroJanela then
+		return 1
+	end
+	local atual = math.floor(Economy.SanitizeNumber(anterior, 99))
+	return math.min(atual + 1, teto)
+end
+
+-- Bônus do marco de combo: pago só quando o combo avança para um valor da tabela.
+function Economy.BonusMarcoCombo(comboAnterior: number, comboNovo: number, zona: number): number
+	local antes = math.floor(Economy.SanitizeNumber(comboAnterior, 99))
+	local novo = math.floor(Economy.SanitizeNumber(comboNovo, 99))
+	if novo <= antes then
+		return 0
+	end
+	local bonus = MARCOS_COMBO[novo]
+	if not bonus then
+		return 0
+	end
+	local escala = math.max(1, math.floor(Economy.SanitizeNumber(zona, 10)))
+	return math.floor(bonus * escala)
+end
+
+-- Ouro da venda: aplica passe, forja, admin e boost com piso seguro e teto do save.
+function Economy.OuroVenda(
+	fragmentos: number,
+	multOuro: number,
+	multZona: number,
+	multPasse: number,
+	multExtra: number?
+): number
+	local frag = Economy.SanitizeNumber(fragmentos, 9e15)
+	local ouro = Economy.SanitizeNumber(multOuro, 1e6)
+	if ouro <= 0 then
+		ouro = 1
+	end
+	local zona = Economy.SanitizeNumber(multZona, 100)
+	if zona <= 0 then
+		zona = 1
+	end
+	local passe = Economy.SanitizeNumber(multPasse, 100)
+	if passe <= 0 then
+		passe = 1
+	end
+	local extra = Economy.SanitizeNumber(multExtra or 1, 100)
+	if extra <= 0 then
+		extra = 1
+	end
+	return math.floor(Economy.SanitizeNumber(frag * ouro * zona * passe * extra, 9e15))
+end
+
 return Economy

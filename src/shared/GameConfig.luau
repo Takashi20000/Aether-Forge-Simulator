@@ -182,11 +182,12 @@ local Config = {
 			Nome = "Ovo de Pedra",
 			Preco = 100,
 			Cor = Color3.fromRGB(160, 150, 130),
+			-- Ouro alinhado à faixa da raridade (Economy.MultiplicadorPet aplica o mesmo valor).
 			Pets = {
 				{ Nome = "Golem de Rocha", Raridade = "Comum", Chance = 0.65, Ouro = 1.2, XP = 1 },
-				{ Nome = "Cristalito", Raridade = "Raro", Chance = 0.25, Ouro = 1.5, XP = 1 },
-				{ Nome = "Guardião de Magma", Raridade = "Epico", Chance = 0.08, Ouro = 2.0, XP = 1 },
-				{ Nome = "Tita Ancestral", Raridade = "Lendario", Chance = 0.02, Ouro = 3.0, XP = 1 },
+				{ Nome = "Cristalito", Raridade = "Raro", Chance = 0.25, Ouro = 1.9, XP = 1 },
+				{ Nome = "Guardião de Magma", Raridade = "Epico", Chance = 0.08, Ouro = 2.6, XP = 1 },
+				{ Nome = "Tita Ancestral", Raridade = "Lendario", Chance = 0.02, Ouro = 3.8, XP = 1 },
 			},
 		},
 		Cristalino = {
@@ -194,10 +195,10 @@ local Config = {
 			Preco = 1000,
 			Cor = Color3.fromRGB(90, 220, 255),
 			Pets = {
-				{ Nome = "Sprite Azul", Raridade = "Comum", Chance = 0.60, Ouro = 2.2, XP = 1.2 },
-				{ Nome = "Prisma Vivo", Raridade = "Raro", Chance = 0.28, Ouro = 3.0, XP = 1.4 },
-				{ Nome = "Fenix de Quartzo", Raridade = "Epico", Chance = 0.10, Ouro = 4.5, XP = 1.7 },
-				{ Nome = "Dragao Prismatico", Raridade = "Lendario", Chance = 0.02, Ouro = 7.0, XP = 2.2 },
+				{ Nome = "Sprite Azul", Raridade = "Comum", Chance = 0.60, Ouro = 1.35, XP = 1.2 },
+				{ Nome = "Prisma Vivo", Raridade = "Raro", Chance = 0.28, Ouro = 2.4, XP = 1.4 },
+				{ Nome = "Fenix de Quartzo", Raridade = "Epico", Chance = 0.10, Ouro = 3.5, XP = 1.7 },
+				{ Nome = "Dragao Prismatico", Raridade = "Lendario", Chance = 0.02, Ouro = 5.2, XP = 2.2 },
 			},
 		},
 		Cosmico = {
@@ -205,15 +206,15 @@ local Config = {
 			Preco = 10000,
 			Cor = Color3.fromRGB(180, 120, 255),
 			Pets = {
-				{ Nome = "Orbe Astral", Raridade = "Comum", Chance = 0.55, Ouro = 6.0, XP = 1.8 },
-				{ Nome = "Cometa", Raridade = "Raro", Chance = 0.30, Ouro = 9.0, XP = 2.3 },
-				{ Nome = "Nebulosa", Raridade = "Epico", Chance = 0.12, Ouro = 14.0, XP = 3.0 },
-				{ Nome = "Entidade Celestial", Raridade = "Lendario", Chance = 0.03, Ouro = 25.0, XP = 4.5 },
+				{ Nome = "Orbe Astral", Raridade = "Comum", Chance = 0.55, Ouro = 1.35, XP = 1.8 },
+				{ Nome = "Cometa", Raridade = "Raro", Chance = 0.30, Ouro = 2.4, XP = 2.3 },
+				{ Nome = "Nebulosa", Raridade = "Epico", Chance = 0.12, Ouro = 3.5, XP = 3.0 },
+				{ Nome = "Entidade Celestial", Raridade = "Lendario", Chance = 0.03, Ouro = 5.2, XP = 4.5 },
 			},
 		},
 	},
 
-	PetExclusivo = { Nome = "Fragmento Estelar", Raridade = "Lendario", Ouro = 30, XP = 5 },
+	PetExclusivo = { Nome = "Fragmento Estelar", Raridade = "Lendario", Ouro = 5.2, XP = 5 },
 
 	-- Upgrades com custo geométrico: Preco * Crescimento ^ nivelAtual.
 	Upgrades = {
@@ -239,7 +240,18 @@ local Config = {
 
 	-- Game feel: crítico, ponto fraco pulsante e combo.
 	Critico = { Chance = 0.2, Multiplicador = 3, PeriodoPontoFraco = 1.2, Tolerancia = 0.22 },
-	Combo = { Maximo = 10, Janela = 3, ReducaoPorCombo = 0.05, ReducaoMaxima = 0.15 },
+	Combo = {
+		Maximo = 10,
+		Janela = 3,
+		ReducaoPorCombo = 0.05,
+		ReducaoMaxima = 0.15,
+		-- Bônus por marco (pago uma vez ao avançar o combo); 25/50 ficam para combos futuros.
+		Marcos = {
+			{ Combo = 10, Bonus = 3 },
+			{ Combo = 25, Bonus = 8 },
+			{ Combo = 50, Bonus = 20 },
+		},
+	},
 
 	-- Fusão de pets: três iguais viram um do estágio seguinte.
 	Fusao = {
