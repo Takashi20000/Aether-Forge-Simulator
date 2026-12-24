@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UiTheme = require(script.Parent.Parent.UiTheme)
 local SfxPlayer = require(script.Parent.Parent.SfxPlayer)
+local SaldoChip = require(script.Parent.SaldoChip)
 local _Economy = require(ReplicatedStorage.Shared.Economy)
 local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
@@ -478,11 +479,18 @@ local function garantirJanela(): Frame?
 
 	local fechar = Instance.new("TextButton")
 	fechar.Name = "Fechar"
-	fechar.AnchorPoint = Vector2.new(1, 0)
-	fechar.Position = UDim2.new(1, -10, 0, 8)
-	fechar.Size = UDim2.new(0, 34, 0, 34)
+	fechar.AnchorPoint = Vector2.new(0, 0)
+	fechar.Position = UDim2.new(1, -50, 0, 8)
+	fechar.Size = UDim2.new(0, 40, 0, 40)
 	fechar.Parent = janela
-	estilizarBotao(fechar, "X", Color3.fromRGB(196, 62, 74))
+	estilizarBotao(fechar, "X", UiTheme.Vermelho)
+	fechar.Font = Enum.Font.GothamBlack
+	fechar.TextSize = 22
+	fechar.TextStrokeTransparency = 0.35
+	local cantoFechar = fechar:FindFirstChildOfClass("UICorner")
+	if cantoFechar then
+		cantoFechar.CornerRadius = UDim.new(0, 10)
+	end
 	fechar.MouseButton1Click:Connect(function()
 		if fecharFn then
 			fecharFn()
@@ -876,6 +884,20 @@ local function garantirJanela(): Frame?
 	layout.Padding = UDim.new(0, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = listaMissoes
+	-- Estado vazio: aparece quando não há missão principal nem diária para mostrar.
+	local vazioMissoes = mkLabel(
+		listaMissoes,
+		"VazioMissoes",
+		"Nenhuma missão ativa neste capítulo — continue minerando para desbloquear.",
+		UDim2.new(0, 0, 0, 0),
+		UDim2.new(1, 0, 0, 44),
+		UiTheme.TextoSuave,
+		14
+	)
+	vazioMissoes.LayoutOrder = -1
+	vazioMissoes.TextWrapped = true
+	vazioMissoes.TextYAlignment = Enum.TextYAlignment.Center
+	vazioMissoes.Visible = false
 
 	for i = 1, 5 do
 		local linha = criarLinhaMissao(listaMissoes, "Principal" .. i, i)
@@ -915,6 +937,8 @@ local function garantirJanela(): Frame?
 			d.ZIndex = math.max(d.ZIndex + 10, 11)
 		end
 	end
+	-- Chip de saldo depois do deslocamento: mantém a camada própria acima do conteúdo.
+	SaldoChip.garantir(janela)
 	mostrarAba("Colecao")
 	return janela
 end
@@ -963,6 +987,7 @@ function DiarioPanel.atualizar(estado: Estado)
 	if not janela then
 		return
 	end
+	SaldoChip.atualizarTodos(estado)
 	local descobertos = estado.PetsDescobertos
 	if type(descobertos) ~= "table" then
 		descobertos = {}
@@ -1182,6 +1207,28 @@ function DiarioPanel.atualizar(estado: Estado)
 			local diarias = if type((estadoMissoes :: any).Diarias) == "table"
 				then (estadoMissoes :: any).Diarias.Missoes
 				else {}
+			local temPrincipal = false
+			if type(missoesCap) == "table" then
+				for i = 1, 5 do
+					if type((missoesCap :: any)[i]) == "table" then
+						temPrincipal = true
+						break
+					end
+				end
+			end
+			local temDiaria = false
+			if type(diarias) == "table" then
+				for i = 1, 4 do
+					if type((diarias :: any)[i]) == "table" then
+						temDiaria = true
+						break
+					end
+				end
+			end
+			local vazioMis = listaMissoes:FindFirstChild("VazioMissoes")
+			if vazioMis and vazioMis:IsA("TextLabel") then
+				vazioMis.Visible = not temPrincipal and not temDiaria
+			end
 			local sep = listaMissoes:FindFirstChild("Separador")
 			if sep and sep:IsA("TextLabel") then
 				sep.Text = "DIÁRIAS DE HOJE · recompensas resgatáveis"

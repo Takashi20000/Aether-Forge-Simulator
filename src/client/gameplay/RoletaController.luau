@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Sons = require(script.Parent.Parent.Sons)
 local SfxPlayer = require(script.Parent.Parent.SfxPlayer)
 local UiTheme = require(script.Parent.Parent.UiTheme)
+local SaldoChip = require(script.Parent.Parent.ui.SaldoChip)
 local IconsConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("config"):WaitForChild("IconsConfig"))
 local RoletaConfig =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("config"):WaitForChild("RoletaConfig"))
@@ -181,7 +182,7 @@ local function atualizarBotoes()
 	UiTheme.estadoBotao(botaoGratis, if podeGirar then "normal" else "disabled", UiTheme.sucesso)
 	if botaoRobux then
 		botaoRobux.Text = string.format(
-			"Robux: %d / %d / %d · em breve",
+			"Robux: %d/%d/%d · em breve",
 			RoletaConfig.Precos[1].Robux,
 			RoletaConfig.Precos[2].Robux,
 			RoletaConfig.Precos[3].Robux
@@ -191,7 +192,7 @@ local function atualizarBotoes()
 	for _, preco in ipairs(RoletaConfig.Precos) do
 		local bt = botoesCompra[preco.Giros]
 		if bt then
-			bt.Text = string.format("Comprar %dx · %d Gemas", preco.Giros, preco.Gemas)
+			bt.Text = string.format("%dx · %d Gemas", preco.Giros, preco.Gemas)
 			UiTheme.estadoBotao(bt, if girando then "disabled" else "normal", UiTheme.acao)
 		end
 	end
@@ -486,9 +487,9 @@ local function montar()
 	-- Faixa do cabeçalho em azul com coroa: título em caixa alta e centrado.
 	local cabecalho = Instance.new("Frame")
 	cabecalho.Name = "Cabecalho"
-	cabecalho.AnchorPoint = Vector2.new(0.5, 0)
-	cabecalho.Position = UDim2.new(0.5, 0, 0, 10)
-	cabecalho.Size = UDim2.fromOffset(440, 54)
+	cabecalho.AnchorPoint = Vector2.new(0, 0)
+	cabecalho.Position = UDim2.new(0, 204, 0, 10)
+	cabecalho.Size = UDim2.fromOffset(400, 54)
 	cabecalho.BackgroundColor3 = Color3.fromRGB(54, 118, 220)
 	cabecalho.BorderSizePixel = 0
 	cabecalho.ZIndex = 6
@@ -539,6 +540,10 @@ local function montar()
 		tamanhoTexto = 24,
 	})
 	elevarBotao(fechar, 9)
+	-- Chip de saldo à esquerda do cabeçalho (camada acima do painel, sem cobrir o X).
+	-- AnchorPoint (0,0): o chip cresce para a direita, dentro da borda esquerda do painel.
+	local chipRoleta = SaldoChip.garantir(janela, UDim2.new(0, 12, 0, 14), 10, 184)
+	chipRoleta.AnchorPoint = Vector2.new(0, 0)
 
 	-- Roda à esquerda (420x420) e painel de ações/premiações à direita.
 	local areaDisco = Instance.new("Frame")
@@ -671,7 +676,7 @@ local function montar()
 		local bt = UiTheme.botao({
 			pai = painel,
 			nome = "Comprar" .. preco.Giros,
-			texto = string.format("Comprar %dx · %d Gemas", preco.Giros, preco.Gemas),
+			texto = string.format("%dx · %d Gemas", preco.Giros, preco.Gemas),
 			posicao = UDim2.fromOffset(12, y),
 			tamanho = UDim2.new(1, -24, 0, 42),
 			cor = UiTheme.acao,
@@ -681,7 +686,8 @@ local function montar()
 				end
 			end,
 			raio = 10,
-			tamanhoTexto = 16,
+			minTexto = 10,
+			tamanhoTexto = 15,
 		})
 		elevarBotao(bt, 7)
 		botoesCompra[preco.Giros] = bt
@@ -701,6 +707,7 @@ local function montar()
 			end
 		end,
 		raio = 10,
+		minTexto = 8,
 		tamanhoTexto = 13,
 	})
 	elevarBotao(brRobux, 7)
@@ -793,6 +800,20 @@ local function montar()
 		if sc then
 			sc.Scale = escala
 		end
+		-- X maior quando o modal encolhe: alvo de toque físico de 40 px no mobile.
+		-- O tamanho é dividido pela escala para compensar o UIScale da janela.
+		if escala < 0.8 then
+			local tam = math.ceil(40 / escala)
+			local margem = math.ceil(10 / escala)
+			local topo = math.ceil(8 / escala)
+			fechar.Size = UDim2.fromOffset(tam, tam)
+			fechar.Position = UDim2.new(1, -(tam + margem), 0, topo)
+			fechar.TextSize = math.floor(22 / escala)
+		else
+			fechar.Size = UDim2.fromOffset(44, 44)
+			fechar.Position = UDim2.new(1, -58, 0, 12)
+			fechar.TextSize = 24
+		end
 	end
 	aplicarEscalaRoleta()
 	if gui then
@@ -866,6 +887,7 @@ function RoletaController.estado(d: any)
 	end
 	gratisEm = tonumber(d.RoletaGratisEm) or gratisEm
 	bonusSpins = tonumber(d.BonusSpins) or bonusSpins
+	SaldoChip.atualizarTodos(d)
 	atualizarBotoes()
 end
 

@@ -26,7 +26,7 @@ local function criarCanal(evento: string, def: SfxConfig.EventoSfx): { Sound }
 		local som = Instance.new("Sound")
 		som.Name = "Sfx_" .. evento .. i
 		som.SoundId = def.Id
-		som.Volume = def.Volume
+		som.Volume = def.Volume * Sons.volume()
 		som.Parent = SoundService
 		lista[i] = som
 	end
@@ -97,6 +97,7 @@ function SfxPlayer.tocar(evento: string): boolean
 		velocidade = SfxConfig.PitchMin + math.random() * (SfxConfig.PitchMax - SfxConfig.PitchMin)
 	end
 	som.PlaybackSpeed = velocidade
+	som.Volume = def.Volume * Sons.volume()
 	som.TimePosition = 0
 	som:Play()
 	table.insert(vozesAtivas, som)

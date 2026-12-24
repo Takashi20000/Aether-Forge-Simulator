@@ -80,3 +80,31 @@
 - **Testes:** novo `tests/economia-v265.spec.luau` (5 testes) integrado a `tests/run.luau` → **29/29 verdes** (24 + 5). `verify.ps1` → **5/5 OK** (selene 0/0, stylua, luau-lsp 0/0, rojo build).
 - **Entregáveis:** `docs/auditoria/simulacao-economia-v265.md`, `tools/simular_economia.py`, `tools/simulador_economia_v265.py`, `tools/ler_configs_v265.luau`.
 - **Status:** Fase 5 concluída; próximo: Fase 6 (UI/UX mobile + acessibilidade + chips de saldo + Admin 4 abas + `Escape` + toggles reais).
+
+## Fase 6 — Refino UI/UX mobile, modais, acessibilidade e preferências reais
+
+- **Horário:** 2026-12-24 06:36 -03:00. Branch `feat/mega-refino-v265` (base F5 `f23afc6`).
+- **Entregue e validado:**
+  - **Mini-botões + Retenção legíveis no mobile:** `botaoLegado` com `TextScaled` + `UITextSizeConstraint` (11–17), texto 16, contorno; `Retencao` com título 16 / texto 15; `escalaLat` 0.9 (muito pequeno) / 0.95 (pequeno); 667×375 recapturado e aprovado.
+  - **Chip de saldo em todos os modais:** novo `SaldoChip` (Ouro/Gemas/Mochila, borda e mochila vermelhas em ≥90%, registry e `atualizarTodos`), garantido em `Hud.janela`, Diário, Santuário, Roleta (âncora 0,0 e X/posição calculados pela escala) e todos os frames `Janela*`; atualização em tempo real validada via `AetherTeste` (54.3K / 8 / 195/200 vermelho).
+  - **X e Escape:** X padrão 40×40 (56×56 em touch/pequeno via `ajustarFecharModais`), diário com X maior (22, GothamBlack, cantos 10, AnchorPoint 0,0); Escape fecha Loja pela HUD e o modal de ovo (listener ignora `gameProcessed`).
+  - **Exclusividade de modais:** atributo `ModalOvo` fecha modais do HUD quando o ovo abre; `FecharOvoModal` fecha o ovo quando um modal do HUD abre (listener com `WaitForChild` em `task.spawn`). Validado com cliques reais no Studio: Loja→ovo fecha Loja (`vis=[] Ovo=true ModalOvo=true Barra=false Esc=false`); clique real `BtLoja` com ovo aberto fecha ovo e abre Loja; clique `BtMissoes` com Loja aberta troca para Diário sem empilhar.
+  - **Avisos de mochila e guia:** `GuiaObjetivo` e dica ficam em vermelho em ≥90%; em 100% popup “Mochila cheia! Venda na Forja para continuar.”; `BtVenderAgora` com verde + contorno dourado em ≥90%; confirmado por seed ao vivo e reset.
+  - **Toggles reais em Configurações:** `Preferencias` ganhou `Tremor`, `Particulas`, `Feedback`, `Volume` (1 / 0.75 / 0.5 / 0.25 / 0), persistidos retrocompatíveis em `DataManager`/`GameServer`; `Sons`, `SfxPlayer` e `Effects` respeitam. Config 560×420 em grade de 7 botões + volume, testado ao vivo (Tremor, Volume 100→75%, textos atualizados).
+  - **Probabilidades exatas dos ovos:** novo `ProbabilidadesOvo` + `ProbabilidadesOvo` em `EggHatchController` (chips 2 colunas com nome e `%` exatas, ex.: Golem de Rocha 65%, Titã Ancestral 2%) e billboards do `WorldBuilder`; 3 testes novos.
+  - **Roleta:** textos de compra encurtados (`1x · 25 Gemas`, `Robux: 19/49/149 · em breve`), `minTexto` via `UiTheme.botao`; `TextFits=true` em todos os botões no desktop e mobile 844/667; capturas finais aprovadas.
+  - **Estados vazios e confirmações:** `VazioMissoes` no Diário; `TudoResgatado` em Presentes; confirmação dupla em Excluir Pets (4 s, assinatura ordenada); `JanelaFusao` título “FUSÃO”.
+- **Testes/gates:** `lune run tests/run.luau` → **32/32 OK**; `tools/ci/verify.ps1` → **5/5 OK** (selene 0/0, stylua, luau-lsp 0/0, rojo build). Console do Studio: apenas warnings esperados de `DataStore` (place local não publicado).
+- **Nota de método:** `require` via `execute_luau` cria uma segunda instância do módulo na VM do console; por isso a exclusividade e o Escape foram validados com entradas reais (cliques OS/MCP e teclado), não apenas por chamadas diretas ao módulo.
+- **Vereditos visuais (capturas em `.opencode/screenshots/diagnostico/`):**
+  | Arquivo | Fase | Resolução | Analisador | Veredito | Achados |
+  |---|---|---|---|---|---|
+  | `f6_mobile667_hud_final.png` | F6 | 667×375 | read (crop 1.35×) | APROVADO | Fontes de Retenção e mini-botões legíveis; sem colisão com thumbstick/pulo/“Abrir Códigos”; GRÁTIS dentro da tela (right 650 < 666). |
+  | `f6_mobile667_diario_final.png` | F6 | 667×375 | read (crop 1.25×) | APROVADO | Título, chip de saldo, X vermelho 38 px e abas legíveis; marcos em scroll horizontal. |
+  | `f6_mobile844_roleta_final.png` | F6 | 844×390 | read (crop 1.05×) | APROVADO | Chip dentro do painel, X 40×40, botões “1x/3x/10x · N Gemas” e Robux completos sem vazar. |
+  | `f6_desktop_roleta_final.png` | F6 | 1280×720 (vp 1080×436) | read (crop 1.3×) | APROVADO | Todos os botões `TextFits=true`; Robux e Comprar 10x sem corte; X e chip ok. |
+  | `f6_mobile844_hud3.png`, `f6_mobile844_config/presentes/codigos/loja/fusao/diario/diario_missoes.png` | F6 | 844×390 | read (montagem 6× + crops) | APROVADO | Layouts, chips, X, abas, estados vazios e toggles ok. |
+  | `f6_desktop_diario.png`, `f6_desktop_config*.png`, `f6_desktop_admin_*.png`, `f6_desktop_ovo_pedra.png` | F6 | 1280×720 | read (crops) | APROVADO | Admin 4 abas (Economia ON/OFF + scroll RECURSOS, Pets/Ovos, Eventos/Meteoro, Teleporte), Config 7 toggles + volume, Diário e ovo com % exatas. |
+  - Capturas antigas de iterações (`f6_mobile667_hud_fix.png`, `f6_mobile667_diario.png`, `f6_desktop_roleta.png`, `f6_desktop_roleta_fix.png`) mantidas como histórico; as finais são as listadas acima.
+- **Higiene do Studio:** device simulator `QA_844x390`/`QA_667x375` removidos, `StopSimulationAsync` executado, Play encerrado (Studio em Edit).
+- **Status:** Fase 6 concluída; próximo: Fase 7 (juice de mineração, retenção, FTUE, eventos).

@@ -393,10 +393,24 @@ local function normalizar(raw: any): Dados
 	-- Preferências: qualquer valor ausente volta a ligado.
 	local prefRaw: any = bruto.Preferencias
 	if type(prefRaw) == "table" then
+		-- Volume sempre finito em 0..1; saves v264 sem as chaves novas ficam ligados.
+		local volumePref: any = prefRaw.Volume
+		if
+			type(volumePref) ~= "number"
+			or volumePref ~= volumePref
+			or volumePref == math.huge
+			or volumePref == -math.huge
+		then
+			volumePref = 1
+		end
 		dados.Preferencias = {
 			Som = prefRaw.Som ~= false,
 			Popups = prefRaw.Popups ~= false,
 			Guia = prefRaw.Guia ~= false,
+			Tremor = prefRaw.Tremor ~= false,
+			Particulas = prefRaw.Particulas ~= false,
+			Feedback = prefRaw.Feedback ~= false,
+			Volume = math.clamp(volumePref, 0, 1),
 		}
 	end
 	BoostService.Normalizar(dados)

@@ -12,6 +12,7 @@ local SfxPlayer = require(script.Parent.SfxPlayer)
 local Preferencias = require(script.Parent.Preferencias)
 local AlertPopupController = require(script.Parent.ui.AlertPopupController)
 local IconeTexto = require(script.Parent.ui.IconeTexto)
+local SaldoChip = require(script.Parent.ui.SaldoChip)
 local MonetizationConfig = require(ReplicatedStorage.Shared.MonetizationConfig)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
@@ -148,6 +149,13 @@ local jogador = Players.LocalPlayer
 local evento: RemoteEvent
 local gui: ScreenGui
 local janelaAtual = ""
+-- Refs/estado das melhorias de UI: destaque de venda, avisos de mochila e confirmação de exclusão.
+local botaoVenderAgora: TextButton? = nil
+local hubDica: TextLabel? = nil
+local nivelAvisoMochila = 0
+local confirmarExclusaoAte = 0
+local confirmarExclusaoNomes: { string } = {}
+local confirmarExclusaoToken = 0
 
 -- Recupera referência do HUD se o upvalue foi perdido (defensivo).
 local function resolverGui(): ScreenGui?
@@ -161,6 +169,32 @@ local function resolverGui(): ScreenGui?
 		return gui
 	end
 	return nil
+end
+-- X de todos os modais: alvo confortável no touch (56 design ≈ 38 px físicos a 0.68).
+local function ajustarFecharModais()
+	local g = if gui and gui.Parent then gui else resolverGui()
+	if not g then
+		return
+	end
+	local cam = workspace.CurrentCamera
+	local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
+	local vpValido = vp.X > 2 and vp.Y > 2
+	local pequeno = vpValido and (vp.X < 900 or vp.Y < 540)
+	local grande = UserInputService.TouchEnabled or pequeno
+	for _, filho in ipairs(g:GetChildren()) do
+		if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Janela" then
+			local fechar = filho:FindFirstChild("Fechar")
+			if fechar and fechar:IsA("TextButton") then
+				if grande then
+					fechar.Size = UDim2.fromOffset(56, 56)
+					fechar.Position = UDim2.new(1, -64, 0, 6)
+				else
+					fechar.Size = UDim2.fromOffset(40, 40)
+					fechar.Position = UDim2.new(1, -50, 0, 8)
+				end
+			end
+		end
+	end
 end
 -- Backpack nativa some enquanto qualquer modal estiver aberto.
 local ultimaBackpackOculta: boolean? = nil
@@ -422,13 +456,13 @@ local function janela(nome: string, tamanho: UDim2): Frame
 		pai = f,
 		nome = "Fechar",
 		texto = "X",
-		posicao = UDim2.new(1, -46, 0, 8),
-		tamanho = UDim2.fromOffset(36, 36),
+		posicao = UDim2.new(1, -50, 0, 8),
+		tamanho = UDim2.fromOffset(40, 40),
 		cor = UiTheme.Vermelho,
 		raio = 10,
 		fonte = UiTheme.Titulo,
-		tamanhoTexto = 20,
-		minTexto = 16,
+		tamanhoTexto = 22,
+		minTexto = 18,
 		clique = function()
 			-- Fecha pelo estado central: o escurecimento sai de cena junto.
 			Hud.alternar("")
@@ -439,6 +473,8 @@ local function janela(nome: string, tamanho: UDim2): Frame
 	if fundoFechar and fundoFechar:IsA("GuiObject") then
 		fundoFechar.ZIndex = 11
 	end
+	-- Chip de saldo sempre visível dentro do modal (atualizado pelo Hud.atualizar).
+	SaldoChip.garantir(f)
 	return f
 end
 
@@ -1379,6 +1415,18 @@ local function atualizarPresentes()
 				end
 			end
 		end
+	end
+	-- Estado vazio: todos os presentes do dia já foram coletados.
+	local lblTudo = janelaPresentes:FindFirstChild("TudoResgatado")
+	if lblTudo and lblTudo:IsA("TextLabel") then
+		local todosColetados = #Config.Presentes > 0
+		for i = 1, #Config.Presentes do
+			if coletados[i] ~= true then
+				todosColetados = false
+				break
+			end
+		end
+		lblTudo.Visible = todosColetados
 	end
 end
 
@@ -2383,7 +2431,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			end
 			-- Nunca vaza a borda nem invade a BarraTopo: limita pela largura/altura uteis.
 			local larguraBase = 354
-			local alturaBase = 176
+			local alturaBase = 182
 			local larguraDisponivel = vp.X / escalaGui - margemDireita - 8 / escalaGui
 			local alturaDisponivel = vp.Y / escalaGui - margemBaixo - (topoBottom + 6)
 			s = math.min(s, larguraDisponivel / larguraBase, alturaDisponivel / alturaBase)
@@ -2424,7 +2472,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				novoEscalaLateral.Parent = lateral
 				escalaLateral = novoEscalaLateral
 			end
-			local escalaLat = if muitoPequeno then 0.82 elseif pequeno then 0.9 else 1
+			local escalaLat = if muitoPequeno then 0.9 elseif pequeno then 0.95 else 1
 			escalaLateral.Scale = escalaLat
 			-- Quando admin visível, desloca Lateral para baixo do BtAdmin (evita colisão ADM x Lateral).
 			local yLateral = topoBottom + 10
@@ -2451,6 +2499,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			-- Evita encostar no thumbstick (zona inferior esquerda).
 			btnVenderLateral.Position = UDim2.new(0, 14, 1, if touch then -196 else -116)
 		end
+		ajustarFecharModais()
 	end
 
 	local function aplicarLayoutHud()
@@ -2631,7 +2680,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Retenção: caminho curto para o próximo Rebirth, sempre visível (painel lateral compacto).
 	local retencao = Instance.new("Frame")
 	retencao.Name = "Retencao"
-	retencao.Size = UDim2.new(1, -12, 0, 62)
+	retencao.Size = UDim2.new(1, -12, 0, 68)
 	retencao.Position = UDim2.new(0, 6, 0, 52)
 	retencao.BackgroundColor3 = UiTheme.Fundo
 	retencao.BackgroundTransparency = 0.12
@@ -2648,29 +2697,29 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	bordaRet.Parent = retencao
 	local tituloRet = Instance.new("TextLabel")
 	tituloRet.Name = "Titulo"
-	tituloRet.Size = UDim2.new(1, -20, 0, 16)
+	tituloRet.Size = UDim2.new(1, -20, 0, 18)
 	tituloRet.Position = UDim2.new(0, 10, 0, 6)
 	tituloRet.BackgroundTransparency = 1
 	tituloRet.Text = "PRÓXIMO REBIRTH"
 	tituloRet.TextColor3 = Color3.fromRGB(205, 170, 255)
 	tituloRet.Font = Enum.Font.GothamBold
-	tituloRet.TextSize = 12
+	tituloRet.TextSize = 16
 	tituloRet.TextXAlignment = Enum.TextXAlignment.Left
 	tituloRet.Parent = retencao
 	local textoRet = Instance.new("TextLabel")
 	textoRet.Name = "Texto"
-	textoRet.Size = UDim2.new(1, -20, 0, 16)
-	textoRet.Position = UDim2.new(0, 10, 0, 23)
+	textoRet.Size = UDim2.new(1, -20, 0, 18)
+	textoRet.Position = UDim2.new(0, 10, 0, 25)
 	textoRet.BackgroundTransparency = 1
 	textoRet.Text = "Nv. 1/10 · 0/10K"
 	textoRet.TextColor3 = Color3.fromRGB(230, 236, 248)
 	textoRet.Font = Enum.Font.GothamMedium
-	textoRet.TextSize = 12
+	textoRet.TextSize = 15
 	textoRet.TextXAlignment = Enum.TextXAlignment.Left
 	textoRet.Parent = retencao
 	local fundoRet = Instance.new("Frame")
 	fundoRet.Size = UDim2.new(1, -20, 0, 8)
-	fundoRet.Position = UDim2.new(0, 10, 0, 46)
+	fundoRet.Position = UDim2.new(0, 10, 0, 50)
 	fundoRet.BackgroundColor3 = Color3.fromRGB(32, 30, 46)
 	fundoRet.BorderSizePixel = 0
 	fundoRet.ClipsDescendants = true
@@ -2768,8 +2817,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	botoes.Name = "Botoes"
 	botoes.BackgroundTransparency = 1
 	botoes.AnchorPoint = Vector2.new(1, 1)
-	-- Largura real: 3*114 + 2*6 = 354. Altura: 50 + 4 + 50 + 6 + (30*2 + 6) = 176.
-	botoes.Size = UDim2.new(0, 354, 0, 176)
+	-- Largura real: 3*114 + 2*6 = 354. Altura: 50 + 4 + 50 + 6 + (32*2 + 6) = 182.
+	botoes.Size = UDim2.new(0, 354, 0, 182)
 	-- Posição base segura; aplicarLayoutResponsivo() recalcula por viewport/touch.
 	botoes.Position = UDim2.new(1, -16, 1, -10)
 	botoes.ZIndex = 2
@@ -2968,44 +3017,49 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	linhaLegado.Name = "Legado"
 	linhaLegado.BackgroundTransparency = 1
 	linhaLegado.Position = UDim2.new(0, 0, 0, 110)
-	linhaLegado.Size = UDim2.new(1, 0, 0, 66)
+	linhaLegado.Size = UDim2.new(1, 0, 0, 72)
 	linhaLegado.Parent = botoes
 	local layoutLegado = Instance.new("UIGridLayout")
 	-- 3 colunas x 2 linhas = 6 botões, alinhado à largura dos 3 cards superiores (114*3 + 6*2 = 354).
-	layoutLegado.CellSize = UDim2.new(0, 114, 0, 30)
+	layoutLegado.CellSize = UDim2.new(0, 114, 0, 32)
 	layoutLegado.CellPadding = UDim2.new(0, 6, 0, 6)
 	layoutLegado.SortOrder = Enum.SortOrder.LayoutOrder
 	layoutLegado.FillDirectionMaxCells = 3
 	layoutLegado.Parent = linhaLegado
 
-	-- 5 botões menores: 13 px branco puro com contorno escuro simétrico (sem borrar).
+	-- 5 botões menores: 14 px branco puro com contorno escuro simétrico (sem borrar).
 	local function botaoLegado(nome: string, texto: string, ordem: number, cor: Color3, acao: () -> ())
 		local b = Instance.new("TextButton")
 		b.Name = nome
 		b.LayoutOrder = ordem
 		b.BackgroundColor3 = cor
 		b.Text = texto
-		b.TextSize = 13
+		b.TextSize = 16
 		b.Font = Enum.Font.GothamBold
 		b.TextColor3 = Color3.new(1, 1, 1)
 		b.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
-		b.TextStrokeTransparency = 0.45
+		b.TextStrokeTransparency = 0.2
 		b.AutoButtonColor = true
-		b.TextScaled = false
-		b.TextTruncate = Enum.TextTruncate.AtEnd
+		-- TextScaled com teto: mini-botões crescem no mobile (667x375) sem cortar o rótulo.
+		b.TextScaled = true
+		b.TextTruncate = Enum.TextTruncate.None
 		b.ZIndex = 3
 		b.Parent = linhaLegado
+		local limiteLegado = Instance.new("UITextSizeConstraint")
+		limiteLegado.MinTextSize = 11
+		limiteLegado.MaxTextSize = 17
+		limiteLegado.Parent = b
 		local c = Instance.new("UICorner")
 		c.CornerRadius = UDim.new(0, 8)
 		c.Parent = b
 		local st = Instance.new("UIStroke")
 		st.Color = Color3.fromRGB(14, 18, 26)
-		st.Thickness = 1.0
-		st.Transparency = 0.1
+		st.Thickness = 1.4
+		st.Transparency = 0.05
 		st.Parent = b
 		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 4)
-		pad.PaddingRight = UDim.new(0, 4)
+		pad.PaddingLeft = UDim.new(0, 3)
+		pad.PaddingRight = UDim.new(0, 3)
 		pad.Parent = b
 		b.MouseButton1Click:Connect(acao)
 		return b
@@ -3054,6 +3108,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		padVender.PaddingLeft = UDim.new(0, 4)
 		padVender.PaddingRight = UDim.new(0, 4)
 	end
+	botaoVenderAgora = btVender
 
 	-- Admin: botão no canto superior esquerdo, longe da PlayerList e da Hotbar.
 	local btAdmin = botao(gui, "BtAdmin", "ADM", UDim2.new(0, 12, 0, 118), function()
@@ -3073,13 +3128,6 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Pets: grade de cards com retrato, raridade e multiplicador.
 	local pets = janela("JanelaPets", UDim2.fromScale(0.76, 0.80))
-	local fecharPets = pets:FindFirstChild("Fechar")
-	if fecharPets and fecharPets:IsA("TextButton") then
-		fecharPets.Text = "X"
-		fecharPets.Position = UDim2.new(1, -40, 0, 8)
-		fecharPets.Size = UDim2.new(0, 32, 0, 32)
-		ajustarTexto(fecharPets, 16, 22)
-	end
 
 	local cabecalho = Instance.new("Frame")
 	cabecalho.Name = "Cabecalho"
@@ -3358,29 +3406,47 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local btDesequipar = botao(rodape, "DesequiparTodos", "Desequipar Todos", UDim2.new(0.3333, 4, 0, 6), function()
 		evento:FireServer("Pet", { Acao = "DesequiparTodos" })
 	end, UDim2.new(0.3333, -8, 0, 42))
-	local btExcluir = botao(
-		rodape,
-		"ExcluirSelecionados",
-		"Excluir Selecionados",
-		UDim2.new(0.6666, 8, 0, 6),
-		function()
-			local nomes: { string } = {}
-			for chave, marcado in pairs(selecionado) do
-				if marcado then
-					nomes[#nomes + 1] = chave
+	local btExcluir: TextButton
+	btExcluir = botao(rodape, "ExcluirSelecionados", "Excluir Selecionados", UDim2.new(0.6666, 8, 0, 6), function()
+		local nomes: { string } = {}
+		for chave, marcado in pairs(selecionado) do
+			if marcado then
+				nomes[#nomes + 1] = chave
+			end
+		end
+		if #nomes == 0 then
+			Hud.aviso("Selecione um pet")
+			return
+		end
+		table.sort(nomes)
+		local assinatura = table.concat(nomes, "|")
+		local confirmado = os.clock() <= confirmarExclusaoAte
+			and assinatura == table.concat(confirmarExclusaoNomes, "|")
+		if not confirmado then
+			-- Confirmação dupla: primeiro clique arma por 4 s, segundo exclui.
+			confirmarExclusaoNomes = nomes
+			confirmarExclusaoAte = os.clock() + 4
+			confirmarExclusaoToken += 1
+			local meuToken = confirmarExclusaoToken
+			btExcluir.Text = "Confirmar exclusão (" .. #nomes .. ")?"
+			Hud.aviso("Clique novamente para confirmar a exclusão.")
+			task.delay(4, function()
+				if meuToken == confirmarExclusaoToken and btExcluir.Parent then
+					btExcluir.Text = "Excluir Selecionados"
+					confirmarExclusaoNomes = {}
+					confirmarExclusaoAte = 0
 				end
-			end
-			if #nomes == 0 then
-				Hud.aviso("Selecione um pet")
-				return
-			end
-			-- Limpa a seleção local: o servidor confirma a exclusão e reenvia o estado.
-			selecionado = {}
-			evento:FireServer("Pet", { Acao = "ExcluirSelecionados", Nomes = nomes })
-		end,
-		UDim2.new(0.3333, -8, 0, 42),
-		Color3.fromRGB(196, 62, 74)
-	)
+			end)
+			return
+		end
+		confirmarExclusaoToken += 1
+		confirmarExclusaoNomes = {}
+		confirmarExclusaoAte = 0
+		btExcluir.Text = "Excluir Selecionados"
+		-- Limpa a seleção local: o servidor confirma a exclusão e reenvia o estado.
+		selecionado = {}
+		evento:FireServer("Pet", { Acao = "ExcluirSelecionados", Nomes = nomes })
+	end, UDim2.new(0.3333, -8, 0, 42), Color3.fromRGB(196, 62, 74))
 	-- Teto 20 px: os três rótulos longos cabem com folga lateral no rodapé.
 	for _, btRodape in ipairs({ btMelhores, btDesequipar, btExcluir }) do
 		local limRodape = btRodape:FindFirstChildOfClass("UITextSizeConstraint")
@@ -3392,7 +3458,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	-- Máquina de Fusão: janela própria, alimentada pelo mesmo inventário.
 	local fusao = janela("JanelaFusao", UDim2.new(0, 420, 0, 430))
-	local tituloFusao = rotulo(fusao, "Titulo", "MÁQUINA DE FUSÃO", UDim2.new(0, 14, 0, 8), UiTheme.Dourado, 18)
+	local tituloFusao = rotulo(fusao, "Titulo", "FUSÃO", UDim2.new(0, 14, 0, 8), UiTheme.Dourado, 18)
 	tituloFusao.Size = UDim2.new(1, -56, 0, 26)
 	tituloFusao.Font = Enum.Font.GothamBold
 	tituloFusao.TextXAlignment = Enum.TextXAlignment.Left
@@ -3906,11 +3972,6 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local tituloLoja = rotulo(loja, "TituloLoja", "LOJA", UDim2.new(0, 14, 0, 10), UiTheme.Dourado, 20)
 	tituloLoja.Size = UDim2.new(1, -64, 0, 26)
 	tituloLoja.Font = Enum.Font.GothamBold
-	local fecharLoja = loja:FindFirstChild("Fechar")
-	if fecharLoja and fecharLoja:IsA("TextButton") then
-		fecharLoja.Position = UDim2.new(1, -40, 0, 8)
-		fecharLoja.Size = UDim2.new(0, 32, 0, 32)
-	end
 
 	local abaLojaAtualLocal = "Gamepasses"
 	local mostrarTodosPassesLocal = false
@@ -5088,6 +5149,19 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	tituloPresentes.Size = UDim2.new(1, -72, 0, 26)
 	tituloPresentes.Font = UiTheme.Titulo
 	tituloPresentes.TextStrokeTransparency = 1
+	-- Estado vazio: aparece quando os seis presentes do dia já foram coletados.
+	local presentesTudo = rotulo(
+		presentes,
+		"TudoResgatado",
+		"Todos os presentes de hoje já foram resgatados — volte amanhã!",
+		UDim2.new(0, 16, 0, 36),
+		UiTheme.Verde,
+		12
+	)
+	presentesTudo.Size = UDim2.new(1, -32, 0, 14)
+	presentesTudo.Font = UiTheme.CorpoBold
+	presentesTudo.TextXAlignment = Enum.TextXAlignment.Left
+	presentesTudo.Visible = false
 	local listaPresentes = Instance.new("ScrollingFrame")
 	listaPresentes.Name = "Lista"
 	listaPresentes.Size = UDim2.new(1, -20, 1, -64)
@@ -5434,6 +5508,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	hubProgresso = contagemProg
 	hubBarra = barraCod
 	hubEscala = escalaHub
+	hubDica = dicaHub
+	-- Chip de saldo compacto no topo do hub (acima do conteúdo, ao lado do X).
+	SaldoChip.garantir(hub, UDim2.new(1, -72, 0, 10), 30)
 
 	btHub.MouseButton1Click:Connect(function()
 		if hubOcupado then
@@ -5656,6 +5733,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	-- Camadas explicitas (ZIndexBehavior Global): HUD (2) < escurecimento (5)
 	-- < janela (10) < conteudo (11+). O X e o ultimo a receber clique.
 	local function subirConteudo(d: Instance)
+		if d.Name == "ChipSaldo" or d:FindFirstAncestor("ChipSaldo") then
+			return
+		end
 		if d:IsA("ScrollingFrame") and d.BackgroundTransparency > 0.05 then
 			-- Listas/rolagens ganham painel escuro translúcido (nunca o cinza padrão).
 			d.BackgroundColor3 = Color3.fromRGB(12, 16, 26)
@@ -5667,6 +5747,10 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	end
 	-- Estático: +10 preserva a ordem relativa (texto acima do Fundo do botão).
 	local function deslocarConteudo(d: Instance)
+		-- O chip de saldo tem camada própria (30) e não entra no deslocamento.
+		if d.Name == "ChipSaldo" or d:FindFirstAncestor("ChipSaldo") then
+			return
+		end
 		if d:IsA("ScrollingFrame") and d.BackgroundTransparency > 0.05 then
 			d.BackgroundColor3 = Color3.fromRGB(12, 16, 26)
 			d.BackgroundTransparency = 0.15
@@ -5676,12 +5760,12 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end
 	end
 	-- Configurações: tema escuro, toggles PT-BR via Design System e versão do jogo.
-	local config = janela("JanelaConfig", UDim2.new(0, 420, 0, 366))
+	local config = janela("JanelaConfig", UDim2.new(0, 560, 0, 420))
 	local tituloConfig = Instance.new("TextLabel")
 	tituloConfig.Name = "TituloConfig"
 	tituloConfig.BackgroundTransparency = 1
 	tituloConfig.Position = UDim2.new(0, 20, 0, 14)
-	tituloConfig.Size = UDim2.new(1, -76, 0, 30)
+	tituloConfig.Size = UDim2.new(1, -284, 0, 30)
 	tituloConfig.Text = "CONFIGURAÇÕES"
 	tituloConfig.Font = UiTheme.Titulo
 	tituloConfig.TextSize = 22
@@ -5703,26 +5787,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	subtituloConfig.ZIndex = 12
 	subtituloConfig.Parent = config
 
-	-- Um toggle por preferência: alterna local, avisa o servidor e salva no perfil.
-	local function botaoPreferencia(
-		chave: string,
-		rotuloLigado: string,
-		rotuloDesligado: string,
-		posY: number
-	): TextButton
-		local ligado = Preferencias[chave] == true
-		local b: TextButton = UiTheme.botao({
-			pai = config,
-			nome = "Bt" .. chave,
-			texto = if ligado then rotuloLigado else rotuloDesligado,
-			posicao = UDim2.new(0, 20, 0, posY),
-			tamanho = UDim2.new(1, -40, 0, 48),
-			cor = if ligado then UiTheme.sucesso else Color3.fromRGB(70, 78, 92),
-			raio = 12,
-			fonte = UiTheme.CorpoBold,
-			tamanhoTexto = 16,
-			minTexto = 13,
-		})
+	-- Estilo único dos toggles: verde quando ligado, cinza quando desligado.
+	local function estilizarToggle(b: TextButton, ligado: boolean)
 		UiTheme.estadoBotao(b, if ligado then "normal" else "disabled", if ligado then UiTheme.sucesso else nil)
 		if not ligado then
 			b.TextColor3 = Color3.fromRGB(206, 214, 228)
@@ -5732,29 +5798,87 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		if fundo and fundo:IsA("GuiObject") then
 			fundo.ZIndex = 12
 		end
+	end
+
+	-- Um toggle por preferência: alterna local, avisa o servidor e salva no perfil.
+	local function botaoPreferencia(
+		chave: string,
+		rotuloLigado: string,
+		rotuloDesligado: string,
+		posX: number,
+		posY: number,
+		largura: number
+	): TextButton
+		local ligado = Preferencias[chave] == true
+		local b: TextButton = UiTheme.botao({
+			pai = config,
+			nome = "Bt" .. chave,
+			texto = if ligado then rotuloLigado else rotuloDesligado,
+			posicao = UDim2.new(0, posX, 0, posY),
+			tamanho = UDim2.new(0, largura, 0, 50),
+			cor = if ligado then UiTheme.sucesso else Color3.fromRGB(70, 78, 92),
+			raio = 12,
+			fonte = UiTheme.CorpoBold,
+			tamanhoTexto = 15,
+			minTexto = 12,
+		})
+		estilizarToggle(b, ligado)
 		b.MouseButton1Click:Connect(function()
 			local ligadoAgora = Preferencias.alternar(chave) == true
 			SfxPlayer.tocar("ui_toggle")
 			b.Text = if ligadoAgora then rotuloLigado else rotuloDesligado
-			UiTheme.estadoBotao(
-				b,
-				if ligadoAgora then "normal" else "disabled",
-				if ligadoAgora then UiTheme.sucesso else nil
-			)
-			if not ligadoAgora then
-				b.TextColor3 = Color3.fromRGB(206, 214, 228)
-			end
+			estilizarToggle(b, ligadoAgora)
 			evento:FireServer("Preferencias", Preferencias.snapshot())
 		end)
 		return b
 	end
-	botaoPreferencia("Som", "Som da interface: Ativado", "Som da interface: Desativado", 74)
-	botaoPreferencia("Popups", "Números de dano: Ativados", "Números de dano: Desativados", 132)
-	botaoPreferencia("Guia", "Guia no HUD: Ativado", "Guia no HUD: Desativado", 190)
+	local col1 = 20
+	local col2 = 285
+	local larguraCol = 255
+	botaoPreferencia("Som", "Som da interface: Ativado", "Som da interface: Desativado", col1, 74, larguraCol)
+
+	-- Volume dos sons: alterna 100% → 75% → 50% → 25% → 0%.
+	local btVolume: TextButton = UiTheme.botao({
+		pai = config,
+		nome = "BtVolume",
+		texto = "",
+		posicao = UDim2.new(0, col2, 0, 74),
+		tamanho = UDim2.new(0, larguraCol, 0, 50),
+		cor = UiTheme.sucesso,
+		raio = 12,
+		fonte = UiTheme.CorpoBold,
+		tamanhoTexto = 15,
+		minTexto = 12,
+	})
+	local function atualizarTextoVolume()
+		local pct = math.floor(Preferencias.Volume * 100 + 0.5)
+		btVolume.Text = "Volume dos sons: " .. pct .. "%"
+		estilizarToggle(btVolume, Preferencias.Volume > 0)
+	end
+	atualizarTextoVolume()
+	btVolume.MouseButton1Click:Connect(function()
+		Preferencias.alternarVolume()
+		SfxPlayer.tocar("ui_toggle")
+		atualizarTextoVolume()
+		evento:FireServer("Preferencias", Preferencias.snapshot())
+	end)
+
+	botaoPreferencia("Popups", "Números de dano: Ativados", "Números de dano: Desativados", col1, 132, larguraCol)
+	botaoPreferencia("Tremor", "Tremor de tela: Ativado", "Tremor de tela: Desativado", col2, 132, larguraCol)
+	botaoPreferencia(
+		"Particulas",
+		"Partículas e efeitos: Ativados",
+		"Partículas e efeitos: Reduzidos",
+		col1,
+		190,
+		larguraCol
+	)
+	botaoPreferencia("Feedback", "Auto-feedback: Ativado", "Auto-feedback: Desativado", col2, 190, larguraCol)
+	botaoPreferencia("Guia", "Guia no HUD: Ativado", "Guia no HUD: Desativado", col1, 248, larguraCol)
 	local versaoConfig = Instance.new("TextLabel")
 	versaoConfig.Name = "Versao"
 	versaoConfig.BackgroundTransparency = 1
-	versaoConfig.Position = UDim2.new(0, 20, 0, 256)
+	versaoConfig.Position = UDim2.new(0, 20, 0, 312)
 	versaoConfig.Size = UDim2.new(1, -40, 0, 20)
 	versaoConfig.Text = "Aether Forge · v" .. Config.Versao
 	versaoConfig.Font = UiTheme.CorpoBold
@@ -5766,8 +5890,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local dicaConfig = Instance.new("TextLabel")
 	dicaConfig.Name = "Dica"
 	dicaConfig.BackgroundTransparency = 1
-	dicaConfig.Position = UDim2.new(0, 20, 0, 282)
-	dicaConfig.Size = UDim2.new(1, -40, 0, 54)
+	dicaConfig.Position = UDim2.new(0, 20, 0, 338)
+	dicaConfig.Size = UDim2.new(1, -40, 0, 44)
 	dicaConfig.Text = "Preferências salvas no seu perfil: valem em qualquer servidor."
 	dicaConfig.Font = UiTheme.Corpo
 	dicaConfig.TextSize = 13
@@ -5876,7 +6000,13 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		atualizarBackpackModal()
 	end
 	gui:GetAttributeChangedSignal("PromptOvo"):Connect(atualizarGuiaPrompt)
-	gui:GetAttributeChangedSignal("ModalOvo"):Connect(atualizarGuiaPrompt)
+	gui:GetAttributeChangedSignal("ModalOvo"):Connect(function()
+		atualizarGuiaPrompt()
+		-- Modal de ovo abriu: fecha qualquer outro modal do HUD para não empilhar.
+		if gui:GetAttribute("ModalOvo") == true then
+			Hud.alternar("")
+		end
+	end)
 	posicionarPilhaTopo()
 
 	-- B2: barra da mochila acima da hotbar (centralizada), sem cobrir botões centrais.
@@ -6141,18 +6271,24 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			local rebirths = tonumber(estadoAtual.Rebirths) or 0
 			if cap > 0 and frag >= cap * 0.9 then
 				guiaObjetivo.Text = "GUIA - Mochila cheia: venda na Forja"
-			elseif frag > 0 then
-				guiaObjetivo.Text = "GUIA - Venda os fragmentos na Forja"
-			elseif petsTotal == 0 and ouro >= 100 then
-				guiaObjetivo.Text = "GUIA - Abra um Ovo para ganhar seu primeiro Pet"
-			elseif ouro >= 800 then
-				guiaObjetivo.Text = "GUIA - Melhore o Extrator na Bancada de Gear"
-			elseif nivelAtual >= 10 then
-				guiaObjetivo.Text = "GUIA - Rebirth liberado: suba no Altar de Rebirth"
-			elseif rebirths == 0 and ouro >= 8000 then
-				guiaObjetivo.Text = "GUIA - Guarde ouro para a proxima zona"
+				guiaObjetivo.TextColor3 = Color3.fromRGB(255, 200, 200)
+				guiaObjetivo.BackgroundColor3 = Color3.fromRGB(52, 18, 24)
 			else
-				guiaObjetivo.Text = "GUIA - Extraia cristais com o Extrator"
+				guiaObjetivo.TextColor3 = Color3.new(1, 1, 1)
+				guiaObjetivo.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+				if frag > 0 then
+					guiaObjetivo.Text = "GUIA - Venda os fragmentos na Forja"
+				elseif petsTotal == 0 and ouro >= 100 then
+					guiaObjetivo.Text = "GUIA - Abra um Ovo para ganhar seu primeiro Pet"
+				elseif ouro >= 800 then
+					guiaObjetivo.Text = "GUIA - Melhore o Extrator na Bancada de Gear"
+				elseif nivelAtual >= 10 then
+					guiaObjetivo.Text = "GUIA - Rebirth liberado: suba no Altar de Rebirth"
+				elseif rebirths == 0 and ouro >= 8000 then
+					guiaObjetivo.Text = "GUIA - Guarde ouro para a proxima zona"
+				else
+					guiaObjetivo.Text = "GUIA - Extraia cristais com o Extrator"
+				end
 			end
 			atualizarGuiaVisivel()
 		end
@@ -6189,6 +6325,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end)
 	end)
 	-- Estado inicial: sem modal aberto, Backpack visível e guia conforme política.
+	ajustarFecharModais()
 	atualizarBackpackModal()
 	atualizarGuiaVisivel()
 end
@@ -6203,6 +6340,7 @@ function Hud.monetizacao(d: { [string]: any })
 	-- O botão fica em Botoes.Legado; busca recursiva mantém rótulo e cards juntos.
 	local botaoVenda = botoes and botoes:FindFirstChild("BtVenderAgora", true)
 	if botaoVenda and botaoVenda:IsA("TextButton") then
+		botaoVenderAgora = botaoVenda
 		botaoVenda.Text = rotuloVenda()
 		IconeTexto.aplicarEm(botaoVenda)
 		botaoVenda.TextColor3 = Color3.new(1, 1, 1)
@@ -6370,6 +6508,10 @@ function Hud.alternar(nome: string)
 	if alvoNome == "Admin" and AdminController.estado().Admin ~= true then
 		alvoNome = ""
 	end
+	-- Exclusividade: abrir um modal do HUD fecha o modal de ovo (se estiver aberto).
+	if alvoNome ~= "" and gui:GetAttribute("ModalOvo") == true then
+		gui:SetAttribute("FecharOvoModal", os.clock())
+	end
 
 	-- B4: Diario e uma janela propria (modulo), nao JanelaDiario no Hud.
 	-- pcall garante que um erro de módulo não deixe a Backpack nativa presa.
@@ -6419,6 +6561,10 @@ function Hud.alternar(nome: string)
 	end
 	-- Backpack nativa só aparece quando nenhum modal (HUD, Diario, Roleta, Ovo) está aberto.
 	atualizarBackpackModal()
+	ajustarFecharModais()
+	if type(estadoAtual) == "table" and estadoAtual.Ouro ~= nil then
+		SaldoChip.atualizarTodos(estadoAtual)
+	end
 end
 
 local function guiarForja()
@@ -6591,6 +6737,13 @@ local function atualizarProgressoCodigos(d: { [string]: any })
 	end
 	hubProgresso.Text = resgatados .. " / " .. total
 	hubBarra.Size = UDim2.fromScale(if total > 0 then math.clamp(resgatados / total, 0, 1) else 0, 1)
+	if hubDica and hubDica.Parent then
+		if total > 0 and resgatados >= total then
+			hubDica.Text = "Todos os códigos disponíveis já foram resgatados — fique de olho nas redes!"
+		else
+			hubDica.Text = "Siga @AetherForge nas redes para novos códigos"
+		end
+	end
 end
 
 function Hud.aviso(texto: string, semSfx: boolean?)
@@ -6824,12 +6977,46 @@ function Hud.atualizar(d: { [string]: any })
 	if alertaMochila then
 		alertaMochila.Visible = ocupacao >= 0.9
 	end
+	-- Avisos de mochila por cruzamento (90% e 100%): não repetem enquanto o nível não mudar.
+	if ocupacao >= 1 then
+		if nivelAvisoMochila < 2 then
+			nivelAvisoMochila = 2
+			if Preferencias.Feedback then
+				Hud.aviso("Mochila cheia! Venda na Forja para continuar.")
+			end
+		end
+	elseif ocupacao >= 0.9 then
+		if nivelAvisoMochila >= 2 then
+			nivelAvisoMochila = 1
+		elseif nivelAvisoMochila < 1 then
+			nivelAvisoMochila = 1
+			if Preferencias.Feedback then
+				Hud.aviso("Mochila 90% cheia — venda na Forja!")
+			end
+		end
+	else
+		nivelAvisoMochila = 0
+	end
+	-- Destaque sutil em Vender Agora quando a mochila está quase cheia e há Mestre da Forja.
+	if botaoVenderAgora and botaoVenderAgora.Parent then
+		local destacar = passesOwned.MestreForja == true and ocupacao >= 0.9
+		local strokeBtn = botaoVenderAgora:FindFirstChildOfClass("UIStroke")
+		if strokeBtn then
+			strokeBtn.Color = if destacar then Color3.fromRGB(255, 215, 90) else Color3.fromRGB(14, 18, 26)
+			strokeBtn.Thickness = if destacar then 2.6 else 1.4
+			strokeBtn.Transparency = if destacar then 0 else 0.05
+		end
+		botaoVenderAgora.BackgroundColor3 = if destacar
+			then Color3.fromRGB(34, 168, 92)
+			else Color3.fromRGB(24, 138, 76)
+	end
 	local pilhaMochila = lat:FindFirstChild("PilhaMochila")
 	local bordaMochila = pilhaMochila and pilhaMochila:FindFirstChildOfClass("UIStroke")
 	if bordaMochila then
 		bordaMochila.Color = if ocupacao >= 0.9 then Color3.fromRGB(255, 110, 110) else Color3.fromRGB(200, 170, 255)
 		bordaMochila.Transparency = if ocupacao >= 0.9 then 0.15 else 0.55
 	end
+	SaldoChip.atualizarTodos(d)
 	atualizarProgressoCodigos(d)
 
 	-- Bancada de Gear: cabeçalho com o extrator atual, os 5 tiers e o botão.

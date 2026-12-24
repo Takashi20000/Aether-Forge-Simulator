@@ -3,6 +3,7 @@
 local RunService = game:GetService("RunService")
 local IconsConfig = require(game:GetService("ReplicatedStorage").Shared.config.IconsConfig)
 local Config = require(game.ReplicatedStorage.Shared.GameConfig)
+local ProbabilidadesOvo = require(game.ReplicatedStorage.Shared.ProbabilidadesOvo)
 local ModelFactory = require(game.ReplicatedStorage.Shared.ModelFactory)
 local Blueprint = require(game.ReplicatedStorage.Shared.world.Blueprint)
 
@@ -896,24 +897,18 @@ local function normalizarOvos(estacoes: Folder)
 					Lendario = "#FFD166",
 					Mitico = "#FF8AD8",
 				}
-				-- Rótulos com acento; a cor continua vindo pela chave original.
-				local rotulosRar: { [string]: string } = {
-					Epico = "Épico",
-					Lendario = "Lendário",
-				}
+				-- Chances exatas por pet (nome + %) coloridas por raridade.
 				local partesTxt: { string } = {}
 				if cfgOvo then
-					for _, pet in ipairs(cfgOvo.Pets) do
-						local rar = tostring(pet.Raridade)
-						local hex = coresRar[rar] or "#FFFFFF"
-						local rotulo = rotulosRar[rar] or rar
+					for _, linha in ipairs(ProbabilidadesOvo.LinhasChance(cfgOvo)) do
+						local hex = coresRar[linha.Raridade] or "#FFFFFF"
 						table.insert(
 							partesTxt,
 							string.format(
-								'<font color="%s"><stroke color="#111111" thickness="2">%s %d%%</stroke></font>',
+								'<font color="%s"><stroke color="#111111" thickness="2">%s %s</stroke></font>',
 								hex,
-								rotulo,
-								math.floor((pet.Chance or 0) * 100)
+								linha.NomeExibicao,
+								linha.Texto
 							)
 						)
 					end

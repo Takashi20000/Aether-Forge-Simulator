@@ -6,11 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
+local UserInputService = game:GetService("UserInputService")
 
 local UiTheme = require(script.Parent.Parent.UiTheme)
 local SfxPlayer = require(script.Parent.Parent.SfxPlayer)
+local Preferencias = require(script.Parent.Parent.Preferencias)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local ProbabilidadesOvo = require(ReplicatedStorage.Shared.ProbabilidadesOvo)
 local AutoHatch = require(script.Parent.AutoHatchController)
 local AlertPopupController = require(script.Parent.Parent.ui.AlertPopupController)
 local WorldRefs = require(ReplicatedStorage.Shared.world.WorldRefs)
@@ -251,26 +254,28 @@ local function criarInterface()
 	preco.Parent = conteudo
 	ui.preco = preco
 
-	-- Chances viram chips coloridos por raridade (preenchidos em montarChips).
+	-- Chances viram chips por pet (nome + % exata), preenchidos em montarChips.
 	local chances = Instance.new("Frame")
 	chances.Name = "Chances"
 	chances.Position = UDim2.fromOffset(0, 28)
-	chances.Size = UDim2.new(1, 0, 0, 36)
+	chances.Size = UDim2.new(1, 0, 0, 64)
 	chances.BackgroundTransparency = 1
 	chances.Parent = conteudo
-	local layoutChances = Instance.new("UIListLayout")
-	layoutChances.FillDirection = Enum.FillDirection.Horizontal
+	local layoutChances = Instance.new("UIGridLayout")
+	layoutChances.CellSize = UDim2.new(0.5, -5, 0, 29)
+	layoutChances.CellPadding = UDim2.new(0, 10, 0, 6)
 	layoutChances.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	layoutChances.VerticalAlignment = Enum.VerticalAlignment.Center
-	layoutChances.Padding = UDim.new(0, 8)
-	-- LayoutOrder explícito: o padrão (Name) ordenaria Epico/Lendario antes de Raro.
+	layoutChances.VerticalAlignment = Enum.VerticalAlignment.Top
+	layoutChances.FillDirection = Enum.FillDirection.Horizontal
+	layoutChances.FillDirectionMaxCells = 2
+	-- LayoutOrder explícito: o padrão (Name) ordenaria fora da raridade.
 	layoutChances.SortOrder = Enum.SortOrder.LayoutOrder
 	layoutChances.Parent = chances
 	ui.chances = chances
 
 	local linha = Instance.new("Frame")
 	linha.Name = "LinhaBotoes"
-	linha.Position = UDim2.fromOffset(0, 74)
+	linha.Position = UDim2.fromOffset(0, 100)
 	linha.Size = UDim2.new(1, 0, 0, 54)
 	linha.BackgroundTransparency = 1
 	linha.Parent = conteudo
@@ -287,12 +292,12 @@ local function criarInterface()
 	local botaoAuto = criarBotao(conteudo, "Auto: Desligado", Color3.fromRGB(66, 58, 78), UDim2.fromOffset(250, 44))
 	botaoAuto.Name = "Auto"
 	botaoAuto.AnchorPoint = Vector2.new(0.5, 0)
-	botaoAuto.Position = UDim2.new(0.5, 0, 0, 138)
+	botaoAuto.Position = UDim2.new(0.5, 0, 0, 168)
 	ui.botaoAuto = botaoAuto
 
 	local dica = Instance.new("TextLabel")
 	dica.Name = "Dica"
-	dica.Position = UDim2.fromOffset(0, 190)
+	dica.Position = UDim2.fromOffset(0, 216)
 	dica.Size = UDim2.new(1, 0, 0, 20)
 	dica.BackgroundTransparency = 1
 	dica.Font = UiTheme.Corpo
@@ -338,17 +343,6 @@ local function criarInterface()
 	ui.continuar = continuar
 end
 
--- Ordem fixa dos chips de chance: comum primeiro, lendário por último.
-local ORDEM_RARIDADE: { [string]: number } = {
-	Comum = 1,
-	Incomum = 2,
-	Raro = 3,
-	Epico = 4,
-	Lendario = 5,
-	Mitico = 6,
-	Cosmico = 7,
-}
-
 -- Ovo aberto: a guia de objetivo some enquanto o modal está na tela.
 local function marcarModalOvo(aberto: boolean)
 	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -358,53 +352,62 @@ local function marcarModalOvo(aberto: boolean)
 	end
 end
 
--- Chips de chance: um card curto por raridade, com a cor e o nome acentuado.
+-- Chips de chance: um card por pet com nome acentuado e porcentagem exata.
 local function montarChips(ovo: OvoDef)
 	local chances = ui.chances
 	if not (chances and chances:IsA("Frame")) then
 		return
 	end
 	for _, filho in ipairs(chances:GetChildren()) do
-		if not filho:IsA("UIListLayout") then
+		if not filho:IsA("UIGridLayout") and not filho:IsA("UIListLayout") then
 			filho:Destroy()
 		end
 	end
-	local PetsEmOrdem = table.clone(ovo.Pets)
-	table.sort(PetsEmOrdem, function(a, b)
-		return (ORDEM_RARIDADE[a.Raridade] or 99) < (ORDEM_RARIDADE[b.Raridade] or 99)
-	end)
-	for indice, pet in ipairs(PetsEmOrdem) do
-		local cor = corRaridade(pet.Raridade)
+	for indice, info in ipairs(ProbabilidadesOvo.LinhasChance(ovo)) do
+		local cor = corRaridade(info.Raridade)
 		local chip = Instance.new("Frame")
-		chip.Name = "Chip_" .. pet.Raridade
-		-- LayoutOrder vence o desempate alfabético do UIListLayout.
+		chip.Name = "Chip_" .. info.Nome
 		chip.LayoutOrder = indice
-		chip.Size = UDim2.fromOffset(132, 34)
 		chip.BackgroundColor3 = cor
-		chip.BackgroundTransparency = 0.78
+		chip.BackgroundTransparency = 0.8
 		chip.BorderSizePixel = 0
 		chip.Parent = chances
 		local canto = Instance.new("UICorner")
-		canto.CornerRadius = UDim.new(0, 10)
+		canto.CornerRadius = UDim.new(0, 9)
 		canto.Parent = chip
 		local borda = Instance.new("UIStroke")
 		borda.Color = cor
-		borda.Thickness = 1.5
+		borda.Thickness = 1.3
 		borda.Transparency = 0.25
 		borda.Parent = chip
-		local pct = math.floor(pet.Chance * 100 + 0.5)
-		local label = Instance.new("TextLabel")
-		label.Name = "Texto"
-		label.Size = UDim2.new(1, -12, 1, 0)
-		label.Position = UDim2.fromOffset(6, 0)
-		label.BackgroundTransparency = 1
-		label.Font = UiTheme.CorpoBold
-		label.TextSize = 13
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
-		label.TextStrokeTransparency = 0.45
-		label.Text = (NOME_RARIDADE[pet.Raridade] or pet.Raridade) .. " " .. pct .. "%"
-		label.Parent = chip
+		local nome = Instance.new("TextLabel")
+		nome.Name = "Nome"
+		nome.Size = UDim2.new(1, -64, 1, 0)
+		nome.Position = UDim2.fromOffset(8, 0)
+		nome.BackgroundTransparency = 1
+		nome.Font = UiTheme.CorpoBold
+		nome.TextSize = 12
+		nome.TextColor3 = Color3.new(1, 1, 1)
+		nome.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+		nome.TextStrokeTransparency = 0.45
+		nome.TextXAlignment = Enum.TextXAlignment.Left
+		nome.TextTruncate = Enum.TextTruncate.AtEnd
+		nome.Text = info.NomeExibicao
+		nome.Parent = chip
+		local pct = Instance.new("TextLabel")
+		pct.Name = "Pct"
+		pct.AnchorPoint = Vector2.new(1, 0.5)
+		pct.Position = UDim2.new(1, -8, 0.5, 0)
+		pct.Size = UDim2.fromOffset(50, 24)
+		pct.BackgroundTransparency = 1
+		pct.Font = UiTheme.CorpoBlack
+		pct.TextSize = 13
+		pct.TextColor3 = Color3.new(1, 1, 1)
+		pct.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+		pct.TextStrokeTransparency = 0.45
+		pct.TextXAlignment = Enum.TextXAlignment.Right
+		pct.Text = info.Texto
+		pct.Parent = chip
 	end
 end
 
@@ -587,6 +590,9 @@ local function montarViewports(chave: string, n: number): { ViewportInfo }
 end
 
 local function estourarFaiscas(info: ViewportInfo, cor: Color3)
+	if not Preferencias.Particulas then
+		return
+	end
 	local centro = info.alvo.CFrame.Position
 	for i = 1, 12 do
 		local faisca = Instance.new("Part")
@@ -610,6 +616,9 @@ local function estourarFaiscas(info: ViewportInfo, cor: Color3)
 end
 
 local function tremerCamera(info: ViewportInfo)
+	if not Preferencias.Tremor then
+		return
+	end
 	task.spawn(function()
 		local baseCam = info.cameraBase
 		local fim = os.clock() + 0.15
@@ -980,6 +989,26 @@ function EggHatch.iniciar(cfg: ConfigIniciar)
 	})
 
 	ui.fechar.MouseButton1Click:Connect(fecharModal)
+	-- Exclusividade: se o HUD abrir outro modal, o modal de ovo fecha junto.
+	-- WaitForChild em task: o HUD pode ser criado depois do bootstrap do ovo.
+	local pgHud = Players.LocalPlayer:WaitForChild("PlayerGui")
+	task.spawn(function()
+		local hudGui = pgHud:WaitForChild("AetherHud", 15)
+		if hudGui then
+			hudGui:GetAttributeChangedSignal("FecharOvoModal"):Connect(function()
+				if ui.gui and ui.gui.Enabled then
+					fecharModal()
+				end
+			end)
+		end
+	end)
+	-- Escape fecha o modal de ovo, como os demais modais do HUD.
+	-- Ignora gameProcessed: o Escape abre o menu do Roblox e ainda assim deve fechar o modal.
+	UserInputService.InputBegan:Connect(function(input: InputObject, _processado: boolean)
+		if input.KeyCode == Enum.KeyCode.Escape and ui.gui and ui.gui.Enabled then
+			fecharModal()
+		end
+	end)
 	ui.botao1.MouseButton1Click:Connect(function()
 		iniciarAbertura(1)
 	end)

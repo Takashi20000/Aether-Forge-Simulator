@@ -23,6 +23,28 @@ local DEFS: { [string]: Def } = {
 local canais: { [string]: { Sound } } = {}
 local proximo: { [string]: number } = {}
 local ligado = true
+local volumeSons = 1
+
+-- Volume global (0..1) dos sons de interface; aplica também nos canais já criados.
+function Sons.definirVolume(valor: number)
+	if type(valor) ~= "number" or valor ~= valor then
+		volumeSons = 1
+	else
+		volumeSons = math.clamp(valor, 0, 1)
+	end
+	for nome, lista in pairs(canais) do
+		local def = DEFS[nome]
+		if def then
+			for _, som in ipairs(lista) do
+				som.Volume = def.volume * volumeSons
+			end
+		end
+	end
+end
+
+function Sons.volume(): number
+	return volumeSons
+end
 
 -- Alterna o áudio da interface; devolve o novo estado para o botão.
 function Sons.alternar(): boolean
@@ -45,7 +67,7 @@ local function criar(nome: string, def: Def): { Sound }
 		local som = Instance.new("Sound")
 		som.Name = nome .. i
 		som.SoundId = def.id
-		som.Volume = def.volume
+		som.Volume = def.volume * volumeSons
 		som.PlaybackSpeed = def.speed
 		som.RollOffMode = Enum.RollOffMode.InverseTapered
 		som.Parent = SoundService
@@ -70,6 +92,7 @@ function Sons.tocar(nome: string)
 	local indice = (proximo[nome] or 0) % #lista + 1
 	proximo[nome] = indice
 	local som = lista[indice]
+	som.Volume = def.volume * volumeSons
 	som.TimePosition = 0
 	som:Play()
 end

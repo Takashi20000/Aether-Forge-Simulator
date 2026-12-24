@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local Preferencias = require(script.Parent.Preferencias)
 
 local Effects = {}
 local gui: ScreenGui
@@ -25,6 +26,9 @@ end
 
 -- Explosão de partículas num ponto do mundo (usada na venda da forja).
 function Effects.burst(pos: Vector3, cor: Color3)
+	if not Preferencias.Particulas then
+		return
+	end
 	local parte = Instance.new("Part")
 	parte.Anchored, parte.CanCollide, parte.CanTouch, parte.CanQuery, parte.Transparency, parte.Size =
 		true, false, false, false, 1, Vector3.new(0.2, 0.2, 0.2)
@@ -46,6 +50,9 @@ end
 
 -- Texto flutuante na tela (venda, ouro etc.).
 function Effects.flutuante(carga: any)
+	if not Preferencias.Popups then
+		return
+	end
 	local texto = if type(carga) == "table" then carga.Texto else tostring(carga)
 	-- Venda de ouro: faísca dourada no ponto da forja.
 	if type(carga) == "table" and typeof(carga.Posicao) == "Vector3" and string.find(texto, "Ouro") then
@@ -72,6 +79,9 @@ end
 
 -- Pop-up 3D no ponto de impacto: BillboardGui que sobe e desaparece.
 function Effects.popup3d(carga: any)
+	if not Preferencias.Popups then
+		return
+	end
 	local texto = if type(carga) == "table" then carga.Texto else tostring(carga)
 	local pos = type(carga) == "table" and carga.Posicao or jogador.Character.HumanoidRootPart.Position
 	local critico = type(carga) == "table" and carga.Combo and carga.Combo > 1 or false
@@ -101,6 +111,9 @@ end
 
 -- Tremor leve de câmera.
 function Effects.shake()
+	if not Preferencias.Tremor then
+		return
+	end
 	local cam = workspace.CurrentCamera
 	if not cam then
 		return
@@ -141,7 +154,7 @@ function Effects.critico(carga: any)
 	Effects.popup3d(carga)
 	Effects.shake()
 	local combo = type(carga) == "table" and carga.Combo or 0
-	if combo > 1 then
+	if combo > 1 and Preferencias.Popups then
 		local l = Instance.new("TextLabel")
 		l.Size, l.Position, l.BackgroundTransparency, l.Text, l.TextColor3, l.TextSize, l.Font, l.TextStrokeTransparency, l.Parent =
 			UDim2.new(0, 300, 0, 50),
@@ -175,18 +188,20 @@ function Effects.eclosao(d: { [string]: any })
 	rotuloLocal(painel, "OVO ABERTO!", UDim2.new(0, 10, 0, 10), Color3.fromRGB(255, 230, 130), 24)
 	rotuloLocal(painel, d.Nome .. " (" .. d.Raridade .. ")", UDim2.new(0, 10, 0, 48), Color3.new(1, 1, 1), 24)
 	painel.Size = UDim2.new(0, 20, 0, 20)
-	-- Flash quente cobrindo a tela antes do painel abrir.
-	local flash = Instance.new("Frame")
-	flash.Size, flash.Position, flash.BackgroundColor3, flash.BackgroundTransparency, flash.BorderSizePixel =
-		UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.fromRGB(255, 240, 180), 0.2, 0
-	flash.ZIndex = 50
-	flash.Parent = gui
-	TweenService:Create(flash, TweenInfo.new(0.5, Enum.EasingStyle.Quart), {
-		BackgroundTransparency = 1,
-	}):Play()
-	task.delay(0.6, function()
-		flash:Destroy()
-	end)
+	-- Flash quente cobrindo a tela antes do painel abrir (respeita Partículas).
+	if Preferencias.Particulas then
+		local flash = Instance.new("Frame")
+		flash.Size, flash.Position, flash.BackgroundColor3, flash.BackgroundTransparency, flash.BorderSizePixel =
+			UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.fromRGB(255, 240, 180), 0.2, 0
+		flash.ZIndex = 50
+		flash.Parent = gui
+		TweenService:Create(flash, TweenInfo.new(0.5, Enum.EasingStyle.Quart), {
+			BackgroundTransparency = 1,
+		}):Play()
+		task.delay(0.6, function()
+			flash:Destroy()
+		end)
+	end
 	TweenService:Create(
 		painel,
 		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),

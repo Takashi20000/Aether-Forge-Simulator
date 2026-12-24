@@ -108,6 +108,7 @@ end
 
 registrar("GameConfig", noShared, "GameConfig", "src/shared/GameConfig.luau")
 registrar("Economy", noShared, "Economy", "src/shared/Economy.luau")
+registrar("ProbabilidadesOvo", noShared, "ProbabilidadesOvo", "src/shared/ProbabilidadesOvo.luau")
 registrar("MonetizationConfig", noShared, "MonetizationConfig", "src/shared/MonetizationConfig.luau")
 registrar("BigNum", noMath, "BigNum", "src/shared/math/BigNum.luau")
 registrar("RoletaConfig", noConfig, "RoletaConfig", "src/shared/config/RoletaConfig.luau")

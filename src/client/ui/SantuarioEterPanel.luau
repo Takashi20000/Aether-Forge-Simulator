@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UiTheme = require(script.Parent.Parent.UiTheme)
+local SaldoChip = require(script.Parent.SaldoChip)
 local Config = require(ReplicatedStorage.Shared.GameConfig)
 
 local SantuarioEterPanel = {}
@@ -170,7 +171,7 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 		"Titulo",
 		"SANTUÁRIO DE ÉTER",
 		UDim2.new(0, 18, 0, 12),
-		UDim2.new(1, -72, 0, 28),
+		UDim2.new(1, -250, 0, 28),
 		Color3.fromRGB(150, 240, 225),
 		20
 	)
@@ -181,13 +182,13 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 		pai = f,
 		nome = "Fechar",
 		texto = "X",
-		posicao = UDim2.new(1, -44, 0, 8),
-		tamanho = UDim2.fromOffset(34, 34),
+		posicao = UDim2.new(1, -50, 0, 8),
+		tamanho = UDim2.fromOffset(40, 40),
 		cor = UiTheme.Vermelho,
 		raio = 10,
 		fonte = UiTheme.Titulo,
-		tamanhoTexto = 20,
-		minTexto = 16,
+		tamanhoTexto = 22,
+		minTexto = 18,
 		clique = function()
 			if fecharFn then
 				fecharFn()
@@ -199,6 +200,8 @@ function SantuarioEterPanel.montar(gui: ScreenGui, evento: RemoteEvent, aoFechar
 	if fundoFechar and fundoFechar:IsA("GuiObject") then
 		fundoFechar.ZIndex = 13
 	end
+	-- Chip de saldo no topo direito, acima dos rótulos (atualizado pelo HUD).
+	SaldoChip.garantir(f, UDim2.new(1, -72, 0, 10), 16, 176)
 
 	statusLbl = label(
 		f,

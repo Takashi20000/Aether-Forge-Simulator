@@ -2597,11 +2597,19 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 	elseif acao == "Preferencias" and type(carga) == "table" then
 		local d = dadosJogador[jogador.UserId]
 		if d then
-			-- Só chaves conhecidas e só booleanos: nada estranho entra no save.
+			-- Só chaves conhecidas; booleanos e Volume sanitizado: nada estranho entra no save.
+			local volume = carga.Volume
+			if type(volume) ~= "number" or volume ~= volume or volume == math.huge or volume == -math.huge then
+				volume = 1
+			end
 			d.Preferencias = {
 				Som = carga.Som ~= false,
 				Popups = carga.Popups ~= false,
 				Guia = carga.Guia ~= false,
+				Tremor = carga.Tremor ~= false,
+				Particulas = carga.Particulas ~= false,
+				Feedback = carga.Feedback ~= false,
+				Volume = math.clamp(volume, 0, 1),
 			}
 			sincronizar(jogador)
 		end
