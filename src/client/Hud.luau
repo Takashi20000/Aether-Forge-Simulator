@@ -778,6 +778,123 @@ local function _enquadrarEsfera(quadro: ViewportFrame, alvo: Instance)
 	end)
 end
 
+-- F10: painel de detalhe dos pets cabe em qualquer altura do modal.
+-- No desktop mantém o layout original; em telas baixas (667x375/844x390) compacta
+-- o preview e os rótulos para Status/Dica/BtFusão nunca se sobreporem.
+local LARGURA_DETALHE_PETS = 280
+local function ajustarLayoutDetalhePet(detalhe: Frame)
+	local abs = detalhe.AbsoluteSize
+	if abs.X <= 0 or abs.Y <= 0 then
+		return
+	end
+	-- Converte a altura física para unidades de design (a largura fixa é 280).
+	local h = LARGURA_DETALHE_PETS * (abs.Y / abs.X)
+	local vp = detalhe:FindFirstChild("Viewport")
+	local nomeLbl = detalhe:FindFirstChild("Nome")
+	local rarLbl = detalhe:FindFirstChild("Raridade")
+	local multLbl = detalhe:FindFirstChild("Multiplicador")
+	local statusLbl = detalhe:FindFirstChild("Status")
+	local dicaLbl = detalhe:FindFirstChild("Dica")
+	local btFusao = detalhe:FindFirstChild("BtFusao")
+	local fallback = detalhe:FindFirstChild("Fallback")
+	local temFallback = fallback ~= nil
+
+	if h >= 286 then
+		-- Layout completo (desktop): restaura posições e tamanhos originais.
+		if vp and vp:IsA("ViewportFrame") then
+			vp.Size = UDim2.fromOffset(232, 132)
+			vp.Position = UDim2.new(0.5, -116, 0, 6)
+			vp.Visible = not temFallback
+		end
+		if fallback and fallback:IsA("Frame") then
+			fallback.Size = UDim2.fromOffset(232, 132)
+			fallback.Position = UDim2.new(0.5, -116, 0, 6)
+			fallback.Visible = true
+		end
+		local function rotuloCompleto(lbl: Instance?, y: number, altura: number, texto: number)
+			if lbl and lbl:IsA("TextLabel") then
+				lbl.TextScaled = false
+				lbl.TextSize = texto
+				lbl.Size = UDim2.new(1, -24, 0, altura)
+				lbl.Position = UDim2.new(0, 12, 0, y)
+				local limite = lbl:FindFirstChildOfClass("UITextSizeConstraint")
+				if limite then
+					limite:Destroy()
+				end
+			end
+		end
+		rotuloCompleto(nomeLbl, 140, 22, 18)
+		rotuloCompleto(rarLbl, 163, 15, 13)
+		rotuloCompleto(multLbl, 179, 16, 14)
+		rotuloCompleto(statusLbl, 196, 15, 13)
+		if dicaLbl and dicaLbl:IsA("TextLabel") then
+			dicaLbl.Visible = true
+			dicaLbl.Position = UDim2.new(0, 12, 1, -42)
+			dicaLbl.Size = UDim2.new(1, -24, 0, 28)
+		end
+		if btFusao and btFusao:IsA("TextButton") then
+			btFusao.Position = UDim2.new(0, 12, 1, -8)
+			btFusao.Size = UDim2.new(1, -24, 0, 30)
+		end
+		return
+	end
+
+	-- Compacto: botão no rodapé, preview proporcional e rótulos logo abaixo.
+	local topo = 6
+	local rodape = 38
+	local alturaConteudo = math.max(40, h - rodape - topo - 4)
+	local nomeH, rarH, multH, statusH, vao, maxNome, maxRar, maxMult, maxStatus
+	if alturaConteudo >= 205 then
+		nomeH, rarH, multH, statusH, vao = 22, 15, 16, 15, 3
+		maxNome, maxRar, maxMult, maxStatus = 18, 13, 14, 13
+	elseif alturaConteudo >= 155 then
+		nomeH, rarH, multH, statusH, vao = 19, 14, 15, 14, 2
+		maxNome, maxRar, maxMult, maxStatus = 16, 12, 13, 12
+	else
+		nomeH, rarH, multH, statusH, vao = 16, 12, 13, 12, 1
+		maxNome, maxRar, maxMult, maxStatus = 14, 11, 12, 11
+	end
+	local alturaRotulos = nomeH + rarH + multH + statusH + vao * 3
+	local alturaVp = math.clamp(alturaConteudo - alturaRotulos - 4, 0, 132)
+	local mostrarVp = alturaVp >= 44
+	local larguraVp = if mostrarVp then math.floor(alturaVp * 232 / 132) else 0
+	local xVp = math.floor((LARGURA_DETALHE_PETS - larguraVp) / 2)
+	if vp and vp:IsA("ViewportFrame") then
+		vp.Size = UDim2.fromOffset(larguraVp, alturaVp)
+		vp.Position = UDim2.new(0, xVp, 0, topo)
+		-- Em telas muito baixas o preview some; com fallback quem aparece é ele.
+		vp.Visible = mostrarVp and not temFallback
+	end
+	if fallback and fallback:IsA("Frame") then
+		fallback.Size = UDim2.fromOffset(larguraVp, alturaVp)
+		fallback.Position = UDim2.new(0, xVp, 0, topo)
+		fallback.Visible = mostrarVp
+	end
+	local y = topo + (if mostrarVp then alturaVp + 4 else math.max(0, (alturaConteudo - alturaRotulos) / 2))
+	local function rotuloCompacto(lbl: Instance?, altura: number, maxTexto: number)
+		if lbl and lbl:IsA("TextLabel") then
+			lbl.Position = UDim2.new(0, 12, 0, y)
+			lbl.Size = UDim2.new(1, -24, 0, altura)
+			lbl.TextTruncate = Enum.TextTruncate.AtEnd
+			ajustarTexto(lbl, math.min(9, maxTexto), maxTexto)
+			y += altura + vao
+		end
+	end
+	rotuloCompacto(nomeLbl, nomeH, maxNome)
+	rotuloCompacto(rarLbl, rarH, maxRar)
+	rotuloCompacto(multLbl, multH, maxMult)
+	rotuloCompacto(statusLbl, statusH, maxStatus)
+	if dicaLbl and dicaLbl:IsA("TextLabel") then
+		-- Dica longa fica oculta no compacto: o rodapé já traz as ações.
+		dicaLbl.Visible = false
+	end
+	if btFusao and btFusao:IsA("TextButton") then
+		btFusao.AnchorPoint = Vector2.new(0, 1)
+		btFusao.Position = UDim2.new(0, 8, 1, -8)
+		btFusao.Size = UDim2.new(1, -16, 0, 30)
+	end
+end
+
 -- Prepara o clone do pet: remove enfeites que não renderizam no quadro e troca
 -- Neon por plástico liso (Neon vira clarão branco dentro do ViewportFrame).
 local function _prepararModeloPet(modelo: Model)
@@ -852,6 +969,8 @@ local function montarDetalhePet(chave: string?)
 		if vp and vp:IsA("ViewportFrame") then
 			vp:ClearAllChildren()
 		end
+		-- Sem seleção o preview continua vazio, mas o layout compacto é reaplicado.
+		ajustarLayoutDetalhePet(detalhe)
 		return
 	end
 
@@ -974,6 +1093,8 @@ local function montarDetalhePet(chave: string?)
 		aviso.TextSize = 11
 		aviso.ZIndex = 6
 		aviso.Parent = fallback
+		-- Fallback também segue o layout compacto (mesmo retângulo do preview).
+		ajustarLayoutDetalhePet(detalhe)
 		return
 	end
 	for _, p in ipairs(modelo:GetDescendants()) do
@@ -1009,6 +1130,8 @@ local function montarDetalhePet(chave: string?)
 		petDetalheAngulo += (dt or 0) * 0.8
 		aplicarCamera()
 	end)
+	-- O Viewport acabou de ficar visível: reaplica o layout vigente (compacto ou não).
+	ajustarLayoutDetalhePet(detalhe)
 end
 
 local atualizarCartaoPet: (Frame, string, number, number, boolean) -> ()
@@ -2250,10 +2373,7 @@ local function atualizarPocoesLoja(estado: { [string]: any })
 						btAtivar.Interactable, btAtivar.Active, btAtivar.Selectable = false, false, false
 						btAtivar.AutoButtonColor = false
 					end
-					btAtivar.TextScaled = false
-					btAtivar.TextSize = 13
-					btAtivar.TextWrapped = false
-					btAtivar.TextTruncate = Enum.TextTruncate.AtEnd
+					-- Mantém TextScaled do UiTheme para o rótulo caber em qualquer largura.
 					btAtivar.TextStrokeTransparency = 0.85
 				end
 				local btComprar = filho:FindFirstChild("Comprar")
@@ -2262,10 +2382,7 @@ local function atualizarPocoesLoja(estado: { [string]: any })
 					btComprar.Text = "COMPRAR " .. tostring(preco) .. "G"
 					UiTheme.estadoBotao(btComprar, "normal", UiTheme.Roxo)
 					btComprar.Interactable = true
-					btComprar.TextScaled = false
-					btComprar.TextSize = 13
-					btComprar.TextWrapped = false
-					btComprar.TextTruncate = Enum.TextTruncate.AtEnd
+					-- Preço maior (ex.: COMPRAR 20G) encolhe até 11 px em vez de truncar.
 					btComprar.TextStrokeTransparency = 0.85
 				end
 			end
@@ -2521,6 +2638,20 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		if btnVenderLateral and btnVenderLateral:IsA("GuiObject") then
 			-- Evita encostar no thumbstick (zona inferior esquerda).
 			btnVenderLateral.Position = UDim2.new(0, 14, 1, if touch then -196 else -116)
+		end
+		-- F10: em telas pequenas o modal de pets ganha altura para o detalhe compacto
+		-- e a lista mostra um card inteiro; no desktop mantém 0.76 x 0.80.
+		local janelaPetsLayout = gui:FindFirstChild("JanelaPets")
+		if janelaPetsLayout and janelaPetsLayout:IsA("Frame") then
+			if pequeno then
+				janelaPetsLayout.Size = UDim2.fromScale(0.78, 0.92)
+			else
+				janelaPetsLayout.Size = UDim2.fromScale(0.76, 0.80)
+			end
+			local detalhePetsLayout = janelaPetsLayout:FindFirstChild("Detalhe")
+			if detalhePetsLayout and detalhePetsLayout:IsA("Frame") then
+				ajustarLayoutDetalhePet(detalhePetsLayout)
+			end
 		end
 		ajustarFecharModais()
 	end
@@ -3325,6 +3456,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	btFusaoDetalhe.AnchorPoint = Vector2.new(0, 1)
 	btFusaoDetalhe.Position = UDim2.new(0, 12, 1, -8)
 	btFusaoDetalhe.ZIndex = 5
+	-- F10: o detalhe reflui sozinho quando o modal muda de tamanho (mobile/desktop).
+	detalhe:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		ajustarLayoutDetalhePet(detalhe)
+	end)
+	ajustarLayoutDetalhePet(detalhe)
 
 	-- Grade rolavel de cards leves (sem ViewportFrame por item).
 	local lista = Instance.new("ScrollingFrame")
@@ -4731,14 +4867,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			raio = 8,
 			fonte = Enum.Font.GothamBold,
 			tamanhoTexto = 13,
-			minTexto = 13,
+			minTexto = 11,
 		})
 		btComprar.AnchorPoint = Vector2.new(1, 0)
 		btComprar.Position = UDim2.new(1, -10, 0, 8)
-		btComprar.TextScaled = false
-		btComprar.TextSize = 13
-		btComprar.TextWrapped = false
-		btComprar.TextTruncate = Enum.TextTruncate.AtEnd
+		-- Sem travar TextScaled: o botão reduz a fonte até caber o preço inteiro.
 		btComprar.TextStrokeTransparency = 0.8
 		btComprar.ZIndex = 5
 
@@ -4757,14 +4890,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			raio = 8,
 			fonte = Enum.Font.GothamBold,
 			tamanhoTexto = 13,
-			minTexto = 13,
+			minTexto = 11,
 		})
 		btAtivar.AnchorPoint = Vector2.new(1, 0)
 		btAtivar.Position = UDim2.new(1, -10, 0, 46)
-		btAtivar.TextScaled = false
-		btAtivar.TextSize = 13
-		btAtivar.TextWrapped = false
-		btAtivar.TextTruncate = Enum.TextTruncate.AtEnd
+		-- Sem travar TextScaled: "ESGOTADO" e "USAR" também cabem no card.
 		btAtivar.TextStrokeTransparency = 0.8
 		btAtivar.Interactable = false
 		btAtivar.ZIndex = 5
@@ -6407,6 +6537,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		end)
 	end)
 	-- Estado inicial: sem modal aberto, Backpack visível e guia conforme política.
+	-- Segunda passada: agora todos os modais existem (tamanho mobile e detalhe de pets).
+	aplicarLayoutResponsivo()
 	ajustarFecharModais()
 	atualizarBackpackModal()
 	atualizarGuiaVisivel()
@@ -6632,6 +6764,20 @@ function Hud.alternar(nome: string)
 					Sons.tocar("Janela")
 				end
 			end
+		end
+	end
+	-- F10: ao abrir Pets, garante o layout compacto antes do primeiro frame visível.
+	if alvoNome == "Pets" then
+		local janelaPetsAlvo = gui:FindFirstChild("JanelaPets")
+		local detalheAlvo = janelaPetsAlvo and janelaPetsAlvo:FindFirstChild("Detalhe")
+		if detalheAlvo and detalheAlvo:IsA("Frame") then
+			local detalhePetsAberto: Frame = detalheAlvo
+			ajustarLayoutDetalhePet(detalhePetsAberto)
+			task.defer(function()
+				if detalhePetsAberto.Parent then
+					ajustarLayoutDetalhePet(detalhePetsAberto)
+				end
+			end)
 		end
 	end
 	if abrirAbaPocoes then
