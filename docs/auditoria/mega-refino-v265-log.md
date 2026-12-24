@@ -1,0 +1,34 @@
+# Maratona Mega Refino v265 — Diário de Execução
+
+> Branch: `feat/mega-refino-v265` (a partir de `d9b8f8d`). **v264 (`5d2da70`) segue publicada e congelada**; `tools/publicar_roblox.py` nunca é executado aqui.
+> Travas: `ClientAnimationController.client.luau` intocado; `Config.PacotesMoeda` com 6 pacotes `EM BREVE` (`developerProductId = 0`, `ativo = false`); originais CC0 em `assets/sfx/` intocados (SHA-256 baseline abaixo); SFXMint sem downloads.
+
+## Fase 1 — Bootstrap, contexto, baseline e segurança da working tree
+
+- **Início (BRT):** 2026-12-24 04:19:39 -03:00 (`Get-Date`). Longe da janela SFXMint das 21:05 BRT.
+- **Task `AetherForge-SFXMint-Daily`:** `LastRunTime=2026-12-23 21:05:01`, `LastTaskResult=0`, `NextRunTime=2026-12-24 21:05:00`, `MissedRuns=0`.
+- **`tools/sfxmint_daily.ps1` (read-only):** lê `SFXMINT_API_KEY` do ambiente/User (nunca imprime), consulta `--status --quiet`, se 15/15 grava log e remove a task; senão roda `--baixar --quiet`, registra em `assets/sfx/sfxmint_daily.log` (ignorado) e, se baixou áudio, chama `tools/atualizar_vault.py`. **Não executa git commit/push nem publica.** Pode alterar `docs/vault` (blocos AUTO) durante a janela das 21:05 BRT — se a sessão estiver perto disso, reconciliar antes de commitar.
+- **Git de partida:** `main` em `d9b8f8db958e0faee8cc40d4c947b546576c1066`; ancestral `5d2da70` (v264) confirmado; único untracked residual `assets/refs-ui/` (nunca stagear). Branch `feat/mega-refino-v265` criada.
+- **Ferramentas:** Rojo 7.7.1 · selene 0.28.0 · stylua 2.6.0 · luau-lsp 1.70.1 · lune 0.8.9 · ffmpeg 9.0.2 · Python 3.12.3 · Node v26.13.0 / npx 12.2.2.
+- **Inventário:** `src/` 51 arquivos `.luau` / 29.077 linhas (Hud 7.210, GameServer 3.876, ModelFactory 3.687, WorldBuilder 2.927, DiarioPanel 1.148, EggHatchController 1.028, RoletaController 873, AdminPanel 851, DataManager 747, AdminService 646); `tests/` 4 arquivos / 995 linhas (22 testes); `tools/` 142 arquivos `.py/.ps1` / 47.974 linhas (inclui `_vendor`); remotes criados: `AetherEvent`, `AetherNotify`, `AetherFx`, `AetherTeste` (GameServer), `MonetizationEvent`, `MonetizationCmd` (MonetizationServer). Menções estáticas: 36 `RemoteEvent`, 1 `RemoteFunction`, 0 `BindableEvent`, 7 `while true`, 5 `.Heartbeat`, 6 `.RenderStepped`, 33 `task.wait(`, 8 `UpdateAsync`, 26 `pcall(`.
+- **Baseline técnico (24/12/2026 ~04:22 BRT):**
+  - `tools/ci/verify.ps1`: **5/5 OK** em 8,13 s (`rojo sourcemap`, `selene`, `stylua`, `luau-lsp 0/0`, `rojo build`); `build.rbxlx` 16.587.887 B (ignorado).
+  - `lune run tests/run.luau`: **22/22 OK**.
+  - `python tools/auditar_projeto.py`: **8/8 OK** (`Manifesto SFX (9/15)`).
+  - `python tools/atualizar_vault.py --check`: `VAULT_OK notas=120 links=1191 tags=26 canvas=4 templates=7 adrs=12 err=23 win=16 orfas=0 json=OK sincronizado=OK`; `--analise-grafo`: 0 divergências; `--resumo-agente`: 2.219 chars.
+  - `tools/verificar_handoff.ps1`: `HANDOFF OK`.
+- **SHA-256 baseline dos 9 originais CC0 em `assets/sfx/` (NUNCA alterar):**
+
+| Evento | Arquivo | Bytes | SHA-256 |
+|---|---|---:|---|
+| `ui_click` | `ui_click.ogg` | 29.032 | `bd24e57193e1f20df1b5b13a945d437e9d7372945aac054bde1ab6cd17e5b49d` |
+| `ui_toggle` | `ui_toggle.ogg` | 16.009 | `fa4c70a3389dc6d21db5af8c42bdd4a018a38dfe8ff74e56ad65c2e2ac973c6c` |
+| `ui_notify` | `ui_notify.ogg` | 34.453 | `0ad0dbf4170c6ef9b87c4b2f1abc25c39e3ca0704c48a440b1bcd3c5f1d5ac02` |
+| `ui_success` | `ui_success.ogg` | 18.056 | `ddaaef103da23e8aef9730124ee43424d3e7444070cd3597a075f7d8ce68ae6b` |
+| `ui_error` | `ui_error.mp3` | 6.730 | `e0b5bbf2d63fc55f75c1c53c1c8aed35ddbac041882c24c00c6873e32c78b826` |
+| `ui_select` | `ui_select.ogg` | 31.452 | `85f0d5df6380333f3976a5380b9dacc7b748ebaac0a0249350f9c4e2c472e0e2` |
+| `mine_hit` | `mine_hit.mp3` | 8.820 | `43a0271616157cac8e29983a429117c710ff8c252a5f8f8ce2dd61fe3377f411` |
+| `egg_shake` | `egg_shake.mp3` | 25.120 | `258864c8d2d73c26abb025b2d583a25046879568ab450252da74d86e67d1f49d` |
+| `egg_hatch` | `egg_hatch.mp3` | 26.374 | `54e320f24749ec0dcec92d0ec05e4e2ff5c881d1b96110347dbaf52ed92e6a0d` |
+
+- **Status:** Fase 1 concluída; próximo: Fase 2 (MCPs/plugins/ferramentas).
