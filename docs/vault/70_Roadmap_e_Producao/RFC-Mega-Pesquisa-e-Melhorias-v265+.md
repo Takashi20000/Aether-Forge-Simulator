@@ -3,7 +3,7 @@ id: rfc-mega-pesquisa-melhorias-v265
 tipo: roadmap
 dominio: roadmap
 status: ativo
-versao_ref: v265-dev
+versao_ref: v264
 atualizado_em: 2026-12-24
 arquivos_fonte: [src/shared/GameConfig.luau, src/shared/Economy.luau, src/shared/MonetizationConfig.luau, src/shared/config/RoletaConfig.luau, src/shared/config/QuestConfig.luau, src/shared/config/BoostConfig.luau, docs/auditoria/mega-refino-v265-log.md]
 tags: [roadmap, economia, pesquisa, qa]
@@ -70,9 +70,11 @@ Fórmulas extraídas de `Economy.luau`/`GameConfig.luau` (o simulador determiní
   - *Power user* (farm otimizado, fusão/poções, rebirth rápido): R1 ~15 min, R3 ~3–4 dias, R5 ~1–2 semanas, R10 limitado pelo muro de Ouro (~×2,6 por rebirth vs bônus +0,5).
 - **Muros/inflação:** o custo de Rebirth cresce ×2,6 enquanto o multiplicador permanente é linear (+0,5). A partir de R4–R5 o tempo por rebirth cresce se não houver pets fundidos/eventos; recomenda-se acompanhar no simulador e balancear com bônus de coleção/streak e recompensas de evento, sem inflacionar moeda.
 
-## 5. Matriz ICE (30 iniciativas)
+## 5. Matriz ICE (40 iniciativas)
 
-ICE = Impacto (1–5) × Confiança (1–5) × Facilidade (1–5). **Tier A** = implementar nesta maratona; **Tier B** = arquitetura/spec para próximo ciclo; **Tier C** = longo prazo/live-ops.
+ICE = Impacto (1–5) × Confiança (1–5) × Facilidade (1–5). **Tier A** = implementar nesta maratona; **Tier B** = arquitetura/spec para próximo ciclo; **Tier C** = longo prazo/live-ops. São **25 no Tier A (A01–A25) + 10 no Tier B (B01–B10) + 5 no Tier C (C01–C05) = 40 iniciativas**.
+
+**Status em 24/12/2026:** Tier A executado e documentado nas Fases 4–11 (suíte Lune com **60 testes**; 2 bloqueantes visuais corrigidos na F10; branch `feat/mega-refino-v265` pronta para revisão, **sem publish e sem merge**). Tier B/C seguem como backlog do próximo ciclo.
 
 ### Tier A — implementar agora (v265-dev)
 

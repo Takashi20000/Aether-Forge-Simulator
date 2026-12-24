@@ -16,34 +16,35 @@ Entrypoint `src/client/init.client.luau`: escuta `AetherNotify`/`AetherFx`/`Mone
 ## Inventário automático
 
 %% AUTO:START %%
-Módulos em `src/client` (23 arquivos Luau):
+Módulos em `src/client` (24 arquivos Luau):
 
 | Arquivo | Linhas | Bytes |
 |---|---:|---:|
 | `src/client/ClientAnimationController.client.luau` | 190 | 6269 |
-| `src/client/Effects.luau` | 223 | 7832 |
+| `src/client/Effects.luau` | 533 | 17786 |
 | `src/client/gameplay/AdminBootstrap.client.luau` | 7 | 281 |
 | `src/client/gameplay/AdminController.luau` | 252 | 6573 |
 | `src/client/gameplay/AdminPanel.luau` | 896 | 29404 |
 | `src/client/gameplay/AutoHatchController.luau` | 125 | 3330 |
 | `src/client/gameplay/EggHatchBootstrap.client.luau` | 11 | 537 |
-| `src/client/gameplay/EggHatchController.luau` | 1119 | 32215 |
+| `src/client/gameplay/EggHatchController.luau` | 1148 | 33452 |
 | `src/client/gameplay/EterController.luau` | 165 | 4652 |
 | `src/client/gameplay/PortalController.luau` | 147 | 4839 |
-| `src/client/gameplay/RoletaController.luau` | 928 | 30339 |
-| `src/client/Hud.luau` | 7493 | 272403 |
-| `src/client/init.client.luau` | 144 | 5346 |
-| `src/client/Preferencias.luau` | 54 | 1486 |
-| `src/client/SfxPlayer.luau` | 114 | 3286 |
-| `src/client/Sons.luau` | 77 | 2342 |
+| `src/client/gameplay/RoletaController.luau` | 950 | 31309 |
+| `src/client/Hud.luau` | 7972 | 291114 |
+| `src/client/init.client.luau` | 146 | 5396 |
+| `src/client/Preferencias.luau` | 102 | 3190 |
+| `src/client/SfxPlayer.luau` | 115 | 3343 |
+| `src/client/Sons.luau` | 100 | 2890 |
 | `src/client/ui/AlertPopupController.luau` | 264 | 8340 |
 | `src/client/ui/CustomPromptController.luau` | 221 | 7799 |
-| `src/client/ui/DiarioPanel.luau` | 1204 | 40811 |
+| `src/client/ui/DiarioPanel.luau` | 1266 | 42812 |
 | `src/client/ui/IconeTexto.luau` | 148 | 4321 |
-| `src/client/ui/SantuarioEterPanel.luau` | 429 | 10894 |
+| `src/client/ui/SaldoChip.luau` | 177 | 5729 |
+| `src/client/ui/SantuarioEterPanel.luau` | 432 | 11081 |
 | `src/client/UiIcons.luau` | 123 | 4324 |
 | `src/client/UiTheme.luau` | 326 | 10680 |
-| **Total** | **14660** | **498303** |
+| **Total** | **15816** | **539451** |
 %% AUTO:END %%
 
 ## Responsabilidades

@@ -3,28 +3,30 @@ id: moc-qa
 tipo: moc
 dominio: qa
 status: ativo
-versao_ref: v263
-atualizado_em: 2026-12-23
-arquivos_fonte: [tools/ci/verify.ps1, tools/verificar_handoff.ps1, tools/qa/auditar_hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md, docs/qa/auditoria_tecnica_pos_v263.md, docs/tooling/auditoria_sfx_6_15.md, tools/auditar_projeto.py, tests/run.luau]
+versao_ref: v264
+atualizado_em: 2026-12-24
+arquivos_fonte: [tools/ci/verify.ps1, tools/verificar_handoff.ps1, tools/qa/auditar_hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md, docs/qa/auditoria_tecnica_pos_v263.md, docs/auditoria/mega-refino-v265-log.md, docs/auditoria/pente-fino-src-v265.md, docs/auditoria/simulacao-economia-v265.md, docs/auditoria/performance-e-seguranca-v265.md, tools/auditar_projeto.py, tests/run.luau]
 tags: [qa, indice]
 ---
 
 # MOC - QA e Auditorias
 
-Controle de qualidade da **v263**: gates automáticos, auditoria visual/matematica da HUD, smoke test e critérios de pre-publish.
+Controle de qualidade da **v264 publicada** e da branch **`feat/mega-refino-v265`** (não publicada): gates automáticos, auditoria visual/matemática da HUD, smoke test e critérios de pre-publish.
 
 - Voltar: [[000 - Home Aether Forge]] · [[001 - Context Router (Guia para Agentes)]]
 
 ## Filhos
 
 - [[Status Auditoria HUD (8 Criticos e 18 Altos)]] — o que foi encontrado, o que fechou (8/8 e 17/18) e o residual.
+- [[Auditoria Mega Refino v265]] — maratona F1–F12 na branch `feat/mega-refino-v265`: pente-fino, simulador econômico, UI/UX mobile, juice/retenção, analytics/rate limit, pipeline SFX/Blender v5 e tour visual (16 desktop + 8 mobile + 5 Blender).
 - [[Auditoria Tecnica Pos-v263]] — consolidação da maratona pós-v263: hardening/economia/DataStore, testes Lune (10), `auditar_projeto.py` (8 checks), UI, Blender v4/híbrido Meshy e SFX 6/15.
 - [[Checklist Pre-Publish e Smoke Test]] — lista executável antes de qualquer publicação.
 
 ## Relatórios e ferramentas
 
+- **Mega Refino v265:** `docs/auditoria/mega-refino-v265-log.md`, `pente-fino-src-v265.md`, `simulacao-economia-v265.md`, `performance-e-seguranca-v265.md`; tooling: `docs/tooling/avaliacao-mcps-2026.md`, `revisao-blender-v5.md`, `checklist-final-15-sfx.md`.
 - **Auditoria técnica pós-v263:** `docs/qa/auditoria_tecnica_pos_v263.md`; SFX: `docs/tooling/auditoria_sfx_6_15.md` e `docs/tooling/checklist-upload-sfx.md`.
-- **Testes e auditoria automática:** `lune run tests/run.luau` (10 testes puros), `python tools/auditar_projeto.py` (8 verificações determinísticas).
+- **Testes e auditoria automática:** `lune run tests/run.luau` (**60 testes puros**), `python tools/auditar_projeto.py` (8 verificações determinísticas).
 - **Auditoria completa:** `docs/qa/2026-12-20-auditoria-completa-hud.md` (base `730bdc2`, 45 estados, 39 prints).
 - **Lotes:** `docs/qa/2026-12-20-lote-0-1-design-system-prompts.md`, `docs/qa/2026-12-21-lote-2-menus-principais.md`, `docs/qa/2026-12-21-lote-3-secundarios-rebirth-santuario-mobile.md`, `docs/qa/2026-12-21-lote-4-admin-polimento-final.md` (PUBLICADO_V263).
 - **Gates:** `tools/ci/verify.ps1` (`selene`, `stylua --check`, `luau-lsp analyze`, `rojo sourcemap`, `rojo build`), `tools/verificar_handoff.ps1`.

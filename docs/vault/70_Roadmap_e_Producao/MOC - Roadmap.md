@@ -3,9 +3,9 @@ id: moc-roadmap
 tipo: moc
 dominio: roadmap
 status: ativo
-versao_ref: v263
-atualizado_em: 2026-12-22
-arquivos_fonte: [docs/ROADMAP.md, PROJECT_STATE.md, DEVLOG.md]
+versao_ref: v264
+atualizado_em: 2026-12-24
+arquivos_fonte: [docs/ROADMAP.md, PROJECT_STATE.md, DEVLOG.md, docs/vault/70_Roadmap_e_Producao/RFC-Mega-Pesquisa-e-Melhorias-v265+.md, docs/auditoria/mega-refino-v265-log.md]
 tags: [roadmap, indice]
 ---
 
@@ -19,7 +19,7 @@ Visão de próximos ciclos pos-v263 e backlog de ideias. O documento base de int
 
 - [[Proximos Ciclos Pos-v263]] — prioridades ordenadas com pendências manuais e critérios de pronto.
 - [[Backlog de Ideias]] — ideias fora do escopo comprometido; não prometer sem aprovação.
-- [[RFC-Mega-Pesquisa-e-Melhorias-v265+]] — pesquisa 2026 (Analytics/Policy/performance), matriz ICE de 30 iniciativas (Tier A/B/C) e diagnóstico econômico da maratona v265.
+- [[RFC-Mega-Pesquisa-e-Melhorias-v265+]] — pesquisa 2026 (Analytics/Policy/performance), matriz ICE de **40 iniciativas** (Tier A 25 + Tier B 10 + Tier C 5) e diagnóstico econômico da maratona v265; Tier A executado e documentado em [[Auditoria Mega Refino v265]].
 
 ## Roadmap de releases
 

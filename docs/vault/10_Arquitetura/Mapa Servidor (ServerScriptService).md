@@ -16,22 +16,23 @@ Entrypoint `src/server/init.server.luau` faz `require(script.GameServer)`. O ser
 ## Inventário automático
 
 %% AUTO:START %%
-Módulos em `src/server` (11 arquivos Luau):
+Módulos em `src/server` (12 arquivos Luau):
 
 | Arquivo | Linhas | Bytes |
 |---|---:|---:|
-| `src/server/core/AdminService.luau` | 691 | 20081 |
+| `src/server/AnalyticsService.luau` | 337 | 8728 |
+| `src/server/core/AdminService.luau` | 687 | 20061 |
 | `src/server/core/BoostService.luau` | 135 | 4393 |
 | `src/server/core/ProcessReceiptService.luau` | 200 | 6585 |
 | `src/server/core/QuestService.luau` | 329 | 9728 |
-| `src/server/core/RebirthService.luau` | 55 | 2005 |
+| `src/server/core/RebirthService.luau` | 64 | 2395 |
 | `src/server/core/RoletaService.luau` | 82 | 2361 |
-| `src/server/DataManager.luau` | 780 | 24382 |
-| `src/server/GameServer.luau` | 4031 | 139094 |
+| `src/server/DataManager.luau` | 849 | 26512 |
+| `src/server/GameServer.luau` | 4334 | 150735 |
 | `src/server/init.server.luau` | 3 | 121 |
-| `src/server/MonetizationServer.luau` | 168 | 5667 |
-| `src/server/WorldBuilder.luau` | 3039 | 106904 |
-| **Total** | **9513** | **321321** |
+| `src/server/MonetizationServer.luau` | 186 | 6324 |
+| `src/server/WorldBuilder.luau` | 3034 | 106818 |
+| **Total** | **10240** | **344761** |
 %% AUTO:END %%
 
 ## Responsabilidades

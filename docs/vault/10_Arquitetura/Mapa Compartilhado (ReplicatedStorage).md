@@ -16,10 +16,11 @@ Módulos puros usados por servidor e cliente. Ficam em `ReplicatedStorage.Shared
 ## Inventário automático
 
 %% AUTO:START %%
-Módulos em `src/shared` (17 arquivos Luau):
+Módulos em `src/shared` (23 arquivos Luau):
 
 | Arquivo | Linhas | Bytes |
 |---|---:|---:|
+| `src/shared/AnalyticsCore.luau` | 267 | 7553 |
 | `src/shared/config/AdminConfig.luau` | 180 | 5081 |
 | `src/shared/config/BoostConfig.luau` | 35 | 1261 |
 | `src/shared/config/DiarioConfig.luau` | 110 | 2348 |
@@ -28,16 +29,21 @@ Módulos em `src/shared` (17 arquivos Luau):
 | `src/shared/config/QuestConfig.luau` | 182 | 4382 |
 | `src/shared/config/RoletaConfig.luau` | 123 | 2341 |
 | `src/shared/config/SfxConfig.luau` | 42 | 2089 |
-| `src/shared/Economy.luau` | 380 | 12637 |
-| `src/shared/GameConfig.luau` | 344 | 10782 |
+| `src/shared/Economy.luau` | 495 | 16492 |
+| `src/shared/GameConfig.luau` | 356 | 11083 |
+| `src/shared/Juice.luau` | 66 | 2364 |
 | `src/shared/math/BigNum.luau` | 78 | 2550 |
 | `src/shared/ModelFactory.luau` | 3900 | 128279 |
 | `src/shared/MonetizationConfig.luau` | 224 | 5529 |
+| `src/shared/ProbabilidadesOvo.luau` | 106 | 3315 |
+| `src/shared/RateLimit.luau` | 125 | 3535 |
+| `src/shared/Retencao.luau` | 182 | 5898 |
 | `src/shared/types/PlayerStats.luau` | 3 | 148 |
+| `src/shared/Validadores.luau` | 116 | 3860 |
 | `src/shared/world/Assets3D.luau` | 100 | 2987 |
 | `src/shared/world/Blueprint.luau` | 661 | 21728 |
 | `src/shared/world/WorldRefs.luau` | 42 | 1238 |
-| **Total** | **6536** | **208917** |
+| **Total** | **7525** | **239598** |
 %% AUTO:END %%
 
 ## Responsabilidades

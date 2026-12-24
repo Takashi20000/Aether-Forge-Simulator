@@ -3,8 +3,8 @@ id: moc-memoria-adrs
 tipo: moc
 dominio: decisoes
 status: ativo
-versao_ref: v263
-atualizado_em: 2026-12-23
+versao_ref: v264
+atualizado_em: 2026-12-24
 arquivos_fonte: [docs/tooling/guia-obsidian.md, tools/atualizar_vault.py, tools/crew.py, PROJECT_STATE.md, DEVLOG.md, AGENTS.md, docs/vault/50_Memoria_e_Decisoes/]
 tags: [decisao, indice]
 aliases: ["MOC - Memória e ADRs"]
@@ -48,11 +48,11 @@ Decisões arquiteturais, história e aprendizados que valem para qualquer sessã
 
 ## Aprendizados (índice vivo)
 
-- [[Licoes Aprendidas e Bugs Resolvidos]] — índice por 10 domínios de **23 ERR** (`ERR-001..ERR-023`) e **16 WIN** (`WIN-001..WIN-016`); consulte com `--licoes <dominio>`.
+- [[Licoes Aprendidas e Bugs Resolvidos]] — índice por 10 domínios de **27 ERR** (`ERR-001..ERR-027`) e **20 WIN** (`WIN-001..WIN-020`); consulte com `--licoes <dominio>`.
 - [[Template - Aprendizado (ERR e WIN)]] — estrutura de card de erro/acerto; [[Template - Bug Post-Mortem]] para post-mortem curto.
-- Destaques: moderação [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]; CI [[ERR-002 - Baseline luau-lsp 45 erros e gates falhando]]; Blender [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]; Studio [[ERR-009 - Studio com place em memoria desatualizado frente ao src]]; monetização [[ERR-015 - R$ ambiguo e teto 39.999 descolado do Rebirth]]; HUD [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]] e [[ERR-022 - Textos longos e contraste baixo truncavam HUD, Diario, Admin e Loja]]; SFX [[ERR-023 - SfxPlayer.tocar retornava false em cooldown e acionava o som legado]]; acertos [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]], [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]], [[WIN-013 - limpar_meshy.py com presets e --preserve-rig validados headless]], [[WIN-015 - Auditoria automatica 8 checks e testes Lune no verify]], [[WIN-016 - Auditoria FFmpeg dos 6 SFX antes do upload Roblox]].
+- Destaques: moderação [[ERR-001 - Nome PassoVeloz censurado e exibicao Botas Aladas]]; CI [[ERR-002 - Baseline luau-lsp 45 erros e gates falhando]]; Blender [[ERR-008 - CristalEterInstavel v3 com anel dourado atravessando cristais]]; Studio [[ERR-009 - Studio com place em memoria desatualizado frente ao src]] e [[ERR-027 - Cliques MCP inertes no Device Simulator e encaixe mobile so previsto]]; monetização [[ERR-015 - R$ ambiguo e teto 39.999 descolado do Rebirth]]; HUD [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]], [[ERR-022 - Textos longos e contraste baixo truncavam HUD, Diario, Admin e Loja]] e [[ERR-024 - Pocoes truncadas e detalhe de Pets sobreposto no mobile]]; economia [[ERR-025 - Cinco formulas economicas erradas inflavam ou bloqueavam progresso]]; arquitetura [[ERR-026 - Presentes travados, perfis retidos e admin sem reconciliacao]]; SFX [[ERR-023 - SfxPlayer.tocar retornava false em cooldown e acionava o som legado]]; acertos [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]], [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]], [[WIN-013 - limpar_meshy.py com presets e --preserve-rig validados headless]], [[WIN-015 - Auditoria automatica 8 checks e testes Lune no verify]], [[WIN-016 - Auditoria FFmpeg dos 6 SFX antes do upload Roblox]], [[WIN-017 - Simulador deterministico de 3 perfis le configs reais via Lune]], [[WIN-018 - Analytics com fila e cota conservadora mais validadores e rate limit puros]], [[WIN-019 - Auditoria PCM de piso e SNR com mapeamento de IDs SFX em dry-run]], [[WIN-020 - Variante v5 nao destrutiva com validacao de depsgraph]].
 
 ## Estado atual
 
-- [[000 - Home Aether Forge]] · [[PROJECT_STATE|PROJECT_STATE.md]] · [[DEVLOG|DEVLOG.md]] · [[MOC - QA e Auditorias]]
+- [[000 - Home Aether Forge]] · [[PROJECT_STATE|PROJECT_STATE.md]] · [[DEVLOG|DEVLOG.md]] · [[MOC - QA e Auditorias]] · [[Auditoria Mega Refino v265]]
 - Canvas: [[docs/vault/99_Canvas/Linha do Tempo e Licoes.canvas|Linha do Tempo e Lições (canvas)]]

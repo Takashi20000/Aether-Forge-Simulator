@@ -26,12 +26,16 @@ Inventário real dos modelos gerados/em uso. Binários em `assets/blender_src/` 
 | Artefato local (ignorado no Git) | Bytes |
 |---|---:|
 | `assets/blender_src/aether_forge_blender_teste.blend` | 147673 |
+| `assets/blender_src/aether_forge_blender_teste_v5.blend` | 149688 |
 | `assets/blender_src/cristal_eter_instavel.blend` | 127909 |
 | `assets/blender_src/cristal_eter_instavel.fbx` | 59100 |
 | `assets/blender_src/cristal_eter_instavel.glb` | 95440 |
 | `assets/blender_src/minerador_teste.fbx` | 218364 |
+| `assets/blender_src/minerador_teste_v5.fbx` | 220460 |
 | `assets/blender_src/minicristal_eter.fbx` | 37228 |
 | `assets/blender_src/minicristal_eter.glb` | 57188 |
+| `assets/blender_src/minicristal_eter_v5.fbx` | 37228 |
+| `assets/blender_src/minicristal_eter_v5.glb` | 57188 |
 %% AUTO:END %%
 
 ## O que existe hoje (v4 do pipeline + CristalEterInstavel v3.1 — 23/12/2026)

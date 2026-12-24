@@ -27,7 +27,7 @@ Remotes criados em `ReplicatedStorage` pelo servidor. O bloco abaixo e extraido 
 | `MonetizationEvent` | RemoteEvent | Servidor -> Cliente | `src/server/MonetizationServer.luau` |
 | `MonetizationCmd` | RemoteEvent | Cliente -> Servidor | `src/server/MonetizationServer.luau` |
 
-- **AetherEvent** (22 ações C→S): `Extrair`, `Vender`, `EvoluirGear`, `ComprarOvo`, `Pet`, `Fusao`, `Rebirth`, `Runa`, `Codigo`, `Presente`, `Roleta`, `Preferencias`, `ResgatarMissao`, `ResgatarMarcoDiario`, `IrSantuarioEter`, `VIPComprado`, `Upgrade`, `DispararMeteoro`, `Frenesi`, `BuyBoostPotion`, `ActivateBoostPotion`, `AdminComando`
+- **AetherEvent** (24 ações C→S): `Extrair`, `Vender`, `EvoluirGear`, `ComprarOvo`, `Pet`, `Fusao`, `Rebirth`, `Runa`, `Codigo`, `Presente`, `Roleta`, `Preferencias`, `ResgatarMissao`, `ResgatarMarcoDiario`, `IrSantuarioEter`, `VIPComprado`, `Upgrade`, `LojaAberta`, `LojaAba`, `DispararMeteoro`, `Frenesi`, `BuyBoostPotion`, `ActivateBoostPotion`, `AdminComando`
 - **MonetizationCmd** (2 ações C→S): `Simular`, `Comprar`
 - **AetherTeste** (28 ações C→S, somente Studio): `seed`, `meteoro`, `pet`, `irPara`, `extrair`, `eter`, `eterQuebrar`, `cristalBase`, `ovo`, `cristais`, `gear`, `evoluir`, `rebirth`, `vip`, `fundir`, `comprarBoost`, `ativarBoost`, `boosts`, `passe`, `estado`, `zonas`, `missoes`, `resgatarMissao`, `liberarZona`, `questSeed`, `questReset`, `adminCheck`, `vipEstado`
 - **Sem remote:** `ReplicatedStorage.EterStatus` (Folder com atributos `Ativo`, `Restante`, `Vida`, `MaxVida`, `Zona`).

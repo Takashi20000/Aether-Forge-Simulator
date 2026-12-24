@@ -13,15 +13,15 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 
 # 000 - Home Aether Forge
 
-> [!aether-route] Painel de comando · v264 (5d2da70) publicada em 23/12/2026 · vault v4.3 / Obsidian v4.3 local (sem publish)
+> [!aether-route] Painel de comando · v264 (5d2da70) publicada em 23/12/2026 · branch `feat/mega-refino-v265` pronta (sem publish) · vault v4.4 / Obsidian v4.4 local
 
 ## Status Atual
 
 %% AUTO:START %%
 > [!aether-status] Resumo da rodada
 > - **Versão publicada de referência:** v264 (`5d2da70`) — publicada em 23/12/2026
-> - **Vault:** 121 notas · 4 canvas · 7 templates · 12 ADRs · 23 ERR · 16 WIN
-> - **Módulos Luau (`server`/`client`/`shared`):** 11/23/17
+> - **Vault:** 130 notas · 4 canvas · 7 templates · 12 ADRs · 27 ERR · 20 WIN
+> - **Módulos Luau (`server`/`client`/`shared`):** 12/24/23
 > - **SFX SFXMint:** 9/15 prontos · 6/15 faltando (reset 00:00 UTC / 21:00 BRT)
 > - **Áudio (ADR-006):** `PlaybackSpeed` 0.92–1.08 em `hit`/`footstep`/`pickup`, cooldown por evento e teto de vozes
 > - **Gates da rodada:** `verify.ps1` 5/5 · `verificar_handoff.ps1` HANDOFF OK · `atualizar_vault.py --check` OK
@@ -37,14 +37,14 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 > - [[MOC - UI e UX|MOC — UI e UX]] — design system, telas, safe zones e Figma.
 > - [[MOC - Arte 3D e Audio|MOC — Arte 3D & Áudio]] — pipeline Blender + híbrido Meshy + 15 skills core, catálogo 3D, SFXMint e animações.
 > - [[MOC - Memoria e ADRs|MOC — Memória e ADRs]] — ADR-001 a ADR-012, história, lições ERR/WIN e templates.
-> - [[MOC - QA e Auditorias|MOC — QA e Auditorias]] — auditoria HUD, auditoria técnica pós-v263, checklist pré-publish e smoke test.
+> - [[MOC - QA e Auditorias|MOC — QA e Auditorias]] — auditoria Mega Refino v265, auditoria HUD, auditoria técnica pós-v263, checklist pré-publish e smoke test.
 > - [[MOC - Roadmap|MOC — Roadmap]] — próximos ciclos pós-v263 e backlog.
 
 ## História e Aprendizados
 
 > [!aether-historia] Memória histórica, diretrizes e aprendizados (grade 2×2)
 > - [[Linha do Tempo Completa do Projeto|Linha do Tempo Completa]] — eras 0–6, commits `82e919d`…`b3cb48a` e lacunas.
-> - [[Licoes Aprendidas e Bugs Resolvidos|Lições (ERR/WIN)]] — índice por 10 domínios (23 ERR + 16 WIN); consulte com `--licoes <dominio>`.
+> - [[Licoes Aprendidas e Bugs Resolvidos|Lições (ERR/WIN)]] — índice por 10 domínios (27 ERR + 20 WIN); consulte com `--licoes <dominio>`.
 > - [[Registro de Diretrizes e Principios|Registro de Diretrizes]] — o que vale hoje x o que foi substituído.
 > - [[Absorcao do Cofre Legado e Relatorios|Absorção do Cofre Legado]] — mapa de `vault/`, notas legadas e `docs/qa/`.
 
