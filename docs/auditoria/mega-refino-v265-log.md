@@ -32,3 +32,13 @@
 | `egg_hatch` | `egg_hatch.mp3` | 26.374 | `54e320f24749ec0dcec92d0ec05e4e2ff5c881d1b96110347dbaf52ed92e6a0d` |
 
 - **Status:** Fase 1 concluída; próximo: Fase 2 (MCPs/plugins/ferramentas).
+
+## Fase 2 — Auditoria de MCPs, plugins e ferramentas
+
+- **Ecossistema:** config global auditado (sanitizado). Ativos: `Roblox_Studio`, `blender`, `context7`, `serena`, `sequential-thinking`, `memory-graph`, `playwright`, `figma`, `sfxmint`; `github` desligado; plugins `opencode-dcp` 3.2.2, `opencode-tokenscope` 2.1.0, `superpowers`, `oh-my-opencode` 5.1.107, `opencode-notifier` 1.3.4, `graphify`, `dcp`.
+- **Saúde real:** `Roblox_Studio` OK (`list_roblox_studios` → `build.rbxlx` Edit `5d7e7e84-...`; `get_studio_state` OK); `serena` OK (`initial_instructions`); `context7` OK (`resolve-library-id` → `/roblox/creator-docs`); `blender` configurado mas app fechado (Blender 5.3 instalado em `C:\Program Files\Blender Foundation\Blender 5.3`); `sfxmint` keyless sem chave (`api_key_required`) — cota intacta.
+- **Avaliação `repomix`:** testado via `npx -y repomix --version` → **1.19.0**; snapshot de `src/shared` em JSON (230.041 B) exit 0. Decisão: usar via CLI sob demanda, **não** registrar MCP (evita ~8 ferramentas fixas e startup npx lento).
+- **MCPs de Studio concorrentes:** `@chrrxs/robloxstudio-mcp` (MIT; eval runtime, multiplayer, profilers, docs, monetização/experiência) e `@el4cteo/rbx-studio-mcp` (MIT; bridge Rust 44755, ~35 tools, sync luau-lsp, device, screenshot frames=6) avaliados via READMEs oficiais; **nenhum instalado** (risco de plugin/porta conflitante + catálogo maior; MCP atual atende). Gaps monitorados documentados.
+- **Outros candidatos:** tavily (sem créditos/chave; `websearch` host HTTP 402, `webfetch` + Context7 usados), smart-title (cosmético), agent-memory (duplica memory-graph/vault), github-mcp (gh CLI cobre) — todos **DESCARTADOS** com motivo.
+- **Entregável:** `docs/tooling/avaliacao-mcps-2026.md`.
+- **Status:** Fase 2 concluída; próximo: Fase 3 (pesquisa + RFC).
