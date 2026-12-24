@@ -22,6 +22,7 @@ local IconsConfig = require(ReplicatedStorage.Shared.config.IconsConfig)
 local _RoletaConfig = require(ReplicatedStorage.Shared.config.RoletaConfig)
 local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
 local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
+local Retencao = require(ReplicatedStorage.Shared.Retencao)
 -- Estado do admin chega pelo AetherNotify; o controller só lê e aplica no cliente.
 local AdminController = require(script.Parent.gameplay.AdminController)
 local AdminPanel = require(script.Parent.gameplay.AdminPanel)
@@ -239,6 +240,28 @@ local petDetalheAngulo = 0
 local petDetalheModelo: Model? = nil
 local petQtdCache: { [string]: number } = {}
 local petEqCache: { [string]: number } = {}
+-- F7: filtro de pets (raridade ou equipados) e FTUE de 60 s no guia.
+local FILTROS_PET = { "Todos", "Comum", "Incomum", "Raro", "Epico", "Lendario", "Equipados" }
+local filtroPetAtual = "Todos"
+local ftueFim = 0
+local ftuePasso = ""
+
+local function textoFiltroPet(): string
+	return "Filtro: " .. (if filtroPetAtual == "Equipados" then "Equip." else filtroPetAtual)
+end
+
+-- Regra do filtro: Todos, raridade do pet ou somente os que têm cópia equipada.
+local function petPassaFiltro(chave: string, equipadas: number): boolean
+	if filtroPetAtual == "Todos" then
+		return true
+	end
+	if filtroPetAtual == "Equipados" then
+		return equipadas > 0
+	end
+	local nome = Economy.SepararChave(chave)
+	local def = Economy.Pet(nome)
+	return def ~= nil and def.Raridade == filtroPetAtual
+end
 -- Versao do banner: um fechamento antigo nao pode apagar um marco mais novo.
 local anuncioVersao = 0
 -- Guia da forja: evita empilhar feixes quando a mochila continua cheia.
@@ -881,7 +904,7 @@ local function montarDetalhePet(chave: string?)
 		vp.Visible = false
 		local fallback = Instance.new("Frame")
 		fallback.Name = "Fallback"
-		fallback.Size = UDim2.fromOffset(232, 190)
+		fallback.Size = UDim2.fromOffset(232, 132)
 		fallback.Position = UDim2.new(0.5, -116, 0, 6)
 		fallback.BackgroundColor3 = Color3.fromRGB(16, 20, 32)
 		fallback.BorderSizePixel = 0
@@ -898,8 +921,8 @@ local function montarDetalhePet(chave: string?)
 		local medalha = Instance.new("Frame")
 		medalha.Name = "Medalha"
 		medalha.AnchorPoint = Vector2.new(0.5, 0.5)
-		medalha.Position = UDim2.new(0.5, 0, 0.5, -10)
-		medalha.Size = UDim2.fromOffset(104, 104)
+		medalha.Position = UDim2.new(0.5, 0, 0.5, -8)
+		medalha.Size = UDim2.fromOffset(84, 84)
 		medalha.BackgroundColor3 = cor:Lerp(Color3.fromRGB(16, 20, 32), 0.72)
 		medalha.BorderSizePixel = 0
 		medalha.ZIndex = 5
@@ -916,8 +939,8 @@ local function montarDetalhePet(chave: string?)
 		if urlPet ~= "" then
 			local img = Instance.new("ImageLabel")
 			img.Name = "IconeFallback"
-			img.Size = UDim2.fromOffset(68, 68)
-			img.Position = UDim2.new(0.5, -34, 0.5, -34)
+			img.Size = UDim2.fromOffset(56, 56)
+			img.Position = UDim2.new(0.5, -28, 0.5, -28)
 			img.BackgroundTransparency = 1
 			img.Image = urlPet
 			img.ScaleType = Enum.ScaleType.Fit
@@ -935,20 +958,20 @@ local function montarDetalhePet(chave: string?)
 			letra.ZIndex = 6
 			letra.Parent = medalha
 			local limLetra = Instance.new("UITextSizeConstraint")
-			limLetra.MinTextSize = 24
-			limLetra.MaxTextSize = 46
+			limLetra.MinTextSize = 20
+			limLetra.MaxTextSize = 38
 			limLetra.Parent = letra
 		end
 		local aviso = Instance.new("TextLabel")
 		aviso.Name = "AvisoFallback"
 		aviso.AnchorPoint = Vector2.new(0.5, 1)
-		aviso.Position = UDim2.new(0.5, 0, 1, -14)
-		aviso.Size = UDim2.fromOffset(220, 20)
+		aviso.Position = UDim2.new(0.5, 0, 1, -6)
+		aviso.Size = UDim2.fromOffset(220, 18)
 		aviso.BackgroundTransparency = 1
 		aviso.Text = "Sem modelo 3D"
 		aviso.TextColor3 = Color3.fromRGB(170, 180, 196)
 		aviso.Font = UiTheme.Corpo
-		aviso.TextSize = 12
+		aviso.TextSize = 11
 		aviso.ZIndex = 6
 		aviso.Parent = fallback
 		return
@@ -3173,6 +3196,52 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	inventarioPets.Parent = cabecalho
 	ajustarTexto(inventarioPets, 11, 15)
 
+	-- Filtro de pets (F7): ciclo Todos -> raridades -> Equipados, sem ocupar o rodapé.
+	local btFiltroPets = Instance.new("TextButton")
+	btFiltroPets.Name = "BtFiltroPets"
+	btFiltroPets.Position = UDim2.new(0, 366, 0, 34)
+	btFiltroPets.Size = UDim2.new(0, 92, 0, 20)
+	btFiltroPets.BackgroundColor3 = Color3.fromRGB(46, 64, 96)
+	btFiltroPets.BorderSizePixel = 0
+	btFiltroPets.Text = textoFiltroPet()
+	btFiltroPets.TextColor3 = Color3.new(1, 1, 1)
+	btFiltroPets.Font = Enum.Font.GothamBold
+	btFiltroPets.TextScaled = true
+	btFiltroPets.TextTruncate = Enum.TextTruncate.None
+	btFiltroPets.AutoButtonColor = true
+	btFiltroPets.ZIndex = 4
+	btFiltroPets.Parent = cabecalho
+	local cantoFiltro = Instance.new("UICorner")
+	cantoFiltro.CornerRadius = UDim.new(0, 6)
+	cantoFiltro.Parent = btFiltroPets
+	local bordaFiltro = Instance.new("UIStroke")
+	bordaFiltro.Color = Color3.fromRGB(120, 170, 240)
+	bordaFiltro.Thickness = 1
+	bordaFiltro.Transparency = 0.25
+	bordaFiltro.Parent = btFiltroPets
+	local limiteFiltro = Instance.new("UITextSizeConstraint")
+	limiteFiltro.MinTextSize = 8
+	limiteFiltro.MaxTextSize = 13
+	limiteFiltro.Parent = btFiltroPets
+	btFiltroPets.MouseButton1Click:Connect(function()
+		local proximo = "Todos"
+		for i, opcao in ipairs(FILTROS_PET) do
+			if opcao == filtroPetAtual then
+				proximo = FILTROS_PET[(i % #FILTROS_PET) + 1]
+				break
+			end
+		end
+		filtroPetAtual = proximo
+		btFiltroPets.Text = textoFiltroPet()
+		SfxPlayer.tocar("ui_click")
+		-- Atualiza a grade na hora, sem esperar o próximo Estado do servidor.
+		if estadoAtual.Ouro ~= nil then
+			task.defer(function()
+				pcall(Hud.atualizar, estadoAtual)
+			end)
+		end
+	end)
+
 	-- Painel detalhe unico (B1): 1 ViewportFrame 3D rotativo (260x220).
 	local detalhe = Instance.new("Frame")
 	detalhe.Name = "Detalhe"
@@ -3193,7 +3262,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 	local vpDetalhe = Instance.new("ViewportFrame")
 	vpDetalhe.Name = "Viewport"
-	vpDetalhe.Size = UDim2.fromOffset(232, 190)
+	vpDetalhe.Size = UDim2.fromOffset(232, 132)
 	vpDetalhe.Position = UDim2.new(0.5, -116, 0, 6)
 	vpDetalhe.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
 	vpDetalhe.BorderSizePixel = 0
@@ -3203,24 +3272,24 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cantoVp.CornerRadius = UDim.new(0, 8)
 	cantoVp.Parent = vpDetalhe
 
-	local nomeDetalhe = rotulo(detalhe, "Nome", "Selecione um pet", UDim2.new(0, 12, 0, 200), UiTheme.Texto, 18)
-	nomeDetalhe.Size = UDim2.new(1, -24, 0, 24)
+	local nomeDetalhe = rotulo(detalhe, "Nome", "Selecione um pet", UDim2.new(0, 12, 0, 140), UiTheme.Texto, 18)
+	nomeDetalhe.Size = UDim2.new(1, -24, 0, 22)
 	nomeDetalhe.Font = Enum.Font.GothamBold
 	nomeDetalhe.TextTruncate = Enum.TextTruncate.AtEnd
 	nomeDetalhe.ZIndex = 3
 	local rarDetalhe =
-		rotulo(detalhe, "Raridade", "Detalhes aparecem aqui", UDim2.new(0, 12, 0, 226), UiTheme.Dourado, 13)
-	rarDetalhe.Size = UDim2.new(1, -24, 0, 18)
+		rotulo(detalhe, "Raridade", "Detalhes aparecem aqui", UDim2.new(0, 12, 0, 163), UiTheme.Dourado, 13)
+	rarDetalhe.Size = UDim2.new(1, -24, 0, 15)
 	rarDetalhe.Font = Enum.Font.GothamBold
 	rarDetalhe.TextTruncate = Enum.TextTruncate.AtEnd
 	rarDetalhe.ZIndex = 3
 	rarDetalhe:SetAttribute("SemIconeTexto", true)
-	local multDetalhe = rotulo(detalhe, "Multiplicador", "", UDim2.new(0, 12, 0, 246), UiTheme.Dourado, 14)
-	multDetalhe.Size = UDim2.new(1, -24, 0, 18)
+	local multDetalhe = rotulo(detalhe, "Multiplicador", "", UDim2.new(0, 12, 0, 179), UiTheme.Dourado, 14)
+	multDetalhe.Size = UDim2.new(1, -24, 0, 16)
 	multDetalhe.Font = Enum.Font.GothamBold
 	multDetalhe.ZIndex = 3
-	local statusDetalhe = rotulo(detalhe, "Status", "", UDim2.new(0, 12, 0, 265), Color3.fromRGB(200, 208, 224), 13)
-	statusDetalhe.Size = UDim2.new(1, -24, 0, 17)
+	local statusDetalhe = rotulo(detalhe, "Status", "", UDim2.new(0, 12, 0, 196), Color3.fromRGB(200, 208, 224), 13)
+	statusDetalhe.Size = UDim2.new(1, -24, 0, 15)
 	statusDetalhe.ZIndex = 3
 	local dicaDetalhe = rotulo(
 		detalhe,
@@ -3232,7 +3301,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	)
 	dicaDetalhe.AnchorPoint = Vector2.new(0, 1)
 	dicaDetalhe.Position = UDim2.new(0, 12, 1, -42)
-	dicaDetalhe.Size = UDim2.new(1, -24, 0, 30)
+	dicaDetalhe.Size = UDim2.new(1, -24, 0, 28)
 	dicaDetalhe.TextWrapped = true
 	dicaDetalhe.TextYAlignment = Enum.TextYAlignment.Top
 	dicaDetalhe.ZIndex = 4
@@ -6269,7 +6338,13 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			end
 			local nivelAtual = tonumber(estadoAtual.Nivel) or 1
 			local rebirths = tonumber(estadoAtual.Rebirths) or 0
-			if cap > 0 and frag >= cap * 0.9 then
+			local ftueResta = math.ceil(ftueFim - os.clock())
+			local proxUpgrade = Retencao.ProximoUpgrade(estadoAtual)
+			if ftueResta > 0 then
+				guiaObjetivo.Text = string.format("GUIA INICIAL (%ds) - %s", ftueResta, ftuePasso)
+				guiaObjetivo.TextColor3 = Color3.fromRGB(170, 238, 255)
+				guiaObjetivo.BackgroundColor3 = Color3.fromRGB(14, 30, 46)
+			elseif cap > 0 and frag >= cap * 0.9 then
 				guiaObjetivo.Text = "GUIA - Mochila cheia: venda na Forja"
 				guiaObjetivo.TextColor3 = Color3.fromRGB(255, 200, 200)
 				guiaObjetivo.BackgroundColor3 = Color3.fromRGB(52, 18, 24)
@@ -6280,8 +6355,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 					guiaObjetivo.Text = "GUIA - Venda os fragmentos na Forja"
 				elseif petsTotal == 0 and ouro >= 100 then
 					guiaObjetivo.Text = "GUIA - Abra um Ovo para ganhar seu primeiro Pet"
-				elseif ouro >= 800 then
-					guiaObjetivo.Text = "GUIA - Melhore o Extrator na Bancada de Gear"
+				elseif not proxUpgrade.Maximo and proxUpgrade.Custo > 0 and ouro >= proxUpgrade.Custo then
+					guiaObjetivo.Text = "GUIA - Melhore " .. proxUpgrade.Nome .. " na Bancada de Gear"
 				elseif nivelAtual >= 10 then
 					guiaObjetivo.Text = "GUIA - Rebirth liberado: suba no Altar de Rebirth"
 				elseif rebirths == 0 and ouro >= 8000 then
@@ -6825,6 +6900,13 @@ end
 function Hud.atualizar(d: { [string]: any })
 	-- Guarda o ultimo estado: o cronometro dos presentes le daqui a cada segundo.
 	estadoAtual = d
+	-- FTUE: guarda o fim local (60 s) e o passo vindo do servidor.
+	if type(d.FTUERestante) == "number" and d.FTUERestante > 0 and d.FTUEConcluido ~= true then
+		ftueFim = os.clock() + d.FTUERestante
+		ftuePasso = tostring(d.FTUEPasso or "")
+	else
+		ftueFim = 0
+	end
 	if not (gui and gui.Parent) then
 		if not resolverGui() then
 			return
@@ -7167,17 +7249,21 @@ function Hud.atualizar(d: { [string]: any })
 		end
 	end
 
-	local total = 0
+	local totalInventario = 0
+	local totalVisivel = 0
 	local totalCopias = 0
+	local chavesVisiveis: { string } = {}
+	local visiveisSet: { [string]: boolean } = {}
 	table.clear(petQtdCache)
 	table.clear(petEqCache)
-	for i, chave in ipairs(chaves) do
+	for _, chave in ipairs(chaves) do
 		local qtd: number = d.InventarioPets[chave] or 0
 		if qtd > 0 then
-			total += 1
+			totalInventario += 1
 			totalCopias += qtd
+			local eq = equipadasPorChave[chave] or 0
 			petQtdCache[chave] = qtd
-			petEqCache[chave] = equipadasPorChave[chave] or 0
+			petEqCache[chave] = eq
 			local existente = lista:FindFirstChild("Pet_" .. chave)
 			local cartao: Frame
 			if existente and existente:IsA("Frame") then
@@ -7185,8 +7271,16 @@ function Hud.atualizar(d: { [string]: any })
 			else
 				cartao = criarCartaoPet(lista, chave)
 			end
-			cartao.LayoutOrder = i
-			atualizarCartaoPet(cartao, chave, qtd, equipadasPorChave[chave] or 0, selecionado[chave] == true)
+			-- Filtro (F7): esconde sem destruir para reutilizar o card ao trocar o filtro.
+			local passa = petPassaFiltro(chave, eq)
+			cartao.Visible = passa
+			if passa then
+				totalVisivel += 1
+				chavesVisiveis[#chavesVisiveis + 1] = chave
+				visiveisSet[chave] = true
+				cartao.LayoutOrder = totalVisivel
+				atualizarCartaoPet(cartao, chave, qtd, eq, selecionado[chave] == true)
+			end
 		end
 	end
 
@@ -7198,14 +7292,53 @@ function Hud.atualizar(d: { [string]: any })
 	if inventarioLabel and inventarioLabel:IsA("TextLabel") then
 		inventarioLabel.Text = "Inventário: " .. totalCopias .. (if totalCopias == 1 then " pet" else " pets")
 	end
+	local btFiltroLabel = janelaPets.Cabecalho:FindFirstChild("BtFiltroPets")
+	if btFiltroLabel and btFiltroLabel:IsA("TextButton") then
+		btFiltroLabel.Text = textoFiltroPet()
+	end
 
-	if total == 0 then
+	-- Aviso próprio quando o filtro esconde tudo (não confundir com inventário vazio).
+	local filtroVazio = janelaPets:FindFirstChild("FiltroVazio")
+	if not filtroVazio and totalInventario > 0 and totalVisivel == 0 then
+		local aviso = Instance.new("TextLabel")
+		aviso.Name = "FiltroVazio"
+		aviso.Position = UDim2.new(0, 12, 0, 60)
+		aviso.Size = UDim2.new(1, -316, 1, -142)
+		aviso.BackgroundTransparency = 1
+		aviso.Text = "Nenhum pet neste filtro"
+		aviso.TextColor3 = Color3.fromRGB(200, 206, 220)
+		aviso.Font = Enum.Font.GothamBold
+		aviso.TextScaled = true
+		aviso.TextWrapped = true
+		aviso.ZIndex = 4
+		local limiteAviso = Instance.new("UITextSizeConstraint")
+		limiteAviso.MinTextSize = 9
+		limiteAviso.MaxTextSize = 15
+		limiteAviso.Parent = aviso
+		aviso.Parent = janelaPets
+		filtroVazio = aviso
+	end
+	if filtroVazio and filtroVazio:IsA("TextLabel") then
+		filtroVazio.Visible = totalInventario > 0 and totalVisivel == 0
+	end
+
+	if totalInventario == 0 then
 		lista.Visible = false
 		if detalhePets and detalhePets:IsA("Frame") then
 			detalhePets.Visible = false
 		end
 		if vazio and vazio:IsA("Frame") then
 			vazio.Visible = true
+		end
+		petDetalheChave = nil
+		montarDetalhePet(nil)
+	elseif totalVisivel == 0 then
+		lista.Visible = false
+		if detalhePets and detalhePets:IsA("Frame") then
+			detalhePets.Visible = false
+		end
+		if vazio and vazio:IsA("Frame") then
+			vazio.Visible = false
 		end
 		petDetalheChave = nil
 		montarDetalhePet(nil)
@@ -7219,11 +7352,11 @@ function Hud.atualizar(d: { [string]: any })
 		end
 	end
 
-	-- Detalhe unico (B1): mantem selecao atual ou escolhe o primeiro pet.
-	if total > 0 then
+	-- Detalhe unico (B1): mantem selecao atual ou escolhe o primeiro pet visivel.
+	if totalVisivel > 0 then
 		local alvo = petDetalheChave
-		if not (alvo and d.InventarioPets[alvo]) then
-			alvo = chaves[1]
+		if not (alvo and visiveisSet[alvo]) then
+			alvo = chavesVisiveis[1]
 		end
 		if alvo then
 			local precisaRemontar = (petDetalheChave ~= alvo)

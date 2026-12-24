@@ -8,6 +8,7 @@ local SfxPlayer = require(script.Parent.Parent.SfxPlayer)
 local SaldoChip = require(script.Parent.SaldoChip)
 local _Economy = require(ReplicatedStorage.Shared.Economy)
 local DiarioConfig = require(ReplicatedStorage.Shared.config.DiarioConfig)
+local Retencao = require(ReplicatedStorage.Shared.Retencao)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
 local IconsConfig = require(ReplicatedStorage.Shared.config.IconsConfig)
 local ModelFactory = require(ReplicatedStorage.Shared.ModelFactory)
@@ -1001,7 +1002,21 @@ function DiarioPanel.atualizar(estado: Estado)
 		local resumo = colecao:FindFirstChild("Resumo")
 		if resumo and resumo:IsA("TextLabel") then
 			local pct = if total > 0 then math.floor(qtd / total * 100 + 0.5) else 0
-			resumo.Text = "Coleção: " .. tostring(qtd) .. "/" .. tostring(total) .. " descobertos (" .. pct .. "%)"
+			-- Retenção (F7): bônus de coleção (+0,5% por pet único) e sequência diária.
+			local bonus = Retencao.BonusColecao(qtd)
+			local bonusPct = math.floor(bonus * 1000 + 0.5) / 10
+			local bonusTexto = if bonusPct % 1 == 0
+				then tostring(math.floor(bonusPct))
+				else string.gsub(string.format("%.1f", bonusPct), "%.", ",")
+			local streakAtual = math.clamp(math.floor(tonumber(estado.StreakDias) or 0), 0, 7)
+			resumo.Text = string.format(
+				"Coleção: %d/%d (%d%%) · Sequência: %d/7 · Bônus +%s%%",
+				qtd,
+				total,
+				pct,
+				streakAtual,
+				bonusTexto
+			)
 			resumo.TextColor3 = if qtd >= total then UiTheme.Verde else UiTheme.Texto
 		end
 		local barraFundo = colecao:FindFirstChild("BarraFundo")
