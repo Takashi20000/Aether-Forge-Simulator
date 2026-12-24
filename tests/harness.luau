@@ -111,6 +111,9 @@ registrar("Economy", noShared, "Economy", "src/shared/Economy.luau")
 registrar("ProbabilidadesOvo", noShared, "ProbabilidadesOvo", "src/shared/ProbabilidadesOvo.luau")
 registrar("Juice", noShared, "Juice", "src/shared/Juice.luau")
 registrar("Retencao", noShared, "Retencao", "src/shared/Retencao.luau")
+registrar("Validadores", noShared, "Validadores", "src/shared/Validadores.luau")
+registrar("RateLimit", noShared, "RateLimit", "src/shared/RateLimit.luau")
+registrar("AnalyticsCore", noShared, "AnalyticsCore", "src/shared/AnalyticsCore.luau")
 registrar("MonetizationConfig", noShared, "MonetizationConfig", "src/shared/MonetizationConfig.luau")
 registrar("BigNum", noMath, "BigNum", "src/shared/math/BigNum.luau")
 registrar("RoletaConfig", noConfig, "RoletaConfig", "src/shared/config/RoletaConfig.luau")
@@ -124,6 +127,7 @@ registrar("BoostService", noCore, "BoostService", "src/server/core/BoostService.
 registrar("RoletaService", noCore, "RoletaService", "src/server/core/RoletaService.luau")
 registrar("ProcessReceiptService", noCore, "ProcessReceiptService", "src/server/core/ProcessReceiptService.luau")
 registrar("DataManager", noServer, "DataManager", "src/server/DataManager.luau")
+registrar("AnalyticsService", noServer, "AnalyticsService", "src/server/AnalyticsService.luau")
 
 local noReplicated = criarNo("ReplicatedStorage")
 anexar(noReplicated, "Shared", noShared)
@@ -135,9 +139,70 @@ local fakeDataStoreService = {
 		return fakeStore
 	end,
 }
+local guidContador = 0
 local fakeHttpService = {
 	GenerateGUID = function(_self: any, _semChaves: boolean?): string
-		return "guid-harness"
+		guidContador += 1
+		return "guid-harness-" .. guidContador
+	end,
+}
+-- Fake de AnalyticsService: registra chamadas e pode simular falha (pcall).
+local fakeAnalyticsFalhar = false
+local fakeAnalyticsChamadas: { any } = {}
+local fakeAnalyticsService = {
+	LogOnboardingFunnelStepEvent = function(_self: any, jogador: any, passo: any, nome: any)
+		if fakeAnalyticsFalhar then
+			error("falha simulada")
+		end
+		table.insert(fakeAnalyticsChamadas, { Metodo = "Onboarding", Jogador = jogador, Passo = passo, Nome = nome })
+	end,
+	LogFunnelStepEvent = function(_self: any, jogador: any, funil: any, sessao: any, passo: any, nome: any)
+		if fakeAnalyticsFalhar then
+			error("falha simulada")
+		end
+		table.insert(
+			fakeAnalyticsChamadas,
+			{ Metodo = "Funil", Jogador = jogador, Funil = funil, Sessao = sessao, Passo = passo, Nome = nome }
+		)
+	end,
+	LogEconomyEvent = function(
+		_self: any,
+		jogador: any,
+		fluxo: any,
+		moeda: any,
+		quantidade: any,
+		saldo: any,
+		transacao: any,
+		sku: any
+	)
+		if fakeAnalyticsFalhar then
+			error("falha simulada")
+		end
+		table.insert(fakeAnalyticsChamadas, {
+			Metodo = "Economia",
+			Jogador = jogador,
+			Fluxo = fluxo,
+			Moeda = moeda,
+			Quantidade = quantidade,
+			Saldo = saldo,
+			Transacao = transacao,
+			Sku = sku,
+		})
+	end,
+	LogCustomEvent = function(_self: any, jogador: any, nome: any, valor: any, campos: any)
+		if fakeAnalyticsFalhar then
+			error("falha simulada")
+		end
+		table.insert(
+			fakeAnalyticsChamadas,
+			{ Metodo = "Custom", Jogador = jogador, Nome = nome, Valor = valor, Campos = campos }
+		)
+	end,
+}
+local fakeRunService = {
+	studio = true,
+	IsStudio = function(self: any): boolean
+		return self.studio == true
 	end,
 }
 local gameMock = {
@@ -148,16 +213,30 @@ local gameMock = {
 			return fakeDataStoreService
 		elseif nome == "HttpService" then
 			return fakeHttpService
+		elseif nome == "AnalyticsService" then
+			return fakeAnalyticsService
+		elseif nome == "RunService" then
+			return fakeRunService
 		end
 		error("Serviço não mockado: " .. tostring(nome))
 	end,
 }
 Harness.store = fakeStore
 Harness.aoUpdateAsync = nil
+Harness.fakeAnalytics = {
+	chamadas = fakeAnalyticsChamadas,
+	definirFalha = function(valor: boolean)
+		fakeAnalyticsFalhar = valor
+	end,
+}
+Harness.fakeRunService = fakeRunService
 
 local relogioFake = 0
 Harness.relogio = function(): number
 	return relogioFake
+end
+Harness.avancarRelogio = function(segundos: number)
+	relogioFake += segundos
 end
 
 local cache: { [string]: any } = {}
@@ -178,6 +257,9 @@ local function carregarNo(no: any): any
 		Color3 = Color3,
 		Vector3 = Vector3,
 		CFrame = CFrame,
+		Enum = {
+			AnalyticsEconomyFlowType = { Source = "Source", Sink = "Sink" },
+		},
 		Random = RandomFake,
 		os = setmetatable({
 			clock = function(): number

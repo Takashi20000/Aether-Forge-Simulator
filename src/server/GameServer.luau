@@ -25,10 +25,15 @@ local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local RoletaConfig = require(Shared:WaitForChild("config"):WaitForChild("RoletaConfig"))
 local DiarioConfig = require(Shared:WaitForChild("config"):WaitForChild("DiarioConfig"))
 local Retencao = require(Shared:WaitForChild("Retencao"))
+local Validadores = require(Shared:WaitForChild("Validadores"))
+local RateLimit = require(Shared:WaitForChild("RateLimit"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
+local Analytics = require(script.Parent.AnalyticsService)
 
 -- Whitelist de admin carregada uma única vez no boot do servidor.
 AdminService.Iniciar()
+-- F8: cota de analytics e flush periodico (no-op em Studio/Lune, sem loop).
+Analytics.Iniciar()
 
 -- O código é a fonte da verdade: reconstrói o runtime sem duplicar o mapa fixo.
 Builder.build()
@@ -144,6 +149,8 @@ local vipEmAndamento: { [number]: boolean } = {}
 local vipAgendado: { [number]: boolean } = {}
 local vipUltimo: { [number]: number } = {}
 local filtrosPet: { [number]: { Filtro: RaycastParams, Char: Model? } } = {}
+-- F8: rate limit granular por jogador/acao (10 buckets) e fila de analytics.
+local rateLimites: { [number]: RateLimit.Estado } = {}
 local LIMITE_EVENTOS_POR_SEGUNDO = 20
 -- Extrator na mão: 15% mais rápido, além do +50% de rendimento.
 local VELOCIDADE_EXTRATOR = 0.15
@@ -399,6 +406,8 @@ local function sincronizar(jogador: Player)
 	-- FTUE encerra sozinho após 60 s e persiste na próxima sincronização.
 	if Retencao.ConcluirFTUE(d, os.time()) then
 		d.FTUEConcluido = true
+		Analytics.Onboarding(jogador, 8)
+		Analytics.Evento(jogador, "TutorialConcluido", 1)
 	end
 	local stats = jogador:FindFirstChild("leaderstats") :: Folder?
 	if stats then
@@ -1422,6 +1431,7 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 	-- Nada de fragmentos por golpe: só dano, barra e encolhimento.
 	gravar(parte, "Vida", novoHP)
 	atualizarVisualCristal(parte)
+	Analytics.Onboarding(jogador, 2)
 
 	if novoHP > 0 then
 		estilhacos(jogador, parte.Position, atual[1])
@@ -1569,6 +1579,9 @@ local function vender(jogador: Player, forja: BasePart?)
 	)
 	d.Ouro += ganho
 	d.Fragmentos = 0
+	Analytics.Onboarding(jogador, 3)
+	Analytics.Evento(jogador, "VendaRealizada", ganho)
+	Analytics.Economia(jogador, "Source", "Ouro", ganho, d.Ouro, "Gameplay", "Venda")
 	adicionarXP(jogador, math.floor(frag * multXp * Config.XpBonusForja))
 	QuestService.Registrar(jogador, "Vender", nil, frag)
 	QuestService.Registrar(jogador, "OuroGanho", nil, ganho)
@@ -1596,6 +1609,9 @@ local function evoluirGear(jogador: Player)
 	end
 	d.Ouro -= destino.Custo
 	d.GearTier += 1
+	Analytics.Onboarding(jogador, 6)
+	Analytics.Economia(jogador, "Sink", "Ouro", destino.Custo, d.Ouro, "Shop", "Extrator" .. d.GearTier)
+	Analytics.Evento(jogador, "GearEvoluido", d.GearTier, { Tier = d.GearTier })
 	darFerramenta(jogador, d.GearTier)
 	AetherFx:FireClient(jogador, "Evolucao", Config.Gear[d.GearTier].Nome)
 	notificar(jogador, "Aviso", "Gear agora é " .. Config.Gear[d.GearTier].Nome)
@@ -1610,6 +1626,7 @@ local function comprarOvo(jogador: Player, chave: string, count: number?)
 	if not d or not ovo then
 		return
 	end
+	Analytics.PassoLoja(jogador, 3)
 	-- Cooldown antes de cobrar: o cliente nao dita o ritmo.
 	local agora = os.clock()
 	local espera = if n == 3 then 3.0 else 2.4
@@ -1666,6 +1683,10 @@ local function comprarOvo(jogador: Player, chave: string, count: number?)
 	else
 		notificar(jogador, "Aviso", "Ganhou: " .. (nomes[1] or "?"))
 	end
+	Analytics.Onboarding(jogador, 4)
+	Analytics.PassoLoja(jogador, 4)
+	Analytics.Evento(jogador, "OvoAberto", n, { Ovo = chave })
+	Analytics.Economia(jogador, "Sink", "Ouro", custo, d.Ouro, "Shop", chave)
 	sincronizar(jogador)
 end
 
@@ -1695,6 +1716,8 @@ local function acaoPet(jogador: Player, carga: any)
 		table.insert(d.PetsEquipados, id)
 		reconstruirPets(jogador)
 		notificar(jogador, "Aviso", pet.Nome .. " equipado")
+		Analytics.Onboarding(jogador, 5)
+		Analytics.Evento(jogador, "PetEquipado", 1)
 	elseif carga.Acao == "Equipar" and type(carga.Nome) == "string" then
 		-- Compatibilidade: chave antiga "Nome|Estagio" escolhe uma instância livre.
 		local alvo: string? = nil
@@ -1724,6 +1747,8 @@ local function acaoPet(jogador: Player, carga: any)
 		table.insert(d.PetsEquipados, alvo)
 		reconstruirPets(jogador)
 		notificar(jogador, "Aviso", "Pet equipado")
+		Analytics.Onboarding(jogador, 5)
+		Analytics.Evento(jogador, "PetEquipado", 1)
 	elseif carga.Acao == "DesequiparTodos" then
 		-- Desequipa tudo de uma vez: um modelo por pet é reconstruído depois.
 		d.PetsEquipados = {}
@@ -1858,6 +1883,7 @@ local function fundirPet(jogador: Player, chave: string)
 	reconstruirPets(jogador)
 	AetherFx:FireClient(jogador, "Evolucao", nome .. " -> " .. proximo)
 	notificar(jogador, "Aviso", "Fusão concluída: " .. proximo)
+	Analytics.Evento(jogador, "PetFundido", 1, { Pet = nome })
 	QuestService.Registrar(jogador, "Fusao", nil, 1)
 	sincronizar(jogador)
 end
@@ -1885,6 +1911,7 @@ local function rebirth(jogador: Player)
 	if not ok or not novo then
 		return
 	end
+	Analytics.Evento(jogador, "Rebirth", novo.Rebirths)
 	QuestService.Registrar(jogador, "Rebirths", nil, 1)
 	darFerramenta(jogador, 1)
 	if jogador.Character then
@@ -1911,6 +1938,8 @@ local function comprarRuna(jogador: Player, chave: string)
 	end
 	d.Gemas -= runa.Preco
 	d.Runas[chave] = true
+	Analytics.Economia(jogador, "Sink", "Gemas", runa.Preco, d.Gemas, "Shop", chave)
+	Analytics.Evento(jogador, "RunaComprada", 1, { Runa = chave })
 	notificar(jogador, "Aviso", runa.Nome .. " ativada!")
 	sincronizar(jogador)
 end
@@ -1930,6 +1959,13 @@ local function resgatarCodigo(jogador: Player, codigo: string)
 	d.CodigosResgatados[codigo] = true
 	d.Ouro += info.Ouro
 	d.Gemas += info.Gemas
+	Analytics.Evento(jogador, "CodigoResgatado", 1, { Codigo = codigo })
+	if info.Ouro > 0 then
+		Analytics.Economia(jogador, "Source", "Ouro", info.Ouro, d.Ouro, "Gameplay", "Codigo")
+	end
+	if info.Gemas > 0 then
+		Analytics.Economia(jogador, "Source", "Gemas", info.Gemas, d.Gemas, "Gameplay", "Codigo")
+	end
 	QuestService.Registrar(jogador, "OuroGanho", nil, info.Ouro)
 	-- Recompensa exata volta no evento: o modal mostra o prêmio e a animação.
 	AetherNotify:FireClient(jogador, "CodigoOk", { Codigo = codigo, Ouro = info.Ouro, Gemas = info.Gemas })
@@ -1953,6 +1989,13 @@ local function resgatarPresente(jogador: Player, indice: number)
 	d.GiftsColetados[indice] = true
 	d.Ouro += info.Ouro
 	d.Gemas += info.Gemas
+	Analytics.Evento(jogador, "PresenteColetado", 1, { Indice = indice })
+	if info.Ouro > 0 then
+		Analytics.Economia(jogador, "Source", "Ouro", info.Ouro, d.Ouro, "TimedReward", "Presente")
+	end
+	if info.Gemas > 0 then
+		Analytics.Economia(jogador, "Source", "Gemas", info.Gemas, d.Gemas, "TimedReward", "Presente")
+	end
 	QuestService.Registrar(jogador, "Presente", nil, 1)
 	QuestService.Registrar(jogador, "OuroGanho", nil, info.Ouro)
 	notificar(jogador, "Aviso", "Presente " .. indice .. " coletado!")
@@ -1964,6 +2007,7 @@ local function resgatarMissao(jogador: Player, missaoId: string)
 	local ok, msg = QuestService.Resgatar(jogador, missaoId)
 	notificar(jogador, "Aviso", msg)
 	if ok then
+		Analytics.Evento(jogador, "MissaoResgatada", 1)
 		sincronizar(jogador)
 	end
 end
@@ -2425,6 +2469,8 @@ local function comprarUpgrade(jogador: Player, chave: string)
 	end
 	d.Ouro = saldo - custo
 	d.Upgrades[chave] = nivel + 1
+	Analytics.Economia(jogador, "Sink", "Ouro", custo, d.Ouro, "Shop", "Upgrade_" .. chave)
+	Analytics.Evento(jogador, "UpgradeComprado", nivel + 1, { Upgrade = chave })
 	if chave == "Velocidade" then
 		-- Fonte única: perfil carregado define a velocidade no Humanoid.
 		aplicarStats(jogador)
@@ -2480,6 +2526,7 @@ local function resgatarMarcoDiario(jogador: Player, idMarco: string)
 			+ math.max(0, math.floor(alvo.Valor or 1))
 	end
 	notificar(jogador, "Sucesso", "Marco do Diário resgatado: " .. tostring(alvo.Texto))
+	Analytics.Evento(jogador, "ConquistaResgatada", 1, { Marco = idMarco })
 	sincronizar(jogador)
 end
 
@@ -2500,7 +2547,10 @@ local function girarRoleta(jogador: Player, carga: any)
 			return
 		end
 	elseif modo == "Gemas" or modo == "Robux" then
-		local pedido = if type(carga) == "table" and type(carga.Giros) == "number" then math.floor(carga.Giros) else 1
+		local pedido = 1
+		if type(carga) == "table" and Validadores.NumeroFinito(carga.Giros) then
+			pedido = Validadores.Inteiro(carga.Giros, 1, 100, 1)
+		end
 		local preco = RoletaService.PrecoPorGiros(pedido)
 		if not preco then
 			notificar(jogador, "RoletaErro", { Motivo = "invalido" })
@@ -2591,6 +2641,9 @@ local function girarRoleta(jogador: Player, carga: any)
 		end
 	end
 
+	Analytics.Evento(jogador, "RoletaGiro", giros, { Modo = modo })
+	Analytics.PassoLoja(jogador, 3)
+	Analytics.PassoLoja(jogador, 4)
 	notificar(jogador, "RoletaResultado", {
 		Modo = modo,
 		Giros = giros,
@@ -2618,6 +2671,12 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 			return
 		end
 	end
+	-- F8: rate limit granular por acao (Mine/Sell/Buy/Hatch/Fuse/Spin/Code/Claim/Admin/Teleport).
+	local bucketAcao = RateLimit.MapearEvento(acao)
+	local estadoRede = rateLimites[jogador.UserId]
+	if not bucketAcao or not estadoRede or not RateLimit.Permitir(estadoRede, bucketAcao, agoraRede) then
+		return
+	end
 	if acao == "Extrair" and typeof(carga) == "Instance" then
 		-- Crítico de ritmo exige janela de tempo do servidor, nunca flag do cliente.
 		extrair(jogador, carga, false)
@@ -2628,32 +2687,47 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 	elseif acao == "ComprarOvo" then
 		-- Aceita a chave antiga (1x) e a tabela nova com Count opcional.
 		if type(carga) == "string" then
-			comprarOvo(jogador, carga)
-		elseif type(carga) == "table" and type(carga.Ovo) == "string" then
-			comprarOvo(jogador, carga.Ovo, carga.Count)
+			local chave = Validadores.Texto(carga, 40)
+			if chave then
+				comprarOvo(jogador, chave)
+			end
+		elseif type(carga) == "table" then
+			local chave = Validadores.Texto(carga.Ovo, 40)
+			if chave then
+				comprarOvo(jogador, chave, Validadores.Inteiro(carga.Count, 1, 3, 1))
+			end
 		end
-	elseif acao == "Pet" then
+	elseif acao == "Pet" and Validadores.Tabela(carga) and type(carga.Acao) == "string" then
 		acaoPet(jogador, carga)
-	elseif acao == "Fusao" and type(carga) == "string" then
-		fundirPet(jogador, carga)
+	elseif acao == "Fusao" then
+		local chave = Validadores.Texto(carga, 48)
+		if chave then
+			fundirPet(jogador, chave)
+		end
 	elseif acao == "Rebirth" then
 		rebirth(jogador)
-	elseif acao == "Runa" and type(carga) == "string" then
-		comprarRuna(jogador, carga)
-	elseif acao == "Codigo" and type(carga) == "string" then
-		resgatarCodigo(jogador, carga)
-	elseif acao == "Presente" and type(carga) == "number" then
-		resgatarPresente(jogador, carga)
+	elseif acao == "Runa" then
+		local chave = Validadores.Texto(carga, 32)
+		if chave then
+			comprarRuna(jogador, chave)
+		end
+	elseif acao == "Codigo" then
+		local codigo = Validadores.Texto(carga, 32)
+		if codigo then
+			resgatarCodigo(jogador, codigo)
+		end
+	elseif acao == "Presente" then
+		local indice = Validadores.Id(carga, 1, 20)
+		if indice then
+			resgatarPresente(jogador, indice)
+		end
 	elseif acao == "Roleta" then
 		girarRoleta(jogador, carga)
 	elseif acao == "Preferencias" and type(carga) == "table" then
 		local d = dadosJogador[jogador.UserId]
 		if d then
 			-- Só chaves conhecidas; booleanos e Volume sanitizado: nada estranho entra no save.
-			local volume = carga.Volume
-			if type(volume) ~= "number" or volume ~= volume or volume == math.huge or volume == -math.huge then
-				volume = 1
-			end
+			local volume = Validadores.Numero(carga.Volume, 0, 1, 1)
 			d.Preferencias = {
 				Som = carga.Som ~= false,
 				Popups = carga.Popups ~= false,
@@ -2665,10 +2739,16 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 			}
 			sincronizar(jogador)
 		end
-	elseif acao == "ResgatarMissao" and type(carga) == "string" then
-		resgatarMissao(jogador, carga)
-	elseif acao == "ResgatarMarcoDiario" and type(carga) == "string" then
-		resgatarMarcoDiario(jogador, carga)
+	elseif acao == "ResgatarMissao" then
+		local missaoId = Validadores.Texto(carga, 64)
+		if missaoId then
+			resgatarMissao(jogador, missaoId)
+		end
+	elseif acao == "ResgatarMarcoDiario" then
+		local marcoId = Validadores.Texto(carga, 64)
+		if marcoId then
+			resgatarMarcoDiario(jogador, marcoId)
+		end
 	elseif acao == "IrSantuarioEter" then
 		-- Santuário fica na Zona 2: exige nível e portal liberado, com cooldown curto.
 		local d = dadosJogador[jogador.UserId]
@@ -2692,8 +2772,21 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 	elseif acao == "VIPComprado" then
 		-- O cliente avisa após a compra; quem decide é o servidor.
 		task.spawn(atualizarVIP, jogador)
-	elseif acao == "Upgrade" and type(carga) == "string" then
-		comprarUpgrade(jogador, carga)
+	elseif acao == "Upgrade" then
+		local chave = Validadores.Texto(carga, 32)
+		if chave then
+			comprarUpgrade(jogador, chave)
+		end
+	elseif acao == "LojaAberta" then
+		-- Funil da Loja (F8): abre sessao nova com GUID e marca o passo 7 do onboarding.
+		Analytics.Onboarding(jogador, 7)
+		Analytics.Evento(jogador, "LojaAberta", 1)
+		Analytics.IniciarSessaoLoja(jogador)
+	elseif acao == "LojaAba" and type(carga) == "table" then
+		local aba = Validadores.Texto(carga.Aba, 24)
+		if aba == "Gamepasses" or aba == "Pocoes" or aba == "Moedas" then
+			Analytics.PassoLoja(jogador, 2)
+		end
 	elseif acao == "DispararMeteoro" then
 		-- B7: acao admin legada, sempre validada por whitelist.
 		if not AdminService.PodeAdmin(jogador) then
@@ -2709,28 +2802,37 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 			return
 		end
 		ativarFrenesi(jogador)
-	elseif acao == "BuyBoostPotion" and type(carga) == "string" then
-		local ok, msg = BoostService.Comprar(dadosJogador[jogador.UserId], carga)
-		notificar(jogador, "Aviso", msg)
-		if ok then
-			sincronizar(jogador)
+	elseif acao == "BuyBoostPotion" then
+		local chave = Validadores.Texto(carga, 32)
+		if chave then
+			local ok, msg = BoostService.Comprar(dadosJogador[jogador.UserId], chave)
+			notificar(jogador, "Aviso", msg)
+			if ok then
+				Analytics.Evento(jogador, "BoostPotionUsado", 1, { Pocao = chave })
+				sincronizar(jogador)
+			end
 		end
-	elseif acao == "ActivateBoostPotion" and type(carga) == "string" then
-		local ok, msg = BoostService.Ativar(dadosJogador[jogador.UserId], carga)
-		notificar(jogador, "Aviso", msg)
-		if ok then
-			QuestService.Registrar(jogador, "Pocao", nil, 1)
-			DataManager.AplicarStats(jogador)
-			sincronizar(jogador)
+	elseif acao == "ActivateBoostPotion" then
+		local chave = Validadores.Texto(carga, 32)
+		if chave then
+			local ok, msg = BoostService.Ativar(dadosJogador[jogador.UserId], chave)
+			notificar(jogador, "Aviso", msg)
+			if ok then
+				Analytics.Evento(jogador, "BoostPotionUsado", 1, { Pocao = chave })
+				QuestService.Registrar(jogador, "Pocao", nil, 1)
+				DataManager.AplicarStats(jogador)
+				sincronizar(jogador)
+			end
 		end
 	elseif acao == "AdminComando" then
 		-- Payload aceito: string + tabela extra, ou tabela {Comando, Args}.
-		local comando: string? = if type(carga) == "string" then carga else nil
+		local comandoBruto: string? = if type(carga) == "string" then carga else nil
 		local argumentos: any = extra
 		if type(carga) == "table" then
-			comando = if type(carga.Comando) == "string" then carga.Comando else nil
+			comandoBruto = if type(carga.Comando) == "string" then carga.Comando else nil
 			argumentos = carga.Args
 		end
+		local comando = if comandoBruto then Validadores.Texto(comandoBruto, 32) else nil
 		if not comando or comando == "" then
 			notificar(jogador, "AdminResultado", { ok = false, mensagem = "Comando de admin inválido" })
 			return
@@ -3484,6 +3586,11 @@ local function aoEntrar(jogador: Player)
 
 	local d = DataManager.carregar(jogador.UserId)
 	dadosJogador[jogador.UserId] = d
+	-- F8: estado de rate limit por jogador e onboarding step 1 (entrou no jogo).
+	rateLimites[jogador.UserId] = RateLimit.CriarEstado()
+	Analytics.AtualizarCota(#Players:GetPlayers())
+	Analytics.Onboarding(jogador, 1)
+	Analytics.Evento(jogador, "SessaoIniciada")
 	-- Perfil chegou depois do personagem (bug do join): reaplica a velocidade.
 	if jogador.Character then
 		task.defer(function()
@@ -3504,6 +3611,18 @@ local function aoEntrar(jogador: Player)
 			-- Veterano com progresso não passa pelo tutorial.
 			d.FTUEConcluido = true
 		end
+	end
+	-- Fim do FTUE de 60 s mesmo sem novas ações: fecha o passo 8 do onboarding.
+	if not d.FTUEConcluido and d.FTUEInicio > 0 then
+		task.delay(Retencao.DuracaoFTUE + 1, function()
+			local atual = dadosJogador[jogador.UserId]
+			if atual and not atual.FTUEConcluido and Retencao.ConcluirFTUE(atual, os.time()) then
+				atual.FTUEConcluido = true
+				Analytics.Onboarding(jogador, 8)
+				Analytics.Evento(jogador, "TutorialConcluido", 1)
+				sincronizar(jogador)
+			end
+		end)
 	end
 	local agoraEntrada = os.time()
 	local diaHoje = Retencao.DiaAtual(agoraEntrada)
@@ -3629,6 +3748,9 @@ Players.PlayerRemoving:Connect(function(jogador)
 	vipAgendado[jogador.UserId] = nil
 	vipUltimo[jogador.UserId] = nil
 	filtrosPet[jogador.UserId] = nil
+	rateLimites[jogador.UserId] = nil
+	Analytics.LimparJogador(jogador.UserId)
+	Analytics.AtualizarCota(#Players:GetPlayers())
 end)
 
 task.spawn(function()
@@ -3637,6 +3759,11 @@ task.spawn(function()
 		for _, entrada in ipairs(DataManager.perfisPendentes()) do
 			-- Inclui perfis retidos após falha ao sair: o autosave tenta de novo a cada ciclo.
 			DataManager.salvarAutosave(entrada.UserId)
+		end
+		-- F8: limpa buckets de rate limit inativos para manter a memoria enxuta.
+		local agoraLoop = os.clock()
+		for _, estadoRede in pairs(rateLimites) do
+			RateLimit.Limpar(estadoRede, agoraLoop, 30)
 		end
 	end
 end)
@@ -3780,6 +3907,10 @@ if RunService:IsStudio() then
 	teste.Name = "AetherTeste"
 	teste.Parent = ReplicatedStorage
 	teste.OnServerInvoke = function(jogador: Player, acao: string, carga: any)
+		-- Trava extra (F8): alem do bloco Studio, o gancho nunca responde fora do Studio.
+		if not RunService:IsStudio() or type(acao) ~= "string" then
+			return nil
+		end
 		local d = dadosJogador[jogador.UserId]
 		if not d then
 			return nil
@@ -4184,6 +4315,7 @@ local function processarRecibo(receiptInfo: { [string]: any }): Enum.ProductPurc
 	})
 	if resultado.Decisao == "PurchaseGranted" then
 		if resultado.Ouro > 0 then
+			Analytics.Economia(jogadorRecibo, "Source", "Ouro", resultado.Ouro, perfil.Ouro, "IAP", "PacoteMoeda")
 			sincronizar(jogadorRecibo)
 			notificar(jogadorRecibo, "Aviso", "Compra recebida: +" .. Economy.Formatar(resultado.Ouro) .. " Ouro")
 		end

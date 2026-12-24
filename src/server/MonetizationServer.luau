@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("MonetizationConfig"))
+local Validadores = require(Shared:WaitForChild("Validadores"))
+local RateLimit = require(Shared:WaitForChild("RateLimit"))
 
 local Monetization = {}
 
@@ -19,6 +21,7 @@ Comandos.Name = "MonetizationCmd"
 Comandos.Parent = ReplicatedStorage
 
 local cache: { [number]: { [string]: boolean } } = {}
+local limites: { [number]: any } = {}
 local handlers: { [string]: (Player, any) -> () } = {}
 
 function Monetization.ehStudio(): boolean
@@ -146,10 +149,24 @@ function Monetization.registrar(acao: string, fn: (Player, any) -> ())
 end
 
 Comandos.OnServerEvent:Connect(function(jogador, acao, carga)
-	if acao == "Simular" and type(carga) == "table" then
-		Monetization.ativar(jogador, carga.Chave, carga.Ligado)
-	elseif acao == "Comprar" and type(carga) == "string" then
-		local pass = Config.PorChave[carga]
+	if type(acao) ~= "string" then
+		return
+	end
+	-- F8: Comandos de monetizacao tambem entram no rate limit por acao.
+	local estado = limites[jogador.UserId]
+	if not estado then
+		estado = RateLimit.CriarEstado()
+		limites[jogador.UserId] = estado
+	end
+	local bucket = RateLimit.MapearEvento(acao) or "Buy"
+	if not RateLimit.Permitir(estado, bucket, os.clock()) then
+		return
+	end
+	if acao == "Simular" and Validadores.Tabela(carga) and type(carga.Chave) == "string" then
+		Monetization.ativar(jogador, carga.Chave, carga.Ligado == true)
+	elseif acao == "Comprar" then
+		local chave = Validadores.Texto(carga, 32)
+		local pass = if chave then Config.PorChave[chave] else nil
 		if pass and pass.GamePassId > 0 and not Monetization.ehStudio() then
 			MarketplaceService:PromptGamePassPurchase(jogador, pass.GamePassId)
 		end
@@ -163,6 +180,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(jogador)
 	cache[jogador.UserId] = nil
+	limites[jogador.UserId] = nil
 end)
 
 return Monetization

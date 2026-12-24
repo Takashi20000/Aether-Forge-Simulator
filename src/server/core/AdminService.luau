@@ -8,6 +8,7 @@ local AdminConfig = require(ReplicatedStorage.Shared.config.AdminConfig)
 local BoostConfig = require(ReplicatedStorage.Shared.config.BoostConfig)
 local Blueprint = require(ReplicatedStorage.Shared.world.Blueprint)
 local DataManager = require(script.Parent.Parent.DataManager)
+local Validadores = require(ReplicatedStorage.Shared.Validadores)
 
 local AdminService = {}
 
@@ -84,12 +85,7 @@ end
 
 -- UserId precisa ser inteiro, finito e positivo.
 local function userIdValido(userId: any): boolean
-	return type(userId) == "number"
-		and userId == userId
-		and userId ~= math.huge
-		and userId ~= -math.huge
-		and userId == math.floor(userId)
-		and userId > 0
+	return Validadores.Id(userId, 1, 9e15) ~= nil
 end
 
 -- O OP é a âncora de recuperação: se sumiu do save, volta na leitura.
@@ -185,7 +181,7 @@ end
 
 function AdminService.PodeAdmin(jogadorOuId: Player | number): boolean
 	garantir()
-	return contem(idDe(jogadorOuId))
+	return Validadores.NaWhitelist(idDe(jogadorOuId), whitelist)
 end
 
 function AdminService.EhOP(jogadorOuId: Player | number): boolean

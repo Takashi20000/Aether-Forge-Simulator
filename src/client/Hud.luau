@@ -4823,6 +4823,13 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	marcadorAba.Changed:Connect(function(v)
 		abaLojaAtualLocal = v
 		aplicarAbaLoja(v)
+		-- F8: funil da Loja (passo 2) avisa a aba escolhida com whitelist no servidor.
+		if evento and (v == "Gamepasses" or v == "Poções" or v == "Moedas") then
+			local chaveAba = if v == "Poções" then "Pocoes" else v
+			pcall(function()
+				evento:FireServer("LojaAba", { Aba = chaveAba })
+			end)
+		end
 	end)
 	marcadorTodos.Changed:Connect(function(v)
 		mostrarTodosPassesLocal = v
@@ -6608,6 +6615,12 @@ function Hud.alternar(nome: string)
 
 	local antes = janelaAtual
 	janelaAtual = alvoNome
+	-- F8: abrir a Loja inicia a sessao do funil (o servidor gera o funnelSessionId).
+	if alvoNome == "Loja" and antes ~= "Loja" then
+		pcall(function()
+			evento:FireServer("LojaAberta")
+		end)
+	end
 	local aberta: Frame? = nil
 	for _, filho in ipairs(gui:GetChildren()) do
 		if filho:IsA("Frame") and string.sub(filho.Name, 1, 6) == "Janela" then
