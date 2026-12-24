@@ -225,7 +225,7 @@ def texturas_info(meshes: list[bpy.types.Object]) -> dict[str, Any]:
         )
     nodes_imagem = 0
     for mat in bpy.data.materials:
-        if mat.use_nodes and mat.node_tree:
+        if mat.node_tree:
             for node in mat.node_tree.nodes:
                 if node.type == "TEX_IMAGE":
                     nodes_imagem += 1
@@ -593,7 +593,9 @@ def configurar_render_cena() -> tuple[bpy.types.Scene, bpy.types.Object]:
     except Exception:
         pass
     mundo = bpy.data.worlds.new("LimparMeshy_Mundo")
-    mundo.use_nodes = True
+    # Blender 5.x: use_nodes e legado/deprecado; so atribui se a arvore ainda nao existir.
+    if mundo.node_tree is None:
+        mundo.use_nodes = True
     fundo = mundo.node_tree.nodes.get("Background")
     if fundo:
         fundo.inputs["Color"].default_value = (0.013, 0.02, 0.048, 1.0)
@@ -681,7 +683,8 @@ def renderizar(saida_renders: Path) -> list[dict[str, Any]]:
     cubo.name = "Ref_Cubo5Studs"
     cubo.scale = (5.0, 5.0, 5.0)
     mat_ref = bpy.data.materials.new("Ref_Cubo5Studs_Mat")
-    mat_ref.use_nodes = True
+    if mat_ref.node_tree is None:
+        mat_ref.use_nodes = True
     bsdf = mat_ref.node_tree.nodes.get("Principled BSDF")
     if bsdf:
         bsdf.inputs["Base Color"].default_value = (0.28, 0.42, 0.58, 1.0)

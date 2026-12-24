@@ -871,7 +871,9 @@ def preparar_cena_render() -> bpy.types.Object:
     )
 
     mundo = bpy.data.worlds.new("Preview_Mundo")
-    mundo.use_nodes = True
+    # Blender 5.x: use_nodes e legado/deprecado; so atribui se a arvore ainda nao existir.
+    if mundo.node_tree is None:
+        mundo.use_nodes = True
     fundo = mundo.node_tree.nodes.get("Background")
     fundo.inputs["Color"].default_value = (0.012, 0.018, 0.045, 1.0)
     fundo.inputs["Strength"].default_value = 0.38

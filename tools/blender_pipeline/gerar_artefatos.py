@@ -2,18 +2,29 @@
 # -*- coding: utf-8 -*-
 """Gera artefatos de teste do pipeline Blender -> Roblox para o Aether Forge.
 
-Uso (headless):
-    blender.exe --background --python tools/blender_pipeline/gerar_artefatos.py
+Uso (headless, variante v5 e o padrao atual):
+    blender.exe --background --python tools/blender_pipeline/gerar_artefatos.py -- --variante v5
+    blender.exe --background --python tools/blender_pipeline/gerar_artefatos.py -- --variante v4
 
-Saidas (nao versionadas, ver .gitignore):
-    assets/blender_src/minicristal_eter.glb
-    assets/blender_src/minicristal_eter.fbx
-    assets/blender_src/minerador_teste.fbx
-    assets/blender_src/aether_forge_blender_teste.blend
-    debug_screenshots/tooling/blender_test_render_v3.png
-    debug_screenshots/tooling/blender_closeup_mao_v3.png
-    debug_screenshots/tooling/blender_closeup_mao_v3_alt.png
-    debug_screenshots/tooling/blender_resumo.json
+Saidas v5 (nao versionadas, ver .gitignore):
+    assets/blender_src/minicristal_eter_v5.glb
+    assets/blender_src/minicristal_eter_v5.fbx
+    assets/blender_src/minerador_teste_v5.fbx
+    assets/blender_src/aether_forge_blender_teste_v5.blend
+    debug_screenshots/tooling/blender_test_render_v5.png
+    debug_screenshots/tooling/blender_closeup_mao_v5_frente.png
+    debug_screenshots/tooling/blender_closeup_mao_v5_lado.png
+    debug_screenshots/tooling/blender_closeup_mao_v5_traseiro.png
+    debug_screenshots/tooling/blender_anim_minerar_v5_contato.png
+    debug_screenshots/tooling/blender_resumo_v5.json
+
+Saidas v4 (preservadas com os nomes antigos quando geradas com --variante v4):
+    assets/blender_src/minicristal_eter.glb / .fbx, minerador_teste.fbx,
+    aether_forge_blender_teste.blend, renders v3/v4 e blender_resumo.json.
+
+v5 (24/12/2026, Fase 9): luva com polegar opositor (folga <= 2 mm do cabo),
+animacao minerar sem afundar a bota no chao (validacao por depsgraph) e
+correcao de deprecation `use_nodes` no Blender 5.3.
 
 v2 (22/12/2026): aplica as 15 skills core Blender (MIT) com foco em encaixe da
 ferramenta no osso Hand_R, chanfros leves, cristal com nucleo emissivo e
@@ -34,8 +45,10 @@ Convencoes:
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
+import sys
 from pathlib import Path
 
 import bmesh
@@ -45,6 +58,47 @@ from mathutils import Matrix, Vector
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_ASSETS = RAIZ / "assets" / "blender_src"
 PASTA_RENDER = RAIZ / "debug_screenshots" / "tooling"
+
+
+def ler_argumentos() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Artefatos Blender Aether Forge")
+    parser.add_argument(
+        "--variante",
+        choices=("v4", "v5"),
+        default="v5",
+        help="v5 gera arquivos sufixados sem sobrescrever os v4; v4 usa os nomes antigos.",
+    )
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    return parser.parse_args(argv)
+
+
+def caminhos_variante(variante: str) -> dict[str, Path | None]:
+    """Concentra os nomes de saida para a variante v5 nunca tocar nos arquivos v4."""
+    if variante == "v4":
+        return {
+            "glb": PASTA_ASSETS / "minicristal_eter.glb",
+            "fbx_asset": PASTA_ASSETS / "minicristal_eter.fbx",
+            "fbx_rig": PASTA_ASSETS / "minerador_teste.fbx",
+            "blend": PASTA_ASSETS / "aether_forge_blender_teste.blend",
+            "render": PASTA_RENDER / "blender_test_render_v3.png",
+            "closeup_frente": PASTA_RENDER / "blender_closeup_mao_v4_frente.png",
+            "closeup_lado": PASTA_RENDER / "blender_closeup_mao_v4_lado.png",
+            "closeup_traseiro": PASTA_RENDER / "blender_closeup_mao_v4_traseiro.png",
+            "contato": None,
+            "resumo": PASTA_RENDER / "blender_resumo.json",
+        }
+    return {
+        "glb": PASTA_ASSETS / "minicristal_eter_v5.glb",
+        "fbx_asset": PASTA_ASSETS / "minicristal_eter_v5.fbx",
+        "fbx_rig": PASTA_ASSETS / "minerador_teste_v5.fbx",
+        "blend": PASTA_ASSETS / "aether_forge_blender_teste_v5.blend",
+        "render": PASTA_RENDER / "blender_test_render_v5.png",
+        "closeup_frente": PASTA_RENDER / "blender_closeup_mao_v5_frente.png",
+        "closeup_lado": PASTA_RENDER / "blender_closeup_mao_v5_lado.png",
+        "closeup_traseiro": PASTA_RENDER / "blender_closeup_mao_v5_traseiro.png",
+        "contato": PASTA_RENDER / "blender_anim_minerar_v5_contato.png",
+        "resumo": PASTA_RENDER / "blender_resumo_v5.json",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -79,8 +133,12 @@ def criar_material(
     forca_emissao: float = 0.0,
 ) -> bpy.types.Material:
     mat = bpy.data.materials.get(nome) or bpy.data.materials.new(nome)
-    mat.use_nodes = True
+    # Blender 5.x: use_nodes e legado/deprecado; so atribui se a arvore ainda nao existir.
+    if mat.node_tree is None:
+        mat.use_nodes = True
     arvore = mat.node_tree
+    if arvore is None:
+        raise RuntimeError(f"Material {nome} sem node_tree apos inicializar nos")
     bsdf = next(n for n in arvore.nodes if n.type == "BSDF_PRINCIPLED")
     cor = cor_linear(*rgb)
     bsdf.inputs["Base Color"].default_value = cor
@@ -595,14 +653,17 @@ def _limites_mundo_vertices(obj: bpy.types.Object) -> tuple[Vector, Vector]:
 
 
 def validar_folga_luva_cabo(partes: list[bpy.types.Object]) -> dict:
-    """v4: exige folga positiva entre os 4 dedos arredondados e o cabo da picareta."""
+    """v5: 4 dedos + polegar opositor com folga segura (<= 2 mm no polegar)."""
     bpy.context.view_layer.update()
     por_nome = {obj.name: obj for obj in partes}
     cabo = por_nome.get("CaboPicareta")
     dedos = [por_nome.get(f"LuvaDedo{i}") for i in range(1, 5)]
+    polegar = por_nome.get("LuvaPolegar")
     if cabo is None or any(d is None for d in dedos):
-        raise RuntimeError("v4: CaboPicareta ou LuvaDedo1..4 ausente")
-    min_cabo, _ = _limites_mundo_vertices(cabo)
+        raise RuntimeError("v5: CaboPicareta ou LuvaDedo1..4 ausente")
+    if polegar is None:
+        raise RuntimeError("v5: LuvaPolegar (polegar opositor) ausente")
+    min_cabo, max_cabo = _limites_mundo_vertices(cabo)
     folgas: dict[str, float] = {}
     for dedo in dedos:
         assert dedo is not None
@@ -611,13 +672,80 @@ def validar_folga_luva_cabo(partes: list[bpy.types.Object]) -> dict:
         folga = min_cabo.y - max_dedo.y
         if folga < 0.0015:
             raise RuntimeError(
-                f"v4: {dedo.name} sem folga segura do cabo (folga={folga:.4f} m)"
+                f"v5: {dedo.name} sem folga segura do cabo (folga={folga:.4f} m)"
             )
         folgas[dedo.name] = round(folga, 6)
+    min_polegar, _ = _limites_mundo_vertices(polegar)
+    # Polegar fica a direita do cabo (+X): folga = face direita do cabo ate o polegar.
+    folga_polegar = min_polegar.x - max_cabo.x
+    if folga_polegar <= 0.0 or folga_polegar > 0.002:
+        raise RuntimeError(
+            "v5: LuvaPolegar fora da folga de 2 mm "
+            f"(folga={folga_polegar:.6f} m; esperado 0 < folga <= 0,002)"
+        )
     return {
         "folga_minima_m": round(min(folgas.values()), 6),
         "folga_por_dedo_m": folgas,
         "regra": "folga minima de 1,5 mm entre verso de cada dedo e frente do cabo",
+        "folga_polegar_cabo_m": round(folga_polegar, 6),
+        "regra_polegar": "folga positiva <= 2 mm entre face direita do cabo e polegar opositor",
+    }
+
+
+def validar_altura_minerar(
+    arm_obj: bpy.types.Object, corpo: bpy.types.Object, acao: bpy.types.Action
+) -> dict:
+    """v5: avalia cada frame de minerar e falha se alguma bota afundar > 2 mm."""
+    if acao.name != "minerar":
+        raise RuntimeError(f"Esperada a acao minerar, recebida {acao.name!r}")
+    if arm_obj.animation_data is None:
+        arm_obj.animation_data_create()
+    anim = arm_obj.animation_data
+    assert anim is not None
+    cena = bpy.context.scene
+    acao_anterior = anim.action
+    slot_anterior = anim.action_slot if hasattr(anim, "action_slot") else None
+    trilhas_mute = [trilha.mute for trilha in anim.nla_tracks]
+    for trilha in anim.nla_tracks:
+        trilha.mute = True
+    anim.action = acao
+    if hasattr(acao, "slots") and len(acao.slots) > 0:
+        anim.action_slot = acao.slots[0]
+
+    minimo = float("inf")
+    frame_critico = 1.0
+    try:
+        # Passos de 0,5 frame capturam dips da interpolacao entre as chaves.
+        for passo in range(0, 59):
+            frame = 1.0 + passo * 0.5
+            cena.frame_set(int(frame), subframe=frame - int(frame))
+            bpy.context.view_layer.update()
+            dg = bpy.context.evaluated_depsgraph_get()
+            corpo_eval = corpo.evaluated_get(dg)
+            malha = corpo_eval.to_mesh()
+            if malha is None or len(malha.vertices) == 0:
+                raise RuntimeError("v5: malha avaliada vazia ao validar altura")
+            z_min = min((corpo_eval.matrix_world @ v.co).z for v in malha.vertices)
+            corpo_eval.to_mesh_clear()
+            if z_min < minimo:
+                minimo = z_min
+                frame_critico = frame
+    finally:
+        anim.action = acao_anterior
+        if slot_anterior is not None and hasattr(anim, "action_slot"):
+            anim.action_slot = slot_anterior
+        for trilha, mute in zip(anim.nla_tracks, trilhas_mute):
+            trilha.mute = mute
+
+    if minimo < -0.002:
+        raise RuntimeError(
+            f"v5: animacao minerar afunda {minimo:.4f} m abaixo do chao "
+            f"(frame {frame_critico}; limite -0,002 m)"
+        )
+    return {
+        "min_z_m": round(minimo, 6),
+        "frame_critico": frame_critico,
+        "regra": "menor vertice do corpo >= -0,002 m em todos os frames de minerar (passos de 0,5)",
     }
 
 
@@ -882,6 +1010,15 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
             "Hand_R",
             (0.0, 0.0, 0.0),
         ),
+        # v5: polegar opositor na face direita do cabo (folga validada <= 2 mm).
+        (
+            "LuvaPolegar",
+            (0.036, 0.075, 0.055),
+            (-0.3465, -0.2075, 0.65),
+            escuro,
+            "Hand_R",
+            (0.0, 0.0, 0.0),
+        ),
     ]
 
     partes: list[bpy.types.Object] = []
@@ -889,9 +1026,13 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         # Chanfro proporcional ao tamanho da peca (leitura de luz sem perder low-poly).
         bevel = max(0.006, min(0.018, min(dims) * 0.16))
         bevel_segmentos = 1
-        # v4: dedos da luva com chanfro maior em 2 segmentos (mais arredondados, mesma caixa).
+        # v4/v5: dedos da luva com chanfro maior em 2 segmentos (mais arredondados, mesma caixa).
         if nome in ("LuvaDedo1", "LuvaDedo2", "LuvaDedo3", "LuvaDedo4"):
             bevel = 0.010
+            bevel_segmentos = 2
+        # v5: polegar opositor com chanfro de 9 mm em 2 segmentos.
+        elif nome == "LuvaPolegar":
+            bevel = 0.009
             bevel_segmentos = 2
         obj = adicionar_mesh(
             nome,
@@ -1048,12 +1189,13 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         criar_chave_pose(arm_obj, frame, poses)
 
     # minerar: 30 frames em loop; prepara, ergue a picareta (f8), golpeia (f12) e recupera.
+    # v5: Root.local.y compensa a flexao das pernas para a bota nao afundar (validado por depsgraph).
     minerar = nova_acao("minerar")
     chaves_minerar = [
         (
             1,
             {
-                "Root": {"local": (0.0, -0.015, 0.0)},
+                "Root": {"local": (0.0, 0.015, 0.0)},
                 "Torso": {"eixo": "X", "angulo": math.radians(6)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(-20)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(-32)},
@@ -1065,7 +1207,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         (
             8,
             {
-                "Root": {"local": (0.0, 0.03, 0.0)},
+                "Root": {"local": (0.0, 0.0125, 0.0)},
                 "Torso": {"eixo": "X", "angulo": math.radians(-8)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(-95)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(-142)},
@@ -1077,7 +1219,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         (
             12,
             {
-                "Root": {"local": (0.0, -0.04, 0.0)},
+                "Root": {"local": (0.0, 0.024, 0.0)},
                 "Torso": {"eixo": "X", "angulo": math.radians(22)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(-45)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(-26)},
@@ -1089,7 +1231,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         (
             18,
             {
-                "Root": {"local": (0.0, -0.02, 0.0)},
+                "Root": {"local": (0.0, 0.019, 0.0)},
                 "Torso": {"eixo": "X", "angulo": math.radians(12)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(-38)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(-48)},
@@ -1101,7 +1243,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         (
             24,
             {
-                "Root": {"local": (0.0, -0.012, 0.0)},
+                "Root": {"local": (0.0, 0.017, 0.0)},
                 "Torso": {"eixo": "X", "angulo": math.radians(8)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(-26)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(-38)},
@@ -1113,7 +1255,7 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         (
             30,
             {
-                "Root": {"local": (0.0, -0.015, 0.0)},
+                "Root": {"local": (0.0, 0.015, 0.0)},
                 "Torso": {"eixo": "X", "angulo": math.radians(6)},
                 "Arm_L": {"eixo": "X", "angulo": math.radians(-20)},
                 "Arm_R": {"eixo": "X", "angulo": math.radians(-32)},
@@ -1125,6 +1267,8 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
     ]
     for frame, poses in chaves_minerar:
         criar_chave_pose(arm_obj, frame, poses)
+
+    altura_minerar = validar_altura_minerar(arm_obj, corpo, minerar)
 
     # Empilha as duas acoes em trilhas NLA para o FBX exportar os dois takes.
     arm_obj.animation_data.action = None
@@ -1146,9 +1290,14 @@ def construir_rig() -> tuple[bpy.types.Object, bpy.types.Object, dict]:
         "fps": 30,
         "ferramenta": {
             "osso": "Hand_R",
-            "observacao": "v4: cabo curto com folga de 2 mm da palma (sem atravessar a mao), luva em C com 4 dedos arredondados (bevel 10 mm, 2 segmentos), cabeca arqueada com ponta de aco e ponta de cristal de Eter",
+            "observacao": "v5: cabo curto com folga de 2 mm da palma (sem atravessar a mao), luva em C com 4 dedos arredondados (bevel 10 mm, 2 segmentos) + polegar opositor (bevel 9 mm, 2 segmentos; folga <= 2 mm do cabo), cabeca arqueada com ponta de aco e ponta de cristal de Eter",
             "folga_luva_cabo_v4": folga_v4,
         },
+        "folga_polegar_cabo_v5": {
+            "folga_m": folga_v4["folga_polegar_cabo_m"],
+            "regra": folga_v4["regra_polegar"],
+        },
+        "validacao_altura_minerar": altura_minerar,
         "triangulos_corpo": contar_triangulos(corpo),
         "dimensoes_m": [round(v, 3) for v in dimensoes_mundiais(corpo)],
         "dimensoes_studs_esperadas": [
@@ -1217,7 +1366,10 @@ def exportar_fbx_rig(
 
 
 def preparar_cena_render(
-    asset: bpy.types.Object, arm_obj: bpy.types.Object, acao_minerar: bpy.types.Action
+    asset: bpy.types.Object,
+    arm_obj: bpy.types.Object,
+    acao_minerar: bpy.types.Action,
+    caminho_render: Path,
 ) -> None:
     cena = bpy.context.scene
 
@@ -1246,8 +1398,14 @@ def preparar_cena_render(
 
     # Mundo escuro com atmosfera azul-noite do Aether Forge.
     mundo = bpy.data.worlds.new("Preview_Mundo")
-    mundo.use_nodes = True
+    # Blender 5.x: guarda contra deprecation quando a arvore de nos ja existe.
+    if mundo.node_tree is None:
+        mundo.use_nodes = True
+    if mundo.node_tree is None:
+        raise RuntimeError("Mundo de preview sem node_tree apos inicializar nos")
     fundo = mundo.node_tree.nodes.get("Background")
+    if fundo is None:
+        raise RuntimeError("Mundo de preview sem no Background")
     fundo.inputs["Color"].default_value = (0.012, 0.018, 0.045, 1.0)
     fundo.inputs["Strength"].default_value = 0.4
     cena.world = mundo
@@ -1332,7 +1490,7 @@ def preparar_cena_render(
     cena.render.resolution_y = 720
     cena.render.resolution_percentage = 100
     cena.render.image_settings.file_format = "PNG"
-    cena.render.filepath = str(PASTA_RENDER / "blender_test_render_v3.png")
+    cena.render.filepath = str(caminho_render)
     cena.render.film_transparent = False
     try:
         cena.view_settings.look = "AgX - Medium High Contrast"
@@ -1372,7 +1530,39 @@ def renderizar_closeup_mao(
     bpy.ops.render.render(write_still=True)
 
 
+def renderizar_anim_minerar_contato(arm_obj: bpy.types.Object, caminho: Path) -> None:
+    """v5: render 3/4 dedicado do frame 12 (contato do golpe) do minerador."""
+    cena = bpy.context.scene
+    if arm_obj.animation_data is None:
+        arm_obj.animation_data_create()
+    anim = arm_obj.animation_data
+    assert anim is not None
+    for trilha in anim.nla_tracks:
+        trilha.mute = True
+    acao = bpy.data.actions.get("minerar")
+    if acao is None:
+        raise RuntimeError("v5: acao minerar ausente para o render de contato")
+    anim.action = acao
+    if hasattr(acao, "slots") and len(acao.slots) > 0:
+        anim.action_slot = acao.slots[0]
+    cena.frame_set(12)
+    cam_obj = cena.camera
+    if cam_obj is None:
+        raise RuntimeError("v5: camera ausente para o render de contato")
+    alvo = Vector((arm_obj.location.x, -0.28, 0.98))
+    cam_obj.location = alvo + Vector((-2.5, -4.3, 1.75))
+    cam_obj.rotation_euler = (
+        (alvo - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
+    )
+    cam_obj.data.lens = 42.0
+    cena.render.filepath = str(caminho)
+    bpy.ops.render.render(write_still=True)
+
+
 def main() -> None:
+    args = ler_argumentos()
+    variante = args.variante
+    caminhos = caminhos_variante(variante)
     PASTA_ASSETS.mkdir(parents=True, exist_ok=True)
     PASTA_RENDER.mkdir(parents=True, exist_ok=True)
 
@@ -1383,27 +1573,40 @@ def main() -> None:
 
     asset, resumo_asset = construir_minicristal()
 
-    caminho_glb = PASTA_ASSETS / "minicristal_eter.glb"
-    caminho_fbx_asset = PASTA_ASSETS / "minicristal_eter.fbx"
+    caminho_glb = caminhos["glb"]
+    caminho_fbx_asset = caminhos["fbx_asset"]
+    assert caminho_glb is not None and caminho_fbx_asset is not None
     exportar_glb(asset, caminho_glb)
     exportar_fbx_asset(asset, caminho_fbx_asset)
 
     arm_obj, corpo, resumo_rig = construir_rig()
-    caminho_fbx_rig = PASTA_ASSETS / "minerador_teste.fbx"
+    caminho_fbx_rig = caminhos["fbx_rig"]
+    assert caminho_fbx_rig is not None
     exportar_fbx_rig(arm_obj, corpo, caminho_fbx_rig)
 
     acao_minerar = bpy.data.actions["minerar"]
-    preparar_cena_render(asset, arm_obj, acao_minerar)
+    caminho_render = caminhos["render"]
+    assert caminho_render is not None
+    preparar_cena_render(asset, arm_obj, acao_minerar, caminho_render)
 
-    caminho_blend = PASTA_ASSETS / "aether_forge_blender_teste.blend"
+    caminho_blend = caminhos["blend"]
+    assert caminho_blend is not None
     bpy.ops.wm.save_as_mainfile(filepath=str(caminho_blend))
     bpy.ops.render.render(write_still=True)
-    caminho_closeup = PASTA_RENDER / "blender_closeup_mao_v4_frente.png"
+    caminho_closeup = caminhos["closeup_frente"]
+    caminho_closeup_alt = caminhos["closeup_lado"]
+    caminho_closeup_tras = caminhos["closeup_traseiro"]
+    assert (
+        caminho_closeup is not None
+        and caminho_closeup_alt is not None
+        and caminho_closeup_tras is not None
+    )
     renderizar_closeup_mao(arm_obj, caminho_closeup, "frente")
-    caminho_closeup_alt = PASTA_RENDER / "blender_closeup_mao_v4_lado.png"
     renderizar_closeup_mao(arm_obj, caminho_closeup_alt, "lado")
-    caminho_closeup_tras = PASTA_RENDER / "blender_closeup_mao_v4_traseiro.png"
     renderizar_closeup_mao(arm_obj, caminho_closeup_tras, "traseiro")
+    caminho_contato = caminhos["contato"]
+    if caminho_contato is not None:
+        renderizar_anim_minerar_contato(arm_obj, caminho_contato)
 
     # Evidencias de conteudo dos arquivos exportados.
     import struct
@@ -1418,10 +1621,16 @@ def main() -> None:
     tem_idle = b"idle" in texto_fbx_rig
     tem_minerar = b"minerar" in texto_fbx_rig
 
-    caminho_render_v3 = PASTA_RENDER / "blender_test_render_v3.png"
     saida = {
+        "variante": variante,
         "asset": resumo_asset,
         "rig": resumo_rig,
+        "melhorias_v5": {
+            "luva": "polegar opositor LuvaPolegar (bevel 9 mm, 2 segmentos) na face direita do cabo com folga <= 2 mm, somado aos 4 dedos arredondados existentes",
+            "animacao": "Root.local.y positivo por chave em minerar para a bota nao afundar; validacao por depsgraph em passos de 0,5 frame aceita minimo >= -0,002 m",
+            "render": "variante v5 em arquivos sufixados (assets/blend/render/closeups/contato/resumo) sem sobrescrever os artefatos v4",
+            "blender_5_3": "guarda de use_nodes em Material e World (sem DeprecationWarning)",
+        },
         "melhorias_v2": {
             "minerador": "ossos Hand_L/Hand_R; picareta presa ao Hand_R a frente do bracelete dourado; chanfros leves; poses idle/minerar revisadas",
             "cristal": "facetas ciano/roxo mais profundas, nucleo emissivo, aro dourado metalico duplo e rim lights ciano/roxo",
@@ -1468,8 +1677,8 @@ def main() -> None:
                 "bytes": caminho_blend.stat().st_size,
             },
             "render": {
-                "caminho": str(caminho_render_v3),
-                "bytes": caminho_render_v3.stat().st_size,
+                "caminho": str(caminho_render),
+                "bytes": caminho_render.stat().st_size,
             },
             "render_closeup": {
                 "caminho": str(caminho_closeup),
@@ -1483,15 +1692,27 @@ def main() -> None:
                 "caminho": str(caminho_closeup_tras),
                 "bytes": caminho_closeup_tras.stat().st_size,
             },
+            **(
+                {
+                    "render_contato": {
+                        "caminho": str(caminho_contato),
+                        "bytes": caminho_contato.stat().st_size,
+                    }
+                }
+                if caminho_contato is not None
+                else {}
+            ),
         },
         "convencao": {
             "unidade": "1 unidade Blender = 1 metro; studs esperados = metros / 0,28",
             "eixos_fbx": "axis_forward=-Z, axis_up=Y",
             "eixos_glb": "glTF +Y Up (export_yup=True)",
-            "correcao_escala_roblog": "GLB costuma chegar 1 m = 1 stud (3,57x menor); FBX costuma chegar 1 cm = 1 stud (28x maior)",
+            "correcao_escala_roblox": "GLB costuma chegar 1 m = 1 stud (3,57x menor); FBX costuma chegar 1 cm = 1 stud (28x maior)",
         },
     }
-    (PASTA_RENDER / "blender_resumo.json").write_text(
+    caminho_resumo = caminhos["resumo"]
+    assert caminho_resumo is not None
+    caminho_resumo.write_text(
         json.dumps(saida, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print("AETHER_BLENDER_RESUMO=" + json.dumps(saida, ensure_ascii=False))

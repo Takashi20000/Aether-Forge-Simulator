@@ -14,14 +14,19 @@ Garantias:
 - pico original < -6,0 dBFS e normalizado por pico ate -1,5 dBFS (teto
   -1,0 dBFS, sem clipping); pico acima de -1,0 dBFS e atenuado para o alvo;
 - arquivos ja prontos (sem corte nem ganho) sao copiados byte a byte;
-- toda saida e remedida com ffprobe, volumedetect e silencedetect.
+- toda saida e remedida com ffprobe, volumedetect e silencedetect, e o sinal
+  (RMS, piso de ruido em janelas de 10 ms e SNR) e calculado sobre PCM decodificado;
+- cauda/silencio final acima de --max-tail-click (padrao 0,08 s) e cortado;
+- clipping, piso de ruido e SNR sao auditados antes e depois (limites ajustaveis).
 """
 
 from __future__ import annotations
 
 import argparse
+import array
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -46,6 +51,12 @@ FADE_OUT_S = 0.010
 LIMIAR_NORMALIZAR_DB = -6.0
 ALVO_PICO_DB = -1.5
 TETO_PICO_DB = -1.0
+MAX_TAIL_CLICK_S = 0.08
+PISO_RUIDO_MAX_DB = -40.0
+SNR_MINIMO_DB = 20.0
+PISO_ABS_DB = -120.0
+SNR_TETO_DB = 120.0
+CONFIG_SFX_PADRAO = RAIZ / "src" / "shared" / "config" / "SfxConfig.luau"
 
 CODECS = {
     ".ogg": ["-c:a", "libvorbis", "-q:a", "6"],
@@ -67,6 +78,10 @@ class Medicao:
     silencio_inicial: float
     silencio_final: float
     silencios_internos: int
+    rms_db: float
+    piso_ruido_db: float
+    snr_db: float
+    clipping: bool
 
 
 def fmt_num(valor: float, casas: int = 6) -> str:
@@ -147,6 +162,70 @@ def parse_silencio(
     return eventos, silencio_inicial, silencio_final, internos
 
 
+def medir_sinal(
+    ffmpeg: str, caminho: Path, sample_rate: int
+) -> tuple[float, float, float]:
+    """Calcula RMS, piso de ruido (10% de janelas de 10 ms mais baixas) e SNR."""
+    if sample_rate <= 0:
+        raise RuntimeError(f"Taxa de amostragem invalida em {caminho}")
+    resultado = subprocess.run(
+        [
+            ffmpeg,
+            "-v",
+            "error",
+            "-i",
+            str(caminho),
+            "-f",
+            "s16le",
+            "-ac",
+            "1",
+            "-ar",
+            str(sample_rate),
+            "-",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    if resultado.returncode != 0:
+        cauda = (resultado.stderr or b"").decode("utf-8", errors="replace")[-400:]
+        raise RuntimeError(f"Falha ao decodificar {caminho}: {cauda}")
+    amostras = array.array("h")
+    amostras.frombytes(resultado.stdout)
+    if sys.byteorder == "big":
+        amostras.byteswap()
+    total = len(amostras)
+    if total == 0:
+        return PISO_ABS_DB, PISO_ABS_DB, 0.0
+
+    def para_db(energia_media: float) -> float:
+        if energia_media <= 0:
+            return PISO_ABS_DB
+        return max(PISO_ABS_DB, 20.0 * math.log10(math.sqrt(energia_media)))
+
+    energia_total = sum(x * x for x in amostras) / total
+    rms_db = para_db(energia_total / (32768.0 * 32768.0))
+
+    janela = max(1, int(sample_rate * 0.01))
+    janelas: list[float] = []
+    for inicio in range(0, total, janela):
+        bloco = amostras[inicio : inicio + janela]
+        energia = sum(x * x for x in bloco) / (len(bloco) * 32768.0 * 32768.0)
+        janelas.append(para_db(energia))
+    janelas.sort()
+    qtd_piso = max(1, len(janelas) // 10)
+    piso_energia = (
+        sum(10.0 ** (valor / 10.0) for valor in janelas[:qtd_piso]) / qtd_piso
+    )
+    piso_db = max(PISO_ABS_DB, 10.0 * math.log10(max(piso_energia, 1e-30)))
+    pico_linear = max(abs(x) for x in amostras) / 32768.0
+    snr_db = (
+        SNR_TETO_DB
+        if piso_db <= PISO_ABS_DB
+        else max(0.0, min(SNR_TETO_DB, para_db(pico_linear * pico_linear) - piso_db))
+    )
+    return rms_db, piso_db, snr_db
+
+
 def medir(ffmpeg: str, ffprobe: str, caminho: Path) -> Medicao:
     probe = rodar(
         [
@@ -200,24 +279,35 @@ def medir(ffmpeg: str, ffprobe: str, caminho: Path) -> Medicao:
     )
     _, inicial, final, internos = parse_silencio(silencio.stderr, duracao)
 
+    sample_rate = int(stream.get("sample_rate") or 0)
+    rms_db, piso_ruido_db, snr_db = medir_sinal(ffmpeg, caminho, sample_rate)
+    pico_db = float(pico.group(1))
+
     return Medicao(
         duracao=duracao,
         bytes=caminho.stat().st_size,
         codec=str(stream.get("codec_name") or "?"),
-        sample_rate=int(stream.get("sample_rate") or 0),
+        sample_rate=sample_rate,
         canais=int(stream.get("channels") or 0),
         media_db=float(media.group(1)),
-        pico_db=float(pico.group(1)),
+        pico_db=pico_db,
         silencio_inicial=inicial,
         silencio_final=final,
         silencios_internos=internos,
+        rms_db=rms_db,
+        piso_ruido_db=piso_ruido_db,
+        snr_db=snr_db,
+        clipping=pico_db >= 0.0,
     )
 
 
-def plano_acao(medicao: Medicao) -> tuple[bool, float, str]:
+def plano_acao(
+    medicao: Medicao, max_tail_click: float = MAX_TAIL_CLICK_S
+) -> tuple[bool, float, str]:
     precisa_trim = (
         medicao.silencio_inicial >= LIMIAR_SILENCIO_S
         or medicao.silencio_final >= LIMIAR_SILENCIO_S
+        or medicao.silencio_final > max_tail_click
     )
     ganho_db = 0.0
     if medicao.pico_db < LIMIAR_NORMALIZAR_DB or medicao.pico_db > TETO_PICO_DB:
@@ -264,6 +354,7 @@ def processar_saida(
     precisa_trim: bool,
     ganho_db: float,
     acao: str,
+    max_tail_click: float = MAX_TAIL_CLICK_S,
 ) -> tuple[Medicao, str]:
     if origem.resolve() == destino.resolve():
         raise RuntimeError("Saida igual ao original; operacao abortada.")
@@ -278,7 +369,10 @@ def processar_saida(
     if precisa_trim:
         if medicao_origem.silencio_inicial >= LIMIAR_SILENCIO_S:
             inicio_trim = max(0.0, medicao_origem.silencio_inicial - MARGEM_CORTE_S)
-        if medicao_origem.silencio_final >= LIMIAR_SILENCIO_S:
+        if (
+            medicao_origem.silencio_final >= LIMIAR_SILENCIO_S
+            or medicao_origem.silencio_final > max_tail_click
+        ):
             fim_trim = min(
                 medicao_origem.duracao,
                 medicao_origem.duracao - medicao_origem.silencio_final + MARGEM_CORTE_S,
@@ -335,7 +429,10 @@ def processar_saida(
             if novo_inicio > inicio_trim + 0.0005:
                 inicio_trim = novo_inicio
                 ajustou = True
-        if saida.silencio_final >= LIMIAR_SILENCIO_S:
+        if (
+            saida.silencio_final >= LIMIAR_SILENCIO_S
+            or saida.silencio_final > max_tail_click
+        ) and saida.silencio_final > MARGEM_CORTE_S + 0.002:
             novo_fim = max(
                 inicio_trim, fim_trim - saida.silencio_final + MARGEM_CORTE_S
             )
@@ -368,12 +465,59 @@ def carregar_itens(
     return baixados, pendentes
 
 
+def ler_schema_sfx(config: Path) -> dict[str, Any]:
+    """Le SfxConfig.luau sem executar Luau: eventos e politica de pitch/vozes."""
+    schema: dict[str, Any] = {
+        "eventos": [],
+        "categorias_pitch": [],
+        "pitch_min": 0.92,
+        "pitch_max": 1.08,
+        "max_vozes": 2,
+        "encontrado": False,
+    }
+    if not config.exists():
+        return schema
+    texto = config.read_text(encoding="utf-8")
+    schema["encontrado"] = True
+    padrao_evento = re.compile(
+        r'([A-Za-z_]\w*)\s*=\s*\{\s*Id\s*=\s*"([^"]*)"\s*,\s*Categoria\s*=\s*"([^"]+)"\s*,'
+        r"\s*Volume\s*=\s*([0-9.]+)\s*,\s*Cooldown\s*=\s*([0-9.]+)\s*\}"
+    )
+    for achou in padrao_evento.finditer(texto):
+        schema["eventos"].append(
+            {
+                "evento": achou.group(1),
+                "id": achou.group(2),
+                "categoria": achou.group(3),
+                "volume": float(achou.group(4)),
+                "cooldown": float(achou.group(5)),
+            }
+        )
+    categorias = re.search(r"CategoriasPitch\s*=\s*\{([^}]*)\}", texto)
+    if categorias:
+        schema["categorias_pitch"] = re.findall(r'"([^"]+)"', categorias.group(1))
+    for chave, rotulo in (
+        ("pitch_min", "PitchMin"),
+        ("pitch_max", "PitchMax"),
+        ("max_vozes", "MaxVozes"),
+    ):
+        achou = re.search(rotulo + r"\s*=\s*([0-9.]+)", texto)
+        if achou:
+            valor = float(achou.group(1))
+            schema[chave] = int(valor) if chave == "max_vozes" else valor
+    return schema
+
+
 def gerar_relatorio(
     relatorio: Path,
     itens: list[dict[str, Any]],
     pendentes: list[dict[str, Any]],
     total_sons: int,
     saida: Path,
+    config_sfx: Path = CONFIG_SFX_PADRAO,
+    max_tail_click: float = MAX_TAIL_CLICK_S,
+    piso_ruido_max: float = PISO_RUIDO_MAX_DB,
+    snr_minimo: float = SNR_MINIMO_DB,
 ) -> None:
     linhas: list[str] = []
     linhas.append(
@@ -412,7 +556,18 @@ def gerar_relatorio(
         "perda acumulada; OGG Vorbis `-q:a 6`, MP3 `-q:a 2`, WAV/FLAC sem perda)."
     )
     linhas.append(
-        "- **Remedicao:** toda saida passa por `ffprobe`, `volumedetect` e `silencedetect` "
+        f"- **Cauda final:** silencio/cauda final acima de {fmt_num(max_tail_click, 2)} s "
+        "(`--max-tail-click`) tambem dispara corte conservador com margem de 10 ms e fade de 10 ms."
+    )
+    linhas.append(
+        f"- **Integridade do sinal:** clipping (pico >= 0 dBFS) e proibido antes e depois; "
+        f"piso de ruido maximo {fmt_db(piso_ruido_max)} dBFS e SNR minimo {fmt_db(snr_minimo)} dB "
+        "(RMS/piso em janelas de 10 ms e SNR medidos sobre PCM decodificado; limites ajustaveis "
+        "por `--piso-ruido-max` e `--snr-minimo`)."
+    )
+    linhas.append(
+        "- **Remedicao:** toda saida passa por `ffprobe`, `volumedetect`, `silencedetect` e "
+        "decodificacao PCM para RMS/piso/SNR "
         f"(`{LIMIAR_SILENCIO_DB} dB` / `{int(JANELA_SILENCIO_S * 1000)} ms`)."
     )
     linhas.append(
@@ -453,6 +608,27 @@ def gerar_relatorio(
     linhas.append(
         f"- **Teto de pico:** todas as saidas <= {fmt_db(TETO_PICO_DB)} dBFS? "
         + ("SIM." if picos_ok else "NAO — revisar!")
+    )
+    sem_clipping = all(
+        not item["antes"].clipping and not item["depois"].clipping for item in itens
+    )
+    piso_ok = all(
+        item["antes"].piso_ruido_db <= piso_ruido_max
+        and item["depois"].piso_ruido_db <= piso_ruido_max
+        for item in itens
+    )
+    snr_ok = all(
+        item["antes"].snr_db >= snr_minimo and item["depois"].snr_db >= snr_minimo
+        for item in itens
+    )
+    cauda_ok = all(
+        item["depois"].silencio_final <= max_tail_click + 0.005 for item in itens
+    )
+    linhas.append(
+        f"- **Qualidade de sinal:** sem clipping? {'SIM' if sem_clipping else 'NAO'}; "
+        f"piso <= {fmt_db(piso_ruido_max)} dBFS? {'SIM' if piso_ok else 'NAO'}; "
+        f"SNR >= {fmt_db(snr_minimo)} dB? {'SIM' if snr_ok else 'NAO'}; "
+        f"cauda residual <= {fmt_num(max_tail_click, 2)} s? {'SIM' if cauda_ok else 'NAO'}."
     )
     if pendentes:
         nomes = ", ".join(f"`{p.get('evento', '?')}`" for p in pendentes)
@@ -496,6 +672,89 @@ def gerar_relatorio(
         )
     linhas.append("")
 
+    linhas.append("## Qualidade de sinal (RMS, piso de ruido, SNR, clipping)")
+    linhas.append("")
+    linhas.append(
+        "| Evento | RMS antes -> depois (dBFS) | Piso de ruido antes -> depois (dBFS) | "
+        "SNR antes -> depois (dB) | Clipping antes / depois |"
+    )
+    linhas.append("|---|---:|---:|---:|---|")
+    for item in itens:
+        a = item["antes"]
+        d = item["depois"]
+        linhas.append(
+            f"| `{item['evento']}` | {fmt_db(a.rms_db)} -> {fmt_db(d.rms_db)} | "
+            f"{fmt_db(a.piso_ruido_db)} -> {fmt_db(d.piso_ruido_db)} | "
+            f"{fmt_db(a.snr_db)} -> {fmt_db(d.snr_db)} | "
+            f"{'SIM' if a.clipping else 'nao'} / {'SIM' if d.clipping else 'nao'} |"
+        )
+    linhas.append("")
+
+    linhas.append("## Schema do SfxPlayer")
+    linhas.append("")
+    schema = ler_schema_sfx(config_sfx)
+    if schema["encontrado"]:
+        try:
+            caminho_config = config_sfx.resolve().relative_to(RAIZ.resolve()).as_posix()
+        except ValueError:
+            caminho_config = str(config_sfx)
+        categorias = (
+            ", ".join(f"`{c}`" for c in schema["categorias_pitch"]) or "nenhuma"
+        )
+        linhas.append(
+            f"Fonte: `{caminho_config}` (somente leitura). O cliente `SfxPlayer.tocar(evento)` "
+            "devolve `false` sem erro quando `Id` esta vazio; preencha apenas com IDs reais "
+            "apos upload aprovado."
+        )
+        linhas.append("")
+        linhas.append(
+            f"- **Politica ADR-006:** pitch aleatorio em {categorias} entre "
+            f"{fmt_num(schema['pitch_min'], 2)} e {fmt_num(schema['pitch_max'], 2)}; "
+            f"teto de **{schema['max_vozes']} vozes** simultaneas; cooldown por evento em segundos."
+        )
+        linhas.append("")
+        linhas.append(
+            "| Evento | Id atual | Categoria | Pitch aleatorio | Volume | Cooldown (s) |"
+        )
+        linhas.append("|---|---|---|---|---:|---:|")
+        pitch_cats = set(schema["categorias_pitch"])
+        for evento in schema["eventos"]:
+            id_atual = evento["id"]
+            id_texto = f"`{id_atual}`" if id_atual else "vazio (no-op)"
+            pitch = "sim" if evento["categoria"] in pitch_cats else "nao"
+            linhas.append(
+                f"| `{evento['evento']}` | {id_texto} | `{evento['categoria']}` | {pitch} | "
+                f"{fmt_num(evento['volume'], 2)} | {fmt_num(evento['cooldown'], 2)} |"
+            )
+        linhas.append("")
+        if len(schema["eventos"]) != total_sons:
+            linhas.append(
+                f"> Atencao: SfxConfig tem {len(schema['eventos'])} eventos e o manifesto tem "
+                f"{total_sons}; conferir sincronizacao."
+            )
+            linhas.append("")
+    else:
+        linhas.append(f"`{config_sfx}` nao encontrado; schema nao extraido.")
+        linhas.append("")
+
+    linhas.append("## Mapeamento de IDs Roblox")
+    linhas.append("")
+    linhas.append(
+        "1. Subir os arquivos preparados apenas com aprovacao humana (`tools/subir_sfx_roblox.py`) "
+        "e registrar o ID numerico real em `roblox_asset_id` no manifesto."
+    )
+    linhas.append(
+        "2. Conferir o plano sem gravar: `python tools/mapear_sfx_ids.py` (dry-run)."
+    )
+    linhas.append(
+        "3. Aplicar somente IDs validos: `python tools/mapear_sfx_ids.py --aplicar` "
+        '(grava `Id = "rbxassetid://<id>"` em `SfxConfig.luau`; conflito exige `--forcar`).'
+    )
+    linhas.append(
+        "4. Rodar playtest e ouvir cada evento; IDs vazios continuam no-op seguro."
+    )
+    linhas.append("")
+
     linhas.append("## Integridade (SHA-256)")
     linhas.append("")
     linhas.append("| Arquivo | Original (antes = depois) | Saida gerada |")
@@ -531,12 +790,40 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifesto", type=Path, default=MANIFESTO_PADRAO)
     parser.add_argument("--saida", type=Path, default=SAIDA_PADRAO)
     parser.add_argument("--relatorio", type=Path, default=RELATORIO_PADRAO)
+    parser.add_argument("--config-sfx", type=Path, default=CONFIG_SFX_PADRAO)
+    parser.add_argument(
+        "--max-tail-click",
+        type=float,
+        default=MAX_TAIL_CLICK_S,
+        help="Silencio/cauda final maxima em segundos antes de cortar (padrao 0.08).",
+    )
+    parser.add_argument(
+        "--piso-ruido-max",
+        type=float,
+        default=PISO_RUIDO_MAX_DB,
+        help="Piso de ruido maximo aceito em dBFS (padrao -40).",
+    )
+    parser.add_argument(
+        "--snr-minimo",
+        type=float,
+        default=SNR_MINIMO_DB,
+        help="SNR minimo aceito em dB (padrao 20).",
+    )
     parser.add_argument(
         "--dry-run", action="store_true", help="Somente mede e mostra o plano."
     )
     args = parser.parse_args(argv)
 
     try:
+        if args.max_tail_click < 0.01 or args.max_tail_click != args.max_tail_click:
+            raise RuntimeError("--max-tail-click invalido (minimo 0.01 s).")
+        if args.snr_minimo < 0 or args.snr_minimo != args.snr_minimo:
+            raise RuntimeError("--snr-minimo invalido (minimo 0 dB).")
+        if args.piso_ruido_max > 0 or args.piso_ruido_max != args.piso_ruido_max:
+            raise RuntimeError("--piso-ruido-max deve ser <= 0 dBFS.")
+        max_tail = float(args.max_tail_click)
+        piso_max = float(args.piso_ruido_max)
+        snr_min = float(args.snr_minimo)
         ffmpeg, ffprobe = exigir_ferramentas()
         manifesto = args.manifesto.resolve()
         saida = args.saida.resolve()
@@ -573,17 +860,41 @@ def main(argv: list[str] | None = None) -> int:
 
             hash_antes = sha256(origem)
             antes = medir(ffmpeg, ffprobe, origem)
-            precisa_trim, ganho_db, acao = plano_acao(antes)
+            if antes.clipping:
+                problemas.append(
+                    f"{evento}: original com clipping (pico {fmt_db(antes.pico_db)} dBFS)"
+                )
+            if antes.piso_ruido_db > piso_max:
+                problemas.append(
+                    f"{evento}: piso de ruido original {fmt_db(antes.piso_ruido_db)} dBFS "
+                    f"acima de {fmt_db(piso_max)}"
+                )
+            if antes.snr_db < snr_min:
+                problemas.append(
+                    f"{evento}: SNR original {fmt_db(antes.snr_db)} dB abaixo de {fmt_db(snr_min)}"
+                )
+            precisa_trim, ganho_db, acao = plano_acao(antes, max_tail)
             destino = saida / origem.name
             detalhe = ""
             if acao == "COPIAR":
                 detalhe = "arquivo PRONTO copiado byte a byte"
             else:
                 if precisa_trim:
-                    inicio = max(0.0, antes.silencio_inicial - MARGEM_CORTE_S)
-                    fim = min(
-                        antes.duracao,
-                        antes.duracao - antes.silencio_final + MARGEM_CORTE_S,
+                    inicio = (
+                        max(0.0, antes.silencio_inicial - MARGEM_CORTE_S)
+                        if antes.silencio_inicial >= LIMIAR_SILENCIO_S
+                        else 0.0
+                    )
+                    fim = (
+                        min(
+                            antes.duracao,
+                            antes.duracao - antes.silencio_final + MARGEM_CORTE_S,
+                        )
+                        if (
+                            antes.silencio_final >= LIMIAR_SILENCIO_S
+                            or antes.silencio_final > max_tail
+                        )
+                        else antes.duracao
                     )
                     detalhe = f"corte {fmt_num(inicio, 3)}..{fmt_num(fim, 3)} s"
                 if abs(ganho_db) > 0.001:
@@ -614,7 +925,15 @@ def main(argv: list[str] | None = None) -> int:
                 continue
 
             depois, detalhe = processar_saida(
-                ffmpeg, ffprobe, origem, destino, antes, precisa_trim, ganho_db, acao
+                ffmpeg,
+                ffprobe,
+                origem,
+                destino,
+                antes,
+                precisa_trim,
+                ganho_db,
+                acao,
+                max_tail,
             )
             hash_depois = sha256(origem)
             if hash_depois != hash_antes:
@@ -639,23 +958,40 @@ def main(argv: list[str] | None = None) -> int:
                 problemas.append(
                     f"{evento}: pico {fmt_db(depois.pico_db)} dBFS acima do teto {fmt_db(TETO_PICO_DB)}"
                 )
+            if depois.clipping:
+                problemas.append(
+                    f"{evento}: clipping na saida (pico {fmt_db(depois.pico_db)} dBFS)"
+                )
+            if depois.piso_ruido_db > piso_max:
+                problemas.append(
+                    f"{evento}: piso de ruido na saida {fmt_db(depois.piso_ruido_db)} dBFS "
+                    f"acima de {fmt_db(piso_max)}"
+                )
+            if depois.snr_db < snr_min:
+                problemas.append(
+                    f"{evento}: SNR na saida {fmt_db(depois.snr_db)} dB abaixo de {fmt_db(snr_min)}"
+                )
             if depois.sample_rate != antes.sample_rate or depois.canais != antes.canais:
                 problemas.append(
                     f"{evento}: taxa/canais mudaram ({antes.sample_rate}/{antes.canais})"
                 )
             if acao == "COPIAR" and sha256(destino) != hash_antes:
                 problemas.append(f"{evento}: copia byte a byte divergiu do original")
-            if precisa_trim and (
-                depois.silencio_inicial > 0.05 or depois.silencio_final > 0.05
-            ):
+            if depois.silencio_final > max_tail + 0.005:
                 problemas.append(
-                    f"{evento}: silencio residual alto ({fmt_num(depois.silencio_inicial, 3)}/"
-                    f"{fmt_num(depois.silencio_final, 3)} s)"
+                    f"{evento}: cauda residual {fmt_num(depois.silencio_final, 3)} s "
+                    f"acima de {fmt_num(max_tail, 3)} s"
+                )
+            if precisa_trim and depois.silencio_inicial > 0.05:
+                problemas.append(
+                    f"{evento}: silencio inicial residual alto "
+                    f"({fmt_num(depois.silencio_inicial, 3)} s)"
                 )
             print(
                 f"{fmt_num(depois.duracao)}s | sil {fmt_num(depois.silencio_inicial, 3)}/"
                 f"{fmt_num(depois.silencio_final, 3)} | pico {fmt_db(depois.media_db)}/"
-                f"{fmt_db(depois.pico_db)} dBFS"
+                f"{fmt_db(depois.pico_db)} dBFS | rms {fmt_db(depois.rms_db)} | "
+                f"piso {fmt_db(depois.piso_ruido_db)} | snr {fmt_db(depois.snr_db)} dB"
             )
             resultados.append(
                 {
@@ -673,7 +1009,17 @@ def main(argv: list[str] | None = None) -> int:
 
         if not args.dry_run and resultados:
             relatorio = args.relatorio.resolve()
-            gerar_relatorio(relatorio, resultados, pendentes, total_sons, saida)
+            gerar_relatorio(
+                relatorio,
+                resultados,
+                pendentes,
+                total_sons,
+                saida,
+                args.config_sfx.resolve(),
+                max_tail,
+                piso_max,
+                snr_min,
+            )
             print(f"Relatorio: {relatorio}")
             print(
                 f"Saida: {saida} ({sum(r['depois'].bytes for r in resultados)} bytes em "
