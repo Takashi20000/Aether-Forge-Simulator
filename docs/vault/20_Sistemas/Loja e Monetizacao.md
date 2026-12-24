@@ -4,15 +4,15 @@ tipo: sistema
 dominio: gameplay
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-23
-arquivos_fonte: [src/shared/MonetizationConfig.luau, src/server/MonetizationServer.luau, src/server/GameServer.luau, src/client/Hud.luau, docs/contracts/RemoteEvents.md]
+atualizado_em: 2026-12-24
+arquivos_fonte: [src/shared/MonetizationConfig.luau, src/server/MonetizationServer.luau, src/server/GameServer.luau, src/server/DataManager.luau, src/server/core/ProcessReceiptService.luau, src/client/Hud.luau, docs/contracts/RemoteEvents.md]
 tags: [sistema, gameplay]
 aliases: ["Loja e Monetização"]
 ---
 
 # Loja e Monetização
 
-Fontes: `src/shared/MonetizationConfig.luau`, `src/server/MonetizationServer.luau`, `src/client/Hud.luau`, `src/shared/GameConfig.luau`, `src/shared/Economy.luau`. Não existe `ProcessReceipt`/Developer Products reais (ver [[ADR-002 - Placeholders EM BREVE em Moedas]]).
+Fontes: `src/shared/MonetizationConfig.luau`, `src/server/MonetizationServer.luau`, `src/client/Hud.luau`, `src/shared/GameConfig.luau`, `src/shared/Economy.luau`. Não há Developer Products reais com IDs ativos (os 6 pacotes seguem **EM BREVE**), mas o callback `ProcessReceipt` idempotente já está implementado no servidor e permanece inerte enquanto `developerProductId == 0`/`ativo == false` (ver [[ADR-002 - Placeholders EM BREVE em Moedas]]).
 
 ## 1. Game Passes (11 reais)
 
@@ -42,6 +42,7 @@ Os 6 pacotes ficam centralizados em `src/shared/MonetizationConfig.luau` (`Confi
 - **`robuxRef` é preço base em Robux (não BRL/reais)** para cadastro no Creator Hub. Em compras ativas, o preço exibido deve vir de `MarketplaceService:GetProductInfoAsync`/`GetDeveloperProductsAsync` (compatível com Managed Pricing / Regional Pricing), nunca fixo de `robuxRef`.
 - A UI dos cards usa `Config.calcularOuroPacote(pacote, rebirthsAtuais)` (atualizado em `Hud.atualizar`), exibe nome, selo de destaque (`POPULAR`/`MELHOR VALOR`), ouro abreviado (`750K` / `1,5M`) e `EM BREVE`; `robuxRef` só aparece como referência enquanto inativo.
 - **Layout dos cards (23/12/2026):** grade `CellSize (0.333,-8,0,166)`, `CellPadding` 10/8 e padding da página 6 px; card 166 px de altura com medalhão 46 px, textos em `y=8/28/57/80/110` e botão `EM BREVE` 28 px em `y=132`; os 6 cards ficam inteiros na viewport dock 1096×394 (janela 1280×720), sem cortar a 2ª linha.
+- **Layout dos cards de Game Passes (24/12/2026):** grade `CellSize (0.333,-8,0,164)`, `CellPadding` 10/8, padding 6; badge 44×44/ícone 34×34, nome em `x=60,y=6`, selo `MELHOR VALOR` 124×17 em `y=25`, descrição 12 px em `x=10,y=54` (34 px de altura), status 13 px em `x=10,y=91`, botão `Comprar`/`POSSUI` 140×32 em `y=117`; os 6 passes (2 linhas) ficam inteiros acima de `Ver todos os passes` em 1280×720 (Play 800×600: cards 193,29×111,52).
 
 | `id` | Nome | `baseOuro` (Rebirth 0) | Ouro em Rebirth 0 / 2 / 5 | `robuxRef` (Robux) | Ouro/Robux (R0) | `destaque` | `developerProductId` | `ativo` |
 |---|---|---:|---|---:|---:|---|---:|---|
@@ -58,9 +59,9 @@ Os 6 pacotes ficam centralizados em `src/shared/MonetizationConfig.luau` (`Confi
 2. Subir um ícone por produto com até `512×512 px`.
 3. Manter o **Managed Pricing** ativo (o preço real por jogador vem do MarketplaceService; não fixar `robuxRef` em compras ativas).
 4. Copiar os IDs reais para `Config.PacotesMoeda` (`developerProductId`) e manter `ativo = false` até o publish aprovado; só então marcar `ativo = true` no publish aprovado.
-5. Implementar `ProcessReceipt` idempotente no servidor concedendo `Config.calcularOuroPacote(pacote, data.Rebirths)` e registrando o `PurchaseId` na mesma operação; validar com `tools/ci/verify.ps1` e publish controlado.
+5. **Já preparado (24/12/2026):** `ProcessReceiptService.luau` puro valida pacote ativo (`developerProductId > 0` e `ativo == true`), deduplica `PurchaseId` em janela de 64, calcula `Config.calcularOuroPacote(pacote, Rebirths)` e só credita após `DataManager.persistirCompra` atômico via `UpdateAsync` (`"OK"`/`"DUPLICADA"`/`"FALHA"`); `GameServer` registra `MarketplaceService.ProcessReceipt` em `pcall`. Com IDs 0/`ativo == false`, tudo retorna `NotProcessedYet` sem persistir; `tests/processreceipt.spec.luau` cobre 7 cenários. Falta criar os produtos, preencher IDs reais, marcar `ativo = true` no publish aprovado e validar compra real em Studio com API Services.
 
-- **Regras:** não há IDs de Developer Product reais, nem `ProcessReceipt`; nada de compra simulada em produção. A entrega idempotente só entra junto com os IDs reais e aprovação explícita, seguida de `tools/ci/verify.ps1` e publish controlado.
+- **Regras:** não há IDs de Developer Product reais nem compra ativada; nada de compra simulada em produção. A ativação (`developerProductId` reais + `ativo = true`) só entra no publish aprovado, seguida de `tools/ci/verify.ps1` e validação de compra em Studio.
 - Roleta em Robux também tem `ProdutoId = 0` e o servidor recusa o modo ([[Roleta da Sorte]]).
 
 ## Ligações

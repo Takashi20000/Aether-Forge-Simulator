@@ -26,6 +26,7 @@
 | `CodigosResgatados` | `{ [string]: boolean }` | `{}` | — |
 | `Missoes` | `{ Capitulo, Resgatadas, Progresso, Diarias }` | capítulo 1, tudo zerado | ver abaixo |
 | `GiftsColetados` | `{ [number]: boolean }` | `{}` | — |
+| `ComprasProcessadas` | `{ string }` | `{}` | últimos 64 `PurchaseId`s válidos (1–128 chars, sem espaços), sem duplicatas; base da idempotência do `ProcessReceipt` |
 
 > Todos os limites acima são lidos de `GameConfig.luau` — o `DataManager` não hardcoda números.
 > `normalizar()` descarta valores `NaN`/`inf`/negativos via `Economy.SanitizeNumber`.
@@ -68,7 +69,7 @@ Chaves antigas sem `|` migram para `|Normal` no load.
 ## Persistência
 
 - Store: `DataStoreService:GetDataStore("AetherForge_v2")`.
-- `GetAsync`/`SetAsync` com `pcall`.
+- `GetAsync` e `UpdateAsync` (até 3 tentativas/backoff, lock em processo `gravando`/`travarGravacao`, cópia profunda) com `pcall`; `DataManager.persistirCompra` grava `Ouro` + `ComprasProcessadas` atomicamente.
 - Falha de API → `modoMemoria = true`, aviso único no Output e progresso só na sessão.
 - Aviso esperado em Studio: `StudioAccessToApisNotAllowed`.
 
@@ -87,4 +88,4 @@ Chaves antigas sem `|` migram para `|Normal` no load.
 - Saldo nunca negativo.
 - `PetsEquipados` nunca contém pet que o jogador não possui.
 - `Rebirth` nunca reduz conquistas permanentes.
-- Uma compra não pode ser aplicada duas vezes (debounce + validação).
+- Uma compra não pode ser aplicada duas vezes (`ProcessReceiptService` + `ComprasProcessadas` + `DataManager.persistirCompra`; 6 pacotes ainda `EM BREVE`).

@@ -16,6 +16,7 @@ local Builder = require(script.Parent.WorldBuilder)
 local DataManager = require(script.Parent.DataManager)
 local RebirthService = require(script.Parent.core.RebirthService)
 local BoostService = require(script.Parent.core.BoostService)
+local ProcessReceiptService = require(script.Parent.core.ProcessReceiptService)
 local Monetization = require(script.Parent.MonetizationServer)
 local QuestService = require(script.Parent.core.QuestService)
 local RoletaService = require(script.Parent.core.RoletaService)
@@ -3986,6 +3987,45 @@ if RunService:IsStudio() then
 		end
 		return nil
 	end
+end
+
+-- ProcessReceipt idempotente: fica inerte enquanto os pacotes estão EM BREVE (id=0/ativo=false).
+local function processarRecibo(receiptInfo: { [string]: any }): Enum.ProductPurchaseDecision
+	if type(receiptInfo) ~= "table" then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local userId = tonumber(receiptInfo.PlayerId) or 0
+	local jogadorRecibo = Players:GetPlayerByUserId(userId)
+	if not jogadorRecibo then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local perfil = DataManager.obter(jogadorRecibo)
+	if not perfil then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local resultado = ProcessReceiptService.processar({
+		produtoId = tonumber(receiptInfo.ProductId) or 0,
+		purchaseId = receiptInfo.PurchaseId,
+		perfil = perfil,
+		persistir = function(ouro: number, purchaseId: string, historico: { string }): string
+			return DataManager.persistirCompra(jogadorRecibo, ouro, purchaseId, historico)
+		end,
+	})
+	if resultado.Decisao == "PurchaseGranted" then
+		if resultado.Ouro > 0 then
+			sincronizar(jogadorRecibo)
+			notificar(jogadorRecibo, "Aviso", "Compra recebida: +" .. Economy.Formatar(resultado.Ouro) .. " Ouro")
+		end
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+local okRecibo, erroRecibo = pcall(function()
+	MarketplaceService.ProcessReceipt = processarRecibo
+end)
+if not okRecibo then
+	warn("[ProcessReceipt] não foi possível registrar o callback: " .. tostring(erroRecibo))
 end
 
 return true

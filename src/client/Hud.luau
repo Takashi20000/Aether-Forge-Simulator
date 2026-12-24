@@ -4223,14 +4223,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	cantoGrade.Parent = gradePasses
 	local gridPasses = Instance.new("UIGridLayout")
 	-- B3/B8: grade real 3x2 (3 colunas x 2 linhas visíveis = 6 passes).
-	gridPasses.CellSize = UDim2.new(0.333, -8, 0, 190)
-	gridPasses.CellPadding = UDim2.new(0, 10, 0, 10)
+	gridPasses.CellSize = UDim2.new(0.333, -8, 0, 164)
+	gridPasses.CellPadding = UDim2.new(0, 10, 0, 8)
 	gridPasses.SortOrder = Enum.SortOrder.LayoutOrder
 	gridPasses.FillDirectionMaxCells = 3
 	gridPasses.Parent = gradePasses
 	local padPasses = Instance.new("UIPadding")
-	padPasses.PaddingTop = UDim.new(0, 8)
-	padPasses.PaddingBottom = UDim.new(0, 8)
+	padPasses.PaddingTop = UDim.new(0, 6)
+	padPasses.PaddingBottom = UDim.new(0, 6)
 	padPasses.PaddingLeft = UDim.new(0, 8)
 	padPasses.PaddingRight = UDim.new(0, 8)
 	padPasses.Parent = gradePasses
@@ -4286,14 +4286,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 		-- Ícone real do IconsConfig dentro de um medalhão na cor do passe.
 		local badgeIcone = Instance.new("Frame")
 		badgeIcone.Name = "IconeBadge"
-		badgeIcone.Size = UDim2.fromOffset(52, 52)
-		badgeIcone.Position = UDim2.fromOffset(10, 10)
+		badgeIcone.Size = UDim2.fromOffset(44, 44)
+		badgeIcone.Position = UDim2.fromOffset(9, 8)
 		badgeIcone.BackgroundColor3 = passCor(pass)
 		badgeIcone.BorderSizePixel = 0
 		badgeIcone.ZIndex = 4
 		badgeIcone.Parent = cartao
 		local cantoIcone = Instance.new("UICorner")
-		cantoIcone.CornerRadius = UDim.new(0, 14)
+		cantoIcone.CornerRadius = UDim.new(0, 12)
 		cantoIcone.Parent = badgeIcone
 		local tracoIcone = Instance.new("UIStroke")
 		tracoIcone.Color = passCor(pass)
@@ -4307,7 +4307,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			icone.Name = "Icone"
 			icone.AnchorPoint = Vector2.new(0.5, 0.5)
 			icone.Position = UDim2.fromScale(0.5, 0.5)
-			icone.Size = UDim2.fromOffset(40, 40)
+			icone.Size = UDim2.fromOffset(34, 34)
 			icone.BackgroundTransparency = 1
 			icone.Image = urlIcone
 			icone.ImageColor3 = Color3.new(1, 1, 1)
@@ -4333,8 +4333,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 		local temSelo = pass.Badge ~= nil or pass.Destaque == true
 		local nome =
-			rotulo(cartao, "Nome", tostring(pass.Nome), UDim2.new(0, 72, 0, 10), Color3.fromRGB(245, 248, 255), 16)
-		nome.Size = UDim2.new(1, -84, 0, 20)
+			rotulo(cartao, "Nome", tostring(pass.Nome), UDim2.new(0, 60, 0, 6), Color3.fromRGB(245, 248, 255), 16)
+		nome.Size = UDim2.new(1, -68, 0, 18)
 		nome.Font = Enum.Font.GothamBold
 		ajustarTexto(nome, 12, 16)
 		nome.TextTruncate = Enum.TextTruncate.AtEnd
@@ -4346,9 +4346,9 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 				elseif textoBadge ~= "" then "MELHOR VALOR"
 				else "DESTAQUE"
 			-- Selo na segunda linha à direita: o nome usa a largura inteira sem esmagar.
-			local selo = rotulo(cartao, "Selo", seloTexto, UDim2.new(1, -8, 0, 34), Color3.fromRGB(255, 230, 140), 12)
+			local selo = rotulo(cartao, "Selo", seloTexto, UDim2.new(1, -8, 0, 25), Color3.fromRGB(255, 230, 140), 12)
 			selo.AnchorPoint = Vector2.new(1, 0)
-			selo.Size = UDim2.fromOffset(if seloTexto == "DESTAQUE" then 88 else 124, 18)
+			selo.Size = UDim2.fromOffset(if seloTexto == "DESTAQUE" then 88 else 124, 17)
 			selo.BackgroundColor3 = Color3.fromRGB(48, 36, 12)
 			selo.BackgroundTransparency = 0.05
 			selo.Font = Enum.Font.GothamBold
@@ -4368,11 +4368,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			cartao,
 			"Desc",
 			PASS_BULLETS[tostring(pass.Chave)] or ("• " .. tostring(pass.Descricao)),
-			UDim2.fromOffset(12, 62),
+			UDim2.fromOffset(10, 54),
 			Color3.fromRGB(220, 228, 240),
-			13
+			12
 		)
-		desc.Size = UDim2.new(1, -24, 0, 48)
+		desc.Size = UDim2.new(1, -20, 0, 34)
 		desc.Font = Enum.Font.GothamMedium
 		desc.TextWrapped = true
 		desc.TextXAlignment = Enum.TextXAlignment.Left
@@ -4381,14 +4381,14 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 
 		local status = Instance.new("TextLabel")
 		status.Name = "Status"
-		status.Position = UDim2.fromOffset(12, 113)
-		status.Size = UDim2.fromOffset(112, 24)
+		status.Position = UDim2.fromOffset(10, 91)
+		status.Size = UDim2.fromOffset(112, 18)
 		status.BackgroundTransparency = 0
 		status.BackgroundColor3 = Color3.fromRGB(58, 46, 22)
 		status.Text = ""
 		status.TextColor3 = Color3.fromRGB(255, 226, 138)
 		status.Font = Enum.Font.GothamBold
-		status.TextSize = 14
+		status.TextSize = 13
 		status.ZIndex = 4
 		status.Parent = cartao
 		Instance.new("UICorner", status).CornerRadius = UDim.new(1, 0)
@@ -4397,8 +4397,8 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			pai = cartao,
 			nome = "Comprar",
 			texto = "COMPRAR",
-			posicao = UDim2.new(1, -10, 0, 144),
-			tamanho = UDim2.fromOffset(140, 34),
+			posicao = UDim2.new(1, -9, 0, 117),
+			tamanho = UDim2.fromOffset(140, 32),
 			cor = passCor(pass),
 			clique = function()
 				local id = tonumber(pass.GamePassId) or 0
@@ -4409,11 +4409,11 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			end,
 			raio = 9,
 			fonte = Enum.Font.GothamBold,
-			tamanhoTexto = 15,
+			tamanhoTexto = 14,
 			minTexto = 12,
 		})
 		bt.AnchorPoint = Vector2.new(1, 0)
-		bt.Position = UDim2.new(1, -10, 0, 144)
+		bt.Position = UDim2.new(1, -9, 0, 117)
 		bt.ZIndex = 5
 		local fundoBt = bt:FindFirstChild("Fundo")
 		if fundoBt and fundoBt:IsA("GuiObject") then

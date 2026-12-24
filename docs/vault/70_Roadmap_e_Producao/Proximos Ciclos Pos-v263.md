@@ -16,7 +16,7 @@ Ponto de partida: **v263 publicada** (21/12/2026); rodada de tooling/vault em 22
 
 ## 1. Loja > Moedas com Developer Products reais
 
-- Criar os produtos no Creator Dashboard, configurar IDs reais e implementar `ProcessReceipt` idempotente ([[ADR-002 - Placeholders EM BREVE em Moedas]]).
+- Criar os produtos no Creator Dashboard, configurar IDs reais e ativar o `ProcessReceipt` idempotente já preparado (hoje inerte com `EM BREVE`; [[ADR-002 - Placeholders EM BREVE em Moedas]]).
 - Resolver também os `ProdutoId = 0` da Roleta em Robux ([[Roleta da Sorte]]).
 - Critério de pronto: compra testada em Studio (API Services), sem IDs fictícios, auditoria visual 16:9.
 

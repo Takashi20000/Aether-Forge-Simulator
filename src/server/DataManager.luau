@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage.Shared.GameConfig)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local PlayerStats = require(ReplicatedStorage.Shared.config.PlayerStats)
 local BoostService = require(script.Parent.core.BoostService)
+local ProcessReceiptService = require(script.Parent.core.ProcessReceiptService)
 
 export type DiariasDados = {
 	Dia: number,
@@ -52,6 +53,8 @@ export type Dados = {
 	-- Diário de coleção (B4): descobertos e marcos resgatados (idempotente).
 	PetsDescobertos: { [string]: boolean },
 	DiarioMarcosResgatados: { [string]: boolean },
+	-- Últimos PurchaseIds processados (janela limitada; idempotência do ProcessReceipt).
+	ComprasProcessadas: { string },
 }
 
 local DataManager = {}
@@ -65,6 +68,25 @@ local ultimoSalvo: { [number]: number } = {}
 local TENTATIVAS = 3
 local INTERVALO_AUTOSAVE = 45
 local TETO_INTEIRO = 9007199254740991
+local gravando: { [number]: boolean } = {}
+
+-- Serializa gravações do mesmo perfil (salvar x compra) sem corromper o DataStore.
+local function travarGravacao(userId: number, timeout: number?): boolean
+	local inicio = os.clock()
+	local limite = timeout or 8
+	while gravando[userId] do
+		if os.clock() - inicio >= limite then
+			return false
+		end
+		task.wait(0.05)
+	end
+	gravando[userId] = true
+	return true
+end
+
+local function liberarGravacao(userId: number)
+	gravando[userId] = nil
+end
 
 -- Inteiro finito dentro de [minimo, maximo]; NaN/infinito/nil caem no padrão.
 local function inteiroLimitado(valor: any, minimo: number, maximo: number, padrao: number): number
@@ -134,6 +156,7 @@ local function novo(): Dados
 		Preferencias = { Som = true, Popups = true, Guia = true },
 		PetsDescobertos = {},
 		DiarioMarcosResgatados = {},
+		ComprasProcessadas = {},
 	}
 end
 
@@ -395,6 +418,8 @@ local function normalizar(raw: any): Dados
 			end
 		end
 	end
+	-- Compras processadas: cópia saneada dos últimos 64 PurchaseIds.
+	dados.ComprasProcessadas = ProcessReceiptService.normalizarHistorico(bruto.ComprasProcessadas)
 	for _, pet in pairs(dados.Pets) do
 		if type(pet.Nome) == "string" and pet.Nome ~= "" then
 			dados.PetsDescobertos[pet.Nome] = true
@@ -461,18 +486,9 @@ function DataManager.AplicarStats(jogador: Player): boolean
 	return PlayerStats.Aplicar(jogador, personagem, dados, BoostService.BonusVelocidade(dados))
 end
 
--- Salva o perfil: aceita (jogador) ou (userId, dados) para compatibilidade.
-function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
-	local userId = idDe(alvo)
-	local perfil = dados or cache[userId]
-	if not perfil then
-		return false
-	end
-	cache[userId] = perfil
-	if bloqueados[userId] or modoMemoria or not Store then
-		return false
-	end
-	local copia = {
+-- Cópia profunda do perfil para o DataStore (nunca compartilha tabelas vivas).
+local function copiaPersistencia(perfil: Dados): Dados
+	local copia: Dados = {
 		Ouro = perfil.Ouro,
 		OuroGanho = perfil.OuroGanho,
 		Nivel = perfil.Nivel,
@@ -512,8 +528,8 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 		},
 		PetsDescobertos = {},
 		DiarioMarcosResgatados = {},
+		ComprasProcessadas = {},
 	}
-	-- Cópia profunda: swap/rollback nunca compartilha as instâncias.
 	for id, pet in pairs(perfil.Pets) do
 		copia.Pets[id] = { Nome = pet.Nome, Estagio = pet.Estagio }
 	end
@@ -559,8 +575,31 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 	for id, valor in pairs(perfil.DiarioMarcosResgatados) do
 		copia.DiarioMarcosResgatados[id] = valor
 	end
+	for i, id in ipairs(perfil.ComprasProcessadas) do
+		copia.ComprasProcessadas[i] = id
+	end
+	return copia
+end
+
+-- Salva o perfil: aceita (jogador) ou (userId, dados) para compatibilidade.
+function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
+	local userId = idDe(alvo)
+	local perfil = dados or cache[userId]
+	if not perfil then
+		return false
+	end
+	cache[userId] = perfil
+	if bloqueados[userId] or modoMemoria or not Store then
+		return false
+	end
+	if not travarGravacao(userId) then
+		avisar("Gravação anterior ainda em andamento; tente novamente.")
+		return false
+	end
+	local copia = copiaPersistencia(perfil)
 	-- UpdateAsync com retry/backoff: respeita conflitos e nunca derruba o Store inteiro.
 	local ultimoErro: any = nil
+	local salvou = false
 	for tentativa = 1, TENTATIVAS do
 		local ok, err = pcall(function()
 			Store:UpdateAsync(tostring(userId), function()
@@ -569,15 +608,85 @@ function DataManager.salvar(alvo: Player | number, dados: Dados?): boolean
 		end)
 		if ok then
 			ultimoSalvo[userId] = os.clock()
-			return true
+			salvou = true
+			break
 		end
 		ultimoErro = err
 		if tentativa < TENTATIVAS then
 			task.wait(0.25 * tentativa)
 		end
 	end
+	liberarGravacao(userId)
+	if salvou then
+		return true
+	end
 	avisar("UpdateAsync falhou (ative API Services): " .. tostring(ultimoErro) .. ".")
 	return false
+end
+
+-- Compra de Developer Product: grava Ouro + histórico atomicamente e detecta duplicata no Store.
+function DataManager.persistirCompra(
+	alvo: Player | number,
+	ouro: number,
+	purchaseId: string,
+	historico: { string }
+): string
+	local userId = idDe(alvo)
+	local perfil = cache[userId]
+	if not perfil or bloqueados[userId] or modoMemoria then
+		return "FALHA"
+	end
+	local store = Store
+	if not store then
+		return "FALHA"
+	end
+	if type(ouro) ~= "number" or ouro ~= ouro or ouro <= 0 or ouro == math.huge then
+		return "FALHA"
+	end
+	if not ProcessReceiptService.purchaseIdValido(purchaseId) then
+		return "FALHA"
+	end
+	if not travarGravacao(userId) then
+		return "FALHA"
+	end
+	local historicoSeguro = ProcessReceiptService.proximoHistorico(historico, purchaseId)
+	local valorOuro = math.min(TETO_INTEIRO, math.floor(ouro))
+	local ultimoErro: any = nil
+	local status = "FALHA"
+	for tentativa = 1, TENTATIVAS do
+		local duplicada = false
+		local ok, err = pcall(function()
+			store:UpdateAsync(tostring(userId), function(brutoAtual: any)
+				local atual = normalizar(brutoAtual)
+				if ProcessReceiptService.jaProcessada(atual, purchaseId) then
+					duplicada = true
+					return brutoAtual
+				end
+				local copia = copiaPersistencia(perfil)
+				copia.Ouro = math.min(TETO_INTEIRO, copia.Ouro + valorOuro)
+				copia.ComprasProcessadas = historicoSeguro
+				return copia
+			end)
+		end)
+		if ok then
+			if duplicada then
+				status = "DUPLICADA"
+			else
+				status = "OK"
+				ultimoSalvo[userId] = os.clock()
+			end
+			break
+		end
+		ultimoErro = err
+		if tentativa < TENTATIVAS then
+			task.wait(0.25 * tentativa)
+		end
+	end
+	liberarGravacao(userId)
+	if status == "FALHA" then
+		avisar("UpdateAsync da compra falhou: " .. tostring(ultimoErro) .. ".")
+	end
+	return status
 end
 
 -- Autosave com throttle: não repete gravação do mesmo perfil dentro da janela.

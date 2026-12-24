@@ -300,7 +300,7 @@ def checar_manifesto_sfx() -> None:
             "audio_policy.pitch_range ausente ou diferente de [0.92, 1.08]"
         )
     registrar(
-        "Manifesto SFX (6/15)",
+        f"Manifesto SFX ({baixados}/{len(sons)})",
         not problemas,
         f"{baixados}/{len(sons)} baixados com bytes > 0, sem URL assinada"
         if not problemas

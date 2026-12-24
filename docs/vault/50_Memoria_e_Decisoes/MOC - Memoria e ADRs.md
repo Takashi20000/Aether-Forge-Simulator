@@ -26,7 +26,7 @@ Decisões arquiteturais, história e aprendizados que valem para qualquer sessã
 ## ADRs (ADR-001…ADR-012)
 
 - [[ADR-001 - Tema Escuro Unificado]] — paleta única `UiTheme` + tema escuro do cofre Obsidian.
-- [[ADR-002 - Placeholders EM BREVE em Moedas]] — sem IDs fictícios; `Loja > Moedas` aguarda Developer Products/`ProcessReceipt`.
+- [[ADR-002 - Placeholders EM BREVE em Moedas]] — sem IDs fictícios; `Loja > Moedas` aguarda Developer Products reais; callback `ProcessReceipt` já preparado e inerte (`EM BREVE`).
 - [[ADR-003 - Trava em ClientAnimationController]] — arquivo congelado na v263 sem animações reais aprovadas.
 - [[ADR-004 - Contexto Sob Demanda (Vault + Kits Isolados)]] — router + `--resumo-agente`; nunca ler a vault inteira; clones externos fora do repo.
 - [[ADR-005 - Uso Controlado de Skills Externas]] — LihFolk Vault V2 (CC BY 4.0) e 15 skills core Blender (MIT) com uso controlado.

@@ -4,8 +4,8 @@ tipo: adr
 dominio: monetizacao
 status: aceito
 versao_ref: v263
-atualizado_em: 2026-12-22
-arquivos_fonte: [src/client/Hud.luau, src/shared/MonetizationConfig.luau, docs/qa/2026-12-21-lote-4-admin-polimento-final.md]
+atualizado_em: 2026-12-24
+arquivos_fonte: [src/client/Hud.luau, src/shared/MonetizationConfig.luau, src/server/core/ProcessReceiptService.luau, docs/qa/2026-12-21-lote-4-admin-polimento-final.md]
 tags: [decisao, sistema]
 ---
 
@@ -25,6 +25,10 @@ tags: [decisao, sistema]
 - A auditoria HUD mantém **1 residual** (17/18 altos fechados): `Loja > Moedas` aguardando Developer Products reais ([[Status Auditoria HUD (8 Criticos e 18 Altos)]]).
 - Para fechar no futuro: criar produtos no dashboard, configurar IDs reais, implementar `ProcessReceipt` idempotente, testar compras em Studio (API Services) e só publicar com aprovação.
 - Nunca inventar `rbxassetid://`/IDs de produto nem preencher ícones de loja sem asset real.
+
+## Adendo (24/12/2026)
+
+- O callback `ProcessReceipt` idempotente foi **preparado e desativado** a pedido explícito: `src/server/core/ProcessReceiptService.luau` + `DataManager.persistirCompra` + binding `MarketplaceService.ProcessReceipt` no `GameServer`. Os 6 pacotes seguem `developerProductId = 0`/`ativo = false` (`EM BREVE`), então o callback rejeita tudo com `NotProcessedYet` sem persistir. A decisão de só ativar com IDs reais no dashboard e publish aprovado permanece.
 
 ## Fontes
 

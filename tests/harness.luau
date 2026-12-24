@@ -117,6 +117,7 @@ local noCore = anexar(noServer, "core", criarNo("core"))
 registrar("RebirthService", noCore, "RebirthService", "src/server/core/RebirthService.luau")
 registrar("BoostService", noCore, "BoostService", "src/server/core/BoostService.luau")
 registrar("RoletaService", noCore, "RoletaService", "src/server/core/RoletaService.luau")
+registrar("ProcessReceiptService", noCore, "ProcessReceiptService", "src/server/core/ProcessReceiptService.luau")
 
 local noReplicated = criarNo("ReplicatedStorage")
 anexar(noReplicated, "Shared", noShared)
