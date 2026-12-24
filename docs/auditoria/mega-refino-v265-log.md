@@ -42,3 +42,12 @@
 - **Outros candidatos:** tavily (sem créditos/chave; `websearch` host HTTP 402, `webfetch` + Context7 usados), smart-title (cosmético), agent-memory (duplica memory-graph/vault), github-mcp (gh CLI cobre) — todos **DESCARTADOS** com motivo.
 - **Entregável:** `docs/tooling/avaliacao-mcps-2026.md`.
 - **Status:** Fase 2 concluída; próximo: Fase 3 (pesquisa + RFC).
+
+
+## Fase 3 — Pesquisa 2026, diagnóstico econômico e RFC ICE
+
+- **Horário:** 2026-12-24 04:28:00 -0300. Pesquisa oficial via Context7 (`/roblox/creator-docs`): limites do `AnalyticsService` (10 funis, 100 passos/funil, 10 recursos de economia, 3 custom fields, rate global `120 + 20*CCU` req/min), `PolicyService:GetPolicyInfoForPlayerAsync` (`ArePaidRandomItemsRestricted`), boas práticas de persistência/performance/streaming. `websearch` do host segue indisponível (HTTP 402); `webfetch` em docs oficiais e Context7 usados.
+- **Entregável:** `docs/vault/70_Roadmap_e_Producao/RFC-Mega-Pesquisa-e-Melhorias-v265+.md` com frontmatter, diagnóstico, pesquisa Roblox/game design, análise econômica preliminar (tabela de Rebirth 0→10, upgrades, EV dos ovos/roleta/pacotes, tempos-alvo 3 perfis, muros/inflação) e **matriz ICE de 30 iniciativas** (Tier A 25, Tier B 10, Tier C 5 — total 30 itens nomeados A01–A25/B01–B10/C01–C05).
+- **Achados preliminares para F4/F5:** `BonusSpins` presente no perfil sem consumo em `girarRoleta`; ganho de Ouro dos pacotes cresce monotonicamente (172→375 Ouro/R$) sem inversão; custo de Rebirth ×2,6 vs bônus linear +0,5 sugere muro em R4–R5; ovo Pedra tem EV de Ouro 1,375 para custo 100 (ouro direto não paga; valor no multiplicador do pet).
+- **Vault:** `atualizar_vault.py` OK; `--check` → `VAULT_OK notas=121 links=1204 tags=27 canvas=4 templates=7 adrs=12 err=23 win=16 orfas=0 json=OK sincronizado=OK`; `--resumo-agente` 2.219 chars. Link adicionado em `MOC - Roadmap`.
+- **Status:** Fase 3 concluída; próximo: Fase 4 (pente-fino `src/`).

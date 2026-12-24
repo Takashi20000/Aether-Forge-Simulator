@@ -19,6 +19,7 @@ Visão de próximos ciclos pos-v263 e backlog de ideias. O documento base de int
 
 - [[Proximos Ciclos Pos-v263]] — prioridades ordenadas com pendências manuais e critérios de pronto.
 - [[Backlog de Ideias]] — ideias fora do escopo comprometido; não prometer sem aprovação.
+- [[RFC-Mega-Pesquisa-e-Melhorias-v265+]] — pesquisa 2026 (Analytics/Policy/performance), matriz ICE de 30 iniciativas (Tier A/B/C) e diagnóstico econômico da maratona v265.
 
 ## Roadmap de releases
 
