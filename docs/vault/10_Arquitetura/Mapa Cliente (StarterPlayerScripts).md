@@ -30,8 +30,8 @@ Módulos em `src/client` (24 arquivos Luau):
 | `src/client/gameplay/EggHatchController.luau` | 1148 | 33452 |
 | `src/client/gameplay/EterController.luau` | 165 | 4652 |
 | `src/client/gameplay/PortalController.luau` | 147 | 4839 |
-| `src/client/gameplay/RoletaController.luau` | 950 | 31309 |
-| `src/client/Hud.luau` | 7972 | 291114 |
+| `src/client/gameplay/RoletaController.luau` | 950 | 31310 |
+| `src/client/Hud.luau` | 7973 | 291203 |
 | `src/client/init.client.luau` | 146 | 5396 |
 | `src/client/Preferencias.luau` | 102 | 3190 |
 | `src/client/SfxPlayer.luau` | 115 | 3343 |
@@ -40,11 +40,11 @@ Módulos em `src/client` (24 arquivos Luau):
 | `src/client/ui/CustomPromptController.luau` | 221 | 7799 |
 | `src/client/ui/DiarioPanel.luau` | 1266 | 42812 |
 | `src/client/ui/IconeTexto.luau` | 148 | 4321 |
-| `src/client/ui/SaldoChip.luau` | 177 | 5729 |
+| `src/client/ui/SaldoChip.luau` | 178 | 5793 |
 | `src/client/ui/SantuarioEterPanel.luau` | 432 | 11081 |
 | `src/client/UiIcons.luau` | 123 | 4324 |
 | `src/client/UiTheme.luau` | 326 | 10680 |
-| **Total** | **15816** | **539451** |
+| **Total** | **15818** | **539605** |
 %% AUTO:END %%
 
 ## Responsabilidades
