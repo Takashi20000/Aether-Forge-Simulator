@@ -24,6 +24,7 @@ local AdminService = require(script.Parent.core.AdminService)
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local RoletaConfig = require(Shared:WaitForChild("config"):WaitForChild("RoletaConfig"))
 local DiarioConfig = require(Shared:WaitForChild("config"):WaitForChild("DiarioConfig"))
+local Retencao = require(Shared:WaitForChild("Retencao"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 
 -- Whitelist de admin carregada uma única vez no boot do servidor.
@@ -395,6 +396,10 @@ local function sincronizar(jogador: Player)
 	if not d then
 		return
 	end
+	-- FTUE encerra sozinho após 60 s e persiste na próxima sincronização.
+	if Retencao.ConcluirFTUE(d, os.time()) then
+		d.FTUEConcluido = true
+	end
 	local stats = jogador:FindFirstChild("leaderstats") :: Folder?
 	if stats then
 		local ouro = stats:FindFirstChild("Ouro") :: IntValue?
@@ -457,6 +462,12 @@ local function sincronizar(jogador: Player)
 		ActiveBoosts = d.ActiveBoosts,
 		PetsDescobertos = d.PetsDescobertos,
 		DiarioMarcosResgatados = d.DiarioMarcosResgatados,
+		-- Retenção (F7): streak, bônus de coleção e onboarding de 60 s.
+		StreakDias = d.StreakDias,
+		BonusColecao = Retencao.BonusColecao(DiarioConfig.ContarDescobertos(d.PetsDescobertos)),
+		FTUERestante = Retencao.RestanteFTUE(d, os.time()),
+		FTUEPasso = Retencao.PassoFTUE(d),
+		FTUEConcluido = d.FTUEConcluido,
 		EmMemoria = DataManager.estaEmMemoria(),
 	})
 end
@@ -1166,6 +1177,21 @@ local function spawnEter(): Model?
 		eterAtual = nil
 		return nil
 	end
+	-- Feixe de aviso do Éter (filho do modelo: some junto no colapso/quebra).
+	local beaconEter = Instance.new("Part")
+	beaconEter.Name = "BeaconEter"
+	beaconEter.Anchored, beaconEter.CanCollide, beaconEter.CanTouch, beaconEter.CanQuery = true, false, false, false
+	beaconEter.Size = Vector3.new(0.8, 32, 0.8)
+	beaconEter.Material = Enum.Material.Neon
+	beaconEter.Color = Color3.fromRGB(120, 235, 255)
+	beaconEter.Transparency = 0.62
+	beaconEter.CFrame = CFrame.new(base + Vector3.new(0, 16, 0))
+	beaconEter.Parent = modelo
+	local luzBeaconEter = Instance.new("PointLight")
+	luzBeaconEter.Color = Color3.fromRGB(120, 235, 255)
+	luzBeaconEter.Range = 26
+	luzBeaconEter.Brightness = 2
+	luzBeaconEter.Parent = beaconEter
 
 	-- Contagem regressiva visível no billboard; colapso destrói o modelo.
 	task.spawn(function()
@@ -1426,6 +1452,7 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 		* buffMult
 		* Monetization.bonusFragmentos(jogador)
 		* (1 + bonusFrag)
+		* (1 + Retencao.BonusColecao(DiarioConfig.ContarDescobertos(d.PetsDescobertos)))
 	if critico then
 		base *= Config.Critico.Multiplicador
 	end
@@ -2076,10 +2103,29 @@ local function spawnMeteor(zonaForcada: number?)
 	alerta.CanTouch = false
 	alerta.CanQuery = false
 	alerta.Parent = workspace
+	-- Feixe vertical do meteoro durante os 3 s de alerta (some na queda).
+	local beaconMeteoro = Instance.new("Part")
+	beaconMeteoro.Name = "BeaconMeteoro"
+	beaconMeteoro.Anchored, beaconMeteoro.CanCollide, beaconMeteoro.CanTouch, beaconMeteoro.CanQuery =
+		true, false, false, false
+	beaconMeteoro.Size = Vector3.new(1.2, 36, 1.2)
+	beaconMeteoro.Material = Enum.Material.Neon
+	beaconMeteoro.Color = Color3.fromRGB(255, 110, 70)
+	beaconMeteoro.Transparency = 0.55
+	beaconMeteoro.CFrame = CFrame.new(centro.X, chaoY + 18, centro.Z)
+	beaconMeteoro.Parent = workspace
+	local luzBeaconMeteoro = Instance.new("PointLight")
+	luzBeaconMeteoro.Color = Color3.fromRGB(255, 120, 70)
+	luzBeaconMeteoro.Range = 30
+	luzBeaconMeteoro.Brightness = 2
+	luzBeaconMeteoro.Parent = beaconMeteoro
 	AetherNotify:FireAllClients("Anuncio", "METEORO A CAMINHO! Saia da área de impacto.")
 	task.delay(Config.Meteoro.Alerta, function()
 		if alerta.Parent then
 			alerta:Destroy()
+		end
+		if beaconMeteoro.Parent then
+			beaconMeteoro:Destroy()
 		end
 	end)
 
@@ -3448,6 +3494,38 @@ local function aoEntrar(jogador: Player)
 	-- Presentes são por sessão: zera o marcador ao entrar para o ciclo diário valer de novo.
 	d.GiftsColetados = {}
 	sessaoInicio[jogador.UserId] = os.time()
+	-- Retenção (F7): inicia o FTUE de 60 s e paga o streak diário só uma vez por dia.
+	if not d.FTUEConcluido then
+		if Retencao.PrecisaOnboarding(d) then
+			if d.FTUEInicio <= 0 then
+				d.FTUEInicio = os.time()
+			end
+		else
+			-- Veterano com progresso não passa pelo tutorial.
+			d.FTUEConcluido = true
+		end
+	end
+	local agoraEntrada = os.time()
+	local diaHoje = Retencao.DiaAtual(agoraEntrada)
+	local novoStreak, streakMudou, premioStreak = Retencao.ProximoEstado(d.StreakDias, d.UltimoStreakDia, diaHoje)
+	if streakMudou and premioStreak then
+		d.StreakDias = novoStreak
+		d.UltimoStreakDia = diaHoje
+		if type(premioStreak.Ouro) == "number" and premioStreak.Ouro > 0 then
+			d.Ouro += premioStreak.Ouro
+			d.OuroGanho += premioStreak.Ouro
+		end
+		if type(premioStreak.Gemas) == "number" and premioStreak.Gemas > 0 then
+			d.Gemas += premioStreak.Gemas
+		end
+		local textoPremio = Retencao.DescricaoPremio(premioStreak)
+		task.delay(2, function()
+			if jogador.Parent then
+				notificar(jogador, "Aviso", "Streak dia " .. novoStreak .. "/7: " .. textoPremio)
+				DataManager.salvar(jogador)
+			end
+		end)
+	end
 	Monetization.carregar(jogador)
 	-- Zonas salvas e VIP: entrega o estado e revalida no servidor.
 	notificarZonas(jogador)

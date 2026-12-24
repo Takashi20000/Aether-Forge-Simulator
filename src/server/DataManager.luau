@@ -49,10 +49,23 @@ export type Dados = {
 	LastFreeSpinTime: number,
 	BonusSpins: number,
 	-- Preferências do jogador: persistem entre sessões.
-	Preferencias: { Som: boolean, Popups: boolean, Guia: boolean },
+	Preferencias: {
+		Som: boolean,
+		Popups: boolean,
+		Guia: boolean,
+		Tremor: boolean,
+		Particulas: boolean,
+		Feedback: boolean,
+		Volume: number,
+	},
 	-- Diário de coleção (B4): descobertos e marcos resgatados (idempotente).
 	PetsDescobertos: { [string]: boolean },
 	DiarioMarcosResgatados: { [string]: boolean },
+	-- Retenção (F7): streak diário, FTUE de 60 s e bônus de coleção.
+	StreakDias: number,
+	UltimoStreakDia: number,
+	FTUEInicio: number,
+	FTUEConcluido: boolean,
 	-- Últimos PurchaseIds processados (janela limitada; idempotência do ProcessReceipt).
 	ComprasProcessadas: { string },
 }
@@ -153,9 +166,21 @@ local function novo(): Dados
 		ActiveBoosts = {},
 		LastFreeSpinTime = 0,
 		BonusSpins = 0,
-		Preferencias = { Som = true, Popups = true, Guia = true },
+		Preferencias = {
+			Som = true,
+			Popups = true,
+			Guia = true,
+			Tremor = true,
+			Particulas = true,
+			Feedback = true,
+			Volume = 1,
+		},
 		PetsDescobertos = {},
 		DiarioMarcosResgatados = {},
+		StreakDias = 0,
+		UltimoStreakDia = 0,
+		FTUEInicio = 0,
+		FTUEConcluido = false,
 		ComprasProcessadas = {},
 	}
 end
@@ -432,6 +457,17 @@ local function normalizar(raw: any): Dados
 			end
 		end
 	end
+	-- Retenção (F7): saves antigos voltam aos defaults seguros (streak zerado, FTUE não concluído).
+	if type(bruto.StreakDias) == "number" then
+		dados.StreakDias = inteiroLimitado(bruto.StreakDias, 0, 7, 0)
+	end
+	if type(bruto.UltimoStreakDia) == "number" then
+		dados.UltimoStreakDia = inteiroLimitado(bruto.UltimoStreakDia, 0, TETO_INTEIRO, 0)
+	end
+	if type(bruto.FTUEInicio) == "number" then
+		dados.FTUEInicio = inteiroLimitado(bruto.FTUEInicio, 0, TETO_INTEIRO, 0)
+	end
+	dados.FTUEConcluido = bruto.FTUEConcluido == true
 	-- Compras processadas: cópia saneada dos últimos 64 PurchaseIds.
 	dados.ComprasProcessadas = ProcessReceiptService.normalizarHistorico(bruto.ComprasProcessadas)
 	for _, pet in pairs(dados.Pets) do
@@ -550,9 +586,17 @@ local function copiaPersistencia(perfil: Dados): Dados
 			Som = perfil.Preferencias.Som,
 			Popups = perfil.Preferencias.Popups,
 			Guia = perfil.Preferencias.Guia,
+			Tremor = perfil.Preferencias.Tremor,
+			Particulas = perfil.Preferencias.Particulas,
+			Feedback = perfil.Preferencias.Feedback,
+			Volume = perfil.Preferencias.Volume,
 		},
 		PetsDescobertos = {},
 		DiarioMarcosResgatados = {},
+		StreakDias = perfil.StreakDias,
+		UltimoStreakDia = perfil.UltimoStreakDia,
+		FTUEInicio = perfil.FTUEInicio,
+		FTUEConcluido = perfil.FTUEConcluido,
 		ComprasProcessadas = {},
 	}
 	for id, pet in pairs(perfil.Pets) do
