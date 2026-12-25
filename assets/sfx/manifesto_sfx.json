@@ -1,5 +1,5 @@
 {
-  "gerado_em": "2026-12-24T00:05:11Z",
+  "gerado_em": "2026-12-25T00:05:06Z",
   "fonte": "SFXMint",
   "site": "https://sfxmint.com",
   "mcp": "https://sfxmint.com/mcp",
@@ -288,7 +288,7 @@
       "evento": "roulette_tick",
       "query": "roulette wheel tick spin",
       "arquivo_local": "assets/sfx/roulette_tick.mp3",
-      "arquivo_baixado": false,
+      "arquivo_baixado": true,
       "formato": "mp3",
       "nome": "Single Tick Prize Wheel Spin 11",
       "slug": "prize-wheel-spin-11",
@@ -310,7 +310,8 @@
         "mp3"
       ],
       "volume_sugerido": 0.4,
-      "roblox_asset_id": ""
+      "roblox_asset_id": "",
+      "bytes": 7148
     },
     {
       "evento": "roulette_win",
