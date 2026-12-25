@@ -28,6 +28,7 @@ local Retencao = require(Shared:WaitForChild("Retencao"))
 local Validadores = require(Shared:WaitForChild("Validadores"))
 local RateLimit = require(Shared:WaitForChild("RateLimit"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
+local ValidacaoMineracao = require(Shared:WaitForChild("ValidacaoMineracao"))
 local Analytics = require(script.Parent.AnalyticsService)
 
 -- Whitelist de admin carregada uma única vez no boot do servidor.
@@ -172,6 +173,62 @@ local function notificar(jogador: Player, acao: string, carga: any)
 	AetherNotify:FireClient(jogador, acao, carga)
 end
 
+-- Aviso unico de extrator ausente: alimenta o toast e a seta do HUD, sem FX de mineracao.
+local function alertarSemExtrator(jogador: Player, texto: string)
+	notificar(jogador, "Aviso", texto)
+	AetherFx:FireClient(jogador, "Alerta", { Texto = texto, Motivo = "SemExtrator" })
+end
+
+-- Jogador vivo: personagem e Humanoid com vida positiva.
+local function jogadorVivo(jogador: Player): boolean
+	local personagem = jogador.Character
+	if not personagem then
+		return false
+	end
+	local humanoid = personagem:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0
+end
+
+-- Snapshot das Tools: a mao equipada (Character) decide; a mochila (Backpack) e ignorada.
+local function snapshotFerramenta(instancia: Instance): ValidacaoMineracao.FerramentaSnapshot
+	return {
+		AetherTool = instancia:GetAttribute("AetherTool") == true,
+		Tier = instancia:GetAttribute("Tier") :: number?,
+	}
+end
+
+local function ferramentaNaMao(jogador: Player): ValidacaoMineracao.FerramentaSnapshot?
+	local personagem = jogador.Character
+	if not personagem then
+		return nil
+	end
+	local naMao: { ValidacaoMineracao.FerramentaSnapshot } = {}
+	for _, item in ipairs(personagem:GetChildren()) do
+		if item:IsA("Tool") then
+			table.insert(naMao, snapshotFerramenta(item))
+		end
+	end
+	local naMochila: { ValidacaoMineracao.FerramentaSnapshot } = {}
+	local backpack = jogador:FindFirstChildOfClass("Backpack")
+	if backpack then
+		for _, item in ipairs(backpack:GetChildren()) do
+			if item:IsA("Tool") then
+				table.insert(naMochila, snapshotFerramenta(item))
+			end
+		end
+	end
+	return ValidacaoMineracao.SelecionarFerramenta(naMao, naMochila)
+end
+
+-- Tempo desde o ultimo golpe; sem registro conta como infinito (liberado).
+local function tempoDesdeUltimo(mapa: { [number]: number }, userId: number, agora: number): number
+	local ultimo = mapa[userId]
+	if ultimo == nil then
+		return math.huge
+	end
+	return agora - ultimo
+end
+
 -- Missões novas: o serviço reenvia o estado após progresso ou resgate.
 QuestService.DefinirAoAtualizar(function(jogador)
 	notificar(jogador, "Missoes", QuestService.Estado(jogador))
@@ -248,15 +305,12 @@ local function desequiparId(d: DataManager.Dados, id: string): boolean
 	return false
 end
 
--- Velocidade = perfil (PlayerStats) + bônus do passe PassoVeloz, presa ao teto.
-local function aplicarStats(jogador: Player)
-	DataManager.AplicarStats(jogador)
-	if Monetization.possui(jogador, "PassoVeloz") and jogador.Character then
-		local h = jogador.Character:FindFirstChildOfClass("Humanoid")
-		if h then
-			h.WalkSpeed = math.min(h.WalkSpeed * MonetizationConfig.Stack.PassoVeloz, Config.Velocidade.Absoluto)
-		end
+-- Velocidade derivada do perfil inteiro (upgrades + pocao + PassoVeloz), nunca multiplicada duas vezes.
+local function aplicarVelocidade(jogador: Player)
+	if jogador.Parent == nil or not dadosJogador[jogador.UserId] then
+		return
 	end
+	DataManager.AplicarStats(jogador, Monetization.possui(jogador, "PassoVeloz"))
 end
 
 -- Nomes legados: saves de sessão antiga ainda podem ter a Tool com nome fixo.
@@ -509,7 +563,7 @@ local function reconciliarAdmin(jogador: Player)
 	if not d then
 		return
 	end
-	aplicarStats(jogador)
+	aplicarVelocidade(jogador)
 	local char = jogador.Character
 	if char then
 		atualizarPatente(jogador, char)
@@ -642,6 +696,17 @@ local function reconstruirPets(jogador: Player)
 	end
 end
 
+-- Reconciliacao idempotente: limpa todos os modelos e recria so os PetsEquipados salvos.
+-- Lista vazia continua vazia (respeita "Desequipar Todos"); nunca forca auto-equipar no join.
+local function sincronizarPetsEquipados(jogador: Player)
+	local d = dadosJogador[jogador.UserId]
+	if not d or jogador.Parent == nil then
+		return
+	end
+	d.PetsEquipados = Economy.ReconciliarPetsEquipados(d.Pets, d.PetsEquipados)
+	reconstruirPets(jogador)
+end
+
 -- Estilhaços magnéticos: pedras que saltam e voltam ao tronco do jogador.
 local function estilhacos(jogador: Player, pos: Vector3, _combo: number)
 	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -724,16 +789,6 @@ local function pulsarExtrator(jogador: Player)
 			p.Enabled = false
 		end
 	end)
-end
-
--- Debounce por jogador usando o cooldown já reduzido.
-local function agoraCooldown(jogador: Player, cooldown: number): boolean
-	local agora = os.clock()
-	if agora - (cooldowns[jogador.UserId] or 0) < cooldown then
-		return true
-	end
-	cooldowns[jogador.UserId] = agora
-	return false
 end
 
 -- Rótulos legíveis e cores por raridade (BillboardGui do cristal).
@@ -1300,56 +1355,16 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 	if parte:GetAttribute("MaxHP") == nil then
 		prepararCristal(parte)
 	end
-	local vida = parte:GetAttribute("Vida") :: number?
-	if not vida or vida <= 0 then
-		return
-	end
-	if parte:GetAttribute("Depleted") == true then
-		return
-	end
-	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local personagem = jogador.Character
+	local hrp = personagem and personagem:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not hrp then
 		return
 	end
-	local alcance = Config.AlcanceExtracao
-	if Monetization.raioIma(jogador) > alcance then
-		alcance = Monetization.raioIma(jogador)
-	end
 	-- Extrator na mão: alcance ampliado e bônus de rendimento/crítico.
 	local zonaCristal = parte:GetAttribute("Zona") :: number?
-	-- Trava estrita: sem o Extrator do tier correto na mao nao ha mineracao.
-	local ferramenta: Tool? = nil
-	if jogador.Character then
-		ferramenta = jogador.Character:FindFirstChildOfClass("Tool") :: Tool?
-	end
-	local tierNaMao = if ferramenta then ferramenta:GetAttribute("Tier") :: number? else nil
-	local segurandoExtrator = ferramenta ~= nil
-		and ferramenta:GetAttribute("AetherTool") == true
-		and tierNaMao == d.GearTier
-	if not segurandoExtrator then
-		notificar(jogador, "Aviso", "Equipe o seu Extrator na mão para minerar cristais!")
-		AetherFx:FireClient(jogador, "Alerta", {
-			Texto = "Equipe o seu Extrator na mão para minerar cristais!",
-			Motivo = "SemExtrator",
-		})
-		return
-	end
-	if segurandoExtrator then
-		alcance = math.max(alcance, Config.Extrator.Raio)
-	end
-	-- Modo etéreo: só nos cristais da Zona 2 e com a zona já liberada (Nv.5).
-	local noEtereo = segurandoExtrator
-		and zonaCristal == Config.Extrator.ZonaBonus
-		and d.Nivel >= Config.Zonas[Config.Extrator.ZonaBonus].Nivel
-	local bonusFrag = if noEtereo then Config.Extrator.BonusFragmentos else 0
-	local bonusCrit = if noEtereo then Config.Extrator.BonusCritico else 0
-	if string.sub(parte.Name, 1, 11) == "CristalReal" and not Monetization.possui(jogador, "ImperadorVIP") then
-		return
-	end
-	if (hrp.Position - parte.Position).Magnitude > alcance then
-		return
-	end
-
+	local ferramentaSnap = ferramentaNaMao(jogador)
+	local segurandoExtrator = ValidacaoMineracao.EhExtrator(ferramentaSnap, d.GearTier)
+	local alcance = math.max(Config.AlcanceExtracao, Monetization.raioIma(jogador), Config.Extrator.Raio)
 	local gear = Config.Gear[d.GearTier]
 	local atual = combos[jogador.UserId] or { 0, 0 }
 	local agoraExtracao = os.clock()
@@ -1368,7 +1383,39 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 	end
 	-- Boost de Velocidade reduz o intervalo; piso de 0,55 s continua soberano.
 	cooldown = math.max(0.55, cooldown / (1 + BoostService.BonusVelocidade(d)))
-	if agoraCooldown(jogador, cooldown) then
+
+	-- Fonte única: extrator na mão, vivo, alvo ativo (inclui Tempo do Éter), alcance e cooldown.
+	local vida = (parte:GetAttribute("Vida") :: number?) or 0
+	local tempoRestante = parte:GetAttribute("Tempo") :: number?
+	local alvoAtivo = parte.Parent ~= nil
+		and parte:GetAttribute("Depleted") ~= true
+		and parte:GetAttribute("Vida") ~= nil
+	local valido, motivo = ValidacaoMineracao.Validar({
+		TemPerfil = true,
+		JogadorVivo = jogadorVivo(jogador),
+		Ferramenta = ferramentaSnap,
+		GearTier = d.GearTier,
+		Distancia = (hrp.Position - parte.Position).Magnitude,
+		AlcanceMaximo = alcance,
+		AlvoAtivo = alvoAtivo,
+		VidaAlvo = vida,
+		TempoRestante = tempoRestante,
+		TempoDesdeUltimo = tempoDesdeUltimo(cooldowns, jogador.UserId, agoraExtracao),
+		CooldownMinimo = cooldown,
+	})
+	if not valido then
+		if motivo == "sem_extrator" or motivo == "extrator_invalido" then
+			alertarSemExtrator(jogador, "Equipe o seu Extrator na mão para minerar cristais!")
+		end
+		return
+	end
+
+	-- Modo etéreo: só nos cristais da Zona 2 e com a zona já liberada (Nv.5).
+	local noEtereo = zonaCristal == Config.Extrator.ZonaBonus
+		and d.Nivel >= Config.Zonas[Config.Extrator.ZonaBonus].Nivel
+	local bonusFrag = if noEtereo then Config.Extrator.BonusFragmentos else 0
+	local bonusCrit = if noEtereo then Config.Extrator.BonusCritico else 0
+	if string.sub(parte.Name, 1, 11) == "CristalReal" and not Monetization.possui(jogador, "ImperadorVIP") then
 		return
 	end
 
@@ -1387,7 +1434,8 @@ extrair = function(jogador: Player, cristal: Instance, noRitmo: boolean?, automa
 		return
 	end
 
-	-- Gate vencido: agora sim confirma o combo e paga o marco (nunca em spam).
+	-- Gate vencido: confirma cooldown, combo e paga o marco (nunca em spam).
+	cooldowns[jogador.UserId] = agoraExtracao
 	local comboAnterior = atual[1]
 	atual[1] = comboAgora
 	atual[2] = agoraExtracao
@@ -1922,7 +1970,7 @@ local function rebirth(jogador: Player)
 		string.format("Rebirth %d: +%.2fx permanente e +%d Gemas", novo.Rebirths, recompensa.Ganho, recompensa.Gemas)
 	notificar(jogador, "Aviso", texto)
 	-- Velocidade derivada do perfil continua valendo após o reset.
-	aplicarStats(jogador)
+	aplicarVelocidade(jogador)
 	sincronizar(jogador)
 end
 
@@ -2015,23 +2063,41 @@ end
 -- Meteoro colossal com HP compartilhado e recompensas.
 local function danificarMeteoro(jogador: Player, dano: number)
 	local m = meteorAtual
-	if not m then
+	if not m or m.Parent == nil then
 		return
 	end
-	local hrpMeteoro = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not hrpMeteoro or (hrpMeteoro.Position - m.Position).Magnitude > 24 then
+	local d = dadosJogador[jogador.UserId]
+	local personagem = jogador.Character
+	local hrpMeteoro = personagem and personagem:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrpMeteoro then
 		return
 	end
-	local agoraMeteoro = os.clock()
-	if agoraMeteoro - (cooldownMeteoro[jogador.UserId] or 0) < 0.3 then
-		return
-	end
-	cooldownMeteoro[jogador.UserId] = agoraMeteoro
 	local hp = m:GetAttribute("HP") :: number?
 	if not hp or hp <= 0 then
 		return
 	end
-	local d = dadosJogador[jogador.UserId]
+	local agoraMeteoro = os.clock()
+	-- Mesmo validador dos cristais: sem extrator valido na mao o HP nem e tocado.
+	local valido, motivo = ValidacaoMineracao.Validar({
+		TemPerfil = d ~= nil,
+		JogadorVivo = jogadorVivo(jogador),
+		Ferramenta = ferramentaNaMao(jogador),
+		GearTier = if d then d.GearTier else 1,
+		Distancia = (hrpMeteoro.Position - m.Position).Magnitude,
+		AlcanceMaximo = 24,
+		AlvoAtivo = hp > 0,
+		VidaAlvo = hp,
+		TempoRestante = nil,
+		TempoDesdeUltimo = tempoDesdeUltimo(cooldownMeteoro, jogador.UserId, agoraMeteoro),
+		CooldownMinimo = 0.3,
+	})
+	if not valido then
+		if motivo == "sem_extrator" or motivo == "extrator_invalido" then
+			alertarSemExtrator(jogador, "Equipe seu Extrator na mão para minerar o meteoro!")
+		end
+		return
+	end
+	cooldownMeteoro[jogador.UserId] = agoraMeteoro
 	-- Poder 1..3 vale para dano E recompensa: sem inflar pelo Poder cru do gear.
 	local poder = Economy.PoderMeteoro(if d then d.GearTier else 1)
 	hp -= dano * poder * 100
@@ -2473,7 +2539,7 @@ local function comprarUpgrade(jogador: Player, chave: string)
 	Analytics.Evento(jogador, "UpgradeComprado", nivel + 1, { Upgrade = chave })
 	if chave == "Velocidade" then
 		-- Fonte única: perfil carregado define a velocidade no Humanoid.
-		aplicarStats(jogador)
+		aplicarVelocidade(jogador)
 	end
 	notificar(jogador, "Aviso", info.Nome .. " Nv." .. (nivel + 1) .. " por " .. custo .. " ouro")
 	sincronizar(jogador)
@@ -2678,8 +2744,14 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 		return
 	end
 	if acao == "Extrair" and typeof(carga) == "Instance" then
-		-- Crítico de ritmo exige janela de tempo do servidor, nunca flag do cliente.
-		extrair(jogador, carga, false)
+		-- Remoto do meteoro passa pelo mesmo validador; instancia forjada nao fura nada.
+		local alvoMeteoro = meteorAtual
+		if alvoMeteoro and (carga == alvoMeteoro or carga:IsDescendantOf(alvoMeteoro)) then
+			danificarMeteoro(jogador, 1)
+		else
+			-- Crítico de ritmo exige janela de tempo do servidor, nunca flag do cliente.
+			extrair(jogador, carga, false)
+		end
 	elseif acao == "Vender" then
 		vender(jogador)
 	elseif acao == "EvoluirGear" then
@@ -2820,7 +2892,7 @@ AetherEvent.OnServerEvent:Connect(function(jogador, acao, carga, extra)
 			if ok then
 				Analytics.Evento(jogador, "BoostPotionUsado", 1, { Pocao = chave })
 				QuestService.Registrar(jogador, "Pocao", nil, 1)
-				DataManager.AplicarStats(jogador)
+				aplicarVelocidade(jogador)
 				sincronizar(jogador)
 			end
 		end
@@ -3577,27 +3649,133 @@ AdminService.RegistrarAcao("preset", function(jogador, carga)
 	return false, "Preset desconhecido: " .. id
 end)
 
--- Handler único do join: usado pelo evento e pela varredura inicial.
-local function aoEntrar(jogador: Player)
-	-- Idempotência: se a varredura reencontrar o jogador, nada é duplicado.
-	if dadosJogador[jogador.UserId] ~= nil then
+-- CharacterAdded pode disparar antes de o modelo entrar no Workspace: espera curto e seguro.
+local function aguardarPersonagemNoMundo(jogador: Player, personagem: Model, timeout: number): boolean
+	local limite = os.clock() + timeout
+	while not personagem:IsDescendantOf(workspace) do
+		if jogador.Parent == nil or os.clock() >= limite then
+			return false
+		end
+		task.wait(0.03)
+	end
+	return jogador.Parent ~= nil and jogador.Character == personagem
+end
+
+-- Prepara um personagem recém-nascido: patente, efeitos, tool, velocidade e pets salvos.
+local function prepararPersonagem(jogador: Player, personagem: Model)
+	if jogador.Parent == nil then
 		return
 	end
+	local d = dadosJogador[jogador.UserId]
+	if not d then
+		return
+	end
+	if not aguardarPersonagemNoMundo(jogador, personagem, 10) then
+		return
+	end
+	if personagem:GetAttribute("AetherPreparado") ~= true then
+		-- Marca antes de aguardar: chamadas concorrentes não duplicam efeitos nem conexões.
+		personagem:SetAttribute("AetherPreparado", true)
+		local hrpInst = personagem:WaitForChild("HumanoidRootPart", 10)
+		if not hrpInst or not hrpInst:IsA("BasePart") then
+			return
+		end
+		local humanoidInst = personagem:WaitForChild("Humanoid", 10)
+		if not humanoidInst or not humanoidInst:IsA("Humanoid") then
+			return
+		end
+		if
+			Players:GetPlayerByUserId(jogador.UserId) ~= jogador
+			or jogador.Character ~= personagem
+			or not personagem:IsDescendantOf(workspace)
+		then
+			return
+		end
+		local hrp = hrpInst :: BasePart
+		local patente = hrp:FindFirstChild("Patente")
+		if not (patente and patente:IsA("BillboardGui")) then
+			local bg = Instance.new("BillboardGui")
+			-- Patente em studs, visível só de perto.
+			bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
+				"Patente", UDim2.fromScale(6.5, 1.2), Vector3.new(0, 2.8, 0), false, 0.2, 45
+			local label = Instance.new("TextLabel")
+			label.Name, label.Size, label.BackgroundTransparency, label.TextScaled, label.Font, label.TextColor3, label.TextStrokeTransparency, label.Parent =
+				"Texto", UDim2.new(1, 0, 1, 0), 1, true, Enum.Font.GothamBold, Color3.fromRGB(255, 220, 120), 0.4, bg
+			bg.Parent = hrp
+		end
+		atualizarPatente(jogador, personagem)
+		if Monetization.possui(jogador, "PassoVeloz") and not hrp:FindFirstChild("RastroPassoVeloz") then
+			local rastro = Instance.new("ParticleEmitter")
+			rastro.Name = "RastroPassoVeloz"
+			rastro.Color = ColorSequence.new(Color3.fromRGB(120, 220, 255))
+			rastro.Rate, rastro.Lifetime, rastro.Size, rastro.Parent =
+				20, NumberRange.new(0.3, 0.7), NumberSequence.new(0.3), hrp
+		end
+		if jogador:GetAttribute("HasVIP") == true or Monetization.possui(jogador, "ImperadorVIP") then
+			local patenteAtual = hrp:FindFirstChild("Patente")
+			local label = patenteAtual and patenteAtual:FindFirstChild("Texto")
+			if label and label:IsA("TextLabel") then
+				if string.sub(label.Text, 1, 5) ~= "[VIP]" then
+					label.Text = "[VIP] " .. label.Text
+				end
+				label.TextColor3 = Color3.fromRGB(255, 215, 80)
+			end
+			if not hrp:FindFirstChild("AuraVIP") then
+				local aura = Instance.new("ParticleEmitter")
+				aura.Name = "AuraVIP"
+				aura.Color = ColorSequence.new(Color3.fromRGB(190, 120, 255))
+				aura.Rate, aura.Lifetime, aura.Speed, aura.Size, aura.Parent =
+					40, NumberRange.new(1, 2), NumberRange.new(2, 5), NumberSequence.new(0.6), hrp
+			end
+		end
+		if not ferramentaValida(jogador, d.GearTier) then
+			task.spawn(function()
+				if jogador.Parent and jogador:WaitForChild("Backpack", 10) and dadosJogador[jogador.UserId] then
+					darFerramenta(jogador, d.GearTier)
+				end
+			end)
+		end
+	end
+	aplicarVelocidade(jogador)
+	sincronizarPetsEquipados(jogador)
+	sincronizar(jogador)
+end
 
-	local d = DataManager.carregar(jogador.UserId)
-	dadosJogador[jogador.UserId] = d
+-- Handler único do join: usado pelo evento e pela varredura inicial.
+local entrando: { [number]: Player? } = {}
+local function aoEntrar(jogador: Player)
+	-- Idempotência: carga em andamento ou perfil pronto bloqueiam duplicatas.
+	local userId = jogador.UserId
+	if dadosJogador[userId] ~= nil or entrando[userId] ~= nil then
+		return
+	end
+	entrando[userId] = jogador
+
+	local d = DataManager.carregar(userId)
+	if entrando[userId] == jogador then
+		entrando[userId] = nil
+	end
+	if not jogador:IsDescendantOf(game) or dadosJogador[userId] ~= nil then
+		return
+	end
+	dadosJogador[userId] = d
 	-- F8: estado de rate limit por jogador e onboarding step 1 (entrou no jogo).
 	rateLimites[jogador.UserId] = RateLimit.CriarEstado()
 	Analytics.AtualizarCota(#Players:GetPlayers())
 	Analytics.Onboarding(jogador, 1)
 	Analytics.Evento(jogador, "SessaoIniciada")
-	-- Perfil chegou depois do personagem (bug do join): reaplica a velocidade.
+	petCorpos[jogador.UserId] = {}
+	-- Perfil chegou depois do personagem: aplica velocidade e pets salvos sem esperar reset.
 	if jogador.Character then
 		task.defer(function()
-			aplicarStats(jogador)
+			if jogador.Parent == nil or not dadosJogador[jogador.UserId] or not jogador.Character then
+				return
+			end
+			aplicarVelocidade(jogador)
+			sincronizarPetsEquipados(jogador)
+			sincronizar(jogador)
 		end)
 	end
-	petCorpos[jogador.UserId] = {}
 	-- Presentes são por sessão: zera o marcador ao entrar para o ciclo diário valer de novo.
 	d.GiftsColetados = {}
 	sessaoInicio[jogador.UserId] = os.time()
@@ -3675,47 +3853,41 @@ local function aoEntrar(jogador: Player)
 		end
 	end)
 
-	-- Colisão de portal: aplica grupo e reativa portais liberados em cada spawn.
-	jogador.CharacterAdded:Connect(function()
-		aposPersonagem(jogador)
+	-- Um único ouvinte de spawn: portal/VIP, patente, velocidade, efeitos, tool e pets.
+	jogador.CharacterAdded:Connect(function(personagem)
+		if jogador.Parent == nil then
+			return
+		end
+		task.spawn(function()
+			-- Só prepara depois que o personagem entra no Workspace (CharacterAdded antecipa).
+			if not aguardarPersonagemNoMundo(jogador, personagem, 10) then
+				return
+			end
+			aposPersonagem(jogador)
+			prepararPersonagem(jogador, personagem)
+		end)
 	end)
 	if jogador.Character then
 		aposPersonagem(jogador)
+		local personagemAtual = jogador.Character
+		task.spawn(function()
+			if jogador.Parent and jogador.Character == personagemAtual then
+				prepararPersonagem(jogador, personagemAtual)
+			end
+		end)
 	end
-
-	jogador.CharacterAdded:Connect(function(personagem)
-		local hrp = personagem:WaitForChild("HumanoidRootPart") :: BasePart
-		local bg = Instance.new("BillboardGui")
-		-- Patente em studs, visível só de perto.
-		bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
-			"Patente", UDim2.fromScale(6.5, 1.2), Vector3.new(0, 2.8, 0), false, 0.2, 45
-		local label = Instance.new("TextLabel")
-		label.Name, label.Size, label.BackgroundTransparency, label.TextScaled, label.Font, label.TextColor3, label.TextStrokeTransparency, label.Parent =
-			"Texto", UDim2.new(1, 0, 1, 0), 1, true, Enum.Font.GothamBold, Color3.fromRGB(255, 220, 120), 0.4, bg
-		bg.Parent = hrp
-		atualizarPatente(jogador, personagem)
-		personagem:WaitForChild("Humanoid")
-		-- Velocidade vem do perfil já carregado, nunca de um default 16.
-		aplicarStats(jogador)
-		if Monetization.possui(jogador, "PassoVeloz") then
-			local rastro = Instance.new("ParticleEmitter")
-			rastro.Color = ColorSequence.new(Color3.fromRGB(120, 220, 255))
-			rastro.Rate, rastro.Lifetime, rastro.Size, rastro.Parent =
-				20, NumberRange.new(0.3, 0.7), NumberSequence.new(0.3), hrp
-		end
-		if jogador:GetAttribute("HasVIP") == true or Monetization.possui(jogador, "ImperadorVIP") then
-			label.Text = "[VIP] " .. label.Text
-			label.TextColor3 = Color3.fromRGB(255, 215, 80)
-			local aura = Instance.new("ParticleEmitter")
-			aura.Color = ColorSequence.new(Color3.fromRGB(190, 120, 255))
-			aura.Rate, aura.Lifetime, aura.Speed, aura.Size, aura.Parent =
-				40, NumberRange.new(1, 2), NumberRange.new(2, 5), NumberSequence.new(0.6), hrp
-		end
-		darFerramenta(jogador, d.GearTier)
-		reconstruirPets(jogador)
-	end)
 	sincronizar(jogador)
 end
+
+-- Cache de Game Passes mudou (join, compra ou simulação): reaplica velocidade, slots e pets.
+Monetization.aoMudar(function(jogador)
+	if jogador.Parent == nil or dadosJogador[jogador.UserId] == nil then
+		return
+	end
+	aplicarVelocidade(jogador)
+	sincronizarPetsEquipados(jogador)
+	sincronizar(jogador)
+end)
 
 Players.PlayerAdded:Connect(aoEntrar)
 -- Jogadores já presentes (Play solo/Rojo) nunca disparam PlayerAdded.
@@ -3729,6 +3901,9 @@ Players.PlayerRemoving:Connect(function(jogador)
 		DataManager.descarregar(jogador)
 	end
 	limparPets(jogador)
+	if entrando[jogador.UserId] == jogador then
+		entrando[jogador.UserId] = nil
+	end
 	dadosJogador[jogador.UserId] = nil
 	petCorpos[jogador.UserId] = nil
 	combos[jogador.UserId] = nil
@@ -3901,6 +4076,27 @@ if RunService:IsStudio() then
 				end
 			end
 		end,
+		PetsEquipados = function(d, v)
+			-- QA: lista de ids equipados; a reconciliacao no fim do seed remove orfaos/repetidos.
+			if type(v) ~= "table" then
+				return
+			end
+			local ids: { string } = {}
+			for _, id in ipairs(v :: { any }) do
+				if type(id) == "string" then
+					table.insert(ids, id)
+				end
+			end
+			d.PetsEquipados = ids
+		end,
+		Runas = function(d, v)
+			if type(v) ~= "table" then
+				return
+			end
+			local t = v :: { [any]: any }
+			d.Runas.Velocidade = t.Velocidade == true
+			d.Runas.Sorte = t.Sorte == true
+		end,
 	}
 
 	local teste = Instance.new("RemoteFunction")
@@ -3939,8 +4135,8 @@ if RunService:IsStudio() then
 					setor(d, valor)
 				end
 			end
-			-- Ids órfãos nunca sobrevivem ao seed.
-			d.PetsEquipados = Economy.IdsValidos(d.Pets, d.PetsEquipados)
+			-- Ids órfãos e repetidos nunca sobrevivem ao seed.
+			d.PetsEquipados = Economy.ReconciliarPetsEquipados(d.Pets, d.PetsEquipados)
 			-- Seed de tier exige reconstruir a Tool; adia até o Backpack existir.
 			if type(carga.GearTier) == "number" then
 				task.defer(function()
@@ -3952,6 +4148,9 @@ if RunService:IsStudio() then
 			if jogador.Character then
 				atualizarPatente(jogador, jogador.Character)
 			end
+			-- Seed e hook de QA: reaplica o perfil inteiro (velocidade + pets) sem reset.
+			aplicarVelocidade(jogador)
+			sincronizarPetsEquipados(jogador)
 			sincronizar(jogador)
 			return true
 		elseif acao == "meteoro" then
@@ -4152,7 +4351,7 @@ if RunService:IsStudio() then
 			-- Ativação real: mesmas regras do RemoteEvent, sem cópia de lógica.
 			local ok, msg = BoostService.Ativar(d, carga)
 			if ok then
-				DataManager.AplicarStats(jogador)
+				aplicarVelocidade(jogador)
 				sincronizar(jogador)
 			end
 			return { Ok = ok, Msg = msg, ActiveBoosts = d.ActiveBoosts }

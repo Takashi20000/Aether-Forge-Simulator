@@ -3,9 +3,9 @@ id: santuario-eter-meteoro
 tipo: sistema
 dominio: gameplay
 status: ativo
-versao_ref: v263
-atualizado_em: 2026-12-22
-arquivos_fonte: [src/shared/GameConfig.luau:274-310, src/server/GameServer.luau:1020-1163,1860-1931,2994-2999, src/client/ui/SantuarioEterPanel.luau, src/client/gameplay/EterController.luau, docs/gdd/eter-instavel.md]
+versao_ref: v264
+atualizado_em: 2026-12-24
+arquivos_fonte: [src/shared/GameConfig.luau:274-310, src/server/GameServer.luau:1020-1163,1860-1931,2064-2176,2994-2999, src/shared/ValidacaoMineracao.luau, src/client/ui/SantuarioEterPanel.luau, src/client/gameplay/EterController.luau, docs/gdd/eter-instavel.md]
 tags: [sistema, gameplay]
 aliases: ["Santuário de Éter e Meteoro"]
 ---
@@ -43,6 +43,7 @@ Fontes: `src/shared/GameConfig.luau:274-310`, `GameServer.luau:1020-1163,1860-19
 | Escala por zona | multiplicador `{1, 1.5, 2}` nas recompensas |
 
 - Dano por golpe: `dano * clamp(Poder, 1, 3) * 100` (10–30 golpes); contribuintes recebem recompensa proporcional ao poder do Gear.
+- Validação do Meteoro (bugfix pós-F12): usa o mesmo `ValidacaoMineracao` dos cristais/Éter — exige extrator parentado no Character (não basta Backpack), jogador vivo, distância ≤ 24, HP > 0 e cooldown de 0,3 s; o cooldown só grava após aprovar. Sem extrator o HP fica intacto e o cliente recebe `"Equipe seu Extrator na mão para minerar o meteoro!"` (toast + banner do extrator); `AetherEvent "Extrair"` em parte/descendente do meteoro é roteado para `danificarMeteoro`. Ver [[ERR-029 - Meteoro mineravel sem extrator na mao e brechas no validador]].
 - Frenesi admin: `{Duracao=15s, x2, Cooldown=120s}`; Frenesi global x2 ou x5 por 1–30 min via admin.
 - Ações admin legadas (`DispararMeteoro`, `Frenesi`) revalidam `AdminService.PodeAdmin` (ver [[Painel ADM]] e [[Seguranca e Anti-Exploit]]).
 

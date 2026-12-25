@@ -26,7 +26,7 @@ Controle de qualidade da **v264 publicada** e da branch **`feat/mega-refino-v265
 
 - **Mega Refino v265:** `docs/auditoria/mega-refino-v265-log.md`, `pente-fino-src-v265.md`, `simulacao-economia-v265.md`, `performance-e-seguranca-v265.md`; tooling: `docs/tooling/avaliacao-mcps-2026.md`, `revisao-blender-v5.md`, `checklist-final-15-sfx.md`.
 - **Auditoria técnica pós-v263:** `docs/qa/auditoria_tecnica_pos_v263.md`; SFX: `docs/tooling/auditoria_sfx_6_15.md` e `docs/tooling/checklist-upload-sfx.md`.
-- **Testes e auditoria automática:** `lune run tests/run.luau` (**60 testes puros**), `python tools/auditar_projeto.py` (8 verificações determinísticas).
+- **Testes e auditoria automática:** `lune run tests/run.luau` (**77 testes puros**), `python tools/auditar_projeto.py` (8 verificações determinísticas).
 - **Auditoria completa:** `docs/qa/2026-12-20-auditoria-completa-hud.md` (base `730bdc2`, 45 estados, 39 prints).
 - **Lotes:** `docs/qa/2026-12-20-lote-0-1-design-system-prompts.md`, `docs/qa/2026-12-21-lote-2-menus-principais.md`, `docs/qa/2026-12-21-lote-3-secundarios-rebirth-santuario-mobile.md`, `docs/qa/2026-12-21-lote-4-admin-polimento-final.md` (PUBLICADO_V263).
 - **Gates:** `tools/ci/verify.ps1` (`selene`, `stylua --check`, `luau-lsp analyze`, `rojo sourcemap`, `rojo build`), `tools/verificar_handoff.ps1`.

@@ -534,8 +534,8 @@ function DataManager.perfisPendentes(): { { UserId: number, Dados: Dados } }
 	return lista
 end
 
--- Aplica stats derivados (velocidade) no personagem já carregado.
-function DataManager.AplicarStats(jogador: Player): boolean
+-- Aplica stats derivados (velocidade + passe) no personagem já carregado.
+function DataManager.AplicarStats(jogador: Player, passoVeloz: boolean?): boolean
 	local dados = cache[jogador.UserId]
 	if not dados then
 		return false
@@ -544,7 +544,7 @@ function DataManager.AplicarStats(jogador: Player): boolean
 	if not personagem then
 		return false
 	end
-	return PlayerStats.Aplicar(jogador, personagem, dados, BoostService.BonusVelocidade(dados))
+	return PlayerStats.Aplicar(jogador, personagem, dados, BoostService.BonusVelocidade(dados), passoVeloz == true)
 end
 
 -- Cópia profunda do perfil para o DataStore (nunca compartilha tabelas vivas).

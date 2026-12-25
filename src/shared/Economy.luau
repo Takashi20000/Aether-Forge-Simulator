@@ -128,6 +128,15 @@ function Economy.IdsValidos(Pets: { [string]: PetInstancia }, PetsEquipados: { s
 	return validos
 end
 
+-- Reconciliacao idempotente: chamar duas vezes devolve os mesmos ids, sem orfaos nem repetidos.
+function Economy.ReconciliarPetsEquipados(Pets: { [string]: PetInstancia }, PetsEquipados: { string }?): { string }
+	if type(Pets) ~= "table" then
+		return {}
+	end
+	local lista: { string } = if type(PetsEquipados) == "table" then PetsEquipados else {}
+	return Economy.IdsValidos(Pets, lista)
+end
+
 function Economy.MultiplicadorEstagio(estagio: string): number
 	if type(estagio) ~= "string" then
 		return 1

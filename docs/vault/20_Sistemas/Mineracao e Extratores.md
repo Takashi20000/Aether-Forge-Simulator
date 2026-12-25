@@ -3,9 +3,9 @@ id: mineracao-extratores
 tipo: sistema
 dominio: gameplay
 status: ativo
-versao_ref: v263
-atualizado_em: 2026-12-22
-arquivos_fonte: [src/shared/GameConfig.luau, src/shared/Economy.luau, src/server/GameServer.luau]
+versao_ref: v264
+atualizado_em: 2026-12-24
+arquivos_fonte: [src/shared/GameConfig.luau, src/shared/Economy.luau, src/shared/ValidacaoMineracao.luau, src/server/GameServer.luau]
 tags: [sistema, gameplay]
 aliases: ["Mineração e Extratores"]
 ---
@@ -41,7 +41,13 @@ Fontes: `src/shared/GameConfig.luau:86-178`, `src/shared/Economy.luau:284-314`, 
 - Distribuição por hash do nome: Comum 60% · Raro 25% · Épico 12% · Lendário 3%. Respawn 12 s.
 - Modo Etéreo (Zona 2, Nível >= 5): +50% fragmentos e +15% crítico.
 
-## 3. Ligações
+## 3. Validação compartilhada (bugfix pós-F12)
+
+- `src/shared/ValidacaoMineracao.luau` (puro) é usado por cristais comuns, `CristalEterInstavel` e Meteoro: exige extrator válido (`AetherTool` + `Tier = GearTier`) parentado no `Character` (Tool só no Backpack é rejeitada), jogador vivo, alvo ativo/ dentro do `Tempo`, distância e cooldown; o cooldown só é gravado depois de aprovar todos os gates.
+- Sem extrator o servidor não altera HP nem paga recompensa e envia `Aviso` + `AetherFx Alerta` (`Motivo = "SemExtrator"`), exibido pela HUD como toast + banner `⛏️ Equipe o Extrator (slot 1)`; prompt E/toque mobile continua nativo (`ProximityPrompt`/ClickDetector).
+- Evidência: [[ERR-029 - Meteoro mineravel sem extrator na mao e brechas no validador]], [[WIN-021 - Validador puro de mineracao e reconciliacao idempotente com Play real]] e prints `bugfix_meteoro_*.png`.
+
+## 4. Ligações
 
 - [[Mochila e Venda (Forja)]] · [[Seguranca e Anti-Exploit]] · [[MOC - Sistemas de Gameplay]]
 - Nota legada: [[docs/vault/02 - Economia e Balanceamento|02 - Economia e Balanceamento]]

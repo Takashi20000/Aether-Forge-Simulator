@@ -12,7 +12,7 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 
 # Lições Aprendidas e Bugs Resolvidos
 
-Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **27 erros (`ERR-001..ERR-027`)** e **20 acertos (`WIN-001..WIN-020`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
+Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **29 erros (`ERR-001..ERR-029`)** e **21 acertos (`WIN-001..WIN-021`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
 
 > **Regra obrigatória:** antes de iniciar tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>` para revisar os erros e acertos históricos daquele domínio. Domínios: `ui`, `economia`, `arquitetura`, `blender`, `sfx`, `studio`, `ci`, `git`, `agentes`, `moderacao` (visão geral: `--licoes all-resumo`).
 
@@ -31,8 +31,8 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 
 ## arquitetura
 
-- **Erros:** [[ERR-004 - Ancoragem fixarBaseCristal pelo centro real da bbox]] · [[ERR-005 - Bbox orientada troca eixos e off-by-one em GetComponents]] · [[ERR-026 - Presentes travados, perfis retidos e admin sem reconciliacao]]
-- **Acertos:** [[WIN-018 - Analytics com fila e cota conservadora mais validadores e rate limit puros]] (decisões em [[ADR-007 - Autoridade do Servidor e Anti-Exploit]] e [[ADR-008 - DataStore AetherForge_v2 e Schema v2_S1]])
+- **Erros:** [[ERR-004 - Ancoragem fixarBaseCristal pelo centro real da bbox]] · [[ERR-005 - Bbox orientada troca eixos e off-by-one em GetComponents]] · [[ERR-026 - Presentes travados, perfis retidos e admin sem reconciliacao]] · [[ERR-028 - Spawn inicial sem velocidade e pets ate o primeiro reset]] · [[ERR-029 - Meteoro mineravel sem extrator na mao e brechas no validador]]
+- **Acertos:** [[WIN-018 - Analytics com fila e cota conservadora mais validadores e rate limit puros]] · [[WIN-021 - Validador puro de mineracao e reconciliacao idempotente com Play real]] (decisões em [[ADR-007 - Autoridade do Servidor e Anti-Exploit]] e [[ADR-008 - DataStore AetherForge_v2 e Schema v2_S1]])
 
 ## blender
 

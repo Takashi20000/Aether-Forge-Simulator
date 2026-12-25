@@ -1330,8 +1330,8 @@ def _divergencias_estado(notas: list[Path], total_notas: int) -> list[str]:
             )
         for num, linha in enumerate(texto.splitlines(), start=1):
             motivos: list[str] = []
-            if re.search(r"\b[0-5]/15\b", linha):
-                motivos.append("progresso SFXMint antigo (atual 6/15)")
+            if re.search(r"\b[0-5]/15\s+prontos\b", linha, re.I):
+                motivos.append("progresso SFXMint antigo (ver manifesto)")
             if re.search(r"\b(?:vault|obsidian)\s+v4\.[01]\b", linha, re.I):
                 motivos.append("versao da vault antiga (atual v4.2)")
             for m in list(pad_notas.finditer(linha)) + list(

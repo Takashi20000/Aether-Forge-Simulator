@@ -29,14 +29,14 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 | `mine_hit` | `assets/sfx/mine_hit.mp3` | pronto (8820 B) | mp3 | 0.425 | 0.55 | 0.92-1.08 | `rock-crumbling-03` | — |
 | `egg_shake` | `assets/sfx/egg_shake.mp3` | pronto (25120 B) | mp3 | 1.490 | 0.5 | — | `spray-paint-06` | — |
 | `egg_hatch` | `assets/sfx/egg_hatch.mp3` | pronto (26374 B) | mp3 | 1.572 | 0.6 | — | `egg-crack-09` | — |
-| `roulette_tick` | `assets/sfx/roulette_tick.mp3` | faltando | mp3 | 0.384 | 0.4 | — | `prize-wheel-spin-11` | — |
+| `roulette_tick` | `assets/sfx/roulette_tick.mp3` | pronto (7148 B) | mp3 | 0.384 | 0.4 | — | `prize-wheel-spin-11` | — |
 | `roulette_win` | `assets/sfx/roulette_win.mp3` | faltando | mp3 | 2.210 | 0.6 | — | `casino-jackpot-chime-04` | — |
 | `fusion_complete` | `assets/sfx/fusion_complete.mp3` | faltando | mp3 | 1.894 | 0.6 | — | `magic-buff-01` | — |
 | `rebirth_fanfare` | `assets/sfx/rebirth_fanfare.ogg` | faltando | ogg | 0.910 | 0.65 | — | `feedback-achievement-39` | — |
 | `sell_coins` | `assets/sfx/sell_coins.ogg` | faltando | ogg | 1.185 | 0.5 | 0.92-1.08 | `office-cash-register-13` | — |
 | `potion_use` | `assets/sfx/potion_use.mp3` | faltando | mp3 | 1.473 | 0.5 | — | `magic-sparkle-21` | — |
 
-**Prontos:** 9/15 · faltam 6/15 · limite SFXMint 3 downloads/dia · reset 00:00 UTC / 21:00 BRT · automação Windows `AetherForge-SFXMint-Daily` 21:05.
+**Prontos:** 10/15 · faltam 5/15 · limite SFXMint 3 downloads/dia · reset 00:00 UTC / 21:00 BRT · automação Windows `AetherForge-SFXMint-Daily` 21:05.
 %% AUTO:END %%
 
 ## Política permanente de áudio (ADR-006)

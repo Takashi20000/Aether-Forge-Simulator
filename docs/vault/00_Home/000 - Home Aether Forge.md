@@ -20,9 +20,9 @@ cssclasses: [lf-home, vault-hub, aether-dashboard]
 %% AUTO:START %%
 > [!aether-status] Resumo da rodada
 > - **Versão publicada de referência:** v264 (`5d2da70`) — publicada em 23/12/2026
-> - **Vault:** 130 notas · 4 canvas · 7 templates · 12 ADRs · 27 ERR · 20 WIN
-> - **Módulos Luau (`server`/`client`/`shared`):** 12/24/23
-> - **SFX SFXMint:** 9/15 prontos · 6/15 faltando (reset 00:00 UTC / 21:00 BRT)
+> - **Vault:** 133 notas · 4 canvas · 7 templates · 12 ADRs · 29 ERR · 21 WIN
+> - **Módulos Luau (`server`/`client`/`shared`):** 12/24/24
+> - **SFX SFXMint:** 10/15 prontos · 5/15 faltando (reset 00:00 UTC / 21:00 BRT)
 > - **Áudio (ADR-006):** `PlaybackSpeed` 0.92–1.08 em `hit`/`footstep`/`pickup`, cooldown por evento e teto de vozes
 > - **Gates da rodada:** `verify.ps1` 5/5 · `verificar_handoff.ps1` HANDOFF OK · `atualizar_vault.py --check` OK
 %% AUTO:END %%

@@ -112,6 +112,7 @@ registrar("ProbabilidadesOvo", noShared, "ProbabilidadesOvo", "src/shared/Probab
 registrar("Juice", noShared, "Juice", "src/shared/Juice.luau")
 registrar("Retencao", noShared, "Retencao", "src/shared/Retencao.luau")
 registrar("Validadores", noShared, "Validadores", "src/shared/Validadores.luau")
+registrar("ValidacaoMineracao", noShared, "ValidacaoMineracao", "src/shared/ValidacaoMineracao.luau")
 registrar("RateLimit", noShared, "RateLimit", "src/shared/RateLimit.luau")
 registrar("AnalyticsCore", noShared, "AnalyticsCore", "src/shared/AnalyticsCore.luau")
 registrar("MonetizationConfig", noShared, "MonetizationConfig", "src/shared/MonetizationConfig.luau")

@@ -23,6 +23,27 @@ Comandos.Parent = ReplicatedStorage
 local cache: { [number]: { [string]: boolean } } = {}
 local limites: { [number]: any } = {}
 local handlers: { [string]: (Player, any) -> () } = {}
+local ouvintes: { (Player) -> () } = {}
+
+-- Avisa sistemas dependentes (ex.: velocidade/slots no GameServer) apos o cache mudar.
+local function notificarOuvintes(jogador: Player)
+	if jogador.Parent == nil then
+		return
+	end
+	for _, ouvinte in ipairs(ouvintes) do
+		local ok, erro = pcall(function()
+			ouvinte(jogador)
+		end)
+		if not ok then
+			warn("[Monetization] ouvinte falhou: " .. tostring(erro))
+		end
+	end
+end
+
+-- Registra um ouvinte chamado quando os passes carregam, mudam ou sao comprados.
+function Monetization.aoMudar(ouvinte: (Player) -> ())
+	table.insert(ouvintes, ouvinte)
+end
 
 function Monetization.ehStudio(): boolean
 	return RunService:IsStudio()
@@ -48,6 +69,7 @@ function Monetization.carregar(jogador: Player)
 	end
 	cache[jogador.UserId] = possuidos
 	Monetization.sincronizar(jogador)
+	notificarOuvintes(jogador)
 end
 
 function Monetization.possui(jogador: Player, chave: string): boolean
@@ -65,6 +87,7 @@ function Monetization.ativar(jogador: Player, chave: string, ligado: boolean)
 	end
 	cache[jogador.UserId][chave] = ligado == true
 	Monetization.sincronizar(jogador)
+	notificarOuvintes(jogador)
 end
 
 -- Regras exatas de empilhamento.
@@ -138,6 +161,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(jogador, pass
 			cache[jogador.UserId][pass.Chave] = true
 			Status:FireClient(jogador, { Compra = pass.Chave, Nome = pass.Nome })
 			Monetization.sincronizar(jogador)
+			notificarOuvintes(jogador)
 			break
 		end
 	end
