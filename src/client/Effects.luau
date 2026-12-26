@@ -259,9 +259,10 @@ function Effects.popup3d(carga: any)
 	item.label.Text = texto
 	item.label.TextColor3 = if critico then Color3.fromRGB(255, 215, 80) else Color3.new(1, 1, 1)
 	item.label.TextTransparency = 0
-	item.bg.StudsOffset = Vector3.new(0, 3, 0)
+	-- Acima da barra de HP do cristal (BarraCristal fica em 4.4 studs).
+	item.bg.StudsOffset = Vector3.new(0, 7, 0)
 	item.bg.Enabled = true
-	local t = TweenService:Create(item.bg, TweenInfo.new(0.9), { StudsOffset = Vector3.new(0, 9, 0) })
+	local t = TweenService:Create(item.bg, TweenInfo.new(0.9), { StudsOffset = Vector3.new(0, 13, 0) })
 	t:Play()
 	TweenService:Create(item.label, TweenInfo.new(0.9), { TextTransparency = 1 }):Play()
 	t.Completed:Connect(function()
@@ -451,7 +452,8 @@ function Effects.critico(carga: any)
 		l.Text = "COMBO x" .. combo
 		l.TextColor3 = Color3.fromRGB(255, 160, 70)
 		l.TextSize = 26
-		l.Position = UDim2.new(0.5, -150, 0.24, 0)
+		-- Faixa própria acima do rodapé e abaixo da BarraTopo/pilha de alertas.
+		l.Position = UDim2.new(0.5, -150, 0.58, 0)
 		l.TextTransparency = 0
 		l.Visible = true
 		local t = TweenService:Create(l, TweenInfo.new(0.8), { TextTransparency = 1 })

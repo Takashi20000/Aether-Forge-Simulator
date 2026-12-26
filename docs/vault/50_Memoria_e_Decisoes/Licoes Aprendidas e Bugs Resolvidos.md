@@ -4,7 +4,7 @@ tipo: referencia
 dominio: decisoes
 status: ativo
 versao_ref: v264
-atualizado_em: 2026-12-24
+atualizado_em: 2026-12-26
 arquivos_fonte: [docs/vault/50_Memoria_e_Decisoes/Aprendizados/, tools/atualizar_vault.py, DEVLOG.md, docs/qa/, docs/auditoria/]
 tags: [decisao, bug, indice]
 aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR e WIN)"]
@@ -12,7 +12,7 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 
 # Lições Aprendidas e Bugs Resolvidos
 
-Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **29 erros (`ERR-001..ERR-029`)** e **21 acertos (`WIN-001..WIN-021`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
+Índice vivo dos aprendizados do projeto em `docs/vault/50_Memoria_e_Decisoes/Aprendizados/`: **31 erros (`ERR-001..ERR-031`)** e **22 acertos (`WIN-001..WIN-022`)**. Cada card tem sintoma, causa raiz, correção e uma regra preventiva de uma linha (ou o padrão que funcionou e quando repetir). Use [[Template - Aprendizado (ERR e WIN)]] para novos cards.
 
 > **Regra obrigatória:** antes de iniciar tarefa em um domínio, rode `python tools/atualizar_vault.py --licoes <dominio>` para revisar os erros e acertos históricos daquele domínio. Domínios: `ui`, `economia`, `arquitetura`, `blender`, `sfx`, `studio`, `ci`, `git`, `agentes`, `moderacao` (visão geral: `--licoes all-resumo`).
 
@@ -21,8 +21,8 @@ aliases: ["Lições Aprendidas e Bugs Resolvidos", "Índice de Aprendizados (ERR
 
 ## ui
 
-- **Erros:** [[ERR-016 - Botoes glossy Roleta creme e prompts invisiveis na HUD]] · [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]] · [[ERR-022 - Textos longos e contraste baixo truncavam HUD, Diario, Admin e Loja]] · [[ERR-024 - Pocoes truncadas e detalhe de Pets sobreposto no mobile]]
-- **Acertos:** [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]] · [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]]
+- **Erros:** [[ERR-016 - Botoes glossy Roleta creme e prompts invisiveis na HUD]] · [[ERR-017 - Safe zones mobile piso 12 px e contraste nos lotes 2-4]] · [[ERR-022 - Textos longos e contraste baixo truncavam HUD, Diario, Admin e Loja]] · [[ERR-024 - Pocoes truncadas e detalhe de Pets sobreposto no mobile]] · [[ERR-030 - TextScaled com TextWrapped forcado quebrava linhas e cortava textos do HUD]] · [[ERR-031 - Nudge do prompt com sinal invertido e faixas touch sem supressao]]
+- **Acertos:** [[WIN-001 - Gate 1 e Gate 2 visual com prints 16x9 reais]] · [[WIN-009 - Auditoria HUD de 45 estados e 39 prints com visao]] · [[WIN-022 - HUD v2 com auditoria numerica multi-viewport e 92 testes puros]]
 
 ## economia
 

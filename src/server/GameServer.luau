@@ -2301,13 +2301,14 @@ local function spawnMeteor(zonaForcada: number?)
 	bg.Name, bg.Size, bg.StudsOffsetWorldSpace, bg.AlwaysOnTop, bg.LightInfluence, bg.MaxDistance =
 		"Etiqueta",
 		UDim2.fromOffset(236, 62),
-		Vector3.new(0, (chaoY + tamCaixa.Y) - alvoQueda.Position.Y - 1.6, 0),
-		false,
+		-- +3.2 studs acima da altura da rocha: o personagem nunca cobre a etiqueta.
+		Vector3.new(0, (chaoY + tamCaixa.Y) - alvoQueda.Position.Y + 1.6, 0),
+		true,
 		0.1,
 		42
 	local fundo = Instance.new("Frame")
 	fundo.Name, fundo.Size, fundo.BackgroundColor3, fundo.BackgroundTransparency, fundo.BorderSizePixel =
-		"Fundo", UDim2.new(1, 0, 1, 0), Color3.fromRGB(10, 14, 22), 0.22, 0
+		"Fundo", UDim2.new(1, 0, 1, 0), Color3.fromRGB(10, 14, 22), 0.12, 0
 	fundo.Parent = bg
 	local cantoFundo = Instance.new("UICorner")
 	cantoFundo.CornerRadius = UDim.new(0, 8)

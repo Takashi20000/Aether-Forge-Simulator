@@ -3,7 +3,11 @@
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Workspace = game:GetService("Workspace")
+local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UiTheme = require(script.Parent.Parent.UiTheme)
+local HudLayout = require(ReplicatedStorage.Shared.HudLayout)
 
 local UserInputService = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
@@ -14,6 +18,15 @@ local DISTANCIA_ESTACAO = 12
 local jogador = Players.LocalPlayer
 local ativo: BillboardGui? = nil
 local promptAtivo: ProximityPrompt? = nil
+local conexaoAjuste: RBXScriptConnection? = nil
+
+-- Desliga o laço de ajuste do balão anterior antes de criar outro.
+local function pararAjuste()
+	if conexaoAjuste then
+		conexaoAjuste:Disconnect()
+		conexaoAjuste = nil
+	end
+end
 
 -- Marca no HUD que um ovo está em foco: a guia some para não cobrir o billboard.
 local function marcarOvo(ativoOvo: boolean)
@@ -45,6 +58,9 @@ local function texto(pai: Instance, nome: string, cor: Color3, fonte: Enum.Font)
 	label.Font = fonte
 	label.TextScaled = true
 	label.TextWrapped = false
+	label.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
+	label.TextStrokeTransparency = 0.25
+	label:SetAttribute("Contorno", true)
 	-- Piso mais alto: a ação e a tecla mantêm o mesmo tamanho legível.
 	local limite = Instance.new("UITextSizeConstraint")
 	limite.MinTextSize = 12
@@ -78,6 +94,7 @@ local function construir(prompt: ProximityPrompt)
 		return
 	end
 
+	pararAjuste()
 	if ativo then
 		ativo:Destroy()
 		ativo = nil
@@ -88,8 +105,8 @@ local function construir(prompt: ProximityPrompt)
 	local touchSemTeclado = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local acaoTxt = if prompt.ActionText ~= "" then prompt.ActionText else "Interagir"
 	marcarOvo(acaoTxt == "Abrir Ovo")
-	local fonteAcao = if touchSemTeclado then 12 else 15
-	local alturaBalao = if touchSemTeclado then 30 else 36
+	local fonteAcao = if touchSemTeclado then 13 else 15
+	local alturaBalao = if touchSemTeclado then 32 else 36
 	local teclaW = 26
 	local padEsq = if touchSemTeclado then 12 else 8
 	local gapTecla = if touchSemTeclado then 0 else 6
@@ -108,6 +125,9 @@ local function construir(prompt: ProximityPrompt)
 	-- Adornee precisa de BasePart: um Model deixaria o balão sem posição.
 	balao.Adornee = parte
 	balao.Size = UDim2.fromOffset(larguraBalao, alturaBalao)
+	-- O HUD lê estes atributos para reservar a faixa exata do balão na pilha do topo.
+	balao:SetAttribute("LarguraBalao", larguraBalao)
+	balao:SetAttribute("AlturaBalao", alturaBalao)
 	-- Peças grandes (Forja/Altar/Meteoro) não podem jogar o balão para o céu.
 	local baseAltura = if touchSemTeclado
 		then math.min(parte.Size.Y * 0.5, 2.0) + 1.6
@@ -125,7 +145,7 @@ local function construir(prompt: ProximityPrompt)
 	pilula.Name = "Pilula"
 	pilula.Size = UDim2.new(1, 0, 1, 0)
 	pilula.BackgroundColor3 = UiTheme.Fundo
-	pilula.BackgroundTransparency = 0.08
+	pilula.BackgroundTransparency = 0.04
 	pilula.BorderSizePixel = 0
 	pilula.Parent = balao
 
@@ -184,6 +204,103 @@ local function construir(prompt: ProximityPrompt)
 
 	ativo = balao
 	promptAtivo = prompt
+
+	-- Em telas baixas (844x390/667x375) o balão 3D pode cair sobre a BarraTopo.
+	-- O ajuste desce só o necessário, em studs, para o topo do balão ficar abaixo da barra.
+	local nudgeAplicado = 0
+	local acumulado = 0
+	local function ajustarContraTopo()
+		if ativo ~= balao or not balao.Parent or not parte.Parent then
+			return
+		end
+		local cam = Workspace.CurrentCamera
+		local playerGui = jogador:FindFirstChild("PlayerGui")
+		local hud = playerGui and playerGui:FindFirstChild("AetherHud")
+		local topo = hud and hud:FindFirstChild("BarraTopo")
+		if not (cam and topo and topo:IsA("GuiObject") and topo.Visible) then
+			return
+		end
+		local larg = tonumber(balao:GetAttribute("LarguraBalao")) or larguraBalao
+		local alt = tonumber(balao:GetAttribute("AlturaBalao")) or alturaBalao
+		local inset = GuiService:GetGuiInset()
+		local topoPos = topo.AbsolutePosition
+		local topoTam = topo.AbsoluteSize
+		local topoRect = HudLayout.retangulo(topoPos.X, topoPos.Y, topoTam.X, topoTam.Y)
+		local base = cam:WorldToViewportPoint(parte.Position + Vector3.new(deslocX, alturaOffset, 0))
+		local umStudAbaixo = cam:WorldToViewportPoint(parte.Position + Vector3.new(deslocX, alturaOffset - 1, 0))
+		-- Abaixo no mundo é MAIOR Y na tela: a diferença precisa ser positiva.
+		local pixelsPorStud = umStudAbaixo.Y - base.Y
+		if pixelsPorStud <= 0.5 then
+			return
+		end
+		local function retanguloEm(nudge: number): HudLayout.Retangulo
+			local ponto = if nudge == 0
+				then base
+				else cam:WorldToViewportPoint(parte.Position + Vector3.new(deslocX, alturaOffset - nudge, 0))
+			local x = ponto.X - inset.X - larg / 2
+			local y = ponto.Y - inset.Y - alt / 2
+			return HudLayout.retangulo(x, y, larg, alt)
+		end
+		local maxNudge = alturaOffset + 0.3
+		local minNudge = if eOvo then 0 else -14
+		local nudgeAlvo = 0
+		for _ = 1, 2 do
+			local necessario = HudLayout.deslocamentoPrompt(retanguloEm(nudgeAlvo), topoRect, pixelsPorStud, 4)
+			if necessario <= 0 then
+				break
+			end
+			nudgeAlvo = math.min(maxNudge, nudgeAlvo + necessario)
+		end
+		-- Faixa inferior (guia/mochila): sobe o balão só o necessário para não cobrir o rodapé.
+		if not eOvo then
+			local obstaculos: { HudLayout.Retangulo } = {}
+			for _, nome in ipairs({ "GuiaObjetivo", "BarraMochilaHUD" }) do
+				local obj = hud:FindFirstChild(nome, true)
+				if obj and obj:IsA("GuiObject") and obj.AbsoluteSize.Y > 1 then
+					local visivel = true
+					local atual: Instance? = obj
+					while atual and atual ~= hud do
+						if atual:IsA("GuiObject") and not atual.Visible then
+							visivel = false
+							break
+						end
+						atual = atual.Parent
+					end
+					if visivel then
+						local pos, tam = obj.AbsolutePosition, obj.AbsoluteSize
+						table.insert(obstaculos, HudLayout.retangulo(pos.X, pos.Y, tam.X, tam.Y))
+					end
+				end
+			end
+			if #obstaculos > 0 then
+				for _ = 1, 2 do
+					local subida =
+						HudLayout.deslocamentoPromptBaixo(retanguloEm(nudgeAlvo), obstaculos, pixelsPorStud, 6)
+					if subida <= 0 then
+						break
+					end
+					nudgeAlvo = math.max(minNudge, nudgeAlvo - subida)
+					local devolta = HudLayout.deslocamentoPrompt(retanguloEm(nudgeAlvo), topoRect, pixelsPorStud, 4)
+					if devolta > 0 then
+						nudgeAlvo = math.min(maxNudge, nudgeAlvo + devolta)
+					end
+				end
+			end
+		end
+		if math.abs(nudgeAlvo - nudgeAplicado) > 0.03 then
+			nudgeAplicado = nudgeAlvo
+			balao.StudsOffsetWorldSpace = Vector3.new(deslocX, alturaOffset - nudgeAlvo, 0)
+		end
+	end
+	conexaoAjuste = RunService.RenderStepped:Connect(function(dt)
+		acumulado += dt
+		if acumulado < 0.1 then
+			return
+		end
+		acumulado = 0
+		ajustarContraTopo()
+	end)
+	ajustarContraTopo()
 end
 
 -- Liga os eventos e aplica o estilo aos prompts existentes e futuros.
@@ -208,6 +325,7 @@ function Controller.iniciar()
 	ProximityPromptService.PromptHidden:Connect(function(prompt)
 		-- Só destrói o balão do próprio prompt (evita apagar o de outro).
 		if promptAtivo == prompt then
+			pararAjuste()
 			if ativo then
 				ativo:Destroy()
 				ativo = nil

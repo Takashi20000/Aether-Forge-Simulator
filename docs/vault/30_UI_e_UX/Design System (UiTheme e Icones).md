@@ -3,9 +3,9 @@ id: design-system-ui-ux
 tipo: referencia
 dominio: ui
 status: ativo
-versao_ref: v263
-atualizado_em: 2026-12-22
-arquivos_fonte: [src/client/UiTheme.luau, src/client/UiIcons.luau, src/shared/config/IconsConfig.luau, src/client/ui/IconeTexto.luau]
+versao_ref: v264
+atualizado_em: 2026-12-26
+arquivos_fonte: [src/client/UiTheme.luau, src/client/Hud.luau, src/shared/HudLayout.luau, src/client/UiIcons.luau, src/shared/config/IconsConfig.luau, src/client/ui/IconeTexto.luau]
 tags: [ui, design-system]
 aliases: ["Design System (UiTheme e Ícones)"]
 ---
@@ -49,6 +49,14 @@ Fontes: `src/client/UiTheme.luau`, `src/client/UiIcons.luau`, `src/shared/config
 - `IconsConfig.luau`: **72 chaves** geradas por `tools/pipeline_icones_gemini.py` (não editar a mao). `IconeTexto.luau` converte emoji/chave em ícone.
 - Novos PNGs: ver [[Pipeline Figma para Luau]] (PNG quadrado 512x512/1024x1024, fundo transparente, sem brilho chumbado).
 
+## 4. HUD v2 (26/12/2026)
+
+- **Line single-fit determinístico:** `ajustarLinhaUnica(alvo, texto, fonte, larguraDesign, maximo, minimo)` em `Hud.luau` usa `TextService:GetTextSize`, `TextScaled=false`, `TextWrapped=false` e `TextSize` fixo com clamp; `reajustarTextosTopo(topo)` recalcula pílulas, `Nivel`, `XpTexto` e `Combo` em `aplicarLayoutResponsivo` e `Hud.atualizar`. Aplicado em pílulas do topo, `cardAcao`, rótulo da Roleta, `botaoLegado`, `btVender`/`piscarVenda`, `btFiltroPets` e cards de pet.
+- **Por que não usar `TextScaled` em linha única:** no Roblox atual `TextScaled=true` liga `TextWrapped=true` (auto-fit quebra textos multi-palavra e corta); `TextWrapped=false` depois de `TextScaled=true` desliga o scale. `ajustarTexto` (blocos multi-linha) segue com `TextScaled=true` + `UITextSizeConstraint`.
+- **CTAs e identidade:** primários `Pets`, `Loja`, `Diário`, `Poções`, `Roleta da Sorte`; secundários `Presentes`, `Códigos`, `Tempo`, `Runas`, `Config`, `Vender Agora`; emojis removidos dos CTAs; texto branco bold com contorno preto; bordas escuras + `UICorner` + gradientes.
+- **Animações/UI:** `UiTheme.animacoesAtivas()` = `Preferencias.Partículas ~= false and Preferencias.Feedback ~= false` (não existe toggle `EfeitosReduzidos`); micro-interações hover/press/tap com `TweenService` cancelando o tween anterior; `garantirPulso`/`pulsoUnico` mantêm **uma única `UIScale` por `GuiObject`** (reutiliza `Pulso` ou `EscalaToque`); pulsos só em CTAs acionáveis via `HudLayout.regraBadge` (`GRÁTIS` na Roleta, resgates em Diário/Presentes, `Vender Agora` ≥90% + Mestre da Forja).
+- **Mochila progressiva:** `HudLayout.estadoMochila` → normal (<75%), atenção (≥75%, `{255,205,90}`), alerta (≥90%, `{255,120,110}`), cheia (100%, `{255,96,96}`); `SaldoChip` usa a mesma regra.
+
 ## Ligações
 
-- [[MOC - UI e UX]] · [[Mapa de Telas e Modais]] · [[Safe Zones Mobile e Desktop]]
+- [[MOC - UI e UX]] · [[Mapa de Telas e Modais]] · [[Safe Zones Mobile e Desktop]] · [[Auditoria Mega Refino v265]]

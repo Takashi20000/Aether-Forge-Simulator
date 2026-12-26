@@ -33,7 +33,7 @@ Larguras e escalas antigas assumiam textos mais curtos e rótulos legados; o con
 
 ## Regra preventiva
 
-Antes de fechar UI, meça o texto mais longo e o selo no layout real, garanta contraste e piso de 12 px em desktop/mobile e faça a mensagem de estado espelhar exatamente o rótulo do botão.
+Meça o texto mais longo e o selo no layout real; garanta contraste e piso de 12 px em desktop/mobile; a mensagem de estado espelha o rótulo do botão.
 
 ## Ligações
 

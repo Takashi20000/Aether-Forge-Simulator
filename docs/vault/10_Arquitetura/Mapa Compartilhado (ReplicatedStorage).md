@@ -16,7 +16,7 @@ Módulos puros usados por servidor e cliente. Ficam em `ReplicatedStorage.Shared
 ## Inventário automático
 
 %% AUTO:START %%
-Módulos em `src/shared` (24 arquivos Luau):
+Módulos em `src/shared` (25 arquivos Luau):
 
 | Arquivo | Linhas | Bytes |
 |---|---:|---:|
@@ -31,6 +31,7 @@ Módulos em `src/shared` (24 arquivos Luau):
 | `src/shared/config/SfxConfig.luau` | 42 | 2089 |
 | `src/shared/Economy.luau` | 504 | 16886 |
 | `src/shared/GameConfig.luau` | 358 | 11238 |
+| `src/shared/HudLayout.luau` | 399 | 12082 |
 | `src/shared/Juice.luau` | 66 | 2364 |
 | `src/shared/math/BigNum.luau` | 78 | 2550 |
 | `src/shared/ModelFactory.luau` | 3900 | 128279 |
@@ -44,7 +45,7 @@ Módulos em `src/shared` (24 arquivos Luau):
 | `src/shared/world/Assets3D.luau` | 100 | 2987 |
 | `src/shared/world/Blueprint.luau` | 661 | 21728 |
 | `src/shared/world/WorldRefs.luau` | 42 | 1238 |
-| **Total** | **7628** | **243145** |
+| **Total** | **8027** | **255227** |
 %% AUTO:END %%
 
 ## Responsabilidades

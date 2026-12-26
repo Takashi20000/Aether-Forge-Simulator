@@ -13,8 +13,8 @@ local NOME = "AlertaPopup"
 -- o Hud reposiciona este alvo com AlertPopupController.definirY quando muda.
 local Y_ALVO = 180
 local Y_FORA = -60
--- Largura elástica: 360 px a menos que a tela, mas presa pelo UISizeConstraint.
-local LARGURA = UDim2.new(0, 360, 0, 42)
+-- Largura elástica: faixa central abaixo da pilha do topo, presa pelo UISizeConstraint.
+local LARGURA = UDim2.new(0, 380, 0, 46)
 -- Alvo dinâmico: a última linha da pilha de topo define onde o alerta para.
 local yAlvo = Y_ALVO
 
@@ -73,9 +73,9 @@ function AlertPopupController.criar(parent: Instance): ()
 
 	local frame = Instance.new("Frame")
 	frame.Name = NOME
-	-- Topo-centro: desliza de Y_FORA até Y_ALVO, sem tocar a PlayerList.
-	frame.AnchorPoint = Vector2.new(1, 0)
-	frame.Position = UDim2.new(1, -16, 0, Y_FORA)
+	-- Topo-centro: desliza de Y_FORA até Y_ALVO, longe da PlayerList e do cluster direito.
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, Y_FORA)
 	frame.Size = LARGURA
 	frame.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	frame.BackgroundTransparency = 0.04
@@ -86,8 +86,8 @@ function AlertPopupController.criar(parent: Instance): ()
 	frame.Parent = parent
 	-- Piso e teto de largura/altura: nunca vaza em telas estreitas nem se estica demais.
 	local limite = Instance.new("UISizeConstraint")
-	limite.MinSize = Vector2.new(220, 38)
-	limite.MaxSize = Vector2.new(420, 60)
+	limite.MinSize = Vector2.new(240, 42)
+	limite.MaxSize = Vector2.new(440, 64)
 	limite.Parent = frame
 	local canto = Instance.new("UICorner")
 	canto.CornerRadius = UDim.new(0, 10)
@@ -112,15 +112,16 @@ function AlertPopupController.criar(parent: Instance): ()
 	-- Texto: GothamBold em até duas linhas, sem reticências e com respiro do ícone.
 	local textoLabel = Instance.new("TextLabel")
 	textoLabel.Name = "Texto"
-	textoLabel.Size = UDim2.new(1, -56, 1, -8)
-	textoLabel.Position = UDim2.new(0, 44, 0, 4)
+	textoLabel.Size = UDim2.new(1, -58, 1, -6)
+	textoLabel.Position = UDim2.new(0, 46, 0, 3)
 	textoLabel.BackgroundTransparency = 1
 	textoLabel.Text = ""
 	textoLabel.TextColor3 = UiTheme.Texto
 	textoLabel.TextScaled = false
-	textoLabel.TextSize = 14
-	textoLabel.TextStrokeTransparency = 1
-	textoLabel:SetAttribute("SemContorno", true)
+	textoLabel.TextSize = 16
+	textoLabel.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
+	textoLabel.TextStrokeTransparency = 0.15
+	textoLabel:SetAttribute("Contorno", true)
 	textoLabel.Font = Enum.Font.GothamBold
 	textoLabel.TextXAlignment = Enum.TextXAlignment.Left
 	textoLabel.TextYAlignment = Enum.TextYAlignment.Center
@@ -178,20 +179,33 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 		saida = nil
 	end
 	-- Garante estado unico (sem dois labels/tweens ativos no mesmo slot).
+	-- Se o alerta ja esta parado no lugar, so troca o conteudo (sem piscar/pular).
+	local jaNoLugar = frame.Visible and math.abs(frame.Position.Y.Offset - yAlvo) < 4
 	frame.Visible = true
-	frame.Position = UDim2.new(1, -16, 0, Y_FORA)
 	frame.BackgroundTransparency = 0.08
 	etiqueta.TextTransparency = 0
 	etiqueta.Text = texto
 	icone.ImageTransparency = 0
-
-	local entradaTween =
-		TweenService:Create(frame, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.new(1, -16, 0, yAlvo),
-			BackgroundTransparency = 0.04,
-		})
-	entrada = entradaTween
-	entradaTween:Play()
+	if jaNoLugar then
+		-- Refresh no mesmo lugar: micro pulso de fundo, sem sair da faixa.
+		frame.Position = UDim2.new(0.5, 0, 0, yAlvo)
+		local pulsoFundo =
+			TweenService:Create(frame, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundTransparency = 0.04,
+			})
+		entrada = pulsoFundo
+		pulsoFundo:Play()
+	else
+		-- Entra por baixo do alvo e sobe 10 px: nunca atravessa a BarraTopo no caminho.
+		frame.Position = UDim2.new(0.5, 0, 0, yAlvo + 10)
+		local entradaTween =
+			TweenService:Create(frame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.new(0.5, 0, 0, yAlvo),
+				BackgroundTransparency = 0.04,
+			})
+		entrada = entradaTween
+		entradaTween:Play()
+	end
 
 	-- Fica 2.8s e sai; versao impede saida atrasada de afetar mensagem nova.
 	task.delay(0.22 + 2.8, function()
@@ -202,8 +216,8 @@ function AlertPopupController.mostrar(texto: string, tipo: string?)
 		local txt = frameAtual:FindFirstChild("Texto")
 		local ic = frameAtual:FindFirstChild("Icone")
 		local saidaTween =
-			TweenService:Create(frameAtual, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Position = UDim2.new(1, -16, 0, Y_FORA),
+			TweenService:Create(frameAtual, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(0.5, 0, 0, yAlvo + 8),
 				BackgroundTransparency = 0.35,
 			})
 		saida = saidaTween
@@ -254,10 +268,10 @@ end
 
 -- Recalcula o alvo do alerta quando a pilha do topo muda de altura.
 function AlertPopupController.definirY(y: number): ()
-	yAlvo = math.max(120, y)
+	yAlvo = math.max(8, y)
 	local frame = atual
 	if frame and frame.Visible then
-		frame.Position = UDim2.new(1, -16, 0, yAlvo)
+		frame.Position = UDim2.new(0.5, 0, 0, yAlvo)
 	end
 end
 

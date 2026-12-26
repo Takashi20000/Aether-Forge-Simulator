@@ -180,6 +180,8 @@ local function atualizarBotoes()
 	end
 	local podeGirar = livre and not girando
 	UiTheme.estadoBotao(botaoGratis, if podeGirar then "normal" else "disabled", UiTheme.sucesso)
+	-- Pulso só enquanto o giro grátis é realmente acionável.
+	UiTheme.pulsar(botaoGratis, podeGirar, 1.04)
 	if botaoRobux then
 		botaoRobux.Text = string.format(
 			"Robux: %d/%d/%d · em breve",

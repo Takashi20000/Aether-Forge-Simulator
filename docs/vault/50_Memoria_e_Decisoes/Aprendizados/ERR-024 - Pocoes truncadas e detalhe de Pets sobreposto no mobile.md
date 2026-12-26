@@ -34,7 +34,7 @@ No tour real da F10, os botões de compra da Loja > Poções apareciam cortados 
 
 ## Regra preventiva
 
-Nunca sobrescreva `TextScaled`/`TextSize`/`TextTruncate` depois de `UiTheme.botao`; todo detalhe de modal com altura fixa precisa de captura real em 667×375 e 844×390, não apenas cálculo "previsto".
+Nunca sobrescreva `TextScaled`/`TextSize`/`TextTruncate` depois de `UiTheme.botao`; valide modal de altura fixa em 667×375 e 844×390 com captura real.
 
 ## Ligações
 

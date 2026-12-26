@@ -780,7 +780,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 	if not (conteudo and conteudo:IsA("Frame")) then
 		return
 	end
-	conteudo.Size = UDim2.new(1, -28, 1, -206)
+	conteudo.Size = UDim2.new(1, -28, 1, -222)
 
 	for _, filho in ipairs(conteudo:GetChildren()) do
 		if filho:IsA("ScrollingFrame") then
@@ -806,7 +806,7 @@ function AdminPanel.montar(janela: Frame, remoto: RemoteEvent, notificar: (strin
 		alvo.Parent = conteudo
 		local pad = Instance.new("UIPadding")
 		pad.PaddingTop = UDim.new(0, 3)
-		pad.PaddingBottom = UDim.new(0, 6)
+		pad.PaddingBottom = UDim.new(0, 18)
 		pad.PaddingLeft = UDim.new(0, 2)
 		pad.PaddingRight = UDim.new(0, 20)
 		pad.Parent = alvo

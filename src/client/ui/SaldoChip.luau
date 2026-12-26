@@ -2,7 +2,9 @@
 -- Chip compacto de saldo exibido no topo de cada modal: Ouro, Gemas e Mochila.
 -- Atualiza em tempo real via SaldoChip.atualizarTodos(estado) chamado pelo HUD.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UiTheme = require(script.Parent.Parent.UiTheme)
+local HudLayout = require(ReplicatedStorage.Shared.HudLayout)
 
 local SaldoChip = {}
 
@@ -57,6 +59,8 @@ local function criarColuna(
 	valor.TextColor3 = corValor
 	valor.TextXAlignment = Enum.TextXAlignment.Center
 	valor.TextYAlignment = Enum.TextYAlignment.Center
+	valor.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
+	valor.TextStrokeTransparency = 0.2
 	valor.TextTruncate = Enum.TextTruncate.AtEnd
 	valor.ZIndex = z + 1
 	valor.Parent = coluna
@@ -137,8 +141,8 @@ function SaldoChip.atualizar(chip: Frame, d: { [string]: any }?)
 	local gemas = if d then tonumber(d.Gemas) or 0 else 0
 	local capacidade = if d then math.max(1, tonumber(d.Capacidade) or 1) else 1
 	local fragmentos = if d then math.clamp(tonumber(d.Fragmentos) or 0, 0, capacidade) else 0
-	local ocupacao = fragmentos / capacidade
-	local corMochila = if ocupacao >= 0.9 then UiTheme.Vermelho else UiTheme.Verde
+	local estado = HudLayout.estadoMochila(fragmentos, capacidade)
+	local corMochila = Color3.fromRGB(estado.cor[1], estado.cor[2], estado.cor[3])
 
 	local colunaOuro = chip:FindFirstChild("ColunaOuro")
 	local colunaGemas = chip:FindFirstChild("ColunaGemas")
@@ -158,8 +162,9 @@ function SaldoChip.atualizar(chip: Frame, d: { [string]: any }?)
 	end
 	local borda = chip:FindFirstChild("Borda")
 	if borda and borda:IsA("UIStroke") then
-		borda.Color = if ocupacao >= 0.9 then Color3.fromRGB(255, 120, 120) else Color3.fromRGB(100, 130, 180)
-		borda.Transparency = if ocupacao >= 0.9 then 0.1 else 0.3
+		borda.Color = Color3.fromRGB(estado.corBorda[1], estado.corBorda[2], estado.corBorda[3])
+		borda.Thickness = if estado.alerta then 2 else 1
+		borda.Transparency = if estado.alerta then 0.05 elseif estado.nivel == "atencao" then 0.15 else 0.3
 	end
 end
 

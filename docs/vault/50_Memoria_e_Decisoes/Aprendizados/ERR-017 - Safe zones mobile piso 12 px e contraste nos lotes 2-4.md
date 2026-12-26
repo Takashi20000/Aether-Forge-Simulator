@@ -35,7 +35,7 @@ Layouts sem reserva matemática para a PlayerList (~220 px à direita, topo 160 
 
 ## Regra preventiva
 
-Na próxima vez, meça a colisão da HUD com `tools/qa/auditar_hud.luau` nas 3 resoluções (667×375, 844×390, 1280×720) e mantenha o piso de 12 px e o contraste conferidos em print 16:9 antes de aprovar.
+Meça a colisão da HUD com `tools/qa/auditar_hud.luau` em 667×375, 844×390 e 1280×720; mantenha piso de 12 px e contraste em print 16:9.
 
 ## Ligações
 

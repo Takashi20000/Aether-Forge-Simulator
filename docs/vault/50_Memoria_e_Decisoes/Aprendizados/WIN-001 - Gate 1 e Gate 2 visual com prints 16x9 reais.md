@@ -26,7 +26,7 @@ Asserções verificáveis no Output + evidência visual real do Studio + propor�
 
 ## Quando repetir
 
-Repita sempre que aprovar HUD, cena ou tela: valide asserções no Output, capture print 16:9 real via `capturar_studio.ps1` (ou wrapper `docs/handoffs/shot.ps1`) e confira a imagem antes de marcar pronto.
+Ao aprovar HUD, cena ou tela: valide asserções no Output, capture print 16:9 real via `capturar_studio.ps1` (ou `docs/handoffs/shot.ps1`) e confira a imagem.
 
 ## Referência
 

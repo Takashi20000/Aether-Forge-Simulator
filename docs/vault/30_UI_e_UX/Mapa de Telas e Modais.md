@@ -3,8 +3,8 @@ id: mapa-telas-modais
 tipo: mapa
 dominio: ui
 status: ativo
-versao_ref: v263
-atualizado_em: 2026-12-23
+versao_ref: v264
+atualizado_em: 2026-12-26
 arquivos_fonte: [src/client/Hud.luau, src/client/ui/DiarioPanel.luau, src/client/ui/SantuarioEterPanel.luau, src/client/ui/AlertPopupController.luau, src/client/ui/CustomPromptController.luau, src/client/gameplay/RoletaController.luau, src/client/gameplay/AdminPanel.luau, src/client/gameplay/EggHatchController.luau]
 tags: [ui, mapa]
 ---
@@ -32,8 +32,9 @@ Fontes: `src/client/Hud.luau` (~7.320 L), `src/client/ui/*`, `src/client/gamepla
 | Roleta da Sorte | `src/client/gameplay/RoletaController.luau` (856 L) | modal 260x240 até 800x700, `UIScale` com reserva inferior 56, roda 400x400, 8 fatias |
 | Ovos (chocar) | `src/client/gameplay/EggHatchController.luau` (~1.025 L) | modal 620x340, chips de raridade, botões `UiTheme.botao`, envia `ComprarOvo` |
 | Painel ADM | `src/client/gameplay/AdminPanel.luau` (896 L) | shell `PAINEL ADM`, 4 abas (Economia, Pets/Ovos, Eventos, Teleporte), chips 66x28, linhas 48 px (30 px em interruptores/recursos), títulos 18 px, scrollbar visível `(148,168,200)`, 4 recursos visíveis no dock 1280×720 |
-| Alerta flutuante | `src/client/ui/AlertPopupController.luau` (245 L) | 360x42, `UISizeConstraint` 220x38–420x60, Y alvo 180, min 120 |
-| Prompt de balao | `src/client/ui/CustomPromptController.luau` (194 L) | `AlwaysOnTop`, `MaxDistance=40` (30 touch/36 desktop?), largura clamp 84–250, `GetTextSize` |
+| Alerta flutuante | `src/client/ui/AlertPopupController.luau` | Caixa lógica 380x46 em faixa central abaixo da pilha (topo → banner → chips → alerta); se já está no lugar só troca conteúdo (micro tween), senão entra por baixo (`yAlvo+10`→`yAlvo`, 0,18 s) e sai para `yAlvo+8` (0,16 s); `definirY` com clamp 8 |
+| Prompt de balao | `src/client/ui/CustomPromptController.luau` | `AlwaysOnTop`, `MaxDistance=40`, nudge throttle 0,1 s contra `BarraTopo` (folga 4) e contra `GuiaObjetivo`/`BarraMochilaHUD` (folga 6, via `HudLayout.deslocamentoPrompt`/`deslocamentoPromptBaixo`); largura clamp 84–250, `GetTextSize` |
+| HUD v2 (faixas) | `src/shared/HudLayout.luau`, `src/client/Hud.luau` | `BarraTopo` (pílulas + `Nivel` + `XP` + `Combo`), `Anuncio` com `larguraBanner`, `ChipsBuffs` (suprimido vazio/em conflito), `GuiaObjetivo` (topo ou rodapé acima da `BarraMochilaHUD`), `AlertaPopup`; `BarraTopo`+Backpack nativas ocultas em modais; relatório `docs/auditoria/revisao-hud-v265.md` |
 
 - **Auto hatch / boosters:** `AutoHatchController.luau`, `EterController.luau`, `PortalController.luau` (envia `VIPComprado`), `Effects.luau` (FloatText, Popup3D, shake, swing).
 - **Mapa e modo de teste:** [[Safe Zones Mobile e Desktop]] · [[Design System (UiTheme e Icones)]].

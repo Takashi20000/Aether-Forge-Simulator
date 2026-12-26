@@ -1,6 +1,16 @@
 --!strict
 -- Tema visual glossy RPG: cores, gradientes e animações reutilizáveis da UI.
 local TweenService = game:GetService("TweenService")
+local Preferencias = require(script.Parent.Preferencias)
+
+-- Efeitos reduzidos: sem Partículas ou sem Feedback, pulsos/hover animados param.
+local tweensToque: { [GuiObject]: Tween } = {}
+local tweensPulso: { [GuiObject]: Tween } = {}
+local tweensPulsoUnico: { [GuiObject]: Tween } = {}
+
+local function animacoesAtivas(): boolean
+	return Preferencias.Particulas ~= false and Preferencias.Feedback ~= false
+end
 
 local UiTheme = {
 	-- Paleta escura única: todo painel nasce destas três bases.
@@ -23,6 +33,7 @@ local UiTheme = {
 }
 
 -- Semântica de cor: os botões novos pedem a intenção, não um RGB solto.
+UiTheme.animacoesAtivas = animacoesAtivas
 UiTheme.sucesso = Color3.fromRGB(46, 186, 108)
 UiTheme.acao = Color3.fromRGB(52, 152, 235)
 UiTheme.aviso = Color3.fromRGB(255, 196, 64)
@@ -232,12 +243,23 @@ function UiTheme.botao(opcoes: OpcoesBotao): TextButton
 	escalaToque.Name = "EscalaToque"
 	escalaToque.Parent = botao
 	local function pulsar(alvo: number)
-		if botao:GetAttribute("Desabilitado") == true then
+		if botao:GetAttribute("Desabilitado") == true or botao:GetAttribute("PulsoAtivo") == true then
 			return
 		end
-		TweenService:Create(escalaToque, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Scale = alvo,
-		}):Play()
+		local anterior = tweensToque[botao]
+		if anterior then
+			anterior:Cancel()
+		end
+		if not animacoesAtivas() then
+			escalaToque.Scale = 1
+			return
+		end
+		local t =
+			TweenService:Create(escalaToque, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Scale = alvo,
+			})
+		tweensToque[botao] = t
+		t:Play()
 	end
 	botao.MouseButton1Down:Connect(function()
 		pulsar(0.96)
@@ -258,25 +280,155 @@ function UiTheme.estadoBotao(botao: TextButton, estado: string, cor: Color3?)
 	aplicarVisual(botao, estado, cor)
 end
 
--- Anima hover e clique do botão.
+-- Anima hover e clique do botão (cancela o tween anterior e respeita efeitos reduzidos).
 function UiTheme.animar(botao: GuiButton)
 	local original = botao.Size
+	local ativo: Tween? = nil
+	local function animarPara(novo: UDim2, info: TweenInfo)
+		if not animacoesAtivas() then
+			botao.Size = novo
+			return
+		end
+		if ativo then
+			ativo:Cancel()
+		end
+		ativo = TweenService:Create(botao, info, { Size = novo })
+		if ativo then
+			ativo:Play()
+		end
+	end
 	botao.MouseEnter:Connect(function()
 		-- Back/Out: o botão "salta" um pouco ao entrar, dando peso de botão físico.
-		TweenService:Create(botao, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Size = UDim2.new(
+		animarPara(
+			UDim2.new(
 				original.X.Scale * 1.06,
 				original.X.Offset * 1.06,
 				original.Y.Scale * 1.06,
 				original.Y.Offset * 1.06
 			),
-		}):Play()
+			TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		)
 	end)
 	botao.MouseLeave:Connect(function()
 		-- Quart/Out: volta rápida e sem quique, para não parecer travada.
-		TweenService:Create(botao, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Size = original,
-		}):Play()
+		animarPara(original, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
+	end)
+end
+
+-- Devolve a UIScale ativa do objeto (reaproveita EscalaToque; cria "Pulso" se faltar).
+-- O Roblox só aplica uma UIScale por GuiObject; compartilhar evita pulso invisível.
+local function garantirPulso(objeto: GuiObject): UIScale
+	local existente = objeto:FindFirstChild("Pulso") or objeto:FindFirstChild("EscalaToque")
+	if existente and existente:IsA("UIScale") then
+		return existente
+	end
+	local nova = Instance.new("UIScale")
+	nova.Name = "Pulso"
+	nova.Scale = 1
+	nova.Parent = objeto
+	return nova
+end
+
+-- Pulso contínuo para CTAs acionáveis (badge GRÁTIS, RESGATAR, mochila cheia).
+function UiTheme.pulsar(objeto: GuiObject, ativo: boolean, pico: number?)
+	local permitido = animacoesAtivas()
+	local ativoAtual = objeto:GetAttribute("PulsoAtivo") == true
+	if ativo and permitido and ativoAtual and tweensPulso[objeto] then
+		return
+	end
+	if not ativo and not ativoAtual and not tweensPulso[objeto] then
+		return
+	end
+	local escala = garantirPulso(objeto)
+	local anterior = tweensPulso[objeto]
+	if anterior then
+		anterior:Cancel()
+		tweensPulso[objeto] = nil
+	end
+	local toque = tweensToque[objeto]
+	if toque then
+		toque:Cancel()
+		tweensToque[objeto] = nil
+	end
+	escala.Scale = 1
+	objeto:SetAttribute("PulsoAtivo", ativo and permitido)
+	if not ativo or not permitido then
+		return
+	end
+	local alvo = pico or 1.06
+	local tween = TweenService:Create(
+		escala,
+		TweenInfo.new(0.62, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Scale = alvo }
+	)
+	tweensPulso[objeto] = tween
+	tween:Play()
+end
+
+-- Pulso único (ganho de XP, subir de nível): cancela o anterior antes de tocar.
+function UiTheme.pulsoUnico(objeto: GuiObject, pico: number?, duracao: number?)
+	local escala = garantirPulso(objeto)
+	local anterior = tweensPulsoUnico[objeto]
+	if anterior then
+		anterior:Cancel()
+		tweensPulsoUnico[objeto] = nil
+	end
+	local alvo = pico or 1.12
+	if not animacoesAtivas() then
+		escala.Scale = 1
+		return
+	end
+	escala.Scale = alvo
+	local tween = TweenService:Create(
+		escala,
+		TweenInfo.new(duracao or 0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	)
+	tweensPulsoUnico[objeto] = tween
+	tween:Play()
+end
+
+-- Micro-interação para botões legados: brilho no hover e toque com mola.
+function UiTheme.microInteracao(botao: GuiButton, corNormal: Color3)
+	local escalaExistente = botao:FindFirstChild("EscalaToque")
+	local escala: UIScale
+	if escalaExistente and escalaExistente:IsA("UIScale") then
+		escala = escalaExistente
+	else
+		escala = Instance.new("UIScale")
+		escala.Name = "EscalaToque"
+		escala.Parent = botao
+	end
+	local function toque(alvo: number)
+		if botao:GetAttribute("PulsoAtivo") == true then
+			return
+		end
+		local anterior = tweensToque[botao]
+		if anterior then
+			anterior:Cancel()
+		end
+		if not animacoesAtivas() then
+			escala.Scale = 1
+			return
+		end
+		local t = TweenService:Create(escala, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Scale = alvo,
+		})
+		tweensToque[botao] = t
+		t:Play()
+	end
+	botao.MouseEnter:Connect(function()
+		botao.BackgroundColor3 = corNormal:Lerp(Color3.new(1, 1, 1), 0.14)
+	end)
+	botao.MouseLeave:Connect(function()
+		botao.BackgroundColor3 = corNormal
+		toque(1)
+	end)
+	botao.MouseButton1Down:Connect(function()
+		toque(0.95)
+	end)
+	botao.MouseButton1Up:Connect(function()
+		toque(1)
 	end)
 end
 

@@ -26,7 +26,7 @@ Cobertura exaustiva de estados + evidência visual real + triagem por severidade
 
 ## Quando repetir
 
-Repita antes de ciclos grandes de UI: enumere os estados, capture prints 16:9, classifique por severidade e corrija em lotes com gate + Output limpo + nova captura entre lotes.
+Em ciclos grandes de UI: enumere estados, capture prints 16:9, classifique por severidade e corrija em lotes com gate, Output limpo e nova captura.
 
 ## Referência
 

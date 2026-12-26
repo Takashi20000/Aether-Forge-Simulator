@@ -120,6 +120,7 @@ registrar("BigNum", noMath, "BigNum", "src/shared/math/BigNum.luau")
 registrar("RoletaConfig", noConfig, "RoletaConfig", "src/shared/config/RoletaConfig.luau")
 registrar("BoostConfig", noConfig, "BoostConfig", "src/shared/config/BoostConfig.luau")
 registrar("PlayerStats", noConfig, "PlayerStats", "src/shared/config/PlayerStats.luau")
+registrar("HudLayout", noShared, "HudLayout", "src/shared/HudLayout.luau")
 
 local noServer = criarNo("Server")
 local noCore = anexar(noServer, "core", criarNo("core"))

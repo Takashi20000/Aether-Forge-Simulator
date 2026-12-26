@@ -172,7 +172,7 @@ local function estilizarBotao(b: TextButton, texto: string, cor: Color3?)
 	stroke.Parent = b
 	-- Texto branco com um contorno escuro para manter leitura sobre qualquer cor.
 	b.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
-	b.TextStrokeTransparency = 0.4
+	b.TextStrokeTransparency = 0.2
 end
 
 -- Marco do Diário: 4 blocos separados (título em até 2 linhas, progresso, recompensa e status).
@@ -1097,7 +1097,11 @@ function DiarioPanel.atualizar(estado: Estado)
 					if status and status:IsA("TextLabel") then
 						status.Text = textoStatus
 						status.TextColor3 = corStatusText
+						status.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
+						status.TextStrokeTransparency = 0.25
 						status.BackgroundColor3 = corStatusBg
+						-- Pulso discreto só no CTA acionável (RESGATAR).
+						UiTheme.pulsar(status, pronto, 1.06)
 					end
 					local tituloLbl = bt:FindFirstChild("Titulo")
 					if tituloLbl and tituloLbl:IsA("TextLabel") then

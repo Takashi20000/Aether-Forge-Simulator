@@ -35,7 +35,7 @@ O efeito `glossy` desenhava um Frame por cima do texto do botão; cores claras (
 
 ## Regra preventiva
 
-Na próxima vez, deixe brilho/glossy sempre atrás do texto, use `MaxDistance` ≥ 40 em prompts e valide a pilha de topo (ZIndex) em print 16:9 real antes de aprovar.
+Brilho/glossy sempre atrás do texto; `MaxDistance` ≥ 40 em prompts; valide a pilha de topo (ZIndex) em print 16:9.
 
 ## Ligações
 
