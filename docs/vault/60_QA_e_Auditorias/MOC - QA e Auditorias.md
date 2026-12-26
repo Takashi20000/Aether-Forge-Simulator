@@ -4,14 +4,14 @@ tipo: moc
 dominio: qa
 status: ativo
 versao_ref: v264
-atualizado_em: 2026-12-24
-arquivos_fonte: [tools/ci/verify.ps1, tools/verificar_handoff.ps1, tools/qa/auditar_hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md, docs/qa/auditoria_tecnica_pos_v263.md, docs/auditoria/mega-refino-v265-log.md, docs/auditoria/pente-fino-src-v265.md, docs/auditoria/simulacao-economia-v265.md, docs/auditoria/performance-e-seguranca-v265.md, tools/auditar_projeto.py, tests/run.luau]
+atualizado_em: 2026-12-26
+arquivos_fonte: [tools/ci/verify.ps1, tools/verificar_handoff.ps1, tools/qa/auditar_hud.luau, docs/qa/2026-12-20-auditoria-completa-hud.md, docs/qa/auditoria_tecnica_pos_v263.md, docs/auditoria/mega-refino-v265-log.md, docs/auditoria/pente-fino-src-v265.md, docs/auditoria/simulacao-economia-v265.md, docs/auditoria/cenarios-pacing-rebirth-v265.md, docs/auditoria/performance-e-seguranca-v265.md, tools/auditar_projeto.py, tools/simular_pacing_rebirth.py, tests/run.luau]
 tags: [qa, indice]
 ---
 
 # MOC - QA e Auditorias
 
-Controle de qualidade da **v264 publicada** e da branch **`feat/mega-refino-v265`** (não publicada): gates automáticos, auditoria visual/matemática da HUD, smoke test e critérios de pre-publish.
+Controle de qualidade da **v264 publicada** e da **v265** (branch `feat/mega-refino-v265` já mergeada na `main` em `a7e8c08`, ainda não publicada): gates automáticos, auditoria visual/matemática da HUD, smoke test e critérios de pre-publish.
 
 - Voltar: [[000 - Home Aether Forge]] · [[001 - Context Router (Guia para Agentes)]]
 
@@ -24,7 +24,7 @@ Controle de qualidade da **v264 publicada** e da branch **`feat/mega-refino-v265
 
 ## Relatórios e ferramentas
 
-- **Mega Refino v265:** `docs/auditoria/mega-refino-v265-log.md`, `docs/auditoria/revisao-hud-v265.md` (HUD v2: contraste mobile, faixas sem colisão, `HudLayout` 15 testes, 92/92), `pente-fino-src-v265.md`, `simulacao-economia-v265.md`, `performance-e-seguranca-v265.md`; tooling: `docs/tooling/avaliacao-mcps-2026.md`, `revisao-blender-v5.md`, `checklist-final-15-sfx.md`.
+- **Mega Refino v265:** `docs/auditoria/mega-refino-v265-log.md`, `docs/auditoria/revisao-hud-v265.md` (HUD v2: contraste mobile, faixas sem colisão, `HudLayout` 15 testes, 92/92), `pente-fino-src-v265.md`, `simulacao-economia-v265.md`, `cenarios-pacing-rebirth-v265.md` (estudo read-only de pacing; Híbrido recomendado não aplicado; `tools/simular_pacing_rebirth.py`), `performance-e-seguranca-v265.md`; tooling: `docs/tooling/avaliacao-mcps-2026.md`, `revisao-blender-v5.md`, `checklist-final-15-sfx.md` (reenquadrado em 10/15 e roteiro pré-publish).
 - **Auditoria técnica pós-v263:** `docs/qa/auditoria_tecnica_pos_v263.md`; SFX: `docs/tooling/auditoria_sfx_6_15.md` e `docs/tooling/checklist-upload-sfx.md`.
 - **Testes e auditoria automática:** `lune run tests/run.luau` (**92 testes puros**), `docs/auditoria/revisao-hud-v265.md` (revisão HUD v2, 14 prints `*_hudv2.png`), `python tools/auditar_projeto.py` (8 verificações determinísticas).
 - **Auditoria completa:** `docs/qa/2026-12-20-auditoria-completa-hud.md` (base `730bdc2`, 45 estados, 39 prints).

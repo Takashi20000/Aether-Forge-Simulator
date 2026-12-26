@@ -6,8 +6,8 @@ data: 2026-12-24
 commit: f23afc6
 status: ativo
 versao_ref: v264
-atualizado_em: 2026-12-24
-arquivos_fonte: [tools/ler_configs_v265.luau, tools/simulador_economia_v265.py, tools/simular_economia.py, docs/auditoria/simulacao-economia-v265.md, tests/economia-v265.spec.luau]
+atualizado_em: 2026-12-26
+arquivos_fonte: [tools/ler_configs_v265.luau, tools/simulador_economia_v265.py, tools/simular_economia.py, tools/simular_pacing_rebirth.py, docs/auditoria/simulacao-economia-v265.md, docs/auditoria/cenarios-pacing-rebirth-v265.md, tests/economia-v265.spec.luau]
 tags: [economia, ferramenta, balanceamento]
 ---
 
@@ -24,13 +24,15 @@ tags: [economia, ferramenta, balanceamento]
 
 Ler as configs reais evita drift entre documento e jogo; rodar antes e depois no mesmo modelo isolou 5 bugs de fórmula (ERR-025) e quantificou o muro pós-R10 (custo ×2,6 vs bônus linear +0,5). O relatório `docs/auditoria/simulacao-economia-v265.md` registra os números e o backlog de balanceamento.
 
+Em 26/12/2026 o mesmo núcleo ganhou o runner de cenários `tools/simular_pacing_rebirth.py` (somente leitura; sobrescreve `C`/`C_final`/`marco`/`b` em memória) e um desempate determinístico de pets em `S.equipar` por `(mult_pet × mult_estágio, nome)` — o `sorted` original usava hash de string, que varia por processo (`PYTHONHASHSEED`). O estudo `docs/auditoria/cenarios-pacing-rebirth-v265.md` registra baseline R16/R21/R25, Equilibrado R14/R17/R20, Sustentado R23/R29/R30 e o **Híbrido recomendado (`C=3,0` até n=10, `C_final=1,8` depois, `b=0,50`)** → Casual R17, Engajado R25, Power R30; diffs propostos **não aplicados**. Reprodução: `python tools/simular_pacing_rebirth.py --listar` e `python tools/simular_pacing_rebirth.py --cenarios baseline h30_18_m10 --json-out "$env:TEMP\\pacing.json"`.
+
 ## Quando repetir
 
 Antes de alterar preço, recompensa, ovo, roleta, pacote ou curva de Rebirth: rode `python tools/simular_economia.py --relatorio docs/auditoria/simulacao-economia-v265.md` e compare com a tabela anterior e os testes Lune de economia.
 
 ## Referência
 
-- `tools/simular_economia.py`, `tools/simulador_economia_v265.py`, `tools/ler_configs_v265.luau`, `tests/economia-v265.spec.luau`, `docs/auditoria/simulacao-economia-v265.md`, [[RFC-Mega-Pesquisa-e-Melhorias-v265+]].
+- `tools/simular_economia.py`, `tools/simulador_economia_v265.py`, `tools/simular_pacing_rebirth.py`, `tools/ler_configs_v265.luau`, `tests/economia-v265.spec.luau`, `docs/auditoria/simulacao-economia-v265.md`, `docs/auditoria/cenarios-pacing-rebirth-v265.md`, [[RFC-Mega-Pesquisa-e-Melhorias-v265+]].
 
 ## Ligações
 
