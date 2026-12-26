@@ -4,7 +4,7 @@ tipo: guia
 dominio: audio
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-24
+atualizado_em: 2026-12-26
 arquivos_fonte: [assets/sfx/manifesto_sfx.json, tools/sfxmint_fetch.py, tools/sfxmint_daily.ps1, tools/subir_sfx_roblox.py, tools/preparar_sfx_upload.py, src/shared/config/SfxConfig.luau, src/client/SfxPlayer.luau, src/client/Sons.luau, src/client/init.client.luau, src/client/Hud.luau, src/client/gameplay/RoletaController.luau, src/client/gameplay/EggHatchController.luau, src/client/gameplay/AdminPanel.luau, src/client/ui/DiarioPanel.luau, docs/tooling/pipeline-sfxmint.md]
 tags: [audio, referencia]
 ---
@@ -48,14 +48,14 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 
 ## Automação diária (SFXMint)
 
-- **Limite:** 3 downloads diferentes/dia (site + API somados); reset **00:00 UTC / 21:00 BRT**.
+- **Limite:** 3 downloads diferentes/dia (site + API somados); reset **00:00 UTC / 21:00 BRT**; até **10/mês via API/MCP** (teto atingido em 24/12/2026 — ver execuções abaixo).
 - **Task Scheduler:** tarefa Windows `AetherForge-SFXMint-Daily` diária às **21:05** (horário local -03:00) com `-StartWhenAvailable`; executa `tools/sfxmint_daily.ps1` (lê `SFXMINT_API_KEY` do escopo User sem imprimir; consulta `--status`; se 15/15 grava `COMPLETO (15/15)` em `assets/sfx/sfxmint_daily.log` e remove a própria tarefa; senão roda `--baixar --quiet`, loga e atualiza a vault com `tools/atualizar_vault.py` se baixou arquivo novo). **Nunca commita.**
 - **OpenCode Automations:** já existe a automação "Verificação diária de gates (verify.ps1)" às 09:00 `America/Sao_Paulo`; não duplicar a coleta SFXMint (Task Scheduler e o primário, roda sem tokens e com app fechado). Opcionalmente, o agente pode ler `assets/sfx/sfxmint_daily.log` ou rodar `--status` sob demanda.
 - **Comandos úteis:**
   - `python tools/sfxmint_fetch.py --status` (local, sem rede: X/15, faltam, reset);
   - `python tools/sfxmint_fetch.py --baixar --quiet` (1 linha; pula arquivo existente > 0 bytes; em HTTP 429 para imediatamente e oculta URLs `/pay/...` nos logs);
   - `powershell -ExecutionPolicy Bypass -File tools/sfxmint_daily.ps1 -DryRun` (teste seguro, sem gastar cota);
-  - `python tools/subir_sfx_roblox.py` (dry-run por padrão; só `--confirmar` com aprovação).
+  - `python tools/subir_sfx_roblox.py` (dry-run por padrão; lê `assets/sfx/upload/` por padrão e alerta eventos sem arquivo preparado; só `--confirmar` com aprovação).
 
 ## Pré-flight da automação 21:05 (22/12/2026 — sem gastar cota)
 
@@ -66,11 +66,13 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 - **Task Scheduler:** `State=Ready`, `NextRunTime=22/12/2026 21:05:00`, `LastTaskResult=267011` (ainda não executou), `NumberOfMissedRuns=0`.
 - **Cota:** 3/3 downloads do dia já gastos; nenhum `--baixar` foi executado neste pré-flight; a tarefa roda às 21:05 BRT, após o reset (00:00 UTC).
 
-## Execuções e auditoria (22–23/12/2026)
+## Execuções e auditoria (22–25/12/2026)
 
 - **22/12 21:05 (agendada):** baixou **3** (`ui_success.ogg` 18.056 B, `ui_error.mp3` 6.730 B, `ui_select.ogg` 31.452 B) → **6/15 prontos, 9/15 faltando**; `assets/sfx/manifesto_sfx.json` atualizado (`gerado_em: 2026-12-23T03:53:15Z`, `arquivo_baixado: true` e `bytes` nos 6) e vault regenerada. Em seguida a cota diária respondeu HTTP 429.
 - **23/12 21:05 (agendada):** baixou **3** (`mine_hit.mp3` 8.820 B, `egg_shake.mp3` 25.120 B, `egg_hatch.mp3` 26.374 B) → **9/15 prontos, 6/15 faltando**; `Get-ScheduledTaskInfo` → `LastRunTime=23/12/2026 21:05:01`, `LastTaskResult=0`, `NumberOfMissedRuns=0`, `NextRunTime=24/12/2026 21:05:00`; log `[2026-12-23 21:05:11] baixar (exit 0): SFXMint: 3 baixado(s) nesta execucao | 9/15 prontos | faltam 6/15` + `vault atualizado apos 3 audio(s) novo(s)`; a cota diária respondeu HTTP 429 após os 3 downloads. `assets/sfx/manifesto_sfx.json` atualizado (`gerado_em: 2026-12-24T00:05:11Z`, `arquivo_baixado: true` e `bytes` nos 9). Restam 6 (`roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`); próximas execuções 24/12 e 25/12 às 21:05 BRT (12/15 → 15/15, auto-remove em 15/15).
 - **23/12 00:53:15 (extra):** rodou `--baixar`, baixou **0** e recebeu HTTP 429 (nenhuma cota nova). Auditoria read-only: `AetherForge-SFXMint-Daily` tem **uma única** `CalendarTrigger` diária (`StartBoundary=2026-12-22T21:05:00-03:00`, `DaysInterval=1`), `MultipleInstancesPolicy=IgnoreNew`, `StartWhenAvailable=true`, `ExecutionTimeLimit=PT15M`; `LastRunTime=22/12/2026 21:05:00`, `LastTaskResult=0`, `NextRunTime=23/12/2026 21:05:00`, `NumberOfMissedRuns=0`; nenhuma outra tarefa SFX. O log `Microsoft-Windows-TaskScheduler/Operational` está desabilitado (`IsEnabled=False`), então o chamador não é rastreável; a evidência indica execução manual/externa do script, não catch-up do agendador. Nenhum ajuste na tarefa foi necessário.
+- **24/12 21:05 (agendada):** baixou **1** (`roulette_tick.mp3` 7.148 B) → **10/15 prontos, 5/15 faltando**; log `[2026-12-24 21:05:06] baixar (exit 0): SFXMint: 1 baixado(s) nesta execucao | 10/15 prontos | faltam 5/15 | reset 00:00 UTC / 21:00 BRT | limite diario HTTP 429`; a tentativa seguinte (`roulette_win`) recebeu HTTP 429. `roulette_tick` foi o 10º download permitido via API/MCP; `assets/sfx/manifesto_sfx.json` atualizado (`gerado_em: 2026-12-25T00:05:06Z`).
+- **25/12 21:05 (agendada):** baixou **0** (`roulette_win` bateu HTTP 429 de imediato e o loop de `tools/sfxmint_fetch.py` parou) → **10/15 prontos, 5/15 faltando**; log `[2026-12-25 21:05:05] baixar (exit 0): SFXMint: 0 baixado(s) nesta execucao | 10/15 prontos | faltam 5/15 | reset 00:00 UTC / 21:00 BRT | limite diario HTTP 429`; manifesto só atualizou `gerado_em: 2026-12-26T00:05:05Z`; nenhum arquivo novo. `Get-ScheduledTaskInfo`: `State=Ready`, `LastRun=25/12/2026 21:05:01`, `LastResult=0`, `NextRun=26/12/2026 21:05:00`, `MissedRuns=0`. **Causa/projeção:** o teto mensal de 10 downloads via API/MCP do SFXMint foi atingido em 24/12; o 429 persiste mesmo após o reset diário, então a automação não fecha 15/15 neste ciclo — os 5 restantes (`roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`) só após renovação de cota/período ou fonte manual (sem gastar cota). A tarefa só se auto-remove ao atingir 15/15.
 
 ## Integração (módulo central criado; IDs reais pendentes)
 
@@ -99,13 +101,13 @@ Política de áudio: `no_annoying_sounds=True`, categorias `hit, footstep, picku
 | `potion_use` | `src/client/Hud.luau` — botão `Ativar` da Loja > Poções e clique no frasco (`Frascos`) | Ativar poção de boost |
 
 - **Guia para ativar os sons:** depois de ouvir/aprovar e subir os 15 sons (`python tools/subir_sfx_roblox.py --confirmar`), preencher cada `Id` em `SfxConfig.luau` com `rbxassetid://<id_real>`. `Sons.luau` continua com os 9 sons locais `rbxasset://` em 2 canais como fallback e chave liga/desliga; `src/client/ClientAnimationController.client.luau` permanece intocado.
-- `tools/subir_sfx_roblox.py` imprime, no dry-run e após upload, o destino exato em `src/shared/config/SfxConfig.luau`; nenhum ID fictício foi criado. A entrega no jogo fica para o próximo publish controlado (v263 segue publicada).
+- `tools/subir_sfx_roblox.py` imprime, no dry-run e após upload, o destino exato em `src/shared/config/SfxConfig.luau`; nenhum ID fictício foi criado. A entrega no jogo fica para o próximo publish controlado (v264 `5d2da70` segue publicada).
 
 ## Preparo não destrutivo para upload (24/12/2026)
 
 - **`tools/preparar_sfx_upload.py`** (stdlib + `ffmpeg`/`ffprobe`): lê o manifesto (`arquivo_baixado: true`), mede com `silencedetect` (-50 dB/30 ms) e `volumedetect`, corta silêncio inicial/final ≥ 0,10 s com margem 10 ms e fade-in 8 ms/fade-out 10 ms **só no lado cortado**, normaliza apenas pico < -6,0 dBFS (alvo -1,5 dBFS; teto ≤ -1,0 dBFS) e copia byte a byte os `PRONTO`; nunca altera os originais CC0 em `assets/sfx/`, grava em `assets/sfx/upload/` (ignorada no Git), revalida cada saída e gera `docs/tooling/sfx-upload-comparativo.md`.
-- **Resultado 9/15:** total 196.046 B → 143.093 B; 11,893787 s → 7,494195 s; 5 aparados (`ui_click`, `ui_toggle` +18,10 dB, `ui_notify`, `ui_success`, `ui_select` em 2 passadas até 0,858 s), 4 cópias idênticas (`ui_error`, `mine_hit`, `egg_shake`, `egg_hatch`); picos finais ≤ -1,0 dBFS; SHA-256 dos 9 originais inalterados. Em 15/15 basta reexecutar o script (sem rede/cota SFXMint).
-- **Cota:** 9/15 intactos; próxima execução automática 24/12/2026 21:05 BRT (faltam 6: `roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`).
+- **Resultado 10/15 (26/12/2026):** total 203.194 B → 147.570 B; 12,277007 s → 7,678118 s; 6 aparados (`ui_click`, `ui_toggle` +18,10 dB, `ui_notify`, `ui_success`, `ui_select`, `roulette_tick` 0,383220 s → 0,183923 s e 7.148 B → 4.477 B), 4 cópias idênticas (`ui_error`, `mine_hit`, `egg_shake`, `egg_hatch`), 1 normalização; picos finais ≤ -1,0 dBFS; SHA-256 dos 10 originais inalterados; 10 arquivos em `assets/sfx/upload/`; 5 pendentes (`roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`). (Histórico 9/15 em 24/12: 196.046 B → 143.093 B; 11,893787 s → 7,494195 s.) Em 15/15 basta reexecutar o script (sem rede/cota SFXMint).
+- **Cota e upload:** 10/15 baixados; a tarefa segue `Ready` com `NextRun=26/12/2026 21:05:00`, mas o teto mensal de 10 downloads via API/MCP foi atingido (HTTP 429 em 24–25/12). `tools/subir_sfx_roblox.py` agora lê `assets/sfx/upload/` por padrão, valida existência/`bytes > 0`/`arquivo_baixado` e alerta os 5 eventos não preparados; dry-run listou 10 arquivos em 26/12 sem enviar nada.
 
 ## Ligações
 

@@ -4047,14 +4047,13 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	layoutRunas.SortOrder = Enum.SortOrder.LayoutOrder
 	layoutRunas.Parent = listaRunas
 
-	local RUNAS_INFO: { [string]: { Desc: string, Icone: string, Cor: Color3 } } = {
+	local RUNAS_INFO: { [string]: { Desc: string?, Icone: string, Cor: Color3 } } = {
 		Sorte = {
 			Desc = "+10% de chance de pets raros e lendários nos ovos.",
 			Icone = "CristalEter",
 			Cor = Color3.fromRGB(190, 120, 255),
 		},
 		Velocidade = {
-			Desc = "+25% de velocidade de movimento pelo mapa.",
 			Icone = "PocaoVelocidade",
 			Cor = Color3.fromRGB(100, 225, 255),
 		},
@@ -4062,12 +4061,21 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	for i, chave in ipairs({ "Sorte", "Velocidade" }) do
 		local runa: any = (Config.Runas :: any)[chave]
 		if runa then
-			local info = RUNAS_INFO[chave]
+			local info: { Desc: string?, Icone: string, Cor: Color3 } = RUNAS_INFO[chave]
 				or {
 					Desc = "Bônus permanente de progressão.",
 					Icone = "CristalEter",
 					Cor = UiTheme.Roxo,
 				}
+			-- Velocidade reduz o cooldown de mineracao; percentual lido direto da config.
+			local descTexto = info.Desc or "Bônus permanente de progressão."
+			if chave == "Velocidade" then
+				local bonus = tonumber(runa.Bonus) or 0
+				descTexto = string.format(
+					"Reduz em %d%% o cooldown de mineração (cristais, Éter e Meteoro).",
+					math.floor(bonus * 100 + 0.5)
+				)
+			end
 			local card = Instance.new("Frame")
 			card.Name = "Runa_" .. chave
 			card.Size = UDim2.new(1, -8, 0, 124)
@@ -4116,7 +4124,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 			nome.Size = UDim2.new(1, -196, 0, 22)
 			nome.Font = UiTheme.CorpoBold
 			nome.ZIndex = 4
-			local desc = rotulo(card, "Desc", info.Desc, UDim2.new(0, 82, 0, 35), UiTheme.TextoSuave, 13)
+			local desc = rotulo(card, "Desc", descTexto, UDim2.new(0, 82, 0, 35), UiTheme.TextoSuave, 13)
 			desc.Size = UDim2.new(1, -100, 0, 36)
 			desc.TextWrapped = true
 			desc.TextYAlignment = Enum.TextYAlignment.Top
@@ -6087,7 +6095,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	versaoConfig.BackgroundTransparency = 1
 	versaoConfig.Position = UDim2.new(0, 20, 0, 312)
 	versaoConfig.Size = UDim2.new(1, -40, 0, 20)
-	versaoConfig.Text = "Aether Forge · v" .. Config.Versao
+	versaoConfig.Text = Config.VersaoExibicao
 	versaoConfig.Font = UiTheme.CorpoBold
 	versaoConfig.TextSize = 14
 	versaoConfig.TextColor3 = UiTheme.Dourado

@@ -3,6 +3,8 @@
 local Config = {
 	NomeJogo = "Aether Forge Simulator",
 	Versao = "2.5.5",
+	-- Rotulo exibido no modal de Configuracoes (branch pre-publish, sem inventar versao publicada).
+	VersaoExibicao = "Aether Forge · v265 (pré-publish)",
 
 	-- Tetos globais: barreira anti-inf/NaN para toda economia.
 	LimiteGlobal = 1000000,

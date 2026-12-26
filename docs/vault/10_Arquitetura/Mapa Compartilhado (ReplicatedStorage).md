@@ -30,7 +30,7 @@ Módulos em `src/shared` (24 arquivos Luau):
 | `src/shared/config/RoletaConfig.luau` | 123 | 2341 |
 | `src/shared/config/SfxConfig.luau` | 42 | 2089 |
 | `src/shared/Economy.luau` | 504 | 16886 |
-| `src/shared/GameConfig.luau` | 356 | 11083 |
+| `src/shared/GameConfig.luau` | 358 | 11238 |
 | `src/shared/Juice.luau` | 66 | 2364 |
 | `src/shared/math/BigNum.luau` | 78 | 2550 |
 | `src/shared/ModelFactory.luau` | 3900 | 128279 |
@@ -44,7 +44,7 @@ Módulos em `src/shared` (24 arquivos Luau):
 | `src/shared/world/Assets3D.luau` | 100 | 2987 |
 | `src/shared/world/Blueprint.luau` | 661 | 21728 |
 | `src/shared/world/WorldRefs.luau` | 42 | 1238 |
-| **Total** | **7626** | **242990** |
+| **Total** | **7628** | **243145** |
 %% AUTO:END %%
 
 ## Responsabilidades

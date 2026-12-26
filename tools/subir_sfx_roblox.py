@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Envia os SFX curados do manifesto para o Roblox via Open Cloud Assets API.
+"""Envia os SFX preparados do manifesto para o Roblox via Open Cloud Assets API.
 
 SEGURO POR PADRAO: sem --confirmar o script apenas valida o manifesto e mostra
 o plano (dry-run); nenhuma chamada de upload e feita.
@@ -8,7 +8,9 @@ o plano (dry-run); nenhuma chamada de upload e feita.
 Fluxo real (quando aprovado):
   1. le .env / ambiente: ROBLOX_OPEN_CLOUD_API_KEY, ROBLOX_CREATOR_USER_ID
      (ou ROBLOX_CREATOR_GROUP_ID);
-  2. para cada som com arquivo local e sem roblox_asset_id, envia
+  2. para cada som sem roblox_asset_id, le por padrao a copia preparada em
+     assets/sfx/upload/ (gerada por tools/preparar_sfx_upload.py, nunca os
+     originais de assets/sfx/), exige arquivo existente e bytes > 0 e envia
      POST https://apis.roblox.com/assets/v1/assets (multipart: request + fileContent);
   3. consulta GET https://apis.roblox.com/assets/v1/operations/{operationId}
      ate concluir e grava o assetId em assets/sfx/manifesto_sfx.json;
@@ -21,6 +23,7 @@ o limite mensal e 100 uploads (conta verificada por ID) ou 10 (sem verificacao).
 O endpoint e beta e pode mudar; confira docs/cloud/guides/usage-assets antes.
 
 Uso:
+    python tools/preparar_sfx_upload.py
     python tools/subir_sfx_roblox.py
     python tools/subir_sfx_roblox.py --evento ui_click --confirmar
 """
@@ -42,6 +45,7 @@ from typing import Any
 RAIZ = Path(__file__).resolve().parents[1]
 ARQ_ENV = RAIZ / ".env"
 MANIFESTO = RAIZ / "assets" / "sfx" / "manifesto_sfx.json"
+PASTA_UPLOAD_PADRAO = RAIZ / "assets" / "sfx" / "upload"
 URL_ASSETS = "https://apis.roblox.com/assets/v1/assets"
 URL_OPERACOES = "https://apis.roblox.com/assets/v1/operations"
 
@@ -256,6 +260,13 @@ def enviar_um(
     return resultado["assetId"] if resultado else None
 
 
+def caminho_exibicao(caminho: Path) -> str:
+    try:
+        return caminho.resolve().relative_to(RAIZ).as_posix()
+    except ValueError:
+        return str(caminho)
+
+
 def mostrar_destino_sfx_config(sons: list[dict[str, Any]]) -> None:
     """Lembra onde os IDs reais entram no jogo depois do upload (nunca inventar IDs)."""
     prontos = [s for s in sons if str(s.get("roblox_asset_id") or "").strip()]
@@ -271,6 +282,12 @@ def main(argv: list[str] | None = None) -> int:
     preparar_console()
     parser = argparse.ArgumentParser(
         description="Upload seguro de SFX do Aether Forge para o Roblox (Open Cloud)."
+    )
+    parser.add_argument(
+        "--pasta-upload",
+        type=Path,
+        default=PASTA_UPLOAD_PADRAO,
+        help="Pasta com os arquivos preparados (padrao: assets/sfx/upload).",
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="Apenas mostra o plano (padrao)."
@@ -310,36 +327,65 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
+    pasta_upload = args.pasta_upload.resolve()
     plano: list[tuple[dict[str, Any], Path]] = []
+    nao_preparados: list[str] = []
     for som in sons:
-        arquivo_rel = som.get("arquivo_local") or ""
-        caminho = RAIZ / arquivo_rel
+        evento = str(som.get("evento") or "?")
         if not som.get("slug"):
-            log(f"[IGNORADO] {som.get('evento')}: sem slug curado no manifesto")
-            continue
-        if not caminho.exists():
-            log(
-                f"[PENDENTE] {som.get('evento')}: arquivo ausente {arquivo_rel} (rode tools/sfxmint_fetch.py --baixar)"
-            )
+            log(f"[IGNORADO] {evento}: sem slug curado no manifesto")
             continue
         if som.get("roblox_asset_id") and not args.reenviar:
             log(
-                f"[OK] {som.get('evento')}: ja tem roblox_asset_id={som['roblox_asset_id']} (use --reenviar se preciso)"
+                f"[OK] {evento}: ja tem roblox_asset_id={som['roblox_asset_id']} (use --reenviar se preciso)"
             )
+            continue
+        if som.get("arquivo_baixado") is not True:
+            log(
+                f"[NAO PREPARADO] {evento}: ainda nao baixado no manifesto (arquivo_baixado=false)"
+            )
+            nao_preparados.append(evento)
+            continue
+        arquivo_rel = str(som.get("arquivo_local") or "")
+        if not arquivo_rel:
+            log(f"[NAO PREPARADO] {evento}: sem arquivo_local no manifesto")
+            nao_preparados.append(evento)
+            continue
+        caminho = pasta_upload / Path(arquivo_rel).name
+        if not caminho.exists():
+            log(
+                f"[NAO PREPARADO] {evento}: ausente em {caminho} (rode python tools/preparar_sfx_upload.py)"
+            )
+            nao_preparados.append(evento)
+            continue
+        tamanho = caminho.stat().st_size
+        if tamanho <= 0:
+            log(
+                f"[NAO PREPARADO] {evento}: arquivo com 0 bytes em {caminho} (rode python tools/preparar_sfx_upload.py)"
+            )
+            nao_preparados.append(evento)
             continue
         if caminho.suffix.lower() not in MIME_POR_EXT:
             log(
-                f"[IGNORADO] {som.get('evento')}: extensao nao suportada para Audio ({caminho.suffix})"
+                f"[IGNORADO] {evento}: extensao nao suportada para Audio ({caminho.suffix})"
             )
             continue
         plano.append((som, caminho))
 
+    if nao_preparados:
+        log(
+            f"AVISO: {len(nao_preparados)}/{len(sons)} evento(s) do manifesto sem arquivo preparado em "
+            f"{pasta_upload}: {', '.join(nao_preparados)}"
+        )
+        log(
+            "Rode `python tools/preparar_sfx_upload.py` antes do upload; os originais em assets/sfx/ nao sao enviados."
+        )
     log(
         f"Plano de upload: {len(plano)} arquivo(s); criador={'userId' if usuario else 'groupId'}; chave={'presente' if chave else 'AUSENTE'}"
     )
     for som, caminho in plano:
         log(
-            f"  - {som['evento']}: {caminho.relative_to(RAIZ)} ({caminho.stat().st_size} bytes) -> Audio"
+            f"  - {som['evento']}: {caminho_exibicao(caminho)} ({caminho.stat().st_size} bytes) -> Audio"
         )
     if not plano:
         log("Nada a enviar.")

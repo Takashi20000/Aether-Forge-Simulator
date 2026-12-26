@@ -1,7 +1,7 @@
-# Comparativo de preparo dos SFX para upload — 9/15 baixados
+# Comparativo de preparo dos SFX para upload — 10/15 baixados
 
 **Gerado por:** `tools/preparar_sfx_upload.py`  
-**Data:** 24/12/2026  
+**Data:** 26/12/2026  
 **Entrada:** `assets/sfx/manifesto_sfx.json` (somente `arquivo_baixado: true`)  
 **Saida gerada:** `assets/sfx/upload/` (ignorada no Git)  
 **Originais:** nunca alterados nem apagados; SHA-256 conferido antes e depois.
@@ -18,13 +18,13 @@
 
 ## Resumo
 
-- **9/15 arquivos processados:** 4 copiados sem alteracao, 5 com corte de silencio, 1 com normalizacao de ganho.
-- **Bytes:** 196.046 antes -> 143.093 depois (-52.953 B).
-- **Duracao total:** 11,893787 s antes -> 7,494195 s depois.
+- **10/15 arquivos processados:** 4 copiados sem alteracao, 6 com corte de silencio, 1 com normalizacao de ganho.
+- **Bytes:** 203.194 antes -> 147.570 depois (-55.624 B).
+- **Duracao total:** 12,277007 s antes -> 7,678118 s depois.
 - **Originais:** todos os SHA-256 permaneceram identicos.
 - **Teto de pico:** todas as saidas <= -1,0 dBFS? SIM.
 - **Qualidade de sinal:** sem clipping? SIM; piso <= -40,0 dBFS? SIM; SNR >= 20,0 dB? SIM; cauda residual <= 0,08 s? SIM.
-- **Pendentes no manifesto (6):** `roulette_tick`, `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`.
+- **Pendentes no manifesto (5):** `roulette_win`, `fusion_complete`, `rebirth_fanfare`, `sell_coins`, `potion_use`.
 
 ## Antes x depois por arquivo
 
@@ -39,7 +39,8 @@
 | `mine_hit` | `mine_hit.mp3` | **COPIAR** | 0,488957 -> 0,488957 | 0,000000 -> 0,000000 | 0,031928 -> 0,031928 | -29,6 -> -29,6 | -1,6 -> -1,6 |
 | `egg_shake` | `egg_shake.mp3` | **COPIAR** | 1,490045 -> 1,490045 | 0,000000 -> 0,000000 | 0,056349 -> 0,056349 | -26,2 -> -26,2 | -1,4 -> -1,4 |
 | `egg_hatch` | `egg_hatch.mp3` | **COPIAR** | 1,571497 -> 1,571497 | 0,000000 -> 0,000000 | 0,055034 -> 0,055034 | -25,0 -> -25,0 | -2,7 -> -2,7 |
-| **Total** | **9 arquivos** | — | **11,893787 -> 7,494195** | — | — | — | — |
+| `roulette_tick` | `roulette_tick.mp3` | **TRIMAR** | 0,383220 -> 0,183923 | 0,000000 -> 0,000000 | 0,209569 -> 0,000000 | -29,6 -> -26,4 | -2,1 -> -2,1 |
+| **Total** | **10 arquivos** | — | **12,277007 -> 7,678118** | — | — | — | — |
 
 ## Detalhe das acoes
 
@@ -52,6 +53,7 @@
 - `mine_hit` (`mine_hit.mp3`, 8.820 B): COPIAR — arquivo PRONTO copiado byte a byte. Saida 8.820 B, 0,488957 s, pico -1,6 dBFS.
 - `egg_shake` (`egg_shake.mp3`, 25.120 B): COPIAR — arquivo PRONTO copiado byte a byte. Saida 25.120 B, 1,490045 s, pico -1,4 dBFS.
 - `egg_hatch` (`egg_hatch.mp3`, 26.374 B): COPIAR — arquivo PRONTO copiado byte a byte. Saida 26.374 B, 1,571497 s, pico -2,7 dBFS.
+- `roulette_tick` (`roulette_tick.mp3`, 7.148 B): TRIMAR — corte 0,000..0,184 s. Saida 4.477 B, 0,183923 s, pico -2,1 dBFS.
 
 ## Qualidade de sinal (RMS, piso de ruido, SNR, clipping)
 
@@ -66,6 +68,7 @@
 | `mine_hit` | -29,6 -> -29,6 | -73,2 -> -73,2 | 71,5 -> 71,5 | nao / nao |
 | `egg_shake` | -26,2 -> -26,2 | -62,4 -> -62,4 | 61,0 -> 61,0 | nao / nao |
 | `egg_hatch` | -25,0 -> -25,0 | -67,5 -> -67,5 | 64,8 -> 64,8 | nao / nao |
+| `roulette_tick` | -29,6 -> -26,4 | -76,0 -> -74,9 | 73,9 -> 72,8 | nao / nao |
 
 ## Schema do SfxPlayer
 
@@ -102,15 +105,16 @@ Fonte: `src/shared/config/SfxConfig.luau` (somente leitura). O cliente `SfxPlaye
 
 | Arquivo | Original (antes = depois) | Saida gerada |
 |---|---|---|
-| `ui_click.ogg` | `bd24e57193e1f20df1b5b13a945d437e9d7372945aac054bde1ab6cd17e5b49d` (OK) | `f28635a9a41632a7e5a0ace782c8e196ba3ec22b22913cc2ba60908229bdce17` |
-| `ui_toggle.ogg` | `fa4c70a3389dc6d21db5af8c42bdd4a018a38dfe8ff74e56ad65c2e2ac973c6c` (OK) | `73a17d3a19b3431a31ad24c9d9c18772d6344c065d8ff0f8eafd380906bb4969` |
-| `ui_notify.ogg` | `0ad0dbf4170c6ef9b87c4b2f1abc25c39e3ca0704c48a440b1bcd3c5f1d5ac02` (OK) | `b981833462e28b5c859546ab05cbf6383fea9a8a21a823ace7f95db01c2c983f` |
-| `ui_success.ogg` | `ddaaef103da23e8aef9730124ee43424d3e7444070cd3597a075f7d8ce68ae6b` (OK) | `7ff28e4ea6f8954371b348c547763c78621d53e490fd1b0be1a967a593aa8f28` |
+| `ui_click.ogg` | `bd24e57193e1f20df1b5b13a945d437e9d7372945aac054bde1ab6cd17e5b49d` (OK) | `475149f467b61faba35af093dfd6448c20cf195c0472cc588ce3a05916c6f9b4` |
+| `ui_toggle.ogg` | `fa4c70a3389dc6d21db5af8c42bdd4a018a38dfe8ff74e56ad65c2e2ac973c6c` (OK) | `8955c82a226fcc0729a3e70288d1cc15560914440fa2f369d2d0fb16598560bd` |
+| `ui_notify.ogg` | `0ad0dbf4170c6ef9b87c4b2f1abc25c39e3ca0704c48a440b1bcd3c5f1d5ac02` (OK) | `9d33a16002fc7220af0f879165cba19dfff6eb2daa010c19e957c599506da07f` |
+| `ui_success.ogg` | `ddaaef103da23e8aef9730124ee43424d3e7444070cd3597a075f7d8ce68ae6b` (OK) | `204db542c3a1357b722c07e8d66bb1cf870317c9d7be3992fda42fb0f411ffcb` |
 | `ui_error.mp3` | `e0b5bbf2d63fc55f75c1c53c1c8aed35ddbac041882c24c00c6873e32c78b826` (OK) | `e0b5bbf2d63fc55f75c1c53c1c8aed35ddbac041882c24c00c6873e32c78b826` |
-| `ui_select.ogg` | `85f0d5df6380333f3976a5380b9dacc7b748ebaac0a0249350f9c4e2c472e0e2` (OK) | `8a1a8d40630c353428d3f3b834acea05de44cfdcfb6f6f82925d364de23da10b` |
+| `ui_select.ogg` | `85f0d5df6380333f3976a5380b9dacc7b748ebaac0a0249350f9c4e2c472e0e2` (OK) | `64579370880ee16e50683d2afb2aef55b6c4de01a99c5c7097f865b3cecfd0d7` |
 | `mine_hit.mp3` | `43a0271616157cac8e29983a429117c710ff8c252a5f8f8ce2dd61fe3377f411` (OK) | `43a0271616157cac8e29983a429117c710ff8c252a5f8f8ce2dd61fe3377f411` |
 | `egg_shake.mp3` | `258864c8d2d73c26abb025b2d583a25046879568ab450252da74d86e67d1f49d` (OK) | `258864c8d2d73c26abb025b2d583a25046879568ab450252da74d86e67d1f49d` |
 | `egg_hatch.mp3` | `54e320f24749ec0dcec92d0ec05e4e2ff5c881d1b96110347dbaf52ed92e6a0d` (OK) | `54e320f24749ec0dcec92d0ec05e4e2ff5c881d1b96110347dbaf52ed92e6a0d` |
+| `roulette_tick.mp3` | `bd16e538e66aa5bf322aa7837d30deec72a52caa926735b411cfedc66a6b55c4` (OK) | `bc40861fd371f22c0a37a658039f40f78bdbe1a664b9b008cc90518d8854efb5` |
 
 ## Como repetir
 
