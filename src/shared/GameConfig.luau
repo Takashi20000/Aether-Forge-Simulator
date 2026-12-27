@@ -264,14 +264,19 @@ local Config = {
 	},
 
 	-- Prestígio e moeda secundária.
-	-- Prestígio: custo geométrico e bônus permanente por rebirth.
+	-- Prestígio: custo geométrico em dois trechos e bônus permanente por rebirth.
 	-- fonte única = Economy.RequisitosRebirth/RecompensasRebirth
 	Rebirth = {
 		Nivel = 10,
+		NivelPorRebirth = 5,
 		OuroBase = 10000,
-		CrescimentoCusto = 2.6,
+		-- Híbrido v265: até MarcoCrescimento usa CrescimentoCusto; depois, CrescimentoCustoFinal.
+		CrescimentoCusto = 3.0,
+		CrescimentoCustoFinal = 1.8,
+		MarcoCrescimento = 10,
 		BonusPorRebirth = 0.50,
 		Gemas = 10,
+		GemasPorRebirth = 5,
 		MaxRebirths = 30,
 	},
 	-- Baú VIP: gemas por resgate e intervalo de 3 h (10800 s).

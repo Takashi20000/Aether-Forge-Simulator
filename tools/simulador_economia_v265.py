@@ -209,9 +209,25 @@ class Ctx:
 
     def req_rebirth(self, rb: int) -> dict[str, float]:
         rb = max(0, min(int(rb), self.g["Rebirth"]["MaxRebirths"]))
+        cfg = self.g["Rebirth"]
+        base = float(cfg.get("OuroBase", 10000))
+        c1 = float(cfg.get("CrescimentoCusto", 2.6))
+        c2 = float(cfg.get("CrescimentoCustoFinal", c1))
+        marco = max(
+            0,
+            min(
+                int(cfg.get("MarcoCrescimento", cfg["MaxRebirths"])),
+                int(cfg["MaxRebirths"]),
+            ),
+        )
+        if rb <= marco:
+            bruto = base * (c1**rb)
+        else:
+            bruto = base * (c1**marco) * (c2 ** (rb - marco))
         return {
-            "Nivel": 10 + 5 * rb,
-            "Ouro": min(LIMITE_OURO, math.floor(10000 * (2.6**rb))),
+            "Nivel": int(cfg.get("Nivel", 10))
+            + rb * int(cfg.get("NivelPorRebirth", 5)),
+            "Ouro": min(LIMITE_OURO, math.floor(bruto)),
         }
 
     def xp_necessario(self, nivel: int) -> float:
@@ -388,10 +404,11 @@ def bonus_boost(c: Ctx, st: Estado, tipo: str) -> float:
 
 
 def equipar(c: Ctx, st: Estado) -> None:
-    def forca(pet: dict[str, str]) -> tuple[float, int]:
+    # Desempate deterministico por nome: hash de string varia por processo.
+    def forca(pet: dict[str, str]) -> tuple[float, str]:
         return (
             c.mult_pet(pet["nome"]) * c.estagio_mult(pet["estagio"]),
-            pet["nome"].__hash__(),
+            pet["nome"],
         )
 
     ordenados = sorted(st.pets, key=forca, reverse=True)
@@ -785,7 +802,10 @@ def pode_rebirth(c: Ctx, st: Estado) -> bool:
 def executar_rebirth(c: Ctx, st: Estado) -> None:
     rb_antes = st.rebirths
     recomp = c.req_rebirth(rb_antes)
-    gemas_ganhas = 10 + 5 * rb_antes
+    rb_cfg = c.g["Rebirth"]
+    gemas_ganhas = int(rb_cfg.get("Gemas", 10)) + rb_antes * int(
+        rb_cfg.get("GemasPorRebirth", 5)
+    )
     st.ouro = 0.0
     st.fragmentos = 0.0
     st.nivel = 1
@@ -1435,7 +1455,9 @@ def tabela_rebirth(c: Ctx, taxas: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for n in range(0, 11):
         req = c.req_rebirth(n)
         mult_apos = 1 + (n + 1) * c.g["Rebirth"]["BonusPorRebirth"]
-        gemas = 10 + 5 * n
+        gemas = int(c.g["Rebirth"].get("Gemas", 10)) + n * int(
+            c.g["Rebirth"].get("GemasPorRebirth", 5)
+        )
         # referência: melhor ouro/min base entre tiers liberados? usa Z3 T5 (2508*?) como teto
         ref = max((l["ouro_min"] for l in taxas if l["zona"] == 3), default=0.0)
         linhas.append(

@@ -15,7 +15,7 @@
 | `ComprarOvo` | `string` (`Pedra`/`Cristalino`/`Cosmico`) **ou** `{ Ovo = string, Count = 1 \| 3 }` | — | ovo existe; cooldown **2,4 s** (1x) / **3,0 s** (3x) por jogador; `Count = 3` exige Game Pass `TriploOvoAuto`, ouro ×3 e **3 vagas livres** |
 | `Pet` | `{ Acao = "Equipar" \| "Melhores" \| "Limpar" \| "LimparComuns" \| "DesequiparTodos" \| "ExcluirSelecionados", Id?: string, Nome?: string, Nomes?: { string } }` | — | posse do pet, limite de slots; `Equipar` aceita **`Id` (UUID)** e, por compatibilidade, `Nome` (chave); `Nomes` é lido como chave legada |
 | `Fusao` | `string` (`Nome\|Estagio`) | — | 3 unidades, estágio válido |
-| `Rebirth` | — | — | `Nivel >= 10 + rebirths*5` e `Ouro >= floor(10000*2.6^rebirths)` |
+| `Rebirth` | — | — | `RebirthService.PodeExecutar`: `Nivel >= Config.Rebirth.Nivel + rebirths * NivelPorRebirth` (`10 + rebirths*5`) e `Ouro >= Economy.RequisitosRebirth(rebirths).Ouro` (Híbrido: `10.000 * 3,0^n` até n=10; `1,8^(n-10)` depois) |
 | `Runa` | `string` (`Sorte`/`Velocidade`) | — | gemas suficientes, não possui (a `Magnetica` foi removida) |
 | `Codigo` | `string` | — | código existe, não resgatado |
 | `Presente` | `number` (índice) | — | índice válido, tempo decorrido |

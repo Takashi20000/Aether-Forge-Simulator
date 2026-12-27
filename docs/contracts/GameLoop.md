@@ -7,7 +7,8 @@
 ```text
 XP necessário(n)   = floor(XpBase * n^ExpoenteXp)          -- 100 * n^1.5
 Custo upgrade(k,n) = floor(Preco(k) * Crescimento(k)^n)    -- n = nível ATUAL
-Custo rebirth(r)   = floor(OuroBase * 2.6^r)
+Custo rebirth(r)   = floor(OuroBase * C1^r)                                    -- r <= MarcoCrescimento (C1=3,0; marco=10)
+                     floor(OuroBase * C1^MarcoCrescimento * C2^(r-MarcoCrescimento))  -- depois (C2=1,8)
 Mult pet (raridade) = clamp(pet.Ouro, Raridade.Min, Raridade.Max)
 Soma pets          = 1 + Σ(multPet * estagio - 1)          -- ADITIVO, nunca Π
 Mult ouro          = (1 + (nivel-1)*0.05) * (1 + rebirths*0.35) * SomaPetsOuro
@@ -30,7 +31,7 @@ SanitizeNumber(v, cap) = 0 se v ~= v / ±inf / v < 0; else clamp(v, 0, cap ou 1e
 | Inventário de pets | 25 | 100 (200 com Game Pass) | `floor(300 * 2.3^n)` por +5 vagas | 15 |
 | Velocidade | 16 studs/s | 44 absoluto | `floor(150 * 2.45^n)` | 10 |
 | Mochila | 100 vagas | +100 por nível | `floor(200 * 1.85^n)` | 20 |
-| Rebirth | 25.000 ouro | 30 rebirths | `floor(25000 * 2.6^n)` | 30 |
+| Rebirth | 10.000 ouro | 30 rebirths | híbrida: `10.000 * 3,0^n` até n=10; depois `10.000 * 3,0^10 * 1,8^(n-10)` | 30 |
 | Gear | tier 1 | tier 5 | tabela fixa | 5 |
 | Runas | — | compra única | tabela fixa em gemas | 1 |
 
@@ -141,8 +142,8 @@ Multiplicadores **do base da raridade**: `1,0 / 1,65 / 2,50` (não é ×2 do est
 
 ## Rebirth
 
-- Requisitos: `Nivel >= 10 + rebirths*5` e `floor(10.000 * 2,6^rebirths)` de ouro.
-- Ganho: `+0,50×` **aditivo** por rebirth (`1 + rebirths*0,50`) e `10 + rebirths*5` gemas.
+- Requisitos: `Nivel >= Config.Rebirth.Nivel + rebirths * Config.Rebirth.NivelPorRebirth` (`10 + rebirths*5`) e `Ouro >= Economy.CustoRebirth(rebirths)` (Híbrido: `floor(10.000 * 3,0^rebirths)` até `rebirths <= 10`; depois `floor(10.000 * 3,0^10 * 1,8^(rebirths-10))`; teto `9e15`).
+- Ganho: `+0,50×` **aditivo** por rebirth (`Mult = 1 + (n + 1) * BonusPorRebirth`, `Ganho = BonusPorRebirth`) e `Config.Rebirth.Gemas + n * GemasPorRebirth` (`10 + rebirths*5`) gemas — tudo lido de `Config.Rebirth` via `Economy.RecompensasRebirth`.
 - Teto rígido: 30 rebirths.
 - Reset: nível, XP e ouro; **preserva** pets, gemas, runas, velocidade (upgrades), passes, missões e códigos.
 - Fonte única das fórmulas: `Economy.RequisitosRebirth` / `Economy.RecompensasRebirth` (servidor e HUD).

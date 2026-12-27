@@ -1,24 +1,23 @@
-# Cenários de Pacing de Rebirth — v265 (estudo read-only)
+# Cenários de Pacing de Rebirth — v265 (Híbrido aplicado; pré-publish)
 
-> **Data:** 26/12/2026 · **Branch:** `main` (`a7e8c08`) · **Rodada:** fechamento pré-publish v265.
-> **Nenhum arquivo de `src/` foi alterado.** Este é um estudo de decisão (Tier B): os diffs propostos só devem ser aplicados em janela futura, com aprovação humana.
-> **v264 (`5d2da70`) permanece publicada e congelada** (`universe 10780483876`, `place 109182943303424`); `tools/publicar_roblox.py` não foi executado.
-> **Ferramenta reproduzível:** `tools/simular_pacing_rebirth.py` (reusa `tools/simulador_economia_v265.py` + `tools/ler_configs_v265.luau`; sobrescreve fórmulas apenas em memória).
+> **Data:** 26/12/2026 · **Branch:** `main` (`a7e8c08` + commits de fechamento) · **Rodada:** fechamento pré-publish v265.
+> **Status:** estudo originalmente read-only; **Híbrido aplicado na `main` em 26/12/2026** (diffs da Seção 7 aplicados em `src/shared/GameConfig.luau`/`src/shared/Economy.luau`, testes Lune ampliados, simuladores re-rodados; validação na Seção 8). Ainda **não publicado**; v264 (`5d2da70`) segue publicada e congelada; `tools/publicar_roblox.py` não foi executado.
+> **Ferramenta reproduzível:** `tools/simular_pacing_rebirth.py` (reusa `tools/simulador_economia_v265.py` + `tools/ler_configs_v265.luau`; cenários de sensibilidade sobrescrevem fórmulas apenas em memória).
 
 ## 1. Resumo executivo
 
 | Cenário | Parâmetros (n = Rebirths atuais; custo de n → n+1) | Casual (12 min/dia, 365 d) | Engajado (37 min/dia, 240 d) | Power (90 min/dia, 180 d) |
 |---|---|---|---|---|
-| **Baseline** (controle) | `C=2,6`; `b=0,50` (config atual) | **R16** · R10 d22 · R15 d130 | **R21** · R10 d2 · R15 d5 · R20 d78 | **R25** · R10 d1 · R15 d1 · R20 d3 · R25 d159 |
+| **Baseline** (controle) | `C=2,6`; `b=0,50` (curva antiga) | **R16** · R10 d22 · R15 d130 | **R21** · R10 d2 · R15 d5 · R20 d78 | **R25** · R10 d1 · R15 d1 · R20 d3 · R25 d159 |
 | **Equilibrado** | `C=3,2`; `b=0,50` | **R14** · R10 d33 · R15 nunca | **R17** · R10 d2 · R15 d25 · R20 nunca | **R20** · R10 d1 · R15 d1 · R20 d81 · R25 nunca |
-| **Sustentado** | `C=2,0`; `b=0,65` | **R23** · R10 d21 · R15 d40 · R20 d112 | **R29** · R10 d2 · R15 d2 · R20 d5 · R25 d25 | **R30** · R10 d1 · R15 d1 · R20 d1 · R25 d1 · R30 d10 |
-| **Híbrido recomendado** | `C=3,0` até n≤10; `C_final=1,8` depois; `b=0,50` | **R17** · R10 d29 · R15 d169 | **R25** · R10 d2 · R15 d7 · R20 d34 · R25 d233 | **R30** · R10 d1 · R15 d1 · R20 d2 · R25 d7 · R30 d91 |
+| **Sustentado** | `C=2,0`; `b=0,65` | **R23** · R10 d21 · R15 d40 · R20 d112 | **R29** · R10 d2 · R15 d2 · R20 d5 · R25 d25 | **R30** · R10 d1 · R15 d1 · R20 d1 · R25 d1 · R30 d9 |
+| **Híbrido (aplicado)** | `C=3,0` até n≤10; `C_final=1,8` depois; `b=0,50` | **R17** · R10 d29 · R15 d169 | **R25** · R10 d2 · R15 d7 · R20 d34 · R25 d233 | **R30** · R10 d1 · R15 d1 · R20 d2 · R25 d7 · R30 d91 |
 
 - **Muro do baseline:** com `2,6^n` o requisito cresce muito mais rápido que o bônus linear `1 + n·0,50`. Casual para em R16/R15 d130; Engajado em R21 (R20 só no dia 78); Power em R25 (R25 só no dia 159, R30 nunca). Ao mesmo tempo, o início é rápido (Power faz R10 em 8,4 min ativos e R15 em 18,7 min, ambos no dia 1; Engajado faz R15 no dia 5, Casual no dia 130).
 - **Equilibrado (endurecer só `C`):** desacelera R10–R15, mas **piora o muro tardio** (Casual R14, Engajado R17, Power R20; R25/R30 inalcançáveis). Não resolve o problema principal e não deve ser adotado sozinho.
 - **Sustentado (baixar `C` e subir `b`):** destrava R20–R30, porém **condensa o início** (Engajado R15 no dia 2; Power R20/R25 no dia 1, R30 no dia 9; Casual R20 no dia 112) e aumenta em +25% o ouro pago pelos 6 Pacotes de Moeda no R10/R30 (`b=0,65`). Risco de consumir conteúdo cedo e de dar mais peso a pacotes.
-- **Híbrido recomendado (`C1=3,0` até n=10, `C2=1,8` depois, `b=0,50`):** preserva R1/R3/R5 e o FTUE (R1 idêntico nos três perfis; 18,9 / 10,9 / 2,9 min), desacelera R10–R15 de forma moderada (Casual R10 d29 vs d22, R15 d169 vs d130; Engajado R15 d7 vs d5; Power R15 22,0 vs 18,7 min), destrava o late (Engajado R20 d34 vs d78 e R25 d233; Power R20 d2, R25 d7, R30 d91; Casual R17) e **não altera `b` nem os Pacotes de Moeda**.
-- **Recomendação:** registrar o Híbrido como aprovado para a próxima janela de mudança de economia (diffs exatos na Seção 7), **sem aplicar nesta rodada** (código congelado). Não publicar só por causa deste estudo.
+- **Híbrido (`C1=3,0` até n=10, `C2=1,8` depois, `b=0,50`, aplicado):** preserva R1/R3/R5 e o FTUE (R1 idêntico nos três perfis; 18,9 / 10,9 / 2,9 min), desacelera R10–R15 de forma moderada (Casual R10 d29 vs d22, R15 d169 vs d130; Engajado R15 d7 vs d5; Power R15 22,0 vs 18,7 min), destrava o late (Engajado R20 d34 vs d78 e R25 d233; Power R20 d2, R25 d7, R30 d91; Casual R17) e **não altera `b` nem os Pacotes de Moeda**.
+- **Recomendação:** o **Híbrido** foi aprovado e **aplicado na `main` em 26/12/2026** (diffs da Seção 7; validação na Seção 8), mantendo `b=0,50` e os 6 Pacotes de Moeda `EM BREVE`. v265 ainda **não publicada**; publish só com aprovação humana explícita.
 - **Vereditos F5:** (a) `VenderAgora` é **conveniência saudável, não bug de paridade**; falta deixar explícito o custo de oportunidade (9,09% na Z2 e 20,00% na Z3 vs vender na forja). (b) Ovos superiores entregam **+32,4% de EV de Ouro** (Pedra→Cósmico) por **100× o preço**; o valor real deles é XP/raridade/coleção (EV de XP +117,5%), não Ouro. (c) Os 6 Pacotes de Moeda são **estritamente monotônicos** em todos os cenários (melhor sempre `moedas_6`), **sem inversões**; o Híbrido mantém os valores atuais, não deixa o progresso grátis obsoleto e evita o aumento de 25% que o Sustentado daria.
 
 ## 2. Metodologia, premissas e reprodutibilidade
@@ -33,7 +32,7 @@
 | Power | 90 min/dia | 180 dias (270 h) | Todos os 11 passes; mesmos sistemas do Engajado; poções de XP; 10 giros pagos (220 gemas, limiar 500, reserva 18). |
 
 - **Limitações:** não modela compras de Pacotes de Moeda dentro dos perfis (a análise de pacotes é separada, na Seção 5.3), latência/click manual, morte, colisão, fila de servidor, DataStore real nem negociação; não prevê retenção real. `VenderAgora` não é modelado: o simulador sempre vende com o bônus da forja da zona (`FORJA_MULT`). O objetivo é comparar fórmulas e expor muros.
-- **Correção de determinismo (achado):** `S.equipar` desempatava pets de mesmo multiplicador por `pet["nome"].__hash__()` com `sorted(..., reverse=True)`. O hash de string muda por processo (`PYTHONHASHSEED`), então execuções repetidas divergiam (ex.: R10 do Engajado 49,8–52,4 min). A nova ferramenta usa desempate determinístico `(mult_pet × mult_estágio, nome)`. O simulador original não foi editado (comportamento padrão preservado).
+- **Correção de determinismo:** `S.equipar` desempatava pets de mesmo multiplicador por `pet["nome"].__hash__()` com `sorted(..., reverse=True)`. O hash de string muda por processo (`PYTHONHASHSEED`), então execuções repetidas divergiam (ex.: R10 do Engajado 49,8–52,4 min). A ferramenta usa desempate determinístico `(mult_pet × mult_estágio, nome)`; nesta rodada a mesma correção foi aplicada em `tools/simulador_economia_v265.py` (junto com a leitura config-driven de Rebirth), então `tools/simular_economia.py` reproduz os números deste estudo. O relatório histórico `docs/auditoria/simulacao-economia-v265.md` (24/12) permanece como snapshot do desempate antigo (hash).
 - **Efeito no baseline:** Casual ficou idêntico ao relatório salvo (`simulacao-economia-v265.md`). Engajado/Power mudam só por causa do desempate fixo, não por balanceamento:
 
 | Marco | Relatório F5 salvo (run original) | Baseline determinístico deste estudo |
@@ -66,12 +65,12 @@ custo(n) = min(9e15, floor(OuroBase * C^marco * C_final^(n - marco)))        se 
 
 `OuroBase = 10.000`, `Nivel(n) = 10 + 5n` (inalterado), `mult(n) = 1 + n * BonusPorRebirth` (Ouro e XP; inalterado nos 4 cenários exceto `b` no Sustentado). No Híbrido, `n<=10` significa que o custo R10→R11 ainda usa `C=3,0`; a partir de `n=11` (R11→R12) usa `C_final=1,8`. O Híbrido fica **mais caro que o baseline até n=13** e **mais barato de n=14 em diante** (cruzamento em R14→R15).
 
-| Cenário | `C` | `Marco` | `C_final` | `b` | O que muda na config (proposto, NÃO aplicado) |
+| Cenário | `C` | `Marco` | `C_final` | `b` | O que muda na config (Híbrido aplicado; demais cenários só em memória via tool) |
 |---|---|---|---|---|---|
-| Baseline | 2,6 | — | — | 0,50 | Nada (controle) |
-| Equilibrado | 3,2 | — | — | 0,50 | `CrescimentoCusto = 3.2` |
-| Sustentado | 2,0 | — | — | 0,65 | `CrescimentoCusto = 2.0`; `BonusPorRebirth = 0.65` |
-| **Híbrido recomendado** | 3,0 | 10 | 1,8 | 0,50 | `CrescimentoCusto = 3.0`; novos `CrescimentoCustoFinal = 1.8` e `MarcoCrescimento = 10`; `b` mantido |
+| Baseline | 2,6 | — | — | 0,50 | Nada (controle; curva antiga simulada em memória) |
+| Equilibrado | 3,2 | — | — | 0,50 | Só no tool (`CrescimentoCusto = 3.2` em memória) |
+| Sustentado | 2,0 | — | — | 0,65 | Só no tool (`CrescimentoCusto = 2.0`; `BonusPorRebirth = 0.65` em memória) |
+| **Híbrido recomendado (aplicado)** | 3,0 | 10 | 1,8 | 0,50 | `CrescimentoCusto = 3.0`; novos `CrescimentoCustoFinal = 1.8` e `MarcoCrescimento = 10`; `b` mantido |
 
 Exemplos de custo por passo (Ouro; `n` = Rebirths atuais):
 
@@ -85,13 +84,13 @@ Exemplos de custo por passo (Ouro; `n` = Rebirths atuais):
 | 24 (R24→R25) | 91.066.857.695.372 | teto 9e15 | 167.772.160.000 | 2.213.235.454.235 |
 | 29 (R29→R30) | teto 9e15 | teto 9e15 | 5.368.709.120.000 | 41.820.588.907.887 |
 
-> Observação de fonte única: hoje `Economy.CustoRebirth` já lê `Config.Rebirth.CrescimentoCusto`, mas `Economy.RequisitosRebirth` **hardcoda** `10 + n*5` e `10000 * 2.6^n`, e `Economy.RecompensasRebirth` hardcoda `1 + (n+1)*0.50`, `10 + n*5` e `0.50`. Mudar só `GameConfig` faria `CustoRebirth` divergir de `RequisitosRebirth` (usado por `RebirthService`, `GameServer` e `Hud`). Os diffs da Seção 7 corrigem isso junto.
+> Observação de fonte única (resolvida na aplicação): antes, `Economy.CustoRebirth` lia só `Config.Rebirth.CrescimentoCusto`, mas `Economy.RequisitosRebirth` **hardcodava** `10 + n*5` e `10000 * 2.6^n`, e `Economy.RecompensasRebirth` hardcodava `1 + (n+1)*0.50`, `10 + n*5` e `0.50`. Com os diffs da Seção 7 aplicados, `CustoRebirth` usa os dois trechos e `RequisitosRebirth`/`RecompensasRebirth` leem todos os campos de `Config.Rebirth` (Seção 8).
 
 ## 4. Resultados
 
 Células: **`dDia · M min`** = dia e minutos ativos acumulados em que o Rebirth R foi concluído; `—` = não alcançado no horizonte do perfil. Dados completos (incluindo R2/R4 etc.) no JSON gerado por `--json-out`.
 
-### 4.1 Baseline — config atual (`C=2,6`; `b=0,50`)
+### 4.1 Baseline — curva antiga (`C=2,6`; `b=0,50`; controle)
 
 | Perfil | R1 | R3 | R5 | R10 | R15 | R20 | R25 | R30 | Final | Horas ativas |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -121,7 +120,7 @@ Células: **`dDia · M min`** = dia e minutos ativos acumulados em que o Rebirth
 
 **Leitura:** o late é destravado com folga (Casual R23, Engajado R29, Power R30 no dia 9), mas o início colapsa: Engajado R10 em 41,6 min e R15 no dia 2; Power R20/R25 no dia 1 e R30 em 9 dias; Casual R20 no dia 112. O bônus maior também aumenta em 25% o ouro dos Pacotes de Moeda (Seção 5.3).
 
-### 4.4 Híbrido recomendado — `C=3,0` até n=10; `C_final=1,8` depois; `b=0,50`
+### 4.4 Híbrido (aplicado) — `C=3,0` até n=10; `C_final=1,8` depois; `b=0,50`
 
 | Perfil | R1 | R3 | R5 | R10 | R15 | R20 | R25 | R30 | Final | Horas ativas |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -226,22 +225,22 @@ EV calculado com as probabilidades e `Economy.MultiplicadorPet` da config atual 
 
 ## 6. Recomendação, riscos e o que NÃO fazer
 
-**Recomendação:** adotar o **Híbrido** (`C=3,0` até n=10; `C_final=1,8` depois; `b=0,50`) como proposta Tier B para a próxima janela de alteração de economia, **sem aplicar em 26/12/2026**. Ele é o único que mantém R1–R5 e o FTUE, modera R10–R15 e abre R20–R30 sem mexer nos Pacotes de Moeda nem no bônus linear.
+**Recomendação e decisão (26/12/2026):** o **Híbrido** (`C=3,0` até n=10; `C_final=1,8` depois; `b=0,50`) foi aprovado e **aplicado na `main`** (Seção 8). Ele é o único que mantém R1–R5 e o FTUE, modera R10–R15 e abre R20–R30 sem mexer nos Pacotes de Moeda nem no bônus linear.
 
 **Riscos e mitigação:**
-1. **Fonte única de verdade:** `Economy.RequisitosRebirth`/`RecompensasRebirth` têm constantes hardcoded (`10+5n`, `10000*2.6^n`, `0.50`, `10+5n`). Aplicar apenas `GameConfig` quebra a paridade entre `CustoRebirth` (que leria `C=3,0`) e o `RequisitosRebirth` usado pelo servidor/HUD. Os diffs da Seção 7 mudam os quatro pilares juntos; sem eles, não aplicar.
+1. **Fonte única de verdade (resolvida na aplicação):** antes, `Economy.RequisitosRebirth`/`RecompensasRebirth` tinham constantes hardcoded (`10+5n`, `10000*2.6^n`, `0.50`, `10+5n`). A aplicação mudou os quatro pilares juntos (`GameConfig` + `Economy`), com teste de invariantes; não aplicar apenas `GameConfig`.
 2. **Early mais caro:** o Híbrido é mais caro que o baseline de n=1 a n=13 (ex.: R10→R11 590,5M vs 141,2M; R13→R14 3,44B vs 2,48B) e só fica mais barato a partir de n=14. Monitorar D1/D7/D14 e conclusão de R10/R15; se o early piorar, testar `C=2,9` ou marco 9 (Anexo A) antes de voltar ao baseline.
 3. **Saves existentes:** o custo é calculado dinamicamente por `Rebirths` (não há custo persistido); jogadores com n≥11 passam a ver custos futuros menores, jogadores em n≤13 veem custos maiores. Comunicar em patch notes; não há migração de save.
-4. **Simulador antigo:** `tools/simulador_economia_v265.py` ainda hardcoda `req_rebirth` (`10000*2.6^n`) e as gemas (`10+5n`). Se a config mudar, o default do simulador ficará desatualizado; atualizar o simulador (ou usar `--cenarios h30_18_m10`) e regenerar `simulacao-economia-v265.md` §4.2. Nesta rodada o simulador original ficou intocado.
-5. **UI/HUD:** `Hud.luau` lê `Economy.RequisitosRebirth`/`RecompensasRebirth`; com a fonte única corrigida, os números exibidos acompanham sem mudança de layout. Validar no Play que o card `PRÓXIMO REBIRTH` e o Altar mostram o custo novo e que o jogador entende a curva (sem texto novo obrigatório).
-6. **Contratos e docs desatualizados:** `docs/contracts/GameLoop.md` (L10 `Custo rebirth(r) = floor(OuroBase * 2.6^r)`, L33 `floor(25000 * 2.6^n)`, L144–145 requisitos/gemas antigos) e `docs/contracts/RemoteEvents.md` (L18 `Nivel >= 10 + rebirths*5` e `Ouro >= floor(10000*2.6^rebirths)`) ainda descrevem a fórmula antiga; se o Híbrido for aplicado, atualizar os dois contratos e o GDD na mesma janela (não editados nesta rodada).
-7. **Não fazer nesta janela:** não mexer em `VenderAgora` (só comunicar o trade-off); não mexer em preços/EV de ovos; não usar milestone sem atualizar `calcularOuroPacote`; não ativar os 6 Pacotes de Moeda (`developerProductId=0`, `ativo=false`) por causa deste estudo; não publicar.
+4. **Simulador (resolvido na aplicação):** `tools/simulador_economia_v265.py` agora lê Rebirth da config (`C1`/`C2`/`marco`/`NivelPorRebirth`/`GemasPorRebirth`) e usa desempate determinístico de pets; `tools/simular_economia.py` re-rodado confirma Casual R17/Engajado R25/Power R30 (R30 d91). O relatório `docs/auditoria/simulacao-economia-v265.md` fica como snapshot histórico de 24/12.
+5. **UI/HUD:** `Hud.luau` lê `Economy.RequisitosRebirth`/`RecompensasRebirth`; com a fonte única corrigida, os números exibidos acompanham sem mudança de layout. Validar no Play (pendente humano) que o card `PRÓXIMO REBIRTH` e o Altar mostram o custo novo e que o jogador entende a curva (sem texto novo obrigatório).
+6. **Contratos e docs (atualizados em 26/12):** `docs/contracts/GameLoop.md` (fórmula, teto e Rebirth), `docs/contracts/RemoteEvents.md` (linha `Rebirth`) e `docs/gdd/GDD.md` (meta do 1º Rebirth) foram atualizados; relatórios históricos datados permanecem como snapshot.
+7. **Não fazer nesta janela:** não mexer em `VenderAgora` (só comunicar o trade-off); não mexer em preços/EV de ovos; não usar milestone sem atualizar `calcularOuroPacote`; não ativar os 6 Pacotes de Moeda (`developerProductId=0`, `ativo=false`); não rodar upload/publish sem aprovação humana (v265 segue não publicada).
 
-## 7. Diffs propostos (NÃO APLICADOS) — Híbrido v265
+## 7. Diffs aplicados (26/12/2026) — Híbrido v265
 
-> Ilustrativos para revisão humana; **nenhum arquivo de `src/` foi editado**. Aplicar somente após aprovação, em commit próprio com testes.
+> Aplicados na `main` em 26/12/2026 na forma abaixo (bloco `Rebirth` em `src/shared/GameConfig.luau` L269–281 e funções em `src/shared/Economy.luau` L270–318), com `tools/ci/verify.ps1` 5/5 e `lune run tests/run.luau` 93/93. A validação está na Seção 8.
 
-### 7.1 `src/shared/GameConfig.luau` (bloco `Rebirth`, linhas 269–276)
+### 7.1 `src/shared/GameConfig.luau` (bloco `Rebirth`, linhas 269–281)
 
 ```diff
  	Rebirth = {
@@ -260,7 +259,7 @@ EV calculado com as probabilidades e `Economy.MultiplicadorPet` da config atual 
  	},
 ```
 
-### 7.2 `src/shared/Economy.luau` (linhas 270–308)
+### 7.2 `src/shared/Economy.luau` (linhas 270–318)
 
 ```diff
  function Economy.CustoRebirth(rebirths: number): number
@@ -324,16 +323,39 @@ EV calculado com as probabilidades e `Economy.MultiplicadorPet` da config atual 
 - `src/shared/MonetizationConfig.luau`: **sem diff** para o Híbrido (o helper já lê `BonusPorRebirth`; `b` permanece 0,50).
 - `src/server/core/RebirthService.luau`, `src/server/GameServer.luau` e `src/client/Hud.luau`: **sem diff** — já consomem `Economy.RequisitosRebirth`/`RecompensasRebirth`.
 
-### 7.3 Checklist de testes Lune (executar após aprovação, não agora)
+### 7.3 Checklist executado (26/12/2026)
 
-- [ ] `tests/economia.spec.luau`: atualizar `CustoRebirth(1)` de `26000` para `30000` (L124) e manter `CustoRebirth(0) == 10000`. Adicionar casos: `CustoRebirth(10) == 590490000`, `CustoRebirth(11) == 1062882000`, `CustoRebirth(14) == 6198727824`, `CustoRebirth(29) == 41820588907887`, `CustoRebirth(30) == 75277060034197` (todos abaixo do teto), além de NaN/infinito/31 continuarem saneados/clampados. Cobrir `MarcoCrescimento` inválido/nil se o campo for opcional em testes de config.
-- [ ] `tests/economia.spec.luau`: invariantes de fonte única `RequisitosRebirth(n).Ouro == CustoRebirth(n)` para `n = 0, 1, 10, 11, 15, 29, 30`, e `RequisitosRebirth(n).Nivel == Config.Rebirth.Nivel + n * Config.Rebirth.NivelPorRebirth`; `RecompensasRebirth(0).Gemas == 10`, `.Mult == 1.5`, `.Ganho == 0.5` continuam iguais.
-- [ ] `tests/economia.spec.luau` (pacotes): testes de `calcularOuroPacote` continuam lendo `Config.Rebirth.BonusPorRebirth` dinamicamente; adicionar checagem de `pacote, 10`/`30` para garantir a fórmula atual (sem mudança esperada).
-- [ ] `tests/f4-auditoria.spec.luau` e `tests/processreceipt.spec.luau`: rodar; ajustar apenas asserções de custo/valor se aparecerem (não mudam com `b=0,50`; `f4` usa `Rebirth.Executar` e `Config.Rebirth.Gemas`).
-- [ ] `lune run tests/run.luau` → todos verdes (baseline atual 92/92; a contagem sobe com os novos testes).
-- [ ] `powershell -ExecutionPolicy Bypass -File tools/ci/verify.ps1` → 5/5 (`rojo sourcemap`, `selene`, `stylua`, `luau-lsp`, `rojo build`), sem literal de tipo errado no `--!strict`.
-- [ ] Atualizar `tools/simulador_economia_v265.py`/`simulacao-economia-v265.md` §4.2 se a config for realmente alterada (hoje o simulador hardcoda 2.6/0.5); regenerar com o Híbrido.
-- [ ] Play manual: card `PRÓXIMO REBIRTH`/Altar exibem o custo novo, `RebirthService` cobra o mesmo valor de `Economy.RequisitosRebirth`, save com R11+ continua carregando e o HUD não quebra.
+- [x] `tests/economia.spec.luau`: `CustoRebirth(1)` atualizado de `26000` para `30000`; `CustoRebirth(0) == 10000` mantido; casos `10 == 590490000`, `11 == 1062882000`, `14 == 6198727824`, `29 == 41820588907887`, `30 == 75277060034197`; NaN/infinito/negativo/31/99 saneados/clampados.
+- [x] Novo teste `Economy: curva Hibrida de Rebirth R1-R30, fonte unica e recompensas`: percorre R1–R30 conferindo custo finito/inteiro, monotonicidade estrita, taxa `3,0` até R10 e `1,8` de R11 em diante, teto `9e15` sem saturação (R30 < 9e15), `RequisitosRebirth(n).Ouro == CustoRebirth(n)`, `Nivel == Config.Rebirth.Nivel + n * NivelPorRebirth` (n = 0, 1, 10, 11, 15, 29, 30) e `RecompensasRebirth` lendo `BonusPorRebirth`/`Gemas`/`GemasPorRebirth`.
+- [x] `calcularOuroPacote`: continua lendo `Config.Rebirth.BonusPorRebirth` dinamicamente; casos 0/1/2/5/10/30 e bordas passam sem mudança.
+- [x] `tests/f4-auditoria.spec.luau`, `tests/processreceipt.spec.luau` e demais suítes: passam sem ajustes (`b=0,50` mantido).
+- [x] `lune run tests/run.luau` → `OK: 93 testes passaram` (eram 92).
+- [x] `powershell -ExecutionPolicy Bypass -File tools/ci/verify.ps1` → 5/5 (`rojo sourcemap`, `selene 0/0`, `stylua`, `luau-lsp 0/0`, `rojo build`).
+- [x] `tools/simulador_economia_v265.py` atualizado: `req_rebirth` config-driven (`C1`/`C2`/`marco`/`NivelPorRebirth`), gemas de Rebirth lidas de `Gemas`/`GemasPorRebirth` e `equipar` com desempate determinístico `(mult_pet × estágio, nome)`; `tools/simular_pacing_rebirth.py` com descrições atualizadas; `tools/simular_economia.py` com texto de relatório dinâmico. `docs/auditoria/simulacao-economia-v265.md` fica como snapshot histórico de 24/12.
+- [ ] Play manual (humano): card `PRÓXIMO REBIRTH`/Altar exibem o custo novo, `RebirthService` cobra o mesmo valor de `Economy.RequisitosRebirth`, save com R11+ continua carregando e o HUD não quebra.
+
+## 8. Aplicação e validação (26/12/2026)
+
+### 8.1 O que foi aplicado
+- `src/shared/GameConfig.luau` (bloco `Rebirth`, L269–281): `NivelPorRebirth = 5`, `CrescimentoCusto = 3.0`, `CrescimentoCustoFinal = 1.8`, `MarcoCrescimento = 10`, `GemasPorRebirth = 5`; `BonusPorRebirth = 0.50`, `Gemas = 10`, `OuroBase = 10000`, `Nivel = 10`, `MaxRebirths = 30` mantidos. `Config.VersaoExibicao` e os 6 `PacotesMoeda` (`EM BREVE`, `developerProductId = 0`, `ativo = false`) não foram alterados.
+- `src/shared/Economy.luau` (L270–318): `CustoRebirth` com dois trechos (`n <= marco` usa `C1`; depois `OuroBase * C1^marco * C2^(n-marco)`) e teto `9e15`; `RequisitosRebirth` lê `Nivel`, `NivelPorRebirth` e delega `Ouro = Economy.CustoRebirth(n)`; `RecompensasRebirth` lê `BonusPorRebirth`, `Gemas`, `GemasPorRebirth`.
+- `src/client/Hud.luau`, `src/server/core/RebirthService.luau`, `src/server/GameServer.luau` e `src/shared/MonetizationConfig.luau`: **sem alteração**. A UI lê `Economy.RequisitosRebirth`/`Economy.RecompensasRebirth` (L1984–1985, L7560, L8039–8040); os literais de exibição `0.5` em L1986/L8076 continuam iguais a `BonusPorRebirth = 0.50`. `ClientAnimationController.client.luau` intocado.
+
+### 8.2 Curva validada (R1–R30)
+- `CustoRebirth(0)=10.000`, `(1)=30.000`, `(10)=590.490.000`, `(11)=1.062.882.000`, `(14)=6.198.727.824`, `(29)=41.820.588.907.887`, `(30)=75.277.060.034.197` (< teto `9e15`, sem empilhamento no teto). R10→R11 troca o slope de 3,0 para 1,8; a curva é estritamente crescente em R1–R30 (teste Lune) e `RequisitosRebirth(n).Ouro == CustoRebirth(n)`.
+- `lune run tests/run.luau` → **93/93** (novo teste na suíte `economia`); `verify.ps1` → **5/5** (`selene 0/0`, `luau-lsp 0/0`).
+
+### 8.3 Simuladores re-rodados
+- `python tools/simular_pacing_rebirth.py` (4 cenários padrão): `baseline` R16/R21/R25; `eq32` R14/R17/R20; `sus20_b65` R23/R29/R30; **`h30_18_m10` (config atual): Casual R17 (R10 d29, R15 d169, 73,0 h), Engajado R25 (R10 d2, R15 d7, R20 d34, R25 d233, 148,0 h), Power R30 (R10 d1, R15 d1, R20 d2, R25 d7, R30 d91, 270,0 h)**.
+- `python tools/simular_economia.py` (lendo `src/` via `tools/ler_configs_v265.luau`): `depois` idêntico ao `h30_18_m10` (Casual final 17 / Engajado 25 / Power 30, R30 no dia 91), `Checks: 12/12 OK`; `--relatorio` agora usa texto dinâmico da curva.
+
+### 8.4 Dry-run de SFX fiel ao preparo real
+- `tools/preparar_sfx_upload.py --dry-run`: para ações `TRIMAR`/`NORMALIZAR`, o plano passou a executar as passadas reais em pasta temporária (`tempfile.TemporaryDirectory`, sem gravar em `assets/sfx/upload/` nem no comparativo e sem tocar nos originais), reportando o mesmo detalhe da execução real. `ui_select.ogg` agora imprime `corte 0,000..0,858 s (2 passadas)` (antes `0,000..1,131 s` em 1 passada); os demais cortes batem com `docs/tooling/sfx-upload-comparativo.md`; 10/15, exit 0, uploads e SHA-256 dos 10 originais intactos.
+
+### 8.5 Contratos, docs e pendências
+- Atualizados: `docs/contracts/GameLoop.md` (fórmula, teto e Rebirth), `docs/contracts/RemoteEvents.md` (linha `Rebirth`), `docs/gdd/GDD.md` (meta do 1º Rebirth: nível 10 + 10 mil ouro), `docs/tooling/checklist-final-15-sfx.md` (nota do dry-run resolvida), `PROJECT_STATE.md`, `DEVLOG.md`, `docs/auditoria/mega-refino-v265-log.md` e notas da vault.
+- **v264 (`5d2da70`) segue publicada e congelada**; v265 **não publicada** (`tools/publicar_roblox.py` não executado). 10/15 SFX; os 5 faltantes e o publish continuam dependendo de ação humana. `assets/refs-ui/` fica fora do commit.
+- Relatórios históricos datados (`docs/auditoria/simulacao-economia-v265.md`, `docs/auditoria/pente-fino-src-v265.md`, `docs/tooling/auditoria-sfx-9-de-15.md` etc.) permanecem como snapshot das rodadas anteriores.
 
 ## Anexo A — Sensibilidade (cenários explorados além dos 4 principais)
 
@@ -358,7 +380,7 @@ Valores em **dia** (minutos ativos no JSON; `—` = não alcançado). Todos usam
 
 ## Anexo B — Arquivos e rastreabilidade
 
-- Ferramenta nova: `tools/simular_pacing_rebirth.py` (não altera `tools/simular_economia.py` nem `src/`; `python -m py_compile` OK; saída JSON inclui cenários, parâmetros e resultados completos).
-- Simulador base: `tools/simulador_economia_v265.py`; configs reais: `tools/ler_configs_v265.luau`; relatório baseline anterior: `docs/auditoria/simulacao-economia-v265.md`.
-- Código lido (não editado): `src/shared/GameConfig.luau` (L269–276), `src/shared/Economy.luau` (L176–209, L270–308), `src/shared/MonetizationConfig.luau` (L104–197), `src/server/GameServer.luau` (L1604–1640, L3475–3481), `src/server/WorldBuilder.luau` (L1962–1979), `src/client/Hud.luau` (L74–84, L1984–1985, L7560, L8039–8040).
-- Status de publicação: **nada publicado**; v264 `5d2da70` congelada. Este documento não altera o código do jogo.
+- Ferramenta nova: `tools/simular_pacing_rebirth.py` (não edita `src/`; a aplicação do Híbrido foi feita à parte em 26/12 — Seção 8; `python -m py_compile` OK; saída JSON inclui cenários, parâmetros e resultados completos).
+- Simulador base: `tools/simulador_economia_v265.py` (agora config-driven para Rebirth e com desempate determinístico); configs reais: `tools/ler_configs_v265.luau`; relatório baseline anterior: `docs/auditoria/simulacao-economia-v265.md` (snapshot 24/12).
+- Código lido e editado nesta rodada: `src/shared/GameConfig.luau` (bloco `Rebirth`, L269–281) e `src/shared/Economy.luau` (L270–318); também lidos sem edição: `src/shared/MonetizationConfig.luau` (L104–197), `src/server/GameServer.luau` (L1604–1640, L3475–3481), `src/server/WorldBuilder.luau` (L1962–1979), `src/client/Hud.luau` (L74–84, L1984–1985, L7560, L8039–8040), `src/server/core/RebirthService.luau`.
+- Status de publicação: **nada publicado**; v264 `5d2da70` congelada; v265 não publicada.

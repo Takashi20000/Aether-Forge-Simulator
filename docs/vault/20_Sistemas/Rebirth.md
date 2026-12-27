@@ -3,22 +3,22 @@ id: rebirth
 tipo: sistema
 dominio: gameplay
 status: ativo
-versao_ref: v263
-atualizado_em: 2026-12-22
-arquivos_fonte: [src/shared/GameConfig.luau:255-262, src/shared/Economy.luau:212-237, src/server/core/RebirthService.luau]
+versao_ref: v264
+atualizado_em: 2026-12-26
+arquivos_fonte: [src/shared/GameConfig.luau:269-281, src/shared/Economy.luau:270-318, src/server/core/RebirthService.luau]
 tags: [sistema, gameplay]
 ---
 
 # Rebirth
 
-Fontes: `src/shared/GameConfig.luau:255-262`, `src/shared/Economy.luau:212-237`, `src/server/core/RebirthService.luau:10-53`.
+Fontes: `src/shared/GameConfig.luau:269-281`, `src/shared/Economy.luau:270-318`, `src/server/core/RebirthService.luau:10-53`.
 
-## Fórmulas
+## Fórmulas (Híbrido v265, aplicado em 26/12/2026)
 
-- **Requisito de nível:** `10 + 5 * n` (n = rebirths atuais).
-- **Requisito de ouro:** `floor(10000 * 2.6^n)`.
+- **Requisito de nível:** `10 + 5 * n` (`Config.Rebirth.Nivel + n * Config.Rebirth.NivelPorRebirth`; n = rebirths atuais).
+- **Requisito de ouro:** `floor(10000 * 3,0^n)` para `n <= 10`; `floor(10000 * 3,0^10 * 1,8^(n-10))` para `n > 10` (teto `9e15`; `CustoRebirth(30) = 75.277.060.034.197`, abaixo do teto).
 - **Máximo:** 30 rebirths.
-- **Recompensa imediata do próximo rebirth:** multiplicador `1 + 0,5 * (n + 1)` (cumulativo no ouro/XP: `1 + 0,50 * rebirths`) e **Gemas = `10 + 5 * n`**.
+- **Recompensa imediata do próximo rebirth:** multiplicador `1 + 0,5 * (n + 1)` (cumulativo no ouro/XP: `1 + 0,50 * rebirths`) e **Gemas = `10 + 5 * n`** — tudo lido de `Config.Rebirth` via `Economy.RequisitosRebirth`/`Economy.RecompensasRebirth` (fonte única).
 
 ## O que o reset faz (`RebirthService.Executar:34-53`)
 

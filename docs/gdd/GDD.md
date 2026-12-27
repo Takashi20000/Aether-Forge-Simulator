@@ -27,7 +27,7 @@ Extrair cristais → encher mochila → vender na forja → ouro + XP
 | 0–60 s | extrair, vender e comprar o primeiro upgrade |
 | 2–5 min | evoluir o gear uma vez e chocar o primeiro ovo |
 | 10–15 min | alcançar nível 3 e abrir o Vale Esmeralda |
-| 30–45 min | primeiro rebirth (nível 8 + 25k) |
+| 30–45 min | primeiro rebirth (nível 10 + 10 mil de ouro) |
 
 ## Progressão
 

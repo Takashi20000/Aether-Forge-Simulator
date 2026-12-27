@@ -4,7 +4,7 @@ tipo: referencia
 dominio: decisoes
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-23
+atualizado_em: 2026-12-26
 arquivos_fonte: [AGENTS.md, CLAUDE.md, README.md, docs/ROADMAP.md, docs/ARCHITECTURE.md, docs/tooling/pipeline-figma.md, docs/tooling/pipeline-blender.md, docs/tooling/pipeline-sfxmint.md, docs/tooling/guia-obsidian.md, docs/GUIA_AUTOMATION.md, src/shared/GameConfig.luau, src/shared/MonetizationConfig.luau]
 tags: [referencia, decisao, historico]
 aliases: ["Registro de Diretrizes e Princípios", "Diretrizes do Aether Forge"]
@@ -24,7 +24,7 @@ Consolidação das diretrizes **vigentes** e das **substituídas** do Aether For
 - **Zonas:** Clareira Inicial (Nv 1); Vale Esmeralda (Nv 5 + 2.500 Ouro); Núcleo Abissal (Nv 15 + 50.000 Ouro + 1 Rebirth). Fontes: `README.md`, `src/shared/GameConfig.luau`.
 - **Extratores (Gear) T1–T5:** dano 8/18/42/100/240; custos 0/400/3.000/12.000/50.000; cada tier tem alcance/cooldown próprios; a raridade mínima do cristal por zona é validada no servidor.
 - **Ovos:** 100/1.000/10.000 Ouro, 4 pets por ovo; cooldown 2,4 s (1×) / 3,0 s (3× com `TriploOvoAuto`).
-- **Rebirth:** requisito Nv 10; custo `10000 * 2.6^n` (`CrescimentoCusto = 2.6`); bônus de **+50% ouro por Rebirth** (`BonusPorRebirth = 0.50`, teto 30 Rebirths). Multiplicador real: `1 + Rebirths × 0.50`.
+- **Rebirth (Híbrido v265):** requisito Nv 10; custo `10000 * 3,0^n` até `n=10` e `10000 * 3,0^10 * 1,8^(n-10)` depois (`CrescimentoCusto = 3.0`, `CrescimentoCustoFinal = 1.8`, `MarcoCrescimento = 10`, teto `9e15`); bônus de **+50% ouro por Rebirth** (`BonusPorRebirth = 0.50`, teto 30 Rebirths). Multiplicador real: `1 + Rebirths × 0.50`.
 - **Fusão:** 3 pets iguais viram 1 do próximo estágio (`Normal → Dourado → Etéreo`); pets têm UUID próprio.
 - **BigNum:** sufixos K…Dc para exibição; valores internos não perdem precisão.
 - **Economia com tetos rígidos (v2.1):** ganhos limitados por multiplicador/passe; nenhuma compra ou cálculo de pacote deve empilhar Game Passes/poções além da regra definida.

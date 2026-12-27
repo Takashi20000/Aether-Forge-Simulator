@@ -4,7 +4,7 @@ tipo: referencia
 dominio: economia
 status: historico
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-26
 arquivos_fonte: [src/shared/GameConfig.luau, src/shared/Economy.luau, src/shared/MonetizationConfig.luau]
 tags: [aether-forge, economia, balanceamento, sistema, historico]
 ---
@@ -23,7 +23,7 @@ Todos os números abaixo vem de `src/shared/GameConfig.luau`, `src/shared/Econom
 - Ouro base por nível: `1 + (nivel - 1) * 0.05` (+5%/nível).
 - Velocidade: `clamp((16 + nivelVelocidade * 2) * (1 + bonus), 0, 44)`.
 - Custo de upgrade: `floor(Preco * Crescimento^nivelAtual)` (`math.huge` no teto).
-- Rebirth: requisitos `Nivel = 10 + n*5`, `Ouro = floor(10000 * 2.6^n)`; recompensa do próximo `Mult = 1 + (n+1)*0.50`, `Gemas = 10 + n*5`; máximo 30 rebirths.
+- Rebirth (Híbrido v265): requisitos `Nivel = 10 + n*5`, `Ouro = floor(10000 * 3,0^n)` até `n=10` e `floor(10000 * 3,0^10 * 1,8^(n-10))` depois (teto `9e15`); recompensa do próximo `Mult = 1 + (n+1)*0.50`, `Gemas = 10 + n*5`; máximo 30 rebirths.
 - Multiplicadores finais: `ouro = baseNivel * (1 + rb*0.50) * (1 + Σ(MultPet*MultEstagio - 1))`; `xp = 1 * (1 + rb*0.50) * (1 + Σ(XPpet*MultEstagio - 1))`.
 - Patentes: nível 1 Aprendiz, 3 Minerador, 6 Forjador, 10 Mestre Etéreo.
 - Slots de pet: base 3; teto normal 6; com passe até 8. Inventário: base 25 (+5/upgrade), teto 100 (200 com passe).

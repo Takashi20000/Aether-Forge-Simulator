@@ -267,15 +267,25 @@ function Economy.CustoUpgrade(chave: string, nivelAtual: number): number
 	return Economy.SanitizeNumber(math.floor(info.Preco * info.Crescimento ^ nivel))
 end
 
--- Custo do próximo rebirth: progressão geométrica a partir do ouro base.
+-- Custo do próximo rebirth: progressão geométrica em dois trechos (Híbrido v265).
 function Economy.CustoRebirth(rebirths: number): number
 	local n = math.clamp(
 		math.floor(Economy.SanitizeNumber(rebirths, Config.Rebirth.MaxRebirths)),
 		0,
 		Config.Rebirth.MaxRebirths
 	)
-	-- Teto de Ouro do perfil: acima disso o requisito ficaria inalcançável (30º rebirth).
-	return Economy.SanitizeNumber(math.floor(Config.Rebirth.OuroBase * Config.Rebirth.CrescimentoCusto ^ n), 9e15)
+	local marco = math.clamp(
+		math.floor(Economy.SanitizeNumber(Config.Rebirth.MarcoCrescimento, n)),
+		0,
+		Config.Rebirth.MaxRebirths
+	)
+	local c1 = Config.Rebirth.CrescimentoCusto
+	local c2 = Config.Rebirth.CrescimentoCustoFinal
+	local bruto = if n <= marco
+		then Config.Rebirth.OuroBase * c1 ^ n
+		else Config.Rebirth.OuroBase * c1 ^ marco * c2 ^ (n - marco)
+	-- Teto de Ouro do perfil: acima disso o requisito ficaria inalcançável.
+	return Economy.SanitizeNumber(math.floor(bruto), 9e15)
 end
 
 -- Requisitos do próximo rebirth: nível e ouro crescem com o histórico.
@@ -287,9 +297,9 @@ function Economy.RequisitosRebirth(rebirths: number): { Nivel: number, Ouro: num
 		Config.Rebirth.MaxRebirths
 	)
 	return {
-		Nivel = 10 + n * 5,
-		-- Clamp no teto persistível: o 30º rebirth exige 1,08e16 bruto, acima do limite do save.
-		Ouro = math.floor(math.min(9e15, 10000 * (2.6 ^ n))),
+		Nivel = Config.Rebirth.Nivel + n * Config.Rebirth.NivelPorRebirth,
+		-- Mesmo custo cobrado/exibido: fonte única com CustoRebirth.
+		Ouro = Economy.CustoRebirth(n),
 	}
 end
 
@@ -301,9 +311,9 @@ function Economy.RecompensasRebirth(rebirths: number): { Mult: number, Gemas: nu
 		Config.Rebirth.MaxRebirths
 	)
 	return {
-		Mult = 1 + (n + 1) * 0.50,
-		Gemas = 10 + n * 5,
-		Ganho = 0.50,
+		Mult = 1 + (n + 1) * Config.Rebirth.BonusPorRebirth,
+		Gemas = Config.Rebirth.Gemas + n * Config.Rebirth.GemasPorRebirth,
+		Ganho = Config.Rebirth.BonusPorRebirth,
 	}
 end
 

@@ -121,7 +121,7 @@ return function(H: any)
 		H.igual(Economy.CustoUpgrade("Mochila", 20), math.huge)
 		H.igual(Economy.CustoUpgrade("Mochila", math.huge), math.huge)
 		H.igual(Economy.CustoRebirth(0), 10000)
-		H.igual(Economy.CustoRebirth(1), 26000)
+		H.igual(Economy.CustoRebirth(1), 30000)
 		H.igual(Economy.CustoRebirth(0 / 0), 10000)
 		H.igual(Economy.CustoRebirth(31), Economy.CustoRebirth(30))
 		local req0 = Economy.RequisitosRebirth(0)
@@ -155,6 +155,64 @@ return function(H: any)
 		H.igual(semPetXp, baseXp)
 		local comPetOuro = Economy.Multiplicadores(5, { "Dragao Prismatico|Dourado" }, 2)
 		H.verdadeiro(comPetOuro > baseOuro, "pet aumenta ouro")
+	end)
+
+	H.teste("Economy: curva Hibrida de Rebirth R1-R30, fonte unica e recompensas", function()
+		-- Config atual (Hibrido v265): C1=3,0 ate n=10; C2=1,8 depois; b=0,50.
+		H.igual(Config.Rebirth.NivelPorRebirth, 5)
+		H.igual(Config.Rebirth.CrescimentoCusto, 3.0)
+		H.igual(Config.Rebirth.CrescimentoCustoFinal, 1.8)
+		H.igual(Config.Rebirth.MarcoCrescimento, 10)
+		H.igual(Config.Rebirth.GemasPorRebirth, 5)
+		local esperados: { [number]: number } = {
+			[0] = 10000,
+			[1] = 30000,
+			[10] = 590490000,
+			[11] = 1062882000,
+			[14] = 6198727824,
+			[29] = 41820588907887,
+			[30] = 75277060034197,
+		}
+		for n, esperado in pairs(esperados) do
+			H.igual(Economy.CustoRebirth(n), esperado, "custo R" .. n)
+		end
+		H.igual(Economy.CustoRebirth(0 / 0), 10000)
+		H.igual(Economy.CustoRebirth(math.huge), 10000)
+		H.igual(Economy.CustoRebirth(-math.huge), 10000)
+		H.igual(Economy.CustoRebirth(-1), 10000)
+		H.igual(Economy.CustoRebirth(31), Economy.CustoRebirth(30))
+		H.igual(Economy.CustoRebirth(99), Economy.CustoRebirth(30))
+
+		-- Curva R1-R30: sempre cresce, taxa 3,0 ate R10 e 1,8 depois, sem saturar o teto 9e15.
+		for n = 1, Config.Rebirth.MaxRebirths do
+			local custo = Economy.CustoRebirth(n)
+			local anterior = Economy.CustoRebirth(n - 1)
+			H.verdadeiro(custo == custo and custo < math.huge, "custo finito R" .. n)
+			H.verdadeiro(custo > anterior, "curva monotona R" .. n)
+			H.igual(math.floor(custo), custo, "custo inteiro R" .. n)
+			H.verdadeiro(custo <= 9e15, "dentro do teto R" .. n)
+			local taxa = if n <= Config.Rebirth.MarcoCrescimento
+				then Config.Rebirth.CrescimentoCusto
+				else Config.Rebirth.CrescimentoCustoFinal
+			H.aproximado(custo / anterior, taxa, 1e-6, "taxa R" .. n)
+		end
+		H.verdadeiro(Economy.CustoRebirth(30) < 9e15, "R30 abaixo do teto (sem empilhamento)")
+
+		-- Fonte unica: requisitos usam o mesmo custo/nivel e recompensas leem a config.
+		for _, n in ipairs({ 0, 1, 10, 11, 15, 29, 30 }) do
+			local req = Economy.RequisitosRebirth(n)
+			H.igual(req.Ouro, Economy.CustoRebirth(n), "requisito Ouro R" .. n)
+			H.igual(req.Nivel, Config.Rebirth.Nivel + n * Config.Rebirth.NivelPorRebirth, "requisito Nivel R" .. n)
+			local rec = Economy.RecompensasRebirth(n)
+			H.igual(rec.Mult, 1 + (n + 1) * Config.Rebirth.BonusPorRebirth, "recompensa Mult R" .. n)
+			H.igual(rec.Gemas, Config.Rebirth.Gemas + n * Config.Rebirth.GemasPorRebirth, "recompensa Gemas R" .. n)
+			H.igual(rec.Ganho, Config.Rebirth.BonusPorRebirth, "recompensa Ganho R" .. n)
+		end
+		H.igual(Economy.RecompensasRebirth(0).Mult, 1.5)
+		H.igual(Economy.RecompensasRebirth(0).Gemas, 10)
+		H.igual(Economy.RecompensasRebirth(0).Ganho, 0.5)
+		H.igual(Economy.RequisitosRebirth(0 / 0).Ouro, Economy.CustoRebirth(0))
+		H.igual(Economy.RequisitosRebirth(99).Nivel, Economy.RequisitosRebirth(30).Nivel)
 	end)
 
 	H.teste("Economy: ovos somam 100% e sorteio devolve pet do ovo", function()

@@ -31,6 +31,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -875,39 +876,32 @@ def main(argv: list[str] | None = None) -> int:
                 )
             precisa_trim, ganho_db, acao = plano_acao(antes, max_tail)
             destino = saida / origem.name
-            detalhe = ""
-            if acao == "COPIAR":
-                detalhe = "arquivo PRONTO copiado byte a byte"
-            else:
-                if precisa_trim:
-                    inicio = (
-                        max(0.0, antes.silencio_inicial - MARGEM_CORTE_S)
-                        if antes.silencio_inicial >= LIMIAR_SILENCIO_S
-                        else 0.0
-                    )
-                    fim = (
-                        min(
-                            antes.duracao,
-                            antes.duracao - antes.silencio_final + MARGEM_CORTE_S,
-                        )
-                        if (
-                            antes.silencio_final >= LIMIAR_SILENCIO_S
-                            or antes.silencio_final > max_tail
-                        )
-                        else antes.duracao
-                    )
-                    detalhe = f"corte {fmt_num(inicio, 3)}..{fmt_num(fim, 3)} s"
-                if abs(ganho_db) > 0.001:
-                    detalhe += (
-                        "; " if detalhe else ""
-                    ) + f"ganho {ganho_db:+.2f} dB".replace(".", ",")
-
             print(
                 f"- {evento:14s} {origem.name:16s} {acao:18s} "
                 f"dur {fmt_num(antes.duracao, 3)}s -> ",
                 end="",
             )
             if args.dry_run:
+                # Simula as passadas reais em pasta temporaria (sem tocar na
+                # saida nem nos originais) para o plano bater com a execucao.
+                if acao == "COPIAR":
+                    detalhe = "arquivo PRONTO copiado byte a byte"
+                else:
+                    with tempfile.TemporaryDirectory(prefix="sfx-dry-") as tmp:
+                        _, detalhe = processar_saida(
+                            ffmpeg,
+                            ffprobe,
+                            origem,
+                            Path(tmp) / origem.name,
+                            antes,
+                            precisa_trim,
+                            ganho_db,
+                            acao,
+                            max_tail,
+                        )
+                hash_depois = sha256(origem)
+                if hash_depois != hash_antes:
+                    problemas.append(f"{evento}: ORIGINAL ALTERADO durante o dry-run!")
                 print(f"(dry-run; {detalhe or 'sem alteracao'})")
                 resultados.append(
                     {
@@ -917,7 +911,7 @@ def main(argv: list[str] | None = None) -> int:
                         "antes": antes,
                         "depois": antes,
                         "hash_antes": hash_antes,
-                        "hash_depois": hash_antes,
+                        "hash_depois": hash_depois,
                         "hash_saida": "",
                         "detalhe": detalhe,
                     }

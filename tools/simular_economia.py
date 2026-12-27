@@ -353,8 +353,15 @@ def render_relatorio(
     )
     soma_ate_rb10 = sum(l["ouro_req"] for l in depois["rebirth"] if l["rebirth"] <= 9)
     req_rb10 = next(l["ouro_req"] for l in depois["rebirth"] if l["rebirth"] == 9)
+    # A tabela cobre 0 -> 11; o 30o Rebirth (n=29) vem da mesma fonte config-driven.
+    req_rb30 = c.req_rebirth(29)["Ouro"]
+    rb_cfg = c.g["Rebirth"]
+    c1 = float(rb_cfg.get("CrescimentoCusto", 2.6))
+    c2 = float(rb_cfg.get("CrescimentoCustoFinal", c1))
+    marco = int(rb_cfg.get("MarcoCrescimento", rb_cfg.get("MaxRebirths", 30)))
+    bonus = float(rb_cfg.get("BonusPorRebirth", 0.5))
     A(
-        f"> A curva `2,6^n` continua agressiva (o 10º Rebirth sozinho pede {n(req_rb10)} e o acumulado até ele passa de {n(soma_ate_rb10)} de Ouro); o teto `9e15` corrigido na F4 só afeta o requisito do 30º. Recomendação Tier B no RFC (não alterada nesta rodada para não desbalancear saves)."
+        f"> Curva atual: `{c1:g}^n` até n={marco} e `{c2:g}` depois (Híbrido v265). O 10º Rebirth sozinho pede {n(req_rb10)} e o acumulado até ele passa de {n(soma_ate_rb10)} de Ouro; o 30º pede {n(req_rb30)}, abaixo do teto `9e15`. Estudo: `docs/auditoria/cenarios-pacing-rebirth-v265.md`."
     )
     A("")
 
@@ -705,7 +712,7 @@ def render_relatorio(
     rb = {l["rebirth"]: l for l in depois["rebirth"]}
     roleta_ev_gemas = depois["sanidade"]["roleta"]["ev_gemas_por_giro"]
     A(
-        f"1. **Curva de Rebirth 2,6^n**: o requisito do 10º Rebirth é {n(rb[9]['ouro_req'])} de Ouro e o do 11º sobe para {n(rb[10]['ouro_req'])}, enquanto o multiplicador sobe +50% por rebirth (custo ×2,6). Sugestão Tier B: reduzir o crescimento para ~2,1–2,2 ou aumentar o ganho de Ouro por rebirth."
+        f"1. **Curva de Rebirth (`{c1:g}^n` até n={marco}, `{c2:g}` depois)**: o requisito do 10º Rebirth é {n(rb[9]['ouro_req'])} de Ouro e o do 11º sobe para {n(rb[10]['ouro_req'])}, enquanto o multiplicador sobe +{n(bonus * 100, 0)}% por rebirth. Estudo: `docs/auditoria/cenarios-pacing-rebirth-v265.md` (Híbrido aplicado na main)."
     )
     A(
         f"2. **Ovos superiores para Ouro**: Ovo Cósmico custa 100× o de Pedra e entrega EV de multiplicador de Ouro x{cosm['ev_mult_ouro']:.3f} contra x{pedra['ev_mult_ouro']:.3f} ({pct(pedra['ev_mult_ouro'], cosm['ev_mult_ouro'])}; o XP sobe {pct(pedra['ev_xp'], cosm['ev_xp'])}). Sugestão: revisar `Ouro` dos pets ou preços."

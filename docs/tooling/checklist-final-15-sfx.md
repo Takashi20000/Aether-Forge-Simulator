@@ -1,7 +1,7 @@
 # Checklist final dos 15 SFX e roteiro unico ate o publish v265
 
 **Criado em:** 24/12/2026 (Fase 9 da maratona pre-v265).
-**Atualizado em:** 26/12/2026 (fechamento na `main`, commit `a7e8c08`).
+**Atualizado em:** 26/12/2026 (fechamento na `main` `a7e8c08` + aplicação do Híbrido e dry-run fiel ao preparo real).
 **Substitui como guia operacional:** `docs/tooling/checklist-upload-sfx.md` (historico de 23/12).
 
 **Estado verificado em 26/12/2026:**
@@ -73,7 +73,7 @@ python tools/mapear_sfx_ids.py                  # dry-run do mapeamento de IDs
 
 Saidas atuais:
 
-- `preparar_sfx_upload.py --dry-run`: `Pipeline SFX nao destrutivo: 10/15 baixados`; plano de 10 arquivos (cortes listados no comparativo); exit 0. **Divergencia esperada no `ui_select`:** o dry-run mede 1 passada (`TRIMAR 0..1,131 s`), enquanto o comparativo final registra `0,000..0,858 s (2 passadas)`; os demais cortes do dry-run batem com o comparativo. O dry-run nao grava `assets/sfx/upload/` nem o relatorio.
+- `preparar_sfx_upload.py --dry-run`: `Pipeline SFX nao destrutivo: 10/15 baixados`; plano de 10 arquivos (cortes listados no comparativo); exit 0. O dry-run de `TRIMAR`/`NORMALIZAR` executa as mesmas passadas reais em pasta temporaria (`tempfile.TemporaryDirectory`) e imprime o detalhe real (ex.: `ui_select` `corte 0,000..0,858 s (2 passadas)`), batendo com `docs/tooling/sfx-upload-comparativo.md`; nao grava `assets/sfx/upload/` nem o relatorio e nao toca nos originais.
 - `subir_sfx_roblox.py` (sem `--confirmar`): plano de 10 arquivos de `assets/sfx/upload/`; 5 eventos `[NAO PREPARADO]` + `AVISO: 5/15 evento(s) do manifesto sem arquivo preparado`; `DRY-RUN: nenhum asset foi criado`; criador=`userId`; chave=`presente`; exit 0.
 - `mapear_sfx_ids.py` (dry-run): `Mapeamento SFX (DRY-RUN): 15 sons no manifesto`; todos `PENDENTE` `(vazio)`; `Resumo: prontos=0 pendentes=15 invalidos=0 sem_evento=0 conflitos=0 alterados=0`; exit 0.
 
@@ -154,7 +154,7 @@ Os 5 arquivos novos (quando baixados/adicionados) devem ter seus hashes e bytes 
 
 - [ ] `python tools/subir_sfx_roblox.py` sem `--confirmar` nao envia nada; `python tools/mapear_sfx_ids.py` sem `--aplicar` nao altera `SfxConfig.luau`.
 - [ ] 15/15 `Id` reais em `SfxConfig.luau` conferem com `roblox_asset_id` do manifesto; `grep 'Id = ""' src/shared/config/SfxConfig.luau` vazio.
-- [ ] `tools/ci/verify.ps1` 5/5, `lune run tests/run.luau` 92/92 (ou 100% da suite vigente), `python tools/auditar_projeto.py` 8/8.
+- [ ] `tools/ci/verify.ps1` 5/5, `lune run tests/run.luau` 93/93 (ou 100% da suite vigente), `python tools/auditar_projeto.py` 8/8.
 - [ ] Play no Studio com `MessageError = 0`: testar os 15 eventos (clique, selecao, toggle, sucesso, erro, notificacao, minerar, vender, ovo, roleta, pocoes, fusao, rebirth), pitch variando em `mine_hit` e `sell_coins`, cooldown/teto de 2 vozes, botao de mudo global e ausencia de fallback antigo sobreposto.
 - [ ] Sem som irritante/repetitivo; `ui_toggle` audivel e sem os ~349 ms de atraso do original.
 - [ ] `git status` sem `.env`, audios, logs, `assets/sfx/upload/`, `assets/refs-ui/` ou `build.rbxlx`; commit apenas dos arquivos fonte/docs permitidos; publish somente com aprovacao humana.

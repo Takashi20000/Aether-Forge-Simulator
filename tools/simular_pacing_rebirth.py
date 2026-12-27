@@ -38,7 +38,7 @@ CENARIOS: dict[str, dict[str, Any]] = {
     "baseline": {
         "C": 2.6,
         "b": 0.50,
-        "descricao": "Controle: config atual (C=2,6; b=0,50)",
+        "descricao": "Controle: curva antiga (C=2,6; b=0,50)",
     },
     "eq32": {
         "C": 3.2,
@@ -70,7 +70,7 @@ CENARIOS: dict[str, dict[str, Any]] = {
         "C_final": 1.8,
         "marco": 10,
         "b": 0.50,
-        "descricao": "Hibrido recomendado: C=3,0 ate n=10; C_final=1,8 depois; b=0,50",
+        "descricao": "Hibrido recomendado (config atual): C=3,0 ate n=10; C_final=1,8 depois; b=0,50",
     },
     "h30_18_m9": {
         "C": 3.0,
