@@ -1001,17 +1001,21 @@ local function ajustarLayoutDetalhePet(detalhe: Frame)
 	local temFallback = fallback ~= nil
 
 	if h >= 286 then
-		-- Layout completo (desktop): restaura posições e tamanhos originais.
+		-- Layout completo: preview encolhe de forma proporcional para abrir espaço à Dica.
+		local alturaVp = math.clamp(math.floor(h) - 186, 100, 132)
+		local larguraVp = math.floor(alturaVp * 232 / 132)
+		local xVp = math.floor((LARGURA_DETALHE_PETS - larguraVp) / 2)
 		if vp and vp:IsA("ViewportFrame") then
-			vp.Size = UDim2.fromOffset(232, 132)
-			vp.Position = UDim2.new(0.5, -116, 0, 6)
+			vp.Size = UDim2.fromOffset(larguraVp, alturaVp)
+			vp.Position = UDim2.new(0, xVp, 0, 6)
 			vp.Visible = not temFallback
 		end
 		if fallback and fallback:IsA("Frame") then
-			fallback.Size = UDim2.fromOffset(232, 132)
-			fallback.Position = UDim2.new(0.5, -116, 0, 6)
+			fallback.Size = UDim2.fromOffset(larguraVp, alturaVp)
+			fallback.Position = UDim2.new(0, xVp, 0, 6)
 			fallback.Visible = true
 		end
+		local yRot = 6 + alturaVp + 2
 		local function rotuloCompleto(lbl: Instance?, y: number, altura: number, texto: number)
 			if lbl and lbl:IsA("TextLabel") then
 				lbl.TextScaled = false
@@ -1024,15 +1028,16 @@ local function ajustarLayoutDetalhePet(detalhe: Frame)
 				end
 			end
 		end
-		rotuloCompleto(nomeLbl, 140, 22, 18)
-		rotuloCompleto(rarLbl, 163, 15, 13)
-		rotuloCompleto(multLbl, 179, 16, 14)
-		rotuloCompleto(statusLbl, 196, 15, 13)
+		rotuloCompleto(nomeLbl, yRot, 22, 18)
+		rotuloCompleto(rarLbl, yRot + 23, 15, 13)
+		rotuloCompleto(multLbl, yRot + 39, 16, 14)
+		rotuloCompleto(statusLbl, yRot + 56, 15, 13)
 		if dicaLbl and dicaLbl:IsA("TextLabel") then
 			dicaLbl.Visible = true
 			dicaLbl.Position = UDim2.new(0, 12, 1, -42)
-			dicaLbl.Size = UDim2.new(1, -24, 0, 32)
-			dicaLbl.TextSize = 14
+			-- Dica com 18 (12,2 px físicos em 844x390) e 60 de altura para 3 linhas.
+			dicaLbl.Size = UDim2.new(1, -24, 0, 60)
+			dicaLbl.TextSize = 18
 			dicaLbl.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
 			dicaLbl.TextStrokeTransparency = 0.25
 			dicaLbl:SetAttribute("Contorno", true)
@@ -1983,7 +1988,7 @@ local function atualizarPlacaRebirth(d: any)
 	end
 	local reqRebirth = Economy.RequisitosRebirth(d.Rebirths)
 	local novo = Economy.RecompensasRebirth(d.Rebirths).Mult
-	local atual = 1 + d.Rebirths * 0.5
+	local atual = 1 + d.Rebirths * Config.Rebirth.BonusPorRebirth
 	-- Mesma regra da janela Rebirth: decimal com vírgula, milhar pelo numero().
 	local multAtual = (string.format("%.2f", atual):gsub("%.", ","))
 	local multNovo = (string.format("%.2f", novo):gsub("%.", ","))
@@ -5388,7 +5393,7 @@ function Hud.criar(eventoRemoto: RemoteEvent)
 	local resumo = rotulo(
 		rebirth,
 		"ResumoRebirth",
-		"Zera: nível, ouro e XP.\nMantém: pets, runas, gemas, rebirths e passes.",
+		"Zera: nível, ouro e XP. Mantém pets, runas, gemas, rebirths e passes.",
 		UDim2.new(0.53, 0, 0, 130),
 		Color3.fromRGB(236, 242, 252),
 		15
@@ -7557,32 +7562,42 @@ function Hud.atualizar(d: { [string]: any })
 	end
 
 	-- Retenção: próximo Rebirth e alerta de mochila acima de 90%.
-	local reqRebirth = Economy.RequisitosRebirth(tonumber(d.Rebirths) or 0)
+	local rebirthAtual = tonumber(d.Rebirths) or 0
+	local noLimiteRebirth = rebirthAtual >= Config.Rebirth.MaxRebirths
+	local reqRebirth = Economy.RequisitosRebirth(rebirthAtual)
 	local nivelAtual = tonumber(d.Nivel) or 1
 	local ouroAtual = tonumber(d.Ouro) or 0
 	local prontoRebirth = nivelAtual >= reqRebirth.Nivel and ouroAtual >= reqRebirth.Ouro
 	if retencaoTexto and retencaoBarra and retencaoTitulo then
-		retencaoTexto.Text = if prontoRebirth
-			then "PRONTO! Vá ao Altar"
-			else (
-				"Nv. "
-				.. nivelAtual
-				.. "/"
-				.. reqRebirth.Nivel
-				.. " · "
-				.. UiTheme.numero(ouroAtual)
-				.. "/"
-				.. UiTheme.numero(reqRebirth.Ouro)
+		if noLimiteRebirth then
+			retencaoTitulo.Text = "REBIRTH MÁXIMO"
+			retencaoTexto.Text = "Limite de " .. Config.Rebirth.MaxRebirths .. " atingido"
+			retencaoTexto.TextColor3 = Color3.fromRGB(255, 222, 140)
+			retencaoBarra.Size = UDim2.fromScale(1, 1)
+			retencaoBarra.BackgroundColor3 = UiTheme.Dourado
+		else
+			retencaoTitulo.Text = if prontoRebirth then "REBIRTH DISPONÍVEL" else "PRÓXIMO REBIRTH"
+			retencaoTexto.Text = if prontoRebirth
+				then "PRONTO! Vá ao Altar"
+				else (
+					"Nv. "
+					.. nivelAtual
+					.. "/"
+					.. reqRebirth.Nivel
+					.. " · "
+					.. UiTheme.numero(ouroAtual)
+					.. "/"
+					.. UiTheme.numero(reqRebirth.Ouro)
+				)
+			retencaoTexto.TextColor3 = if prontoRebirth
+				then Color3.fromRGB(150, 255, 190)
+				else Color3.fromRGB(244, 247, 255)
+			retencaoBarra.Size = UDim2.fromScale(
+				math.min(nivelAtual / math.max(1, reqRebirth.Nivel), ouroAtual / math.max(1, reqRebirth.Ouro)),
+				1
 			)
-		retencaoTexto.TextColor3 = if prontoRebirth
-			then Color3.fromRGB(150, 255, 190)
-			else Color3.fromRGB(244, 247, 255)
-		retencaoBarra.Size = UDim2.fromScale(
-			math.min(nivelAtual / math.max(1, reqRebirth.Nivel), ouroAtual / math.max(1, reqRebirth.Ouro)),
-			1
-		)
-		retencaoBarra.BackgroundColor3 = if prontoRebirth then UiTheme.Verde else Color3.fromRGB(190, 120, 255)
-		retencaoTitulo.Text = if prontoRebirth then "REBIRTH DISPONÍVEL" else "PRÓXIMO REBIRTH"
+			retencaoBarra.BackgroundColor3 = if prontoRebirth then UiTheme.Verde else Color3.fromRGB(190, 120, 255)
+		end
 	end
 	local capacidade = math.max(1, tonumber(d.Capacidade) or 1)
 	local ocupacao = (tonumber(d.Fragmentos) or 0) / capacidade
@@ -8073,7 +8088,11 @@ function Hud.atualizar(d: { [string]: any })
 		local comparacao = janelaRebirth:FindFirstChild("Comparacao")
 		if comparacao and comparacao:IsA("TextLabel") then
 			-- Atual = bônus acumulado; novo = multiplicador devolvido pelo Economy.
-			comparacao.Text = (string.format("Atual x%.2f → Após x%.2f", 1 + r * 0.5, rec.Mult):gsub("%.", ","))
+			comparacao.Text = (
+				string
+					.format("Atual x%.2f → Após x%.2f", 1 + r * Config.Rebirth.BonusPorRebirth, rec.Mult)
+					:gsub("%.", ",")
+			)
 			comparacao.TextColor3 = Color3.fromRGB(132, 232, 255)
 		end
 		local bonus = janelaRebirth:FindFirstChild("Bonus")
@@ -8086,12 +8105,17 @@ function Hud.atualizar(d: { [string]: any })
 			resumoRebirth.TextColor3 = Color3.fromRGB(236, 242, 252)
 		end
 		-- Linha de bloqueio: diz exatamente o que falta antes de liberar o botão.
+		local noLimite = r >= Config.Rebirth.MaxRebirths
 		local faltas: { string } = {}
-		if not okNivel then
-			faltas[#faltas + 1] = (reqAltar.Nivel - d.Nivel) .. " níveis"
-		end
-		if not okOuro then
-			faltas[#faltas + 1] = UiTheme.numero(math.max(0, reqAltar.Ouro - d.Ouro)) .. " de Ouro"
+		if noLimite then
+			faltas[#faltas + 1] = "Limite de " .. Config.Rebirth.MaxRebirths .. " Rebirths atingido"
+		else
+			if not okNivel then
+				faltas[#faltas + 1] = (reqAltar.Nivel - d.Nivel) .. " níveis"
+			end
+			if not okOuro then
+				faltas[#faltas + 1] = UiTheme.numero(math.max(0, reqAltar.Ouro - d.Ouro)) .. " de Ouro"
+			end
 		end
 		local falta = janelaRebirth:FindFirstChild("Falta")
 		if falta and falta:IsA("TextLabel") then
@@ -8100,10 +8124,13 @@ function Hud.atualizar(d: { [string]: any })
 		end
 		local btRebirth = janelaRebirth:FindFirstChild("BtRebirth")
 		if btRebirth and btRebirth:IsA("TextButton") then
-			local liberado = okNivel and okOuro
+			local liberado = okNivel and okOuro and not noLimite
 			-- Desabilitado por Selectable/Interactable: o servidor segue validando.
 			btRebirth.Interactable = liberado
-			btRebirth.Text = if liberado then "REALIZAR REBIRTH" else "REBIRTH BLOQUEADO"
+			btRebirth.Text = if noLimite
+				then "REBIRTH MÁXIMO"
+				elseif liberado then "REALIZAR REBIRTH"
+				else "REBIRTH BLOQUEADO"
 			-- Botão único: verde esmeralda + contorno dourado quando liberado;
 			-- estado disabled usa fundo neutro e texto claro (nunca escuro no escuro).
 			UiTheme.estadoBotao(

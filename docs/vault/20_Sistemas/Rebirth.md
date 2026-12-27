@@ -4,8 +4,8 @@ tipo: sistema
 dominio: gameplay
 status: ativo
 versao_ref: v264
-atualizado_em: 2026-12-26
-arquivos_fonte: [src/shared/GameConfig.luau:269-281, src/shared/Economy.luau:270-318, src/server/core/RebirthService.luau]
+atualizado_em: 2026-12-27
+arquivos_fonte: [src/shared/GameConfig.luau:269-281, src/shared/Economy.luau:270-318, src/server/core/RebirthService.luau, src/client/Hud.luau:986-1050, src/client/Hud.luau:1985-2001, src/client/Hud.luau:5393-5402, src/client/Hud.luau:7564-7600, src/client/Hud.luau:8088-8158]
 tags: [sistema, gameplay]
 ---
 
@@ -26,6 +26,11 @@ Fontes: `src/shared/GameConfig.luau:269-281`, `src/shared/Economy.luau:270-318`,
 - **Preserva:** Gemas, upgrades, pets, runas, missões, presentes coletados, códigos resgatados e VIP.
 - Zona 3 exige nível 15, 50.000 ouro **e 1 rebirth** (`GameConfig.Zonas`; ver [[Santuario de Eter e Meteoro]]).
 - Ação de rede: `AetherEvent {acao="Rebirth"}`; requisitos revalidados no servidor.
+
+## Limite e HUD (v3, 27/12/2026)
+
+- No teto (`MaxRebirths = 30`), `RebirthService.PodeExecutar` rejeita (`rebirths >= MaxRebirths`); o HUD mostra `Falta: Limite de 30 Rebirths atingido`, `BtRebirth` `REBIRTH MÁXIMO` (`Interactable=false`) e o card lateral `REBIRTH MÁXIMO` / `Limite de 30 atingido`.
+- `src/client/Hud.luau` lê `Config.Rebirth.BonusPorRebirth` (sem literal `0.5`) em `atualizarPlacaRebirth`, na comparação do modal e no resumo `ResumoRebirth` (texto único, 2 linhas no 667×375). Evidência: `docs/auditoria/revisao-hud-v265.md` §8.
 
 ## Ligações
 
