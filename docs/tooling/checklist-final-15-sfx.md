@@ -1,15 +1,16 @@
 # Checklist final dos 15 SFX e roteiro unico ate o publish v265
 
 **Criado em:** 24/12/2026 (Fase 9 da maratona pre-v265).
-**Atualizado em:** 26/12/2026 (fechamento na `main` `a7e8c08` + aplicação do Híbrido e dry-run fiel ao preparo real).
+**Atualizado em:** 27/12/2026 (encerramento formal do ciclo HUD/Código da v265 — **code freeze em `152a40e`**, docs-only).
 **Substitui como guia operacional:** `docs/tooling/checklist-upload-sfx.md` (historico de 23/12).
 
-**Estado verificado em 26/12/2026:**
+**Estado verificado em 27/12/2026 (pós-code freeze em `152a40e`):**
+- **Pré-requisito de código/HUD da v265: OK — congelado em `152a40e`** (ciclo HUD/Código **ENCERRADO / CONGELADO**; zero diff em `src/`/`tests/` desde `152a40e`; `a7e8c08` `_hudv2` → `54662cd` Híbrido → `152a40e` `_hudv3`). `main` = `origin/main` = `152a40e`.
 - **10/15 baixados** em `assets/sfx/`: `ui_click`, `ui_toggle`, `ui_notify`, `ui_success`, `ui_error`, `ui_select`, `mine_hit`, `egg_shake`, `egg_hatch`, `roulette_tick`.
 - **5/15 faltantes** (`arquivo_baixado: false`): `roulette_win.mp3`, `fusion_complete.mp3`, `rebirth_fanfare.ogg`, `sell_coins.ogg`, `potion_use.mp3`.
 - `assets/sfx/upload/` (ignorada no Git) tem **10 preparados**; `docs/tooling/sfx-upload-comparativo.md` (gerado em 26/12) confere com a pasta: 203.194 B -> 147.570 B, 12,277007 s -> 7,678118 s, 0 problemas de sinal, originais intactos.
-- Tarefa `AetherForge-SFXMint-Daily`: **`State=Disabled`** desde 26/12/2026 20:16:10 -03:00 (pausada antes da janela das 21:05 para nao gastar cota em HTTP 429). `LastTaskResult=0`; `NextRunTime` ainda exibe 26/12/2026 21:05:00.
-- **v264 (`5d2da70`) publicada e congelada** (universe `10780483876`, place `109182943303424`). A v265 foi integrada por fast-forward na `main` em `a7e8c08` e **nao foi publicada**. Nenhum upload real de SFX foi feito.
+- Tarefa `AetherForge-SFXMint-Daily`: **`State=Disabled`** desde 26/12/2026 20:16:10 -03:00 (pausada antes da janela das 21:05 para nao gastar cota em HTTP 429). Em 27/12/2026: `LastRunTime=25/12/2026 21:05:01`, `LastTaskResult=0`, `NextRunTime=27/12/2026 21:05:00`, `NumberOfMissedRuns=1`.
+- **v264 (`5d2da70`) publicada e congelada** (universe `10780483876`, place `109182943303424`). A v265 foi integrada por fast-forward na `main` em `a7e8c08` e **nao foi publicada**. Nenhum upload real de SFX foi feito. 10/10 originais CC0 com SHA-256 intactos (0 divergencias em 27/12/2026).
 
 > **Trava desta rodada:** nada abaixo de download/upload/publish roda sem aprovacao humana explicita. `tools/publicar_roblox.py` **nao** foi executado; o roteiro abaixo e o caminho unico ate o publish v265.
 
@@ -121,7 +122,7 @@ python tools/mapear_sfx_ids.py --aplicar  # grava apenas Id = "rbxassetid://<dig
 - Sem IDs prontos, `--aplicar` nao altera o arquivo. Vazio continua sendo no-op seguro no `SfxPlayer`.
 - Depois de aplicar: `git diff -- src/shared/config/SfxConfig.luau` deve mostrar so linhas de `Id`; rodar `powershell -ExecutionPolicy Bypass -File tools/ci/verify.ps1` (5/5), `lune run tests/run.luau` (100%) e `python tools/auditar_projeto.py` (8/8).
 
-## 6. SHA-256 de referencia dos 10 originais (conferidos em 26/12: 0 divergencias)
+## 6. SHA-256 de referencia dos 10 originais (conferidos em 26–27/12/2026: 0 divergencias)
 
 | Arquivo | SHA-256 original |
 |---|---|
@@ -140,6 +141,7 @@ Os 5 arquivos novos (quando baixados/adicionados) devem ter seus hashes e bytes 
 
 ## 7. Roteiro unico ate o publish v265 (ordem fixa)
 
+0. **Pre-requisito de codigo/HUD:** `OK — congelado em 152a40e` (docs-only; `src/`/`tests/` sem diff desde `152a40e`; so voltam a ser tocados no `--aplicar` dos IDs de SFX e na troca de `VersaoExibicao` no dia do publish). **Roteiro de Retomada v265:** fechar os 5 SFX faltantes (caminho (a) `Enable-ScheduledTask -TaskName "AetherForge-SFXMint-Daily"` na virada da cota mensal **ou** caminho (b) 5 arquivos CC0 manuais em `assets/sfx/`) -> `python tools/preparar_sfx_upload.py` (**15/15**) -> ouvir manualmente `ui_toggle.ogg` (`59 ms`, `+18,10 dB`) e `ui_click.ogg` (`1,115 s`, pico `-1,0 dBFS`) -> subir os 15 via `tools/subir_sfx_roblox.py` (le `assets/sfx/upload/`), preencher `roblox_asset_id` no manifesto -> `tools/mapear_sfx_ids.py` (dry-run -> `--aplicar`) -> no dia do publish trocar `Config.VersaoExibicao` em `src/shared/GameConfig.luau:7` para `"Aether Forge · v265"` -> `verify.ps1` + Lune + auditoria + smoke rapido (SFX + modal `Rebirth`) -> autorizar `tools/publicar_roblox.py`. Os 6 `Config.PacotesMoeda` seguem `EM BREVE` ate a criacao manual dos Developer Products. Detalhe do code freeze: `docs/auditoria/revisao-hud-v265.md` secao 9.
 1. **Fechar 15/15:** executar o Caminho (a) ou (b) da secao 1; conferir o SHA-256 dos 5 novos; rodar `python tools/preparar_sfx_upload.py` (sem `--dry-run`) e conferir `docs/tooling/sfx-upload-comparativo.md` (15/15, 0 problemas).
 2. **Escuta humana:** aprovar/rejeitar os novos e revisar `ui_toggle`/`ui_click` (secao 2); registrar no log.
 3. **Upload real (aprovacao humana):** dry-run `python tools/subir_sfx_roblox.py` (15/15, zero faltantes) -> `python tools/subir_sfx_roblox.py --confirmar` (ou via manual com `assets/sfx/upload/`) -> conferir `roblox_asset_id` numerico no manifesto.
@@ -148,7 +150,7 @@ Os 5 arquivos novos (quando baixados/adicionados) devem ter seus hashes e bytes 
    `VersaoExibicao = "Aether Forge · v265 (pré-publish)"` por
    `VersaoExibicao = "Aether Forge · v265"` (remover apenas ` (pré-publish)`; manter `Versao = "2.5.5"` na linha 5 e o comentario da linha 6). Unico uso em runtime: `src/client/Hud.luau:6366` (`versaoConfig.Text = Config.VersaoExibicao`).
 6. **`Config.PacotesMoeda` (status):** os 6 pacotes (`moedas_1..moedas_6`) em `src/shared/MonetizationConfig.luau` (bloco ~L104–188) permanecem **EM BREVE** (`developerProductId = 0`, `ativo = false`) ate o cadastro manual dos 6 Developer Products no Creator Hub; a escala por Rebirth de `Config.calcularOuroPacote` usa `GameConfig.Rebirth.BonusPorRebirth` (sem empilhar passes/pocoes). Nao alterar esses campos no roteiro de SFX/publicacao.
-7. **Commit e publish (aprovacao humana explicita):** `git add` explicito apenas dos arquivos permitidos -> `git commit` -> `python tools/publicar_roblox.py` (Open Cloud; requer `.env` configurado; imprime `versionNumber`; se falhar, registrar o erro em `PROJECT_STATE.md` e nao declarar entrega) -> `git push origin main`. **Nunca** rodar `publicar_roblox.py` por conta propria; ate la a v264 (`5d2da70`) segue no ar.
+7. **Gates + commit e publish (aprovacao humana explicita):** rodar `tools/ci/verify.ps1` (5/5), `lune run tests/run.luau` (93/93) e `python tools/auditar_projeto.py` (8/8) + smoke rapido (SFX + modal `Rebirth`) -> `git add` explicito apenas dos arquivos permitidos -> `git commit` -> `python tools/publicar_roblox.py` (Open Cloud; requer `.env` configurado; imprime `versionNumber`; se falhar, registrar o erro em `PROJECT_STATE.md` e nao declarar entrega) -> `git push origin main`. **Nunca** rodar `publicar_roblox.py` por conta propria; ate la a v264 (`5d2da70`) segue no ar.
 
 ## 8. Playtest no Studio e fechamento
 

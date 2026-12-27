@@ -11,7 +11,7 @@ tags: [qa, indice]
 
 # MOC - QA e Auditorias
 
-Controle de qualidade da **v264 publicada** e da **v265** (branch `feat/mega-refino-v265` já mergeada na `main` em `a7e8c08`, ainda não publicada): gates automáticos, auditoria visual/matemática da HUD, smoke test e critérios de pre-publish.
+Controle de qualidade da **v264 publicada** e da **v265** (branch `feat/mega-refino-v265` já mergeada na `main` em `a7e8c08`, ainda não publicada): gates automáticos, auditoria visual/matemática da HUD, smoke test e critérios de pre-publish. Ciclo HUD/Código da v265 **ENCERRADO / CONGELADO** em `152a40e` (27/12/2026, docs-only) — backlog cosmético `v266+` e roteiro de retomada dos 5 SFX + publish em [[Auditoria Mega Refino v265]].
 
 - Voltar: [[000 - Home Aether Forge]] · [[001 - Context Router (Guia para Agentes)]]
 
@@ -26,7 +26,7 @@ Controle de qualidade da **v264 publicada** e da **v265** (branch `feat/mega-ref
 
 - **Mega Refino v265:** `docs/auditoria/mega-refino-v265-log.md`, `docs/auditoria/revisao-hud-v265.md` (HUD v2: contraste mobile, faixas sem colisão, `HudLayout` 15 testes, 92/92), `pente-fino-src-v265.md`, `simulacao-economia-v265.md`, `cenarios-pacing-rebirth-v265.md` (**Híbrido aplicado na `main` em 26/12**: `C=3,0` até n=10, `C_final=1,8` depois, `b=0,50` → Casual R17, Engajado R25, Power R30 d91; `tools/simular_pacing_rebirth.py` + `tools/simular_economia.py` config-driven/determinístico), `performance-e-seguranca-v265.md`; tooling: `docs/tooling/avaliacao-mcps-2026.md`, `revisao-blender-v5.md`, `checklist-final-15-sfx.md` (10/15 e roteiro pré-publish; dry-run de `preparar_sfx_upload.py` fiel ao preparo real).
 - **Auditoria técnica pós-v263:** `docs/qa/auditoria_tecnica_pos_v263.md`; SFX: `docs/tooling/auditoria_sfx_6_15.md` e `docs/tooling/checklist-upload-sfx.md`.
-- **Testes e auditoria automática:** `lune run tests/run.luau` (**93 testes puros**), `docs/auditoria/revisao-hud-v265.md` (revisão HUD v2, 14 prints `*_hudv2.png`; §8 HUD v3 `_hudv3`: 6 prints, Rebirth R0–R30, Resumo 667, Dica de Pets 12,24 px e regressões Bug1/Bug2), `python tools/auditar_projeto.py` (8 verificações determinísticas).
+- **Testes e auditoria automática:** `lune run tests/run.luau` (**93 testes puros**), `docs/auditoria/revisao-hud-v265.md` (revisão HUD v2, 14 prints `*_hudv2.png`; §8 HUD v3 `_hudv3`: 6 prints, Rebirth R0–R30, Resumo 667, Dica de Pets 12,24 px e regressões Bug1/Bug2; §9 encerramento formal docs-only e code freeze em `152a40e`, com backlog cosmético `v266+` e roteiro de retomada dos 5 SFX), `python tools/auditar_projeto.py` (8 verificações determinísticas).
 - **Auditoria completa:** `docs/qa/2026-12-20-auditoria-completa-hud.md` (base `730bdc2`, 45 estados, 39 prints).
 - **Lotes:** `docs/qa/2026-12-20-lote-0-1-design-system-prompts.md`, `docs/qa/2026-12-21-lote-2-menus-principais.md`, `docs/qa/2026-12-21-lote-3-secundarios-rebirth-santuario-mobile.md`, `docs/qa/2026-12-21-lote-4-admin-polimento-final.md` (PUBLICADO_V263).
 - **Gates:** `tools/ci/verify.ps1` (`selene`, `stylua --check`, `luau-lsp analyze`, `rojo sourcemap`, `rojo build`), `tools/verificar_handoff.ps1`.

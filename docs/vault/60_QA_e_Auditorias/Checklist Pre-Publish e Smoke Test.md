@@ -4,14 +4,14 @@ tipo: checklist
 dominio: qa
 status: ativo
 versao_ref: v263
-atualizado_em: 2026-12-22
+atualizado_em: 2026-12-27
 arquivos_fonte: [tools/ci/verify.ps1, tools/verificar_handoff.ps1, tools/atualizar_vault.py, tools/qa/auditar_hud.luau, AGENTS.md]
 tags: [qa, referencia]
 ---
 
 # Checklist Pre-Publish e Smoke Test
 
-Usar antes de qualquer entrega e **obrigatoriamente** antes de publicar (com aprovação explícita). Nesta rodada de vault/tooling **não houve publicação**.
+Usar antes de qualquer entrega e **obrigatoriamente** antes de publicar (com aprovação explícita). Nesta rodada de vault/tooling **não houve publicação**. **Estado em 27/12/2026:** pré-requisito de código/HUD da v265 **OK — congelado em `152a40e`** (docs-only); v264 (`5d2da70`) publicada/congelada; **v265 não publicada** (roteiro de retomada dos 5 SFX + publish em [[Auditoria Mega Refino v265]] e `docs/tooling/checklist-final-15-sfx.md`).
 
 ## 1. Gates automáticos
 
